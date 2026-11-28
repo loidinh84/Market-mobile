@@ -11,7 +11,7 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/icons_profile/icon_characters.png" id="9_heroes"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/icons_profile/icon_skin.png" id="10_skins"]
 [ext_resource type="Texture2D" uid="uid://bhfot3idbsn45" path="res://assets/sprites/ui/ranks_128x128/rank_04_ngoc_bich.png" id="11_rank_cur"]
-[ext_resource type="Texture2D" uid="uid://dn0jt5v5mf422" path="res://assets/sprites/ui/ranks_128x128/rank_07_trum_cho_lon.png" id="12_rank_max"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/ranks_128x128/rank_07_thach_dau.png" id="12_rank_max"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_close_normal.png" id="13_close_normal"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_close_pressed.png" id="14_close_pressed"]
 
@@ -521,7 +521,6 @@ theme_override_constants/outline_size = 3
 theme_override_fonts/font = ExtResource("6_font")
 theme_override_font_sizes/font_size = 21
 text = "Cao nhất"
-text = "Cao nhất"
 horizontal_alignment = 1
 
 [node name="BadgeIcon" type="TextureRect" parent="Center/DialogFrame/Body/ScrollColumn/ScrollContent/RanksRow/HighestRankBtn/Card/VBox"]
@@ -540,7 +539,7 @@ theme_override_colors/font_outline_color = Color(0.18, 0.03, 0.04, 0.92)
 theme_override_constants/outline_size = 4
 theme_override_fonts/font = ExtResource("6_font")
 theme_override_font_sizes/font_size = 26
-text = "Trùm Chợ Lớn"
+text = "Thách Đấu"
 horizontal_alignment = 1
 text_overrun_behavior = 3
 

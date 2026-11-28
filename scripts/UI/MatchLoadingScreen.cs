@@ -42,8 +42,8 @@ public partial class MatchLoadingScreen : Control
 		"res://assets/sprites/ui/ranks_128x128/rank_03_vang.png",
 		"res://assets/sprites/ui/ranks_128x128/rank_04_ngoc_bich.png",
 		"res://assets/sprites/ui/ranks_128x128/rank_05_kim_cuong.png",
-		"res://assets/sprites/ui/ranks_128x128/rank_06_tinh_anh.png",
-		"res://assets/sprites/ui/ranks_128x128/rank_07_trum_cho_lon.png"
+		"res://assets/sprites/ui/ranks_128x128/rank_06_dai_cao_thu.png",
+		"res://assets/sprites/ui/ranks_128x128/rank_07_thach_dau.png"
 	};
 
 	private static readonly string[] QuickStickerPaths =

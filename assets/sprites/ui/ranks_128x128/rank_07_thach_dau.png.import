@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://m04q4fotb8se"
-path="res://.godot/imported/rank_06_tinh_anh.png-20b358efe864314b4b1831917e8683e9.ctex"
+uid="uid://co6pyrtu8wa1m"
+path="res://.godot/imported/rank_07_thach_dau.png-2e3c1e80b33f4a3f6bceb765b1760a2a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/ui/ranks_128x128/rank_06_tinh_anh.png"
-dest_files=["res://.godot/imported/rank_06_tinh_anh.png-20b358efe864314b4b1831917e8683e9.ctex"]
+source_file="res://assets/sprites/ui/ranks_128x128/rank_07_thach_dau.png"
+dest_files=["res://.godot/imported/rank_07_thach_dau.png-2e3c1e80b33f4a3f6bceb765b1760a2a.ctex"]
 
 [params]
 

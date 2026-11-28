@@ -116,7 +116,7 @@ public partial class PlayerDataManager : Node
     public int PlayerExpToNextLevel => 500 + PlayerLevel * 125;
     public int CurrentSeasonRankIndex { get; private set; } = 3; // 0..6 (mẫu: Ngọc Bích)
     public int CurrentRankPoints { get; private set; } = 1850;
-    public int HighestRankIndex { get; private set; } = 6;       // 0..6 (mẫu: Trùm Chợ Lớn)
+    public int HighestRankIndex { get; private set; } = 6;       // 0..6 (mẫu: Thách Đấu)
     public int TotalMatches { get; private set; } = 48;
     public int TotalWins { get; private set; } = 33;
     public float WinRatePercent => TotalMatches > 0 ? (TotalWins * 100f) / TotalMatches : 0f;
