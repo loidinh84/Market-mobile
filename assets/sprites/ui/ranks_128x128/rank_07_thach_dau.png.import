@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c4wv2gc3hmbrv"
-path="res://.godot/imported/profile_banner.png-2ef2812eed533f0e705415e8679a488c.ctex"
+uid="uid://co6pyrtu8wa1m"
+path="res://.godot/imported/rank_07_thach_dau.png-2e3c1e80b33f4a3f6bceb765b1760a2a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/ui/profile_banner.png"
-dest_files=["res://.godot/imported/profile_banner.png-2ef2812eed533f0e705415e8679a488c.ctex"]
+source_file="res://assets/sprites/ui/ranks_128x128/rank_07_thach_dau.png"
+dest_files=["res://.godot/imported/rank_07_thach_dau.png-2e3c1e80b33f4a3f6bceb765b1760a2a.ctex"]
 
 [params]
 

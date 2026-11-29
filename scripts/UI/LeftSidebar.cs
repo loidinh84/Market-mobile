@@ -106,6 +106,15 @@ public partial class LeftSidebar : Control
         _localSettingsModal?.OpenModal();
     }
 
+    public void SetSettingButtonVisible(bool visible)
+    {
+        _settingBtn ??= GetNodeOrNull<TextureButton>("SettingBtn");
+        if (_settingBtn != null)
+        {
+            _settingBtn.Visible = visible;
+        }
+    }
+
     /// <summary>
     /// Cập nhật visual active-tab từ bên ngoài mà không kích hoạt điều hướng.
     /// Dùng khi màn hình lobby cần đồng bộ tab Cài đặt qua PendingOpenSettings.

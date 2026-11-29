@@ -116,7 +116,7 @@ public partial class PlayerDataManager : Node
     public int PlayerExpToNextLevel => 500 + PlayerLevel * 125;
     public int CurrentSeasonRankIndex { get; private set; } = 3; // 0..6 (mẫu: Ngọc Bích)
     public int CurrentRankPoints { get; private set; } = 1850;
-    public int HighestRankIndex { get; private set; } = 6;       // 0..6 (mẫu: Trùm Chợ Lớn)
+    public int HighestRankIndex { get; private set; } = 6;       // 0..6 (mẫu: Thách Đấu)
     public int TotalMatches { get; private set; } = 48;
     public int TotalWins { get; private set; } = 33;
     public float WinRatePercent => TotalMatches > 0 ? (TotalWins * 100f) / TotalMatches : 0f;
@@ -601,7 +601,7 @@ public partial class PlayerDataManager : Node
             {
                 Name = pickedName,
                 AmountText = "x1",
-                IconPath = pickedMeta?.IconPath ?? "res://assets/sprites/ui/buttons/tab_shop.png",
+                IconPath = pickedMeta?.IconPath ?? "res://assets/sprites/ui/buttons/icon_04_cua_hang_ghe_cho_noi.png",
                 IconTint = pickedMeta?.IconTint ?? Colors.White,
                 AccentColor = new Color(0.55f, 0.95f, 0.72f, 1f)
             });
@@ -1015,7 +1015,7 @@ public partial class PlayerDataManager : Node
         (string Id, string Name, string IconPath, Color Tint)[] items =
         {
             ("item_tra_da", "Trà Đá Hồi Sức", "res://assets/sprites/icons/social/emotion.png", new Color(0.55f, 0.95f, 1.0f, 1f)),
-            ("item_gio_hang", "Giỏ Hàng Siêu Tốc", "res://assets/sprites/ui/buttons/tab_shop.png", new Color(1.0f, 0.92f, 0.65f, 1f)),
+            ("item_gio_hang", "Giỏ Hàng Siêu Tốc", "res://assets/sprites/ui/buttons/icon_04_cua_hang_ghe_cho_noi.png", new Color(1.0f, 0.92f, 0.65f, 1f)),
             ("item_nuoc_mia", "Nước Mía Tăng Lực", "res://assets/sprites/icons/upgrade.png", new Color(1.0f, 0.85f, 0.35f, 1f)),
             ("item_bua_x2", "Bùa X2 Doanh Thu", "res://assets/sprites/icons/coin.png", Colors.White),
             ("item_hat_giong", "Túi Hạt Giống Quý", "res://assets/sprites/icons/rau.png", Colors.White),

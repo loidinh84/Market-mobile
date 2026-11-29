@@ -68,10 +68,10 @@ public partial class LobbySocialDrawer : Control
 		public List<ChatEntry> Messages { get; } = new();
 	}
 
-	private const float StripWidth = 144f;
-	private const float ExpandedColWidth = 504f;
-	private const float DrawerCollapsedWidth = 1180f;
-	private const float DrawerExpandedWidth = 1540f;
+	private const float StripWidth = 104f;
+	private const float ExpandedColWidth = 376f;
+	private const float DrawerCollapsedWidth = 920f;
+	private const float DrawerExpandedWidth = 1192f;
 
 	private const string FriendsChannelId = "friends_chan";
 	private const string WorldThreadId = "world";
@@ -589,15 +589,15 @@ public partial class LobbySocialDrawer : Control
 
 	private void InitStyles()
 	{
-		_tileActiveCream = MakeBox(new Color(0.976f, 0.945f, 0.886f, 1f), Colors.Transparent, 0, 12, 12, 12, 12);
-		_tileInactivePlum = MakeBox(new Color(0.30f, 0.26f, 0.43f, 0.94f), Colors.Transparent, 0, 12, 12, 12, 12);
+		_tileActiveCream = MakeBox(new Color(0.96f, 0.93f, 0.84f, 1f), Colors.Transparent, 0, 10, 10, 10, 10);
+		_tileInactivePlum = MakeBox(new Color(0.08f, 0.32f, 0.32f, 0.94f), Colors.Transparent, 0, 10, 10, 10, 10);
 
-		_bubbleOtherLight = MakeBox(new Color(1f, 0.992f, 0.976f, 1f), new Color(0.84f, 0.78f, 0.68f, 0.65f), 1, 13, 22, 16, 12);
-		_bubbleSelfTeal = MakeBox(new Color(0.11f, 0.52f, 0.47f, 1f), new Color(0.08f, 0.40f, 0.36f, 0.7f), 1, 13, 22, 16, 12);
+		_bubbleOtherLight = MakeBox(new Color(1f, 0.992f, 0.976f, 1f), new Color(0.84f, 0.78f, 0.68f, 0.65f), 1, 12, 16, 11, 9);
+		_bubbleSelfTeal = MakeBox(new Color(0.11f, 0.52f, 0.47f, 1f), new Color(0.08f, 0.40f, 0.36f, 0.7f), 1, 12, 16, 11, 9);
 
-		_modalRowCardCream = MakeBox(new Color(0.937f, 0.894f, 0.816f, 1f), new Color(0.83f, 0.76f, 0.65f, 0.75f), 1, 12, 22, 18, 18);
-		_stickerTabActiveStyle = MakeBox(new Color(0.28f, 0.38f, 0.64f, 1f), new Color(0.19f, 0.27f, 0.48f, 0.9f), 1, 12, 16, 8, 8);
-		_stickerTabIdleStyle = MakeBox(new Color(0.980f, 0.960f, 0.918f, 1f), new Color(0.80f, 0.74f, 0.63f, 0.8f), 1, 12, 16, 8, 8);
+		_modalRowCardCream = MakeBox(new Color(0.937f, 0.894f, 0.816f, 1f), new Color(0.83f, 0.76f, 0.65f, 0.75f), 1, 12, 18, 14, 14);
+		_stickerTabActiveStyle = MakeBox(new Color(0.07f, 0.40f, 0.38f, 1f), new Color(0.04f, 0.26f, 0.25f, 0.9f), 1, 10, 14, 6, 6);
+		_stickerTabIdleStyle = MakeBox(new Color(0.980f, 0.960f, 0.918f, 1f), new Color(0.80f, 0.74f, 0.63f, 0.8f), 1, 10, 14, 6, 6);
 		_stickerTileStyle = MakeBox(new Color(0.988f, 0.972f, 0.941f, 1f), new Color(0.85f, 0.79f, 0.69f, 0.65f), 1, 14, 10, 10, 10);
 		_quickChatBtnStyle = MakeBox(new Color(0.984f, 0.968f, 0.933f, 1f), new Color(0.76f, 0.69f, 0.57f, 0.8f), 1, 12, 20, 12, 8);
 
@@ -1131,7 +1131,7 @@ public partial class LobbySocialDrawer : Control
 
 	private Control BuildCollapsedAvatarTile(ChatThread thread, bool active)
 	{
-		var holder = new Control { CustomMinimumSize = new Vector2(0, 112), MouseFilter = MouseFilterEnum.Pass };
+		var holder = new Control { CustomMinimumSize = new Vector2(0, 84), MouseFilter = MouseFilterEnum.Pass };
 		var card = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
 		card.SetAnchorsPreset(LayoutPreset.FullRect);
 		card.AddThemeStyleboxOverride("panel", active ? _tileActiveCream : _tileInactivePlum);
@@ -1139,7 +1139,7 @@ public partial class LobbySocialDrawer : Control
 
 		var center = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore };
 		card.AddChild(center);
-		var avatarNode = BuildThreadAvatarNode(thread, 84, active);
+		var avatarNode = BuildThreadAvatarNode(thread, 60, active);
 		center.AddChild(avatarNode);
 		AttachBadgeToAvatarCorner(avatarNode, thread.UnreadCount);
 
@@ -1151,14 +1151,14 @@ public partial class LobbySocialDrawer : Control
 	{
 		var holder = new Control
 		{
-			CustomMinimumSize = new Vector2(0, 120),
+			CustomMinimumSize = new Vector2(0, 92),
 			SizeFlagsHorizontal = SizeFlags.ExpandFill,
 			ClipContents = true,
 			MouseFilter = MouseFilterEnum.Pass
 		};
 
 		bool canSwipe = thread.CanPin || thread.CanDelete;
-		float revealWidth = (thread.CanPin && thread.CanDelete) ? 162f : (canSwipe ? 84f : 0f);
+		float revealWidth = (thread.CanPin && thread.CanDelete) ? 132f : (canSwipe ? 70f : 0f);
 
 		if (canSwipe)
 		{
@@ -1206,10 +1206,10 @@ public partial class LobbySocialDrawer : Control
 		holder.AddChild(card);
 
 		var hbox = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-		hbox.AddThemeConstantOverride("separation", 18);
+		hbox.AddThemeConstantOverride("separation", 12);
 		card.AddChild(hbox);
 
-		var avatarNode = BuildThreadAvatarNode(thread, 86, active);
+		var avatarNode = BuildThreadAvatarNode(thread, 64, active);
 		hbox.AddChild(avatarNode);
 		AttachBadgeToAvatarCorner(avatarNode, thread.UnreadCount);
 
@@ -1219,15 +1219,15 @@ public partial class LobbySocialDrawer : Control
 			SizeFlagsVertical = SizeFlags.ShrinkCenter,
 			MouseFilter = MouseFilterEnum.Ignore
 		};
-		info.AddThemeConstantOverride("separation", 4);
+		info.AddThemeConstantOverride("separation", 3);
 		hbox.AddChild(info);
 
 		var topRow = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-		topRow.AddThemeConstantOverride("separation", 8);
+		topRow.AddThemeConstantOverride("separation", 6);
 		info.AddChild(topRow);
 
 		Color titleColor = active ? new Color(0.18f, 0.12f, 0.09f, 1f) : new Color(0.98f, 0.96f, 0.92f, 1f);
-		Color subColor = active ? new Color(0.42f, 0.32f, 0.24f, 0.95f) : new Color(0.84f, 0.82f, 0.95f, 0.88f);
+		Color subColor = active ? new Color(0.42f, 0.32f, 0.24f, 0.95f) : new Color(0.84f, 0.92f, 0.91f, 0.86f);
 
 		var titleLbl = new Label
 		{
@@ -1237,7 +1237,7 @@ public partial class LobbySocialDrawer : Control
 			MouseFilter = MouseFilterEnum.Ignore
 		};
 		titleLbl.AddThemeFontOverride("font", OrcishFont);
-		titleLbl.AddThemeFontSizeOverride("font_size", 36);
+		titleLbl.AddThemeFontSizeOverride("font_size", 26);
 		titleLbl.AddThemeColorOverride("font_color", titleColor);
 		topRow.AddChild(titleLbl);
 
@@ -1249,7 +1249,7 @@ public partial class LobbySocialDrawer : Control
 				topRow.AddChild(new TextureRect
 				{
 					Texture = pinBadge,
-					CustomMinimumSize = new Vector2(26, 26),
+					CustomMinimumSize = new Vector2(20, 20),
 					SizeFlagsVertical = SizeFlags.ShrinkCenter,
 					ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
 					StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
@@ -1263,7 +1263,7 @@ public partial class LobbySocialDrawer : Control
 		{
 			var timeLbl = new Label { Text = lastTime, MouseFilter = MouseFilterEnum.Ignore };
 			timeLbl.AddThemeFontOverride("font", OrcishFont);
-			timeLbl.AddThemeFontSizeOverride("font_size", 26);
+			timeLbl.AddThemeFontSizeOverride("font_size", 19);
 			timeLbl.AddThemeColorOverride("font_color", subColor);
 			topRow.AddChild(timeLbl);
 		}
@@ -1275,7 +1275,7 @@ public partial class LobbySocialDrawer : Control
 		Color draftColor = active ? new Color(0.76f, 0.22f, 0.18f, 1f) : new Color(1.0f, 0.62f, 0.45f, 1f);
 		var subLbl = new Label { Text = lastMsg, ClipText = true, MouseFilter = MouseFilterEnum.Ignore };
 		subLbl.AddThemeFontOverride("font", OrcishFont);
-		subLbl.AddThemeFontSizeOverride("font_size", 28);
+		subLbl.AddThemeFontSizeOverride("font_size", 21);
 		subLbl.AddThemeColorOverride("font_color", hasDraft ? draftColor : subColor);
 		info.AddChild(subLbl);
 
@@ -1289,7 +1289,7 @@ public partial class LobbySocialDrawer : Control
 		var btn = new Button
 		{
 			Flat = true,
-			CustomMinimumSize = new Vector2(72, 72),
+			CustomMinimumSize = new Vector2(56, 56),
 			SizeFlagsVertical = SizeFlags.ShrinkCenter,
 			FocusMode = FocusModeEnum.None,
 			MouseFilter = MouseFilterEnum.Pass,
@@ -1405,7 +1405,7 @@ public partial class LobbySocialDrawer : Control
 		if (_headerAvatarHost != null)
 		{
 			ClearChildren(_headerAvatarHost);
-			_headerAvatarHost.AddChild(BuildThreadAvatarNode(thread, 64));
+			_headerAvatarHost.AddChild(BuildThreadAvatarNode(thread, 52));
 		}
 
 		if (_chatHeaderTitle != null)
@@ -1427,7 +1427,7 @@ public partial class LobbySocialDrawer : Control
 				MouseFilter = MouseFilterEnum.Ignore
 			};
 			emptyLbl.AddThemeFontOverride("font", OrcishFont);
-			emptyLbl.AddThemeFontSizeOverride("font_size", 36);
+			emptyLbl.AddThemeFontSizeOverride("font_size", 26);
 			emptyLbl.AddThemeColorOverride("font_color", new Color(0.46f, 0.39f, 0.33f, 0.85f));
 			_messagesVBox.AddChild(emptyLbl);
 			return;
@@ -1450,14 +1450,14 @@ public partial class LobbySocialDrawer : Control
 	private Control BuildChatBubbleRow(ChatEntry msg)
 	{
 		var row = new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Pass };
-		row.AddThemeConstantOverride("separation", 18);
+		row.AddThemeConstantOverride("separation", 14);
 
 		if (msg.IsSelf)
 		{
 			row.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
 
 			var col = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.End, MouseFilter = MouseFilterEnum.Pass };
-			col.AddThemeConstantOverride("separation", 6);
+			col.AddThemeConstantOverride("separation", 4);
 
 			var metaLbl = new Label
 			{
@@ -1466,7 +1466,7 @@ public partial class LobbySocialDrawer : Control
 				MouseFilter = MouseFilterEnum.Ignore
 			};
 			metaLbl.AddThemeFontOverride("font", OrcishFont);
-			metaLbl.AddThemeFontSizeOverride("font_size", 28);
+			metaLbl.AddThemeFontSizeOverride("font_size", 21);
 			metaLbl.AddThemeColorOverride("font_color", new Color(0.14f, 0.48f, 0.43f, 1f));
 			col.AddChild(metaLbl);
 			col.AddChild(BuildChatMessageBody(msg));
@@ -1475,23 +1475,23 @@ public partial class LobbySocialDrawer : Control
 			return row;
 		}
 
-		var avatarFrame = new PanelContainer { CustomMinimumSize = new Vector2(76, 76), SizeFlagsVertical = SizeFlags.ShrinkBegin, MouseFilter = MouseFilterEnum.Ignore };
+		var avatarFrame = new PanelContainer { CustomMinimumSize = new Vector2(56, 56), SizeFlagsVertical = SizeFlags.ShrinkBegin, MouseFilter = MouseFilterEnum.Ignore };
 		avatarFrame.AddThemeStyleboxOverride("panel", _avatarFrame);
 		avatarFrame.AddChild(new TextureRect { Texture = TexAvatar, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = MouseFilterEnum.Ignore });
 		row.AddChild(avatarFrame);
 
 		var otherCol = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Pass };
-		otherCol.AddThemeConstantOverride("separation", 6);
+		otherCol.AddThemeConstantOverride("separation", 4);
 
 		var otherMetaLbl = new Label { Text = $"{msg.Sender} · {msg.TimeLabel}", MouseFilter = MouseFilterEnum.Ignore };
 		otherMetaLbl.AddThemeFontOverride("font", OrcishFont);
-		otherMetaLbl.AddThemeFontSizeOverride("font_size", 28);
+		otherMetaLbl.AddThemeFontSizeOverride("font_size", 21);
 		otherMetaLbl.AddThemeColorOverride("font_color", new Color(0.45f, 0.32f, 0.22f, 1f));
 		otherCol.AddChild(otherMetaLbl);
 		otherCol.AddChild(BuildChatMessageBody(msg));
 
 		row.AddChild(otherCol);
-		row.AddChild(new Control { CustomMinimumSize = new Vector2(54, 0), MouseFilter = MouseFilterEnum.Ignore });
+		row.AddChild(new Control { CustomMinimumSize = new Vector2(40, 0), MouseFilter = MouseFilterEnum.Ignore });
 		return row;
 	}
 
@@ -1505,12 +1505,12 @@ public partial class LobbySocialDrawer : Control
 				SizeFlagsHorizontal = msg.IsSelf ? SizeFlags.ShrinkEnd : SizeFlags.ShrinkBegin,
 				MouseFilter = MouseFilterEnum.Ignore
 			};
-			wrap.AddThemeConstantOverride("margin_top", 4);
-			wrap.AddThemeConstantOverride("margin_bottom", 4);
+			wrap.AddThemeConstantOverride("margin_top", 2);
+			wrap.AddThemeConstantOverride("margin_bottom", 2);
 			wrap.AddChild(new TextureRect
 			{
 				Texture = stickerTex,
-				CustomMinimumSize = new Vector2(164, 164),
+				CustomMinimumSize = new Vector2(128, 128),
 				ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
 				StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
 				MouseFilter = MouseFilterEnum.Ignore
@@ -1529,11 +1529,11 @@ public partial class LobbySocialDrawer : Control
 		{
 			Text = safeText,
 			AutowrapMode = TextServer.AutowrapMode.WordSmart,
-			CustomMinimumSize = new Vector2(Mathf.Min(msg.IsSelf ? 620 : 640, safeText.Length * 20 + 50), 0),
+			CustomMinimumSize = new Vector2(Mathf.Min(msg.IsSelf ? 480 : 500, safeText.Length * 15 + 42), 0),
 			MouseFilter = MouseFilterEnum.Ignore
 		};
 		textLbl.AddThemeFontOverride("font", OrcishFont);
-		textLbl.AddThemeFontSizeOverride("font_size", 35);
+		textLbl.AddThemeFontSizeOverride("font_size", 26);
 		textLbl.AddThemeColorOverride("font_color", msg.IsSelf ? Colors.White : new Color(0.18f, 0.13f, 0.11f, 1f));
 		bubble.AddChild(textLbl);
 		return bubble;

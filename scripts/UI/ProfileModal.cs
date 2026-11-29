@@ -35,8 +35,8 @@ public partial class ProfileModal : Control
 		new("Vàng",         "res://assets/sprites/ui/ranks_128x128/rank_03_vang.png",         new Color(1.00f, 0.85f, 0.36f, 1f)),
 		new("Ngọc Bích",    "res://assets/sprites/ui/ranks_128x128/rank_04_ngoc_bich.png",    new Color(0.45f, 0.96f, 0.72f, 1f)),
 		new("Kim Cương",    "res://assets/sprites/ui/ranks_128x128/rank_05_kim_cuong.png",    new Color(0.50f, 0.91f, 1.00f, 1f)),
-		new("Tinh Anh",     "res://assets/sprites/ui/ranks_128x128/rank_06_tinh_anh.png",     new Color(0.84f, 0.62f, 1.00f, 1f)),
-		new("Trùm Chợ Lớn", "res://assets/sprites/ui/ranks_128x128/rank_07_trum_cho_lon.png", new Color(1.00f, 0.64f, 0.32f, 1f))
+		new("Đại Cao Thủ",  "res://assets/sprites/ui/ranks_128x128/rank_06_dai_cao_thu.png",  new Color(0.84f, 0.62f, 1.00f, 1f)),
+		new("Thách Đấu",    "res://assets/sprites/ui/ranks_128x128/rank_07_thach_dau.png",    new Color(1.00f, 0.64f, 0.32f, 1f))
 	};
 
 	/// <summary>

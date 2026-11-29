@@ -16,6 +16,9 @@ public partial class LobbyScreen : Control
 	private ProfileModal _profileModal;
 	private MatchFoundOverlay _matchFoundOverlay;
 	private Button _profileBtn;
+	private TextureButton _lobbySettingBtn;
+	private Control _heroStageAnchor;
+	private Label _heroNameLabel;
 	private LeftSidebar _leftSidebar;
 	private Node2D _characterDisplay;
 	private Control _topBar;
@@ -82,6 +85,7 @@ public partial class LobbyScreen : Control
 			_leftSidebar.TabSelected += OnTabSelected;
 			_leftSidebar.TabReselected += OnTabReselected;
 			_leftSidebar.SettingsRequested += OnSettingsRequested;
+			_leftSidebar.SetSettingButtonVisible(false);
 		}
 		else
 		{
@@ -126,7 +130,14 @@ public partial class LobbyScreen : Control
 
 		// Setup Lobby content refs, compact ChatPreviewBar & SettingsPanel
 		_characterDisplay = GetNodeOrNull<Node2D>("CharacterDisplay");
+		_heroStageAnchor = GetNodeOrNull<Control>("HeroStageAnchor");
+		_heroNameLabel = GetNodeOrNull<Label>("HeroStageAnchor/HeroNameTag/NameLabel");
 		_topBar = GetNodeOrNull<Control>("TopBar");
+		_lobbySettingBtn = GetNodeOrNull<TextureButton>("TopBar/TopHBox/LobbySettingBtn");
+		if (_lobbySettingBtn != null)
+		{
+			_lobbySettingBtn.Pressed += OnLobbySettingBtnPressed;
+		}
 		_rightColumn = GetNodeOrNull<Control>("RightColumn");
 		_chatBox = GetNodeOrNull<Control>("ChatPreviewBar");
 		_previewLine1 = GetNodeOrNull<Label>("ChatPreviewBar/HBox/LinesVBox/Line1");
@@ -169,6 +180,10 @@ public partial class LobbyScreen : Control
 			{
 				_characterDisplay.Modulate = activeCharacter.Tint;
 			}
+			if (_heroNameLabel != null && activeCharacter != null)
+			{
+				_heroNameLabel.Text = $"{activeCharacter.Name} · {activeCharacter.Role}";
+			}
 		}
 
 		if (_coinBar != null) _coinBar.AddCoinPressed += OnAddCurrencyPressed;
@@ -190,10 +205,12 @@ public partial class LobbyScreen : Control
 			if (_leftSidebar != null) _leftSidebar.SetActiveTabVisual(4);
 
 			if (_characterDisplay != null) _characterDisplay.Visible = false;
+			if (_heroStageAnchor != null) _heroStageAnchor.Visible = false;
 			if (_topBar != null) _topBar.Visible = false;
 			if (_nameBanner != null) _nameBanner.Visible = false;
 			if (_rightColumn != null) _rightColumn.Visible = false;
 			if (_chatBox != null) _chatBox.Visible = false;
+			_leftSidebar?.SetSettingButtonVisible(true);
 			if (_settingsPanel != null)
 			{
 				_settingsPanel.RefreshInventory();
@@ -219,6 +236,10 @@ public partial class LobbyScreen : Control
 			_leftSidebar.TabSelected -= OnTabSelected;
 			_leftSidebar.TabReselected -= OnTabReselected;
 			_leftSidebar.SettingsRequested -= OnSettingsRequested;
+		}
+		if (_lobbySettingBtn != null)
+		{
+			_lobbySettingBtn.Pressed -= OnLobbySettingBtnPressed;
 		}
 		if (_settingsPanel != null)
 		{
@@ -260,11 +281,37 @@ public partial class LobbyScreen : Control
 
 	private void UpdateLobbyLayout()
 	{
-		var center = GetViewportRect().Size / 2f;
+		var vpSize = GetViewportRect().Size;
+		float stageLeft = SidebarTab.ActiveWidth;
+		float stageRight = Mathf.Max(stageLeft + 240f, vpSize.X - 416f);
+		float opticalCenterX = (stageLeft + stageRight) * 0.5f;
+		float opticalCenterY = vpSize.Y * 0.452f;
+
 		if (_characterDisplay != null)
 		{
-			_characterDisplay.Position = new Vector2(center.X, center.Y - 63f);
+			_characterDisplay.Position = new Vector2(opticalCenterX, opticalCenterY);
 		}
+		if (_heroStageAnchor != null)
+		{
+			_heroStageAnchor.Position = new Vector2(opticalCenterX, opticalCenterY + 282f);
+		}
+	}
+
+	private void OnLobbySettingBtnPressed()
+	{
+		if (_lobbySettingBtn != null)
+		{
+			_lobbySettingBtn.PivotOffset = _lobbySettingBtn.Size / 2f;
+			var spinTween = CreateTween();
+			spinTween.TweenProperty(_lobbySettingBtn, "rotation", Mathf.DegToRad(35f), 0.14f)
+				.SetTrans(Tween.TransitionType.Quad)
+				.SetEase(Tween.EaseType.Out);
+			spinTween.TweenProperty(_lobbySettingBtn, "rotation", 0f, 0.18f)
+				.SetTrans(Tween.TransitionType.Back)
+				.SetEase(Tween.EaseType.Out);
+		}
+
+		OpenSettingsModal();
 	}
 
 	private void OnChatPreviewPressed()
@@ -394,14 +441,14 @@ public partial class LobbyScreen : Control
 				ClipText = true
 			};
 			_startSubLabel.SetAnchorsPreset(LayoutPreset.BottomWide);
-			_startSubLabel.OffsetLeft = 72f;
-			_startSubLabel.OffsetRight = -24f;
-			_startSubLabel.OffsetTop = -74f;
-			_startSubLabel.OffsetBottom = -30f;
+			_startSubLabel.OffsetLeft = 56f;
+			_startSubLabel.OffsetRight = -20f;
+			_startSubLabel.OffsetTop = -62f;
+			_startSubLabel.OffsetBottom = -24f;
 
 			var font = _startBtnLabel.GetThemeFont("font");
 			if (font != null) _startSubLabel.AddThemeFontOverride("font", font);
-			_startSubLabel.AddThemeFontSizeOverride("font_size", 24);
+			_startSubLabel.AddThemeFontSizeOverride("font_size", 20);
 			_startSubLabel.AddThemeColorOverride("font_color", new Color(1f, 0.96f, 0.84f, 0.98f));
 			_startSubLabel.AddThemeColorOverride("font_outline_color", new Color(0f, 0f, 0f, 0.6f));
 			_startSubLabel.AddThemeConstantOverride("outline_size", 4);
@@ -511,8 +558,8 @@ public partial class LobbyScreen : Control
 		{
 			_startBtn.Disabled = true;
 			_startBtn.SelfModulate = new Color(0.68f, 0.56f, 0.56f, 0.92f);
-			_startBtnLabel.OffsetTop = -26f;
-			_startBtnLabel.AddThemeFontSizeOverride("font_size", 50);
+			_startBtnLabel.OffsetTop = -22f;
+			_startBtnLabel.AddThemeFontSizeOverride("font_size", 42);
 			_startBtnLabel.Text = $"Chờ  {LobbyMatchmakingController.FormatElapsed(_matchmaking.PenaltySecondsRemaining)}";
 
 			if (_startSubLabel != null)
@@ -527,8 +574,8 @@ public partial class LobbyScreen : Control
 		if (isSearching)
 		{
 			_startBtn.SelfModulate = new Color(0.95f, 0.56f, 0.56f, 1f);
-			_startBtnLabel.OffsetTop = -26f;
-			_startBtnLabel.AddThemeFontSizeOverride("font_size", 54);
+			_startBtnLabel.OffsetTop = -22f;
+			_startBtnLabel.AddThemeFontSizeOverride("font_size", 44);
 			_startBtnLabel.Text = $"Hủy  {LobbyMatchmakingController.FormatElapsed(elapsedSeconds)}";
 
 			if (_startSubLabel != null && _matchmaking != null)
@@ -542,7 +589,7 @@ public partial class LobbyScreen : Control
 		{
 			_startBtn.SelfModulate = Colors.White;
 			_startBtnLabel.OffsetTop = 0f;
-			_startBtnLabel.AddThemeFontSizeOverride("font_size", 76);
+			_startBtnLabel.AddThemeFontSizeOverride("font_size", 62);
 			_startBtnLabel.Text = "Bắt đầu!";
 			if (_startSubLabel != null) _startSubLabel.Visible = false;
 		}
@@ -602,11 +649,13 @@ public partial class LobbyScreen : Control
 		}
 
 		if (_characterDisplay != null) _characterDisplay.Visible = isLobby;
+		if (_heroStageAnchor != null) _heroStageAnchor.Visible = isLobby;
 		if (_topBar != null) _topBar.Visible = isLobby;
 		if (_nameBanner != null) _nameBanner.Visible = isLobby;
 		if (_rightColumn != null) _rightColumn.Visible = isLobby;
 		if (_chatBox != null) _chatBox.Visible = isLobby;
 		if (_settingsPanel != null) _settingsPanel.Visible = isInventory;
+		_leftSidebar?.SetSettingButtonVisible(!isLobby);
 
 		_tabContentTween?.Kill();
 
@@ -759,6 +808,10 @@ public partial class LobbyScreen : Control
 		{
 			_characterDisplay.Modulate = activeCharacter.Tint;
 		}
+		if (_heroNameLabel != null && activeCharacter != null)
+		{
+			_heroNameLabel.Text = $"{activeCharacter.Name} · {activeCharacter.Role}";
+		}
 	}
 
 	private void FadeInControl(Control target)
@@ -774,7 +827,7 @@ public partial class LobbyScreen : Control
 	private void FadeInLobbyNodes()
 	{
 		var activeColor = _data?.ActiveCharacter?.Tint ?? Colors.White;
-		Control[] controls = { _topBar, _nameBanner, _rightColumn, _chatBox };
+		Control[] controls = { _topBar, _nameBanner, _rightColumn, _chatBox, _heroStageAnchor };
 
 		_tabContentTween = CreateTween().SetParallel(true).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
 		foreach (var ctrl in controls)

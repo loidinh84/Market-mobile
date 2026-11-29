@@ -7,7 +7,7 @@
 [ext_resource type="PackedScene" uid="uid://bo1iw1air8xno" path="res://prefabs/ui/left_sidebar.tscn" id="4_b515e"]
 [ext_resource type="Texture2D" uid="uid://py6k86kkpec5" path="res://assets/sprites/icons/rau.png" id="4_rau"]
 [ext_resource type="FontFile" uid="uid://cjd25dmr5o11b" path="res://assets/fonts/FZ-Orcish.ttf" id="5_font"]
-[ext_resource type="Texture2D" uid="uid://c4wv2gc3hmbrv" path="res://assets/sprites/ui/profile_banner.png" id="6_banner"]
+[ext_resource type="Texture2D" uid="uid://cwr0mhh6ssmoj" path="res://assets/sprites/ui/banner_avatar_01.png" id="6_banner"]
 [ext_resource type="Texture2D" uid="uid://dai6lrwkwrs2w" path="res://assets/sprites/icons/social/chat.png" id="16_chat"]
 [ext_resource type="Texture2D" uid="uid://drq0me00hinxl" path="res://assets/sprites/ui/pen.png" id="23_pen"]
 [ext_resource type="Texture2D" uid="uid://cy8gr4eifo602" path="res://assets/sprites/icons/avatar_character.png" id="24_avatar"]
@@ -16,26 +16,58 @@
 [ext_resource type="SpriteFrames" uid="uid://eme5isxr5x2a" path="res://resources/sprite_frames/mrs_7_frames.tres" id="19_b8k5i"]
 [ext_resource type="Texture2D" uid="uid://cajiq13wffdbu" path="res://assets/sprites/ui/buttons/mode_1vs1.png" id="19_mode_1vs1"]
 [ext_resource type="Texture2D" uid="uid://cy0tpb827u41e" path="res://assets/sprites/ui/buttons/mode_style_play.png" id="20_mode_style_play"]
-[ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_start_normal.png" id="21_start_normal"]
-[ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_start_pressed.png" id="23_start_pressed"]
+[ext_resource type="Texture2D" uid="uid://b7b1fnuqrc3uk" path="res://assets/sprites/ui/buttons/btn_start.png" id="21_start_normal"]
+[ext_resource type="Texture2D" path="res://assets/sprites/icons/icon_setting.png" id="25_setting"]
 
-[sub_resource type="Gradient" id="Gradient_chat_preview"]
-offsets = PackedFloat32Array(0, 0.35, 0.72, 1)
-colors = PackedColorArray(0.05, 0.03, 0.13, 0.88, 0.05, 0.03, 0.13, 0.65, 0.05, 0.03, 0.13, 0.22, 0.05, 0.03, 0.13, 0)
+[sub_resource type="Gradient" id="Gradient_hero_shadow"]
+offsets = PackedFloat32Array(0, 0.52, 1)
+colors = PackedColorArray(0.02, 0.05, 0.08, 0.56, 0.02, 0.05, 0.08, 0.24, 0.02, 0.05, 0.08, 0)
 
-[sub_resource type="GradientTexture2D" id="GradientTexture2D_chat_preview"]
-gradient = SubResource("Gradient_chat_preview")
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_hero_shadow"]
+gradient = SubResource("Gradient_hero_shadow")
 width = 256
 height = 64
-fill_from = Vector2(0, 1)
-fill_to = Vector2(1, 0)
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(0.98, 0.5)
 
-[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_chat_preview"]
-content_margin_left = 14.0
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hero_tag"]
+content_margin_left = 20.0
+content_margin_top = 6.0
+content_margin_right = 20.0
+content_margin_bottom = 6.0
+bg_color = Color(0.035, 0.19, 0.22, 0.86)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.93, 0.79, 0.46, 0.78)
+corner_radius_top_left = 18
+corner_radius_top_right = 18
+corner_radius_bottom_right = 18
+corner_radius_bottom_left = 18
+shadow_color = Color(0, 0, 0, 0.28)
+shadow_size = 5
+shadow_offset = Vector2(0, 2)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_chat_preview"]
+content_margin_left = 16.0
 content_margin_top = 8.0
-content_margin_right = 14.0
+content_margin_right = 18.0
 content_margin_bottom = 8.0
-texture = SubResource("GradientTexture2D_chat_preview")
+bg_color = Color(0.035, 0.19, 0.22, 0.86)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.92, 0.78, 0.48, 0.58)
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_right = 16
+corner_radius_bottom_left = 16
+shadow_color = Color(0, 0, 0, 0.24)
+shadow_size = 5
+shadow_offset = Vector2(0, 2)
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_chat_badge"]
 content_margin_left = 5.0
@@ -52,11 +84,18 @@ corner_radius_bottom_left = 11
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_avatar_frame"]
 bg_color = Color(0.49411765, 0.9490196, 0.8862745, 1)
-border_width_left = 6
-border_width_top = 6
-border_width_right = 6
-border_width_bottom = 6
-border_color = Color(0, 0, 0, 1)
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 4
+border_color = Color(0.95, 0.78, 0.36, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+shadow_color = Color(0, 0, 0, 0.32)
+shadow_size = 4
+shadow_offset = Vector2(0, 2)
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_mapbtn"]
 
@@ -73,9 +112,47 @@ _sidebarTabs = []
 [node name="Background" parent="." unique_id=215031108 instance=ExtResource("1_770pb")]
 layout_mode = 1
 
+[node name="HeroStageAnchor" type="Control" parent="."]
+layout_mode = 0
+offset_left = 926.0
+offset_top = 770.0
+offset_right = 926.0
+offset_bottom = 770.0
+mouse_filter = 2
+
+[node name="HeroShadow" type="TextureRect" parent="HeroStageAnchor"]
+layout_mode = 0
+offset_left = -195.0
+offset_top = -36.0
+offset_right = 195.0
+offset_bottom = 44.0
+mouse_filter = 2
+texture = SubResource("GradientTexture2D_hero_shadow")
+expand_mode = 1
+
+[node name="HeroNameTag" type="PanelContainer" parent="HeroStageAnchor"]
+layout_mode = 0
+offset_left = -150.0
+offset_top = 34.0
+offset_right = 150.0
+offset_bottom = 80.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_hero_tag")
+
+[node name="NameLabel" type="Label" parent="HeroStageAnchor/HeroNameTag"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.96, 0.84, 1)
+theme_override_colors/font_outline_color = Color(0.02, 0.08, 0.1, 0.85)
+theme_override_constants/outline_size = 3
+theme_override_fonts/font = ExtResource("5_font")
+theme_override_font_sizes/font_size = 24
+text = "Bà Bảy · Chủ Sạp Rau"
+horizontal_alignment = 1
+vertical_alignment = 1
+
 [node name="CharacterDisplay" type="AnimatedSprite2D" parent="." unique_id=1984617458]
-position = Vector2(961, 477)
-scale = Vector2(0.5, 0.5)
+position = Vector2(926, 488)
+scale = Vector2(0.62, 0.62)
 sprite_frames = ExtResource("19_b8k5i")
 animation = &"walk"
 autoplay = "walk"
@@ -96,28 +173,25 @@ layout_mode = 1
 layout_mode = 1
 anchors_preset = 10
 anchor_right = 1.0
-offset_bottom = 90.0
+offset_bottom = 96.0
 grow_horizontal = 2
 mouse_filter = 2
-theme_override_constants/margin_left = 40
-theme_override_constants/margin_top = 25
-theme_override_constants/margin_right = 40
+theme_override_constants/margin_left = 368
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 252
 
 [node name="TopHBox" type="HBoxContainer" parent="TopBar" unique_id=1043463493]
-custom_minimum_size = Vector2(0, 75)
+custom_minimum_size = Vector2(0, 58)
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 15
-
-[node name="LeftSpacer" type="Control" parent="TopBar/TopHBox" unique_id=1082522479]
-layout_mode = 2
-size_flags_horizontal = 3
-mouse_filter = 2
+theme_override_constants/separation = 14
+alignment = 2
 
 [node name="CurrenciesHBox" type="HBoxContainer" parent="TopBar/TopHBox" unique_id=-800944581]
 layout_mode = 2
+size_flags_vertical = 4
 mouse_filter = 2
-theme_override_constants/separation = 20
+theme_override_constants/separation = 14
 
 [node name="CoinBar" parent="TopBar/TopHBox/CurrenciesHBox" unique_id=1718561001 instance=ExtResource("200_coinbar")]
 layout_mode = 2
@@ -125,12 +199,17 @@ layout_mode = 2
 [node name="GemBar" parent="TopBar/TopHBox/CurrenciesHBox" unique_id=-950410619 instance=ExtResource("200_coinbar")]
 layout_mode = 2
 CurrencyIcon = ExtResource("4_rau")
-IconSize = Vector2(48, 48)
+IconSize = Vector2(40, 40)
 
-[node name="RightSpacer" type="Control" parent="TopBar/TopHBox" unique_id=309066530]
+[node name="LobbySettingBtn" type="TextureButton" parent="TopBar/TopHBox"]
+custom_minimum_size = Vector2(56, 56)
 layout_mode = 2
-size_flags_horizontal = 3
-mouse_filter = 2
+size_flags_vertical = 4
+focus_mode = 0
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("25_setting")
+ignore_texture_size = true
+stretch_mode = 5
 
 [node name="RightColumn" type="Control" parent="." unique_id=2000000000]
 layout_mode = 1
@@ -138,32 +217,35 @@ anchors_preset = 11
 anchor_left = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -460.0
+offset_left = -424.0
 grow_horizontal = 0
 grow_vertical = 2
 mouse_filter = 2
 
 [node name="ModeCard" type="Control" parent="RightColumn" unique_id=2000000003]
-custom_minimum_size = Vector2(450, 320)
+custom_minimum_size = Vector2(372, 252)
 layout_mode = 1
-anchors_preset = 1
+anchors_preset = 3
 anchor_left = 1.0
+anchor_top = 1.0
 anchor_right = 1.0
-offset_left = -440.0
-offset_top = 465.0
-offset_right = 10.0
-offset_bottom = 785.0
+anchor_bottom = 1.0
+offset_left = -400.0
+offset_top = -492.0
+offset_right = -28.0
+offset_bottom = -240.0
 grow_horizontal = 0
+grow_vertical = 0
 
 [node name="MapTexture" type="TextureRect" parent="RightColumn/ModeCard" unique_id=2000000004]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 14.0
-offset_top = 12.0
-offset_right = -14.0
-offset_bottom = -83.0
+offset_left = 12.0
+offset_top = 10.0
+offset_right = -12.0
+offset_bottom = -68.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
@@ -176,10 +258,10 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 14.0
-offset_top = 12.0
-offset_right = -14.0
-offset_bottom = -83.0
+offset_left = 12.0
+offset_top = 10.0
+offset_right = -12.0
+offset_bottom = -68.0
 grow_horizontal = 2
 grow_vertical = 2
 focus_mode = 0
@@ -207,19 +289,19 @@ anchors_preset = 12
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 12.0
-offset_top = -80.0
-offset_right = -12.0
-offset_bottom = -12.0
+offset_left = 10.0
+offset_top = -66.0
+offset_right = -10.0
+offset_bottom = -10.0
 grow_horizontal = 2
 grow_vertical = 0
 
 [node name="Btn1vs1" type="TextureButton" parent="RightColumn/ModeCard/ButtonsRow" unique_id=2000000007]
 layout_mode = 0
 offset_left = 2.0
-offset_top = -4.0
-offset_right = 182.0
-offset_bottom = 68.0
+offset_top = -2.0
+offset_right = 148.0
+offset_bottom = 54.0
 size_flags_horizontal = 3
 mouse_default_cursor_shape = 2
 texture_normal = ExtResource("19_mode_1vs1")
@@ -237,17 +319,17 @@ theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.45)
 theme_override_constants/outline_size = 4
 theme_override_fonts/font = ExtResource("5_font")
-theme_override_font_sizes/font_size = 50
+theme_override_font_sizes/font_size = 38
 text = "1 VS 1"
 horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="BtnStyle" type="TextureButton" parent="RightColumn/ModeCard/ButtonsRow" unique_id=2000000009]
 layout_mode = 0
-offset_left = 180.0
-offset_top = -4.0
-offset_right = 425.0
-offset_bottom = 66.0
+offset_left = 150.0
+offset_top = -2.0
+offset_right = 350.0
+offset_bottom = 54.0
 size_flags_horizontal = 3
 size_flags_stretch_ratio = 1.38
 mouse_default_cursor_shape = 2
@@ -266,28 +348,27 @@ theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.45)
 theme_override_constants/outline_size = 4
 theme_override_fonts/font = ExtResource("5_font")
-theme_override_font_sizes/font_size = 55
+theme_override_font_sizes/font_size = 40
 text = "Thường"
 horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="StartBtn" type="TextureButton" parent="RightColumn" unique_id=2000000011]
-custom_minimum_size = Vector2(480, 226)
+custom_minimum_size = Vector2(384, 186)
 layout_mode = 1
 anchors_preset = 3
 anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -466.0
-offset_top = -286.0
-offset_right = 14.0
-offset_bottom = -60.0
+offset_left = -412.0
+offset_top = -222.0
+offset_right = -28.0
+offset_bottom = -36.0
 grow_horizontal = 0
 grow_vertical = 0
 mouse_default_cursor_shape = 2
 texture_normal = ExtResource("21_start_normal")
-texture_pressed = ExtResource("23_start_pressed")
 ignore_texture_size = true
 stretch_mode = 5
 
@@ -296,15 +377,15 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 70.0
-offset_right = -24.0
+offset_left = 56.0
+offset_right = -20.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.45)
-theme_override_constants/outline_size = 6
+theme_override_constants/outline_size = 5
 theme_override_fonts/font = ExtResource("5_font")
-theme_override_font_sizes/font_size = 76
+theme_override_font_sizes/font_size = 62
 text = "Bắt đầu!"
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -314,12 +395,12 @@ layout_mode = 1
 anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
-offset_left = 470.0
-offset_top = -114.0
-offset_right = 1340.0
-offset_bottom = -32.0
+offset_left = 384.0
+offset_top = -106.0
+offset_right = 984.0
+offset_bottom = -36.0
 grow_vertical = 0
-theme_override_styles/panel = SubResource("StyleBoxTexture_chat_preview")
+theme_override_styles/panel = SubResource("StyleBoxFlat_chat_preview")
 
 [node name="HBox" type="HBoxContainer" parent="ChatPreviewBar"]
 layout_mode = 2
@@ -327,7 +408,7 @@ mouse_filter = 2
 theme_override_constants/separation = 14
 
 [node name="IconWrap" type="Control" parent="ChatPreviewBar/HBox"]
-custom_minimum_size = Vector2(52, 52)
+custom_minimum_size = Vector2(46, 46)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
@@ -337,10 +418,10 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 3.0
-offset_top = 3.0
-offset_right = -3.0
-offset_bottom = -3.0
+offset_left = 2.0
+offset_top = 2.0
+offset_right = -2.0
+offset_bottom = -2.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
@@ -353,7 +434,7 @@ layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -18.0
+offset_left = -16.0
 offset_top = -4.0
 offset_right = 4.0
 offset_bottom = 16.0
@@ -365,7 +446,7 @@ theme_override_styles/panel = SubResource("StyleBoxFlat_chat_badge")
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_fonts/font = ExtResource("5_font")
-theme_override_font_sizes/font_size = 21
+theme_override_font_sizes/font_size = 19
 text = "13"
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -375,27 +456,27 @@ layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 4
 mouse_filter = 2
-theme_override_constants/separation = 3
+theme_override_constants/separation = 2
 
 [node name="Line1" type="Label" parent="ChatPreviewBar/HBox/LinesVBox"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_colors/font_color = Color(0.92, 0.94, 1, 0.96)
+theme_override_colors/font_color = Color(0.92, 0.96, 0.95, 0.96)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.65)
 theme_override_constants/outline_size = 3
 theme_override_fonts/font = ExtResource("5_font")
-theme_override_font_sizes/font_size = 21
+theme_override_font_sizes/font_size = 19
 text = "[Bạn bè] Trần Minh Khoa: Mình đang đợi bạn ở sảnh nè!"
 clip_text = true
 
 [node name="Line2" type="Label" parent="ChatPreviewBar/HBox/LinesVBox"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_colors/font_color = Color(1, 0.9, 0.58, 0.98)
+theme_override_colors/font_color = Color(1, 0.9, 0.56, 0.98)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.65)
 theme_override_constants/outline_size = 3
 theme_override_fonts/font = ExtResource("5_font")
-theme_override_font_sizes/font_size = 21
+theme_override_font_sizes/font_size = 19
 text = "[Thế giới] Hai Lúa Miền Tây: Hello mọi người, tối nay làm vài ván chợ đêm!"
 clip_text = true
 
@@ -410,15 +491,15 @@ theme_override_styles/focus = SubResource("StyleBoxEmpty_previewbtn")
 flat = true
 
 [node name="NameBanner" type="Control" parent="." unique_id=1310177641]
-custom_minimum_size = Vector2(265, 330)
+custom_minimum_size = Vector2(220, 268)
 layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -300.0
-offset_top = 8.0
-offset_right = -35.0
-offset_bottom = 338.0
+offset_left = -236.0
+offset_top = -42.0
+offset_right = -16.0
+offset_bottom = 226.0
 grow_horizontal = 0
 
 [node name="BannerTexture" type="TextureRect" parent="NameBanner" unique_id=1234567890]
@@ -438,16 +519,16 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 46.0
-offset_top = 62.0
-offset_right = -46.0
-offset_bottom = -86.0
+offset_left = 38.0
+offset_top = 54.0
+offset_right = -38.0
+offset_bottom = -66.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
 [node name="AvatarFrame" type="Panel" parent="NameBanner/HeaderContent"]
-custom_minimum_size = Vector2(122, 122)
+custom_minimum_size = Vector2(104, 104)
 layout_mode = 2
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_avatar_frame")
@@ -457,10 +538,10 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 6.0
-offset_top = 6.0
-offset_right = -6.0
-offset_bottom = -6.0
+offset_left = 5.0
+offset_top = 5.0
+offset_right = -5.0
+offset_bottom = -5.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
@@ -475,10 +556,10 @@ anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -16.0
-offset_top = -22.0
-offset_right = 18.0
-offset_bottom = 16.0
+offset_left = -14.0
+offset_top = -18.0
+offset_right = 14.0
+offset_bottom = 14.0
 grow_horizontal = 0
 grow_vertical = 0
 mouse_filter = 2
@@ -491,10 +572,10 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 30.0
-offset_top = 24.0
-offset_right = -30.0
-offset_bottom = -44.0
+offset_left = 24.0
+offset_top = 42.0
+offset_right = -24.0
+offset_bottom = -30.0
 grow_horizontal = 2
 grow_vertical = 2
 focus_mode = 0
@@ -504,4 +585,3 @@ theme_override_styles/pressed = SubResource("StyleBoxEmpty_previewbtn")
 theme_override_styles/hover = SubResource("StyleBoxEmpty_previewbtn")
 theme_override_styles/focus = SubResource("StyleBoxEmpty_previewbtn")
 flat = true
-
