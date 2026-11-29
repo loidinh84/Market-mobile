@@ -1285,7 +1285,7 @@ public partial class EventsScreen : Control
 	{
 		if (_data != null)
 		{
-			_data.PendingShopTabIndex = 3; // Mở thẳng tab Đổi Vàng/Rau
+			_data.PendingShopTabIndex = PlayerDataManager.ShopTabTopUpIndex; // Mở thẳng tab Nạp tiền
 		}
 		if (_shellSidebar != null)
 		{
