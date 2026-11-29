@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://2befndiq1kjv"
-path="res://.godot/imported/1vs1.png-9d4ed14387d769b736a9031c5dd80ade.ctex"
+uid="uid://16s6lrt72fy2"
+path="res://.godot/imported/cho.png-0f8e51e52127f6ca039ce36e2b4b1cac.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/icons/1vs1.png"
-dest_files=["res://.godot/imported/1vs1.png-9d4ed14387d769b736a9031c5dd80ade.ctex"]
+source_file="res://assets/sprites/map/arenas/cho.png"
+dest_files=["res://.godot/imported/cho.png-0f8e51e52127f6ca039ce36e2b4b1cac.ctex"]
 
 [params]
 

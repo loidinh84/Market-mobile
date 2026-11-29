@@ -6,17 +6,6 @@ using MarketMobile.Utils;
 
 namespace MarketMobile.UI;
 
-/// <summary>
-/// Màn hình Chuẩn bị trước trận (PvZ-inspired, gọn tối đa cho mobile):
-/// - Nền hiển thị trực tiếp bản đồ (map) đã chọn.
-/// - Cột trái: 5 ô nhân vật (3 ô trống mở sẵn với +, 2 ô khóa).
-/// - Giữa trên: Kho chuẩn bị thu gọn nằm chính giữa, chia 2 bên Nhân vật & Vật phẩm (thẻ chỉ gồm ảnh + tên).
-/// - Giữa dưới: Bảng Đồng đội rõ đầy đủ thông tin (Avatar, tên, hạng/cấp, trạng thái khóa,
-///   các tướng kèm tên và các vật phẩm kèm tên đồng đội đang chọn).
-/// - Cột phải: 4 ô vật phẩm (2 ô trống mở sẵn với +, 2 ô khóa).
-/// - Kéo thả hiển thị Card nổi phía trên ngón tay, phát sáng ô hợp lệ, nảy mượt khi thả.
-/// - Đếm ngược 60s: khóa hết thì vào trận ngay; hết giờ chưa chọn tự chọn tướng gần nhất.
-/// </summary>
 public partial class PreMatchPrepScreen : Control
 {
 	private const float PrepDurationSeconds = 60f;

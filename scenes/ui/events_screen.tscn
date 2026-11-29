@@ -10,7 +10,8 @@
 [ext_resource type="Texture2D" uid="uid://bhpfaoskgd5o1" path="res://assets/sprites/icons/coin.png" id="8_coin"]
 [ext_resource type="Texture2D" uid="uid://py6k86kkpec5" path="res://assets/sprites/icons/rau.png" id="9_rau"]
 [ext_resource type="Texture2D" path="res://assets/sprites/icons/animation_chest/chest_full_00.png" id="10_chest"]
-[ext_resource type="Texture2D" uid="uid://bbq64ldrfdvte" path="res://assets/sprites/icons/back.png" id="11_back"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_back_normal.png" id="11_back"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_back_disabled.png" id="16_back_disabled"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_close_normal.png" id="12_close"]
 [ext_resource type="Texture2D" uid="uid://cy8gr4eifo602" path="res://assets/sprites/icons/avatar_character.png" id="13_avatar"]
 [ext_resource type="Texture2D" uid="uid://pwj0gm25rqlh" path="res://assets/sprites/icons/ao_dai.png" id="14_aodai"]
@@ -323,6 +324,7 @@ size_flags_vertical = 4
 focus_mode = 0
 mouse_default_cursor_shape = 2
 texture_normal = ExtResource("11_back")
+texture_disabled = ExtResource("16_back_disabled")
 ignore_texture_size = true
 stretch_mode = 5
 

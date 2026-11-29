@@ -3,17 +3,23 @@
 [ext_resource type="PackedScene" uid="uid://cqikuvhbt1mqq" path="res://prefabs/ui/game_background.tscn" id="1_bg"]
 [ext_resource type="FontFile" uid="uid://cjd25dmr5o11b" path="res://assets/fonts/FZ-Orcish.ttf" id="2_font"]
 [ext_resource type="Script" path="res://scripts/UI/ModeSelectScreen.cs" id="3_script"]
-[ext_resource type="Texture2D" uid="uid://bbq64ldrfdvte" path="res://assets/sprites/icons/back.png" id="4_back"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_back_normal.png" id="4_back"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_back_disabled.png" id="15_back_disabled"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/tab_normal.png" id="5_normal"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/tab_locked.png" id="6_tab_locked"]
 [ext_resource type="Texture2D" path="res://assets/sprites/icons/locked.png" id="7_locked"]
-[ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/tab_bot.png" id="8_bot"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/tab_ai.png" id="8_bot"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/tab_custom.png" id="9_custom"]
-[ext_resource type="Texture2D" path="res://assets/sprites/icons/1vs1.png" id="10_1v1"]
-[ext_resource type="Texture2D" path="res://assets/sprites/icons/2vs2.png" id="11_2v2"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_1v1.png" id="10_1v1"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_inactive.png" id="11_2v2"]
 [ext_resource type="Texture2D" path="res://assets/sprites/icons/level_bot.png" id="12_botlvl"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_close_normal.png" id="13_close_normal"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_close_pressed.png" id="14_close_pressed"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_confirm_active.png" id="16_confirm_active"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_confirm_disabled.png" id="17_confirm_disabled"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/frames/frame_modal_form.png" id="18_modal_form"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_modal_tab_active.png" id="19_modal_tab_active"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_modal_tab_inactive.png" id="20_modal_tab_inactive"]
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_modal_close_normal"]
 texture = ExtResource("13_close_normal")
@@ -31,37 +37,17 @@ border_color = Color(1, 0.25, 0.45, 0.65)
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_btn"]
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_rules_btn"]
-content_margin_left = 20.0
-content_margin_top = 13.0
-content_margin_right = 20.0
-content_margin_bottom = 5.0
-bg_color = Color(0.24, 0.15, 0.44, 0.95)
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_rules_badge"]
+bg_color = Color(0.14, 0.07, 0.28, 0.55)
 border_width_left = 2
 border_width_top = 2
 border_width_right = 2
 border_width_bottom = 2
-border_color = Color(0.75, 0.62, 1, 0.7)
-corner_radius_top_left = 6
-corner_radius_top_right = 6
-corner_radius_bottom_right = 6
-corner_radius_bottom_left = 6
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_rules_btn_hover"]
-content_margin_left = 20.0
-content_margin_top = 13.0
-content_margin_right = 20.0
-content_margin_bottom = 5.0
-bg_color = Color(0.32, 0.21, 0.54, 1)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(1, 0.85, 0.4, 0.9)
-corner_radius_top_left = 6
-corner_radius_top_right = 6
-corner_radius_bottom_right = 6
-corner_radius_bottom_left = 6
+border_color = Color(1, 0.86, 0.42, 0.95)
+corner_radius_top_left = 17
+corner_radius_top_right = 17
+corner_radius_bottom_right = 17
+corner_radius_bottom_left = 17
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_dark_card"]
 bg_color = Color(0.14, 0.07, 0.28, 0.92)
@@ -76,16 +62,16 @@ corner_radius_bottom_right = 8
 corner_radius_bottom_left = 8
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_maps_panel"]
-bg_color = Color(0.1, 0.05, 0.21, 0.86)
+bg_color = Color(0.09, 0.04, 0.2, 0.44)
 border_width_left = 2
 border_width_top = 2
 border_width_right = 2
 border_width_bottom = 2
-border_color = Color(0.55, 0.45, 0.82, 0.4)
-corner_radius_top_left = 8
-corner_radius_top_right = 8
-corner_radius_bottom_right = 8
-corner_radius_bottom_left = 8
+border_color = Color(0.86, 0.74, 0.48, 0.28)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_pill"]
 content_margin_left = 14.0
@@ -130,21 +116,64 @@ corner_radius_top_right = 6
 corner_radius_bottom_right = 6
 corner_radius_bottom_left = 6
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_confirm_btn"]
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_confirm_active"]
 content_margin_left = 26.0
-content_margin_top = 15.0
+content_margin_top = 12.0
 content_margin_right = 26.0
-content_margin_bottom = 6.0
-bg_color = Color(0.16, 0.72, 0.38, 1)
+content_margin_bottom = 10.0
+texture = ExtResource("16_confirm_active")
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_confirm_disabled"]
+content_margin_left = 26.0
+content_margin_top = 12.0
+content_margin_right = 26.0
+content_margin_bottom = 10.0
+texture = ExtResource("17_confirm_disabled")
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_rules_modal"]
+content_margin_left = 0.0
+content_margin_top = 0.0
+content_margin_right = 0.0
+content_margin_bottom = 0.0
+texture = ExtResource("18_modal_form")
+texture_margin_left = 44.0
+texture_margin_top = 44.0
+texture_margin_right = 44.0
+texture_margin_bottom = 44.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_rules_body"]
+bg_color = Color(0.94, 0.87, 0.74, 0.76)
 border_width_left = 2
 border_width_top = 2
 border_width_right = 2
 border_width_bottom = 2
-border_color = Color(0.5, 0.98, 0.68, 0.95)
-corner_radius_top_left = 6
-corner_radius_top_right = 6
-corner_radius_bottom_right = 6
-corner_radius_bottom_left = 6
+border_color = Color(0.68, 0.48, 0.25, 0.6)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_modal_tab_active"]
+content_margin_left = 14.0
+content_margin_top = 12.0
+content_margin_right = 14.0
+content_margin_bottom = 8.0
+texture = ExtResource("19_modal_tab_active")
+texture_margin_left = 30.0
+texture_margin_top = 14.0
+texture_margin_right = 30.0
+texture_margin_bottom = 14.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_modal_tab_inactive"]
+content_margin_left = 14.0
+content_margin_top = 12.0
+content_margin_right = 14.0
+content_margin_bottom = 8.0
+texture = ExtResource("20_modal_tab_inactive")
+texture_margin_left = 30.0
+texture_margin_top = 14.0
+texture_margin_right = 30.0
+texture_margin_bottom = 14.0
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_modal_box"]
 bg_color = Color(0.16, 0.09, 0.32, 0.98)
@@ -236,17 +265,16 @@ custom_minimum_size = Vector2(0, 86)
 layout_mode = 2
 theme_override_constants/separation = 20
 
-[node name="BackBtn" type="Button" parent="SafeMargin/RootVBox/HeaderRow"]
+[node name="BackBtn" type="TextureButton" parent="SafeMargin/RootVBox/HeaderRow"]
 custom_minimum_size = Vector2(84, 84)
 layout_mode = 2
+size_flags_vertical = 4
 focus_mode = 0
 mouse_default_cursor_shape = 2
-theme_override_styles/normal = SubResource("StyleBoxEmpty_btn")
-theme_override_styles/pressed = SubResource("StyleBoxEmpty_btn")
-theme_override_styles/hover = SubResource("StyleBoxEmpty_btn")
-icon = ExtResource("4_back")
-flat = true
-expand_icon = true
+texture_normal = ExtResource("4_back")
+texture_disabled = ExtResource("15_back_disabled")
+ignore_texture_size = true
+stretch_mode = 5
 
 [node name="TitleLabel" type="Label" parent="SafeMargin/RootVBox/HeaderRow"]
 layout_mode = 2
@@ -260,18 +288,57 @@ text = "Chọn Chế Độ & Bản Đồ"
 vertical_alignment = 1
 
 [node name="RulesBtn" type="Button" parent="SafeMargin/RootVBox/HeaderRow"]
-custom_minimum_size = Vector2(150, 54)
+custom_minimum_size = Vector2(128, 48)
 layout_mode = 2
 size_flags_vertical = 4
 focus_mode = 0
 mouse_default_cursor_shape = 2
-theme_override_colors/font_color = Color(0.95, 0.92, 1, 1)
+theme_override_styles/normal = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/pressed = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/hover = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_btn")
+flat = true
+
+[node name="Content" type="HBoxContainer" parent="SafeMargin/RootVBox/HeaderRow/RulesBtn"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/separation = 9
+alignment = 1
+
+[node name="HelpBadge" type="PanelContainer" parent="SafeMargin/RootVBox/HeaderRow/RulesBtn/Content"]
+custom_minimum_size = Vector2(34, 34)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_rules_badge")
+
+[node name="IconLabel" type="Label" parent="SafeMargin/RootVBox/HeaderRow/RulesBtn/Content/HelpBadge"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.92, 0.58, 1)
+theme_override_colors/font_outline_color = Color(0.1, 0.04, 0.2, 0.92)
+theme_override_constants/outline_size = 3
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 30
-theme_override_styles/normal = SubResource("StyleBoxFlat_rules_btn")
-theme_override_styles/pressed = SubResource("StyleBoxFlat_rules_btn")
-theme_override_styles/hover = SubResource("StyleBoxFlat_rules_btn_hover")
+theme_override_font_sizes/font_size = 24
+text = "?"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="TextLabel" type="Label" parent="SafeMargin/RootVBox/HeaderRow/RulesBtn/Content"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.95, 0.82, 0.96)
+theme_override_colors/font_outline_color = Color(0.08, 0.03, 0.16, 0.92)
+theme_override_constants/outline_size = 4
+theme_override_fonts/font = ExtResource("2_font")
+theme_override_font_sizes/font_size = 25
 text = "Thể lệ"
+vertical_alignment = 1
 
 [node name="MainSplit" type="HBoxContainer" parent="SafeMargin/RootVBox"]
 layout_mode = 2
@@ -281,10 +348,10 @@ theme_override_constants/separation = 34
 [node name="LeftCol" type="VBoxContainer" parent="SafeMargin/RootVBox/MainSplit"]
 custom_minimum_size = Vector2(430, 0)
 layout_mode = 2
-theme_override_constants/separation = 26
+theme_override_constants/separation = 24
 
 [node name="TabNormal" type="TextureButton" parent="SafeMargin/RootVBox/MainSplit/LeftCol"]
-custom_minimum_size = Vector2(380, 102)
+custom_minimum_size = Vector2(358, 114)
 layout_mode = 2
 size_flags_horizontal = 0
 focus_mode = 0
@@ -298,14 +365,16 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 44.0
+offset_left = 26.0
+offset_right = -26.0
+offset_bottom = -8.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_colors/font_outline_color = Color(0.2, 0.08, 0.02, 0.7)
 theme_override_constants/outline_size = 5
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 46
+theme_override_font_sizes/font_size = 44
 text = "Đấu Thường"
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -315,7 +384,7 @@ layout_mode = 2
 theme_override_constants/separation = 6
 
 [node name="TabRanked" type="TextureButton" parent="SafeMargin/RootVBox/MainSplit/LeftCol/RankGroup"]
-custom_minimum_size = Vector2(345, 102)
+custom_minimum_size = Vector2(345, 114)
 layout_mode = 2
 size_flags_horizontal = 0
 focus_mode = 0
@@ -329,14 +398,16 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 44.0
+offset_left = 26.0
+offset_right = -26.0
+offset_bottom = -8.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_colors/font_outline_color = Color(0.15, 0.04, 0.08, 0.75)
 theme_override_constants/outline_size = 5
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 46
+theme_override_font_sizes/font_size = 44
 text = "Xếp hạng"
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -348,19 +419,23 @@ anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -36.0
-offset_top = -34.0
-offset_right = 6.0
-offset_bottom = 16.0
+offset_left = -46.0
+offset_top = -66.0
+offset_right = 4.0
+offset_bottom = -8.0
 grow_horizontal = 0
 grow_vertical = 0
+rotation = -0.45
+pivot_offset = Vector2(25, 29)
 mouse_filter = 2
 texture = ExtResource("7_locked")
 expand_mode = 1
 stretch_mode = 5
 
 [node name="RankReqLabel" type="Label" parent="SafeMargin/RootVBox/MainSplit/LeftCol/RankGroup"]
+custom_minimum_size = Vector2(345, 0)
 layout_mode = 2
+size_flags_horizontal = 0
 theme_override_colors/font_color = Color(1, 0.88, 0.45, 0.98)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.65)
 theme_override_constants/outline_size = 3
@@ -370,7 +445,7 @@ text = "Yêu cầu level 10"
 horizontal_alignment = 1
 
 [node name="TabBot" type="TextureButton" parent="SafeMargin/RootVBox/MainSplit/LeftCol"]
-custom_minimum_size = Vector2(345, 102)
+custom_minimum_size = Vector2(345, 114)
 layout_mode = 2
 size_flags_horizontal = 0
 focus_mode = 0
@@ -384,20 +459,22 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 44.0
+offset_left = 26.0
+offset_right = -26.0
+offset_bottom = -8.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_colors/font_outline_color = Color(0.05, 0.14, 0.35, 0.75)
 theme_override_constants/outline_size = 5
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 46
+theme_override_font_sizes/font_size = 44
 text = "Đấu với máy"
 horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="TabCustom" type="TextureButton" parent="SafeMargin/RootVBox/MainSplit/LeftCol"]
-custom_minimum_size = Vector2(345, 102)
+custom_minimum_size = Vector2(345, 114)
 layout_mode = 2
 size_flags_horizontal = 0
 focus_mode = 0
@@ -411,14 +488,16 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 44.0
+offset_left = 26.0
+offset_right = -26.0
+offset_bottom = -8.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_colors/font_outline_color = Color(0.1, 0.1, 0.14, 0.75)
 theme_override_constants/outline_size = 5
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 46
+theme_override_font_sizes/font_size = 44
 text = "Custom"
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -446,87 +525,56 @@ layout_mode = 2
 theme_override_constants/separation = 28
 
 [node name="Btn1vs1" type="TextureButton" parent="SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/TeamRow"]
-custom_minimum_size = Vector2(360, 88)
+custom_minimum_size = Vector2(252, 126)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
 texture_normal = ExtResource("10_1v1")
 ignore_texture_size = true
-stretch_mode = 0
+stretch_mode = 5
 
 [node name="Label" type="Label" parent="SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/TeamRow/Btn1vs1"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_right = -24.0
+offset_bottom = -8.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_colors/font_outline_color = Color(0, 0, 0, 0.65)
-theme_override_constants/outline_size = 4
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.7)
+theme_override_constants/outline_size = 5
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 42
+theme_override_font_sizes/font_size = 40
 text = "1 VS 1"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="ActiveMarker" type="ColorRect" parent="SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/TeamRow/Btn1vs1"]
-layout_mode = 1
-anchors_preset = 12
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = 42.0
-offset_top = 4.0
-offset_right = -42.0
-offset_bottom = 10.0
-grow_horizontal = 2
-grow_vertical = 0
-mouse_filter = 2
-color = Color(1, 0.86, 0.25, 1)
-
 [node name="Btn2vs2" type="TextureButton" parent="SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/TeamRow"]
-custom_minimum_size = Vector2(360, 88)
+custom_minimum_size = Vector2(252, 126)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
 texture_normal = ExtResource("11_2v2")
 ignore_texture_size = true
-stretch_mode = 0
+stretch_mode = 5
 
 [node name="Label" type="Label" parent="SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/TeamRow/Btn2vs2"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_right = -24.0
+offset_bottom = -8.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_color = Color(0.88, 0.9, 0.94, 0.9)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.65)
-theme_override_constants/outline_size = 4
+theme_override_constants/outline_size = 5
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 42
+theme_override_font_sizes/font_size = 40
 text = "2 VS 2"
 horizontal_alignment = 1
 vertical_alignment = 1
-
-[node name="ActiveMarker" type="ColorRect" parent="SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/TeamRow/Btn2vs2"]
-visible = false
-layout_mode = 1
-anchors_preset = 12
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = 42.0
-offset_top = 4.0
-offset_right = -42.0
-offset_bottom = 10.0
-grow_horizontal = 2
-grow_vertical = 0
-mouse_filter = 2
-color = Color(1, 0.86, 0.25, 1)
 
 [node name="MapSection" type="VBoxContainer" parent="SafeMargin/RootVBox/MainSplit/RightCol"]
 layout_mode = 2
@@ -558,7 +606,12 @@ theme_override_constants/margin_bottom = 18
 layout_mode = 2
 horizontal_scroll_mode = 0
 
-[node name="MapsGrid" type="GridContainer" parent="SafeMargin/RootVBox/MainSplit/RightCol/MapSection/MapsPanel/Margin/MapsScroll"]
+[node name="ContentMargin" type="MarginContainer" parent="SafeMargin/RootVBox/MainSplit/RightCol/MapSection/MapsPanel/Margin/MapsScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/margin_right = 20
+
+[node name="MapsGrid" type="GridContainer" parent="SafeMargin/RootVBox/MainSplit/RightCol/MapSection/MapsPanel/Margin/MapsScroll/ContentMargin"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/h_separation = 22
@@ -1001,21 +1054,26 @@ max_length = 3
 virtual_keyboard_type = 2
 
 [node name="FooterRow" type="HBoxContainer" parent="SafeMargin/RootVBox"]
-custom_minimum_size = Vector2(0, 62)
+custom_minimum_size = Vector2(0, 82)
 layout_mode = 2
 alignment = 2
 
 [node name="ConfirmBtn" type="Button" parent="SafeMargin/RootVBox/FooterRow"]
-custom_minimum_size = Vector2(260, 60)
+custom_minimum_size = Vector2(246, 84)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
 theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_disabled_color = Color(0.84, 0.86, 0.9, 0.88)
+theme_override_colors/font_outline_color = Color(0.04, 0.24, 0.1, 0.85)
+theme_override_constants/outline_size = 4
 theme_override_fonts/font = ExtResource("2_font")
 theme_override_font_sizes/font_size = 36
-theme_override_styles/normal = SubResource("StyleBoxFlat_confirm_btn")
-theme_override_styles/pressed = SubResource("StyleBoxFlat_confirm_btn")
-theme_override_styles/hover = SubResource("StyleBoxFlat_confirm_btn")
+theme_override_styles/normal = SubResource("StyleBoxTexture_confirm_active")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_confirm_active")
+theme_override_styles/hover = SubResource("StyleBoxTexture_confirm_active")
+theme_override_styles/disabled = SubResource("StyleBoxTexture_confirm_disabled")
+theme_override_styles/focus = SubResource("StyleBoxTexture_confirm_active")
 text = "Xác nhận"
 
 [node name="RulesModal" type="Control" parent="."]
@@ -1045,17 +1103,31 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="DialogBox" type="PanelContainer" parent="RulesModal/Center"]
-custom_minimum_size = Vector2(820, 480)
+[node name="DialogBox" type="Control" parent="RulesModal/Center"]
+custom_minimum_size = Vector2(880, 540)
 layout_mode = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_modal_box")
+
+[node name="BgPanel" type="Panel" parent="RulesModal/Center/DialogBox"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxTexture_rules_modal")
 
 [node name="Margin" type="MarginContainer" parent="RulesModal/Center/DialogBox"]
-layout_mode = 2
-theme_override_constants/margin_left = 28
-theme_override_constants/margin_top = 24
-theme_override_constants/margin_right = 28
-theme_override_constants/margin_bottom = 24
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 44
+theme_override_constants/margin_top = 34
+theme_override_constants/margin_right = 44
+theme_override_constants/margin_bottom = 26
 
 [node name="VBox" type="VBoxContainer" parent="RulesModal/Center/DialogBox/Margin"]
 layout_mode = 2
@@ -1067,83 +1139,97 @@ layout_mode = 2
 [node name="TitleLabel" type="Label" parent="RulesModal/Center/DialogBox/Margin/VBox/Header"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_colors/font_color = Color(1, 0.88, 0.35, 1)
+theme_override_colors/font_color = Color(0.32, 0.14, 0.04, 1)
+theme_override_colors/font_outline_color = Color(1, 0.96, 0.86, 0.8)
+theme_override_constants/outline_size = 3
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 40
+theme_override_font_sizes/font_size = 44
 text = "Thể Lệ Chế Độ Chơi"
-
-[node name="CloseBtn" type="Button" parent="RulesModal/Center/DialogBox/Margin/VBox/Header"]
-custom_minimum_size = Vector2(54, 54)
-layout_mode = 2
-focus_mode = 0
-mouse_default_cursor_shape = 2
-theme_override_styles/normal = SubResource("StyleBoxTexture_modal_close_normal")
-theme_override_styles/pressed = SubResource("StyleBoxTexture_modal_close_pressed")
-theme_override_styles/hover = SubResource("StyleBoxTexture_modal_close_normal")
-theme_override_styles/focus = SubResource("StyleBoxTexture_modal_close_normal")
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="TabsRow" type="HBoxContainer" parent="RulesModal/Center/DialogBox/Margin/VBox"]
 layout_mode = 2
 theme_override_constants/separation = 10
 
 [node name="TabRuleNormal" type="Button" parent="RulesModal/Center/DialogBox/Margin/VBox/TabsRow"]
+custom_minimum_size = Vector2(0, 56)
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
 mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0.28, 0.1, 0.02, 0.85)
+theme_override_constants/outline_size = 4
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 26
-theme_override_styles/normal = SubResource("StyleBoxFlat_pill")
-theme_override_styles/pressed = SubResource("StyleBoxFlat_pill")
-theme_override_styles/hover = SubResource("StyleBoxFlat_pill")
+theme_override_font_sizes/font_size = 25
+theme_override_styles/normal = SubResource("StyleBoxTexture_modal_tab_active")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_modal_tab_active")
+theme_override_styles/hover = SubResource("StyleBoxTexture_modal_tab_active")
+theme_override_styles/focus = SubResource("StyleBoxTexture_modal_tab_active")
 text = "Đấu Thường"
 
 [node name="TabRuleRank" type="Button" parent="RulesModal/Center/DialogBox/Margin/VBox/TabsRow"]
+custom_minimum_size = Vector2(0, 56)
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
 mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(0.96, 0.91, 0.82, 0.94)
+theme_override_colors/font_outline_color = Color(0.22, 0.12, 0.05, 0.78)
+theme_override_constants/outline_size = 4
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 26
-theme_override_styles/normal = SubResource("StyleBoxFlat_pill")
-theme_override_styles/pressed = SubResource("StyleBoxFlat_pill")
-theme_override_styles/hover = SubResource("StyleBoxFlat_pill")
+theme_override_font_sizes/font_size = 25
+theme_override_styles/normal = SubResource("StyleBoxTexture_modal_tab_inactive")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_modal_tab_inactive")
+theme_override_styles/hover = SubResource("StyleBoxTexture_modal_tab_inactive")
+theme_override_styles/focus = SubResource("StyleBoxTexture_modal_tab_inactive")
 text = "Xếp hạng"
 
 [node name="TabRuleBot" type="Button" parent="RulesModal/Center/DialogBox/Margin/VBox/TabsRow"]
+custom_minimum_size = Vector2(0, 56)
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
 mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(0.96, 0.91, 0.82, 0.94)
+theme_override_colors/font_outline_color = Color(0.22, 0.12, 0.05, 0.78)
+theme_override_constants/outline_size = 4
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 26
-theme_override_styles/normal = SubResource("StyleBoxFlat_pill")
-theme_override_styles/pressed = SubResource("StyleBoxFlat_pill")
-theme_override_styles/hover = SubResource("StyleBoxFlat_pill")
+theme_override_font_sizes/font_size = 25
+theme_override_styles/normal = SubResource("StyleBoxTexture_modal_tab_inactive")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_modal_tab_inactive")
+theme_override_styles/hover = SubResource("StyleBoxTexture_modal_tab_inactive")
+theme_override_styles/focus = SubResource("StyleBoxTexture_modal_tab_inactive")
 text = "Đấu với máy"
 
 [node name="TabRuleCustom" type="Button" parent="RulesModal/Center/DialogBox/Margin/VBox/TabsRow"]
+custom_minimum_size = Vector2(0, 56)
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
 mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(0.96, 0.91, 0.82, 0.94)
+theme_override_colors/font_outline_color = Color(0.22, 0.12, 0.05, 0.78)
+theme_override_constants/outline_size = 4
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 26
-theme_override_styles/normal = SubResource("StyleBoxFlat_pill")
-theme_override_styles/pressed = SubResource("StyleBoxFlat_pill")
-theme_override_styles/hover = SubResource("StyleBoxFlat_pill")
+theme_override_font_sizes/font_size = 25
+theme_override_styles/normal = SubResource("StyleBoxTexture_modal_tab_inactive")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_modal_tab_inactive")
+theme_override_styles/hover = SubResource("StyleBoxTexture_modal_tab_inactive")
+theme_override_styles/focus = SubResource("StyleBoxTexture_modal_tab_inactive")
 text = "Custom"
 
 [node name="BodyPanel" type="PanelContainer" parent="RulesModal/Center/DialogBox/Margin/VBox"]
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_styles/panel = SubResource("StyleBoxFlat_dark_card")
+theme_override_styles/panel = SubResource("StyleBoxFlat_rules_body")
 
 [node name="Margin" type="MarginContainer" parent="RulesModal/Center/DialogBox/Margin/VBox/BodyPanel"]
 layout_mode = 2
-theme_override_constants/margin_left = 22
+theme_override_constants/margin_left = 24
 theme_override_constants/margin_top = 18
-theme_override_constants/margin_right = 22
+theme_override_constants/margin_right = 24
 theme_override_constants/margin_bottom = 18
 
 [node name="VBox" type="VBoxContainer" parent="RulesModal/Center/DialogBox/Margin/VBox/BodyPanel/Margin"]
@@ -1152,15 +1238,15 @@ theme_override_constants/separation = 12
 
 [node name="BodyTitle" type="Label" parent="RulesModal/Center/DialogBox/Margin/VBox/BodyPanel/Margin/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.88, 0.4, 1)
+theme_override_colors/font_color = Color(0.62, 0.2, 0.04, 1)
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 30
+theme_override_font_sizes/font_size = 31
 text = "Thể lệ Đấu Thường"
 
 [node name="BodyLabel" type="Label" parent="RulesModal/Center/DialogBox/Margin/VBox/BodyPanel/Margin/VBox"]
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_colors/font_color = Color(0.92, 0.9, 1, 0.96)
+theme_override_colors/font_color = Color(0.24, 0.13, 0.06, 1)
 theme_override_fonts/font = ExtResource("2_font")
 theme_override_font_sizes/font_size = 26
 text = "• Không trừ điểm Rank"
@@ -1170,17 +1256,40 @@ autowrap_mode = 3
 layout_mode = 2
 
 [node name="OkBtn" type="Button" parent="RulesModal/Center/DialogBox/Margin/VBox/Footer"]
-custom_minimum_size = Vector2(180, 50)
+custom_minimum_size = Vector2(204, 70)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
 theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_disabled_color = Color(0.84, 0.86, 0.9, 0.88)
+theme_override_colors/font_outline_color = Color(0.04, 0.24, 0.1, 0.85)
+theme_override_constants/outline_size = 4
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 28
-theme_override_styles/normal = SubResource("StyleBoxFlat_confirm_btn")
-theme_override_styles/pressed = SubResource("StyleBoxFlat_confirm_btn")
-theme_override_styles/hover = SubResource("StyleBoxFlat_confirm_btn")
+theme_override_font_sizes/font_size = 30
+theme_override_styles/normal = SubResource("StyleBoxTexture_confirm_active")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_confirm_active")
+theme_override_styles/hover = SubResource("StyleBoxTexture_confirm_active")
+theme_override_styles/disabled = SubResource("StyleBoxTexture_confirm_disabled")
+theme_override_styles/focus = SubResource("StyleBoxTexture_confirm_active")
 text = "Đã hiểu"
+
+[node name="CloseBtn" type="Button" parent="RulesModal/Center/DialogBox"]
+custom_minimum_size = Vector2(56, 56)
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -80.0
+offset_top = 24.0
+offset_right = -24.0
+offset_bottom = 80.0
+grow_horizontal = 0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_styles/normal = SubResource("StyleBoxTexture_modal_close_normal")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_modal_close_pressed")
+theme_override_styles/hover = SubResource("StyleBoxTexture_modal_close_normal")
+theme_override_styles/focus = SubResource("StyleBoxTexture_modal_close_normal")
 
 [node name="InviteModal" type="Control" parent="."]
 visible = false
@@ -1286,16 +1395,21 @@ theme_override_constants/separation = 10
 layout_mode = 2
 
 [node name="DoneBtn" type="Button" parent="InviteModal/Center/DialogBox/Margin/VBox/Footer"]
-custom_minimum_size = Vector2(180, 50)
+custom_minimum_size = Vector2(204, 70)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
 theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_disabled_color = Color(0.84, 0.86, 0.9, 0.88)
+theme_override_colors/font_outline_color = Color(0.04, 0.24, 0.1, 0.85)
+theme_override_constants/outline_size = 4
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 28
-theme_override_styles/normal = SubResource("StyleBoxFlat_confirm_btn")
-theme_override_styles/pressed = SubResource("StyleBoxFlat_confirm_btn")
-theme_override_styles/hover = SubResource("StyleBoxFlat_confirm_btn")
+theme_override_font_sizes/font_size = 30
+theme_override_styles/normal = SubResource("StyleBoxTexture_confirm_active")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_confirm_active")
+theme_override_styles/hover = SubResource("StyleBoxTexture_confirm_active")
+theme_override_styles/disabled = SubResource("StyleBoxTexture_confirm_disabled")
+theme_override_styles/focus = SubResource("StyleBoxTexture_confirm_active")
 text = "Xong"
 
 [node name="ToastBanner" type="PanelContainer" parent="."]
