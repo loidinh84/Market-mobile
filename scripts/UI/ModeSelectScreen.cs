@@ -34,6 +34,8 @@ public partial class ModeSelectScreen : Control
 	private static readonly Texture2D TexFriendAvatar = GD.Load<Texture2D>("res://assets/sprites/icons/avatar_character.png");
 	private static readonly Texture2D TexModalTabActive = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/btn_modal_tab_active.png");
 	private static readonly Texture2D TexModalTabInactive = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/btn_modal_tab_inactive.png");
+	private static readonly Texture2D TexMapFrameNormal = GD.Load<Texture2D>("res://assets/sprites/ui/frames/frame_map_normal_9patch.png");
+	private static readonly Texture2D TexMapFrameSelected = GD.Load<Texture2D>("res://assets/sprites/ui/frames/frame_map_selected_9patch.png");
 
 	private PlayerDataManager _data;
 
@@ -155,8 +157,6 @@ public partial class ModeSelectScreen : Control
 	private StyleBoxFlat _inviteResendStyle;
 	private StyleBoxFlat _avatarFrameStyle;
 	private StyleBoxFlat _friendCardStyle;
-	private StyleBoxFlat _cardBorderNormal;
-	private StyleBoxFlat _cardBorderSelected;
 	private StyleBox _rulesTabActive;
 	private StyleBox _rulesTabInactive;
 	private StyleBoxFlat _inputActiveStyle;
@@ -184,7 +184,7 @@ public partial class ModeSelectScreen : Control
 
 		_mapSection = GetNodeOrNull<Control>("SafeMargin/RootVBox/MainSplit/RightCol/MapSection");
 		_mapsScroll = GetNodeOrNull<ScrollContainer>("SafeMargin/RootVBox/MainSplit/RightCol/MapSection/MapsPanel/Margin/MapsScroll");
-		_mapsGrid = GetNodeOrNull<GridContainer>("SafeMargin/RootVBox/MainSplit/RightCol/MapSection/MapsPanel/Margin/MapsScroll/MapsGrid");
+		_mapsGrid = GetNodeOrNull<GridContainer>("SafeMargin/RootVBox/MainSplit/RightCol/MapSection/MapsPanel/Margin/MapsScroll/ContentMargin/MapsGrid");
 
 		_botOptionsRow = GetNodeOrNull<Control>("SafeMargin/RootVBox/MainSplit/RightCol/DynamicArea/BotOptionsRow");
 		_botDiffBtns = new[]
@@ -342,9 +342,6 @@ public partial class ModeSelectScreen : Control
 		_inviteResendStyle = MakeSharpStyle(new Color(0.95f, 0.72f, 0.16f, 1f), new Color(1.0f, 0.90f, 0.45f, 1f), 2, 6, 16, 11, 5);
 		_avatarFrameStyle = MakeSharpStyle(new Color(0.84f, 0.87f, 0.90f, 1f), new Color(1.0f, 0.88f, 0.45f, 0.85f), 2, 6, 4, 4, 4);
 		_friendCardStyle = MakeSharpStyle(new Color(0.20f, 0.12f, 0.36f, 0.96f), new Color(0.46f, 0.36f, 0.68f, 0.60f), 2, 6, 14, 10, 10);
-
-		_cardBorderNormal = MakeSharpStyle(new Color(0, 0, 0, 0), new Color(0.55f, 0.45f, 0.80f, 0.70f), 2, 6, 0, 0, 0);
-		_cardBorderSelected = MakeSharpStyle(new Color(0, 0, 0, 0), new Color(1.0f, 0.84f, 0.25f, 1f), 4, 6, 0, 0, 0);
 
 		_rulesTabActive = MakeModalTabStyle(TexModalTabActive);
 		_rulesTabInactive = MakeModalTabStyle(TexModalTabInactive);
@@ -789,6 +786,8 @@ public partial class ModeSelectScreen : Control
 	{
 		if (_mapsGrid == null) return;
 
+		int savedScroll = _mapsScroll?.ScrollVertical ?? 0;
+
 		foreach (Node child in _mapsGrid.GetChildren())
 		{
 			child.QueueFree();
@@ -803,106 +802,126 @@ public partial class ModeSelectScreen : Control
 			bool isSelected = map.Id == _draftMapId && !map.IsComingSoon;
 			_mapsGrid.AddChild(BuildMapCard(map, isSelected));
 		}
+
+		if (_mapsScroll != null && savedScroll > 0)
+		{
+			_mapsScroll.CallDeferred(Control.MethodName.Set, ScrollContainer.PropertyName.ScrollVertical, savedScroll);
+		}
 	}
 
 	private Control BuildMapCard(MapMeta map, bool isSelected)
 	{
 		var wrapper = new Control
 		{
-			CustomMinimumSize = new Vector2(0, 154),
+			CustomMinimumSize = new Vector2(0, 196),
 			SizeFlagsHorizontal = SizeFlags.ExpandFill,
 			MouseFilter = MouseFilterEnum.Pass
 		};
 
+		// Layer 1: Ảnh bản đồ cắt bo góc nằm gọn bên trong lòng khung 9-slice
 		var cardBody = new Panel
 		{
-			ClipChildren = ClipChildrenMode.AndDraw
+			ClipChildren = ClipChildrenMode.AndDraw,
+			MouseFilter = MouseFilterEnum.Ignore
 		};
 		cardBody.SetAnchorsPreset(LayoutPreset.FullRect);
+		cardBody.OffsetLeft = 5f;
+		cardBody.OffsetTop = 5f;
+		cardBody.OffsetRight = -5f;
+		cardBody.OffsetBottom = -5f;
 		cardBody.AddThemeStyleboxOverride("panel", MakeSharpStyle(
-			new Color(0.16f, 0.12f, 0.28f, 1f),
+			new Color(0.14f, 0.10f, 0.24f, 1f),
 			Colors.Transparent,
-			0, 6, 0, 0, 0));
+			0, 10, 0, 0, 0));
 		wrapper.AddChild(cardBody);
 
 		var art = new TextureRect
 		{
 			Texture = LoadMapTexture(map.TexturePath),
-			Modulate = map.IsComingSoon
-				? new Color(1.0f, 1.0f, 1.0f, 0.48f)
-				: map.BannerTint,
+			Modulate = map.BannerTint,
 			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-			StretchMode = TextureRect.StretchModeEnum.Scale,
+			StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
 			MouseFilter = MouseFilterEnum.Ignore
 		};
 		art.SetAnchorsPreset(LayoutPreset.FullRect);
 		cardBody.AddChild(art);
 
-		var scrim = new ColorRect
+		// Layer 2: Khung viền 9-slice (gỗ mỏng khi thường, vàng sáng khi đang chọn)
+		var frameTex = isSelected ? TexMapFrameSelected : TexMapFrameNormal;
+		if (frameTex != null)
 		{
-			Color = map.IsComingSoon
-				? new Color(0.95f, 0.95f, 1.0f, 0.14f)
-				: new Color(0.03f, 0.02f, 0.08f, 0.24f),
-			MouseFilter = MouseFilterEnum.Ignore
-		};
-		scrim.SetAnchorsPreset(LayoutPreset.FullRect);
-		cardBody.AddChild(scrim);
+			var frameOverlay = new NinePatchRect
+			{
+				Texture = frameTex,
+				PatchMarginLeft = 22,
+				PatchMarginTop = 22,
+				PatchMarginRight = 22,
+				PatchMarginBottom = 22,
+				DrawCenter = false,
+				MouseFilter = MouseFilterEnum.Ignore
+			};
+			frameOverlay.SetAnchorsPreset(LayoutPreset.FullRect);
+			wrapper.AddChild(frameOverlay);
+		}
 
-		var borderOverlay = new Panel
-		{
-			MouseFilter = MouseFilterEnum.Ignore
-		};
-		borderOverlay.SetAnchorsPreset(LayoutPreset.FullRect);
-		borderOverlay.AddThemeStyleboxOverride("panel", isSelected ? _cardBorderSelected : _cardBorderNormal);
-		cardBody.AddChild(borderOverlay);
-
-		var textVBox = new VBoxContainer
+		// Layer 3: Tên bản đồ & nhãn "Đang chọn" đặt gọn vào dải tối dưới đáy thẻ
+		var bottomBar = new HBoxContainer
 		{
 			Alignment = BoxContainer.AlignmentMode.Center,
 			MouseFilter = MouseFilterEnum.Ignore
 		};
-		textVBox.AddThemeConstantOverride("separation", 2);
-		textVBox.SetAnchorsPreset(LayoutPreset.FullRect);
-		cardBody.AddChild(textVBox);
+		bottomBar.AddThemeConstantOverride("separation", 12);
+		bottomBar.AnchorLeft = 0f;
+		bottomBar.AnchorRight = 1f;
+		bottomBar.AnchorTop = 0.70f;
+		bottomBar.AnchorBottom = 1f;
+		bottomBar.OffsetLeft = 24f;
+		bottomBar.OffsetRight = -24f;
+		bottomBar.OffsetBottom = -6f;
+		wrapper.AddChild(bottomBar);
 
 		var nameLabel = new Label
 		{
 			Text = map.Name,
-			HorizontalAlignment = HorizontalAlignment.Center,
+			SizeFlagsHorizontal = isSelected ? SizeFlags.ExpandFill : SizeFlags.ShrinkCenter,
+			HorizontalAlignment = isSelected ? HorizontalAlignment.Left : HorizontalAlignment.Center,
+			VerticalAlignment = VerticalAlignment.Center,
 			MouseFilter = MouseFilterEnum.Ignore
 		};
 		nameLabel.AddThemeFontOverride("font", OrcishFont);
-		nameLabel.AddThemeFontSizeOverride("font_size", 46);
-		nameLabel.AddThemeColorOverride("font_color", map.IsComingSoon ? new Color(0.98f, 0.98f, 1f, 0.96f) : map.TitleColor);
-		nameLabel.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0, 0.95f));
-		nameLabel.AddThemeConstantOverride("outline_size", 6);
-		textVBox.AddChild(nameLabel);
+		nameLabel.AddThemeFontSizeOverride("font_size", 34);
+		nameLabel.AddThemeColorOverride("font_color", map.IsComingSoon ? new Color(0.94f, 0.95f, 0.98f, 0.96f) : map.TitleColor);
+		nameLabel.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0, 0.92f));
+		nameLabel.AddThemeConstantOverride("outline_size", 5);
+		bottomBar.AddChild(nameLabel);
 
 		if (isSelected)
 		{
 			var selectedLabel = new Label
 			{
 				Text = "Đang chọn",
-				HorizontalAlignment = HorizontalAlignment.Center,
+				HorizontalAlignment = HorizontalAlignment.Right,
+				VerticalAlignment = VerticalAlignment.Center,
 				MouseFilter = MouseFilterEnum.Ignore
 			};
 			selectedLabel.AddThemeFontOverride("font", OrcishFont);
-			selectedLabel.AddThemeFontSizeOverride("font_size", 26);
-			selectedLabel.AddThemeColorOverride("font_color", new Color(1.0f, 0.90f, 0.30f, 1f));
-			selectedLabel.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0, 0.95f));
+			selectedLabel.AddThemeFontSizeOverride("font_size", 24);
+			selectedLabel.AddThemeColorOverride("font_color", new Color(1.0f, 0.92f, 0.36f, 1f));
+			selectedLabel.AddThemeColorOverride("font_outline_color", new Color(0.12f, 0.06f, 0f, 0.95f));
 			selectedLabel.AddThemeConstantOverride("outline_size", 4);
-			textVBox.AddChild(selectedLabel);
+			bottomBar.AddChild(selectedLabel);
 		}
 
-		if (map.IsComingSoon && TexLockedIcon != null)
+		// Chỉ thêm ổ khóa overlay bằng code cho các map khóa mới chưa vẽ sẵn ổ khóa trong ảnh
+		if (map.IsComingSoon && map.Id != "map_sap_ra_mat" && TexLockedIcon != null)
 		{
 			var lockBadge = new TextureRect
 			{
 				Texture = TexLockedIcon,
 				ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
 				StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-				Position = new Vector2(-10, -10),
-				Size = new Vector2(36, 44),
+				Position = new Vector2(18, 16),
+				Size = new Vector2(38, 46),
 				MouseFilter = MouseFilterEnum.Ignore
 			};
 			wrapper.AddChild(lockBadge);
@@ -912,6 +931,7 @@ public partial class ModeSelectScreen : Control
 		{
 			Flat = true,
 			FocusMode = FocusModeEnum.None,
+			MouseFilter = MouseFilterEnum.Pass,
 			MouseDefaultCursorShape = CursorShape.PointingHand
 		};
 		clickBtn.SetAnchorsPreset(LayoutPreset.FullRect);
@@ -919,10 +939,11 @@ public partial class ModeSelectScreen : Control
 		clickBtn.AddThemeStyleboxOverride("normal", empty);
 		clickBtn.AddThemeStyleboxOverride("hover", empty);
 		clickBtn.AddThemeStyleboxOverride("pressed", empty);
+		clickBtn.AddThemeStyleboxOverride("focus", empty);
 		clickBtn.Pressed += () => OnMapClicked(map, wrapper);
-		cardBody.AddChild(clickBtn);
+		wrapper.AddChild(clickBtn);
 
-		UIButtonHelper.AttachBounceEffect(clickBtn, targetControl: wrapper);
+		UIButtonHelper.AttachBounceEffect(clickBtn, pressedScale: 0.978f, targetControl: wrapper);
 		return wrapper;
 	}
 

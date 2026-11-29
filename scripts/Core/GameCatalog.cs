@@ -294,9 +294,9 @@ public static class GameCatalog
 			Id = "map_cho_dau_moi",
 			Name = "Chợ Đầu Mối",
 			Subtitle = "Bản đồ chuẩn · Nhịp độ cân bằng",
-			TexturePath = "res://assets/sprites/ui/frames/map_demo.png",
+			TexturePath = "res://assets/sprites/ui/maps/map_cho_dau_moi.png",
 			BannerTint = Colors.White,
-			TitleColor = new Color(1.0f, 0.90f, 0.25f, 1f),
+			TitleColor = new Color(1.0f, 0.94f, 0.60f, 1f),
 			AllowInRanked = true
 		},
 		new()
@@ -304,10 +304,10 @@ public static class GameCatalog
 			Id = "map_nga_tu_thu_duc",
 			Name = "Ngã Tư Thủ Đức",
 			Subtitle = "Chỉ mở Đấu Thường / Máy / Custom",
-			TexturePath = "res://assets/sprites/ui/frames/map_demo.png",
+			TexturePath = "res://assets/sprites/ui/maps/map_nga_tu_thu_duc.png",
 			ScenePath = "res://scenes/gameplay/map_02_village.tscn",
-			BannerTint = new Color(0.95f, 0.92f, 1.0f, 1f),
-			TitleColor = new Color(1.0f, 0.62f, 0.22f, 1f),
+			BannerTint = Colors.White,
+			TitleColor = new Color(1.0f, 0.86f, 0.56f, 1f),
 			AllowInRanked = false
 		},
 		new()
@@ -315,19 +315,60 @@ public static class GameCatalog
 			Id = "map_cho_ben_thanh",
 			Name = "Chợ Bến Thành",
 			Subtitle = "Bản đồ chuẩn · Giao tranh dồn dập",
-			TexturePath = "res://assets/sprites/ui/frames/map_demo.png",
-			BannerTint = new Color(1.0f, 0.93f, 0.90f, 1f),
-			TitleColor = new Color(1.0f, 0.36f, 0.32f, 1f),
+			TexturePath = "res://assets/sprites/ui/maps/map_cho_ben_thanh.png",
+			BannerTint = Colors.White,
+			TitleColor = new Color(1.0f, 0.88f, 0.68f, 1f),
 			AllowInRanked = true
+		},
+		new()
+		{
+			Id = "map_cho_noi_cai_rang",
+			Name = "Chợ Nổi Cái Răng",
+			Subtitle = "Bản đồ chuẩn · Giao tranh sông nước",
+			TexturePath = "res://assets/sprites/ui/maps/map_cho_dau_moi.png",
+			BannerTint = Colors.White,
+			TitleColor = new Color(0.82f, 0.96f, 1.0f, 1f),
+			AllowInRanked = true
+		},
+		new()
+		{
+			Id = "map_pho_co_hoi_an",
+			Name = "Phố Cổ Hội An",
+			Subtitle = "Bản đồ chuẩn · Đèn lồng rực rỡ",
+			TexturePath = "res://assets/sprites/ui/maps/map_cho_ben_thanh.png",
+			BannerTint = Colors.White,
+			TitleColor = new Color(1.0f, 0.90f, 0.52f, 1f),
+			AllowInRanked = true
+		},
+		new()
+		{
+			Id = "map_cho_dong_xuan",
+			Name = "Chợ Đồng Xuân",
+			Subtitle = "Bản đồ chuẩn · Nhịp độ cao",
+			TexturePath = "res://assets/sprites/ui/maps/map_nga_tu_thu_duc.png",
+			ScenePath = "res://scenes/gameplay/map_02_village.tscn",
+			BannerTint = Colors.White,
+			TitleColor = new Color(1.0f, 0.84f, 0.56f, 1f),
+			AllowInRanked = true
+		},
+		new()
+		{
+			Id = "map_cho_dem_da_lat",
+			Name = "Chợ Đêm Đà Lạt",
+			Subtitle = "Chỉ mở Đấu Thường / Máy / Custom",
+			TexturePath = "res://assets/sprites/ui/maps/map_cho_dau_moi.png",
+			BannerTint = Colors.White,
+			TitleColor = new Color(0.95f, 0.86f, 1.0f, 1f),
+			AllowInRanked = false
 		},
 		new()
 		{
 			Id = "map_sap_ra_mat",
 			Name = "Sắp Ra Mắt",
 			Subtitle = "Đang xây dựng thêm khu chợ mới",
-			TexturePath = "res://assets/sprites/ui/frames/map_demo.png",
-			BannerTint = new Color(0.75f, 0.75f, 0.82f, 1f),
-			TitleColor = new Color(0.95f, 0.95f, 1.0f, 1f),
+			TexturePath = "res://assets/sprites/ui/maps/map_sap_ra_mat.png",
+			BannerTint = Colors.White,
+			TitleColor = new Color(0.92f, 0.93f, 0.98f, 0.96f),
 			AllowInRanked = false,
 			IsComingSoon = true
 		}

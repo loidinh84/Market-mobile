@@ -37,37 +37,17 @@ border_color = Color(1, 0.25, 0.45, 0.65)
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_btn"]
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_rules_btn"]
-content_margin_left = 20.0
-content_margin_top = 13.0
-content_margin_right = 20.0
-content_margin_bottom = 5.0
-bg_color = Color(0.24, 0.15, 0.44, 0.95)
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_rules_badge"]
+bg_color = Color(0.14, 0.07, 0.28, 0.55)
 border_width_left = 2
 border_width_top = 2
 border_width_right = 2
 border_width_bottom = 2
-border_color = Color(0.75, 0.62, 1, 0.7)
-corner_radius_top_left = 6
-corner_radius_top_right = 6
-corner_radius_bottom_right = 6
-corner_radius_bottom_left = 6
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_rules_btn_hover"]
-content_margin_left = 20.0
-content_margin_top = 13.0
-content_margin_right = 20.0
-content_margin_bottom = 5.0
-bg_color = Color(0.32, 0.21, 0.54, 1)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(1, 0.85, 0.4, 0.9)
-corner_radius_top_left = 6
-corner_radius_top_right = 6
-corner_radius_bottom_right = 6
-corner_radius_bottom_left = 6
+border_color = Color(1, 0.86, 0.42, 0.95)
+corner_radius_top_left = 17
+corner_radius_top_right = 17
+corner_radius_bottom_right = 17
+corner_radius_bottom_left = 17
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_dark_card"]
 bg_color = Color(0.14, 0.07, 0.28, 0.92)
@@ -82,16 +62,16 @@ corner_radius_bottom_right = 8
 corner_radius_bottom_left = 8
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_maps_panel"]
-bg_color = Color(0.1, 0.05, 0.21, 0.86)
+bg_color = Color(0.09, 0.04, 0.2, 0.44)
 border_width_left = 2
 border_width_top = 2
 border_width_right = 2
 border_width_bottom = 2
-border_color = Color(0.55, 0.45, 0.82, 0.4)
-corner_radius_top_left = 8
-corner_radius_top_right = 8
-corner_radius_bottom_right = 8
-corner_radius_bottom_left = 8
+border_color = Color(0.86, 0.74, 0.48, 0.28)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_pill"]
 content_margin_left = 14.0
@@ -308,18 +288,57 @@ text = "Chọn Chế Độ & Bản Đồ"
 vertical_alignment = 1
 
 [node name="RulesBtn" type="Button" parent="SafeMargin/RootVBox/HeaderRow"]
-custom_minimum_size = Vector2(150, 54)
+custom_minimum_size = Vector2(128, 48)
 layout_mode = 2
 size_flags_vertical = 4
 focus_mode = 0
 mouse_default_cursor_shape = 2
-theme_override_colors/font_color = Color(0.95, 0.92, 1, 1)
+theme_override_styles/normal = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/pressed = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/hover = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_btn")
+flat = true
+
+[node name="Content" type="HBoxContainer" parent="SafeMargin/RootVBox/HeaderRow/RulesBtn"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/separation = 9
+alignment = 1
+
+[node name="HelpBadge" type="PanelContainer" parent="SafeMargin/RootVBox/HeaderRow/RulesBtn/Content"]
+custom_minimum_size = Vector2(34, 34)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_rules_badge")
+
+[node name="IconLabel" type="Label" parent="SafeMargin/RootVBox/HeaderRow/RulesBtn/Content/HelpBadge"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.92, 0.58, 1)
+theme_override_colors/font_outline_color = Color(0.1, 0.04, 0.2, 0.92)
+theme_override_constants/outline_size = 3
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 30
-theme_override_styles/normal = SubResource("StyleBoxFlat_rules_btn")
-theme_override_styles/pressed = SubResource("StyleBoxFlat_rules_btn")
-theme_override_styles/hover = SubResource("StyleBoxFlat_rules_btn_hover")
+theme_override_font_sizes/font_size = 24
+text = "?"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="TextLabel" type="Label" parent="SafeMargin/RootVBox/HeaderRow/RulesBtn/Content"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.95, 0.82, 0.96)
+theme_override_colors/font_outline_color = Color(0.08, 0.03, 0.16, 0.92)
+theme_override_constants/outline_size = 4
+theme_override_fonts/font = ExtResource("2_font")
+theme_override_font_sizes/font_size = 25
 text = "Thể lệ"
+vertical_alignment = 1
 
 [node name="MainSplit" type="HBoxContainer" parent="SafeMargin/RootVBox"]
 layout_mode = 2
@@ -587,7 +606,12 @@ theme_override_constants/margin_bottom = 18
 layout_mode = 2
 horizontal_scroll_mode = 0
 
-[node name="MapsGrid" type="GridContainer" parent="SafeMargin/RootVBox/MainSplit/RightCol/MapSection/MapsPanel/Margin/MapsScroll"]
+[node name="ContentMargin" type="MarginContainer" parent="SafeMargin/RootVBox/MainSplit/RightCol/MapSection/MapsPanel/Margin/MapsScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/margin_right = 20
+
+[node name="MapsGrid" type="GridContainer" parent="SafeMargin/RootVBox/MainSplit/RightCol/MapSection/MapsPanel/Margin/MapsScroll/ContentMargin"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/h_separation = 22
