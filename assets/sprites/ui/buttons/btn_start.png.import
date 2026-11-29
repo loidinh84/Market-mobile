@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ch66jmm12mx65"
-path="res://.godot/imported/btn_sidebar_tab_normal.png-b5a6e0dcb75d4c387e68ae302fdbf324.ctex"
+uid="uid://b7b1fnuqrc3uk"
+path="res://.godot/imported/btn_start.png-a27b06d3ceb2d443a595a2416636ab94.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/ui/buttons/btn_sidebar_tab_normal.png"
-dest_files=["res://.godot/imported/btn_sidebar_tab_normal.png-b5a6e0dcb75d4c387e68ae302fdbf324.ctex"]
+source_file="res://assets/sprites/ui/buttons/btn_start.png"
+dest_files=["res://.godot/imported/btn_start.png-a27b06d3ceb2d443a595a2416636ab94.ctex"]
 
 [params]
 

@@ -2,7 +2,7 @@
 
 [ext_resource type="FontFile" uid="uid://cjd25dmr5o11b" path="res://assets/fonts/FZ-Orcish.ttf" id="1_font"]
 [ext_resource type="Script" uid="uid://bnshi5qdlbwhf" path="res://scripts/UI/SettingsPanel.cs" id="2_script"]
-[ext_resource type="Texture2D" path="res://assets/sprites/icons/backpack.png" id="3_backpack"]
+[ext_resource type="Texture2D" uid="uid://oidnwue2t2oo" path="res://assets/sprites/ui/buttons/icon_05_tui_do_gom_bat_trang.png" id="3_backpack"]
 [ext_resource type="Texture2D" path="res://assets/sprites/icons/animation_chest/chest_full_00.png" id="4_chest"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_inventory_card"]
@@ -170,7 +170,7 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 480.0
+offset_left = 376.0
 offset_top = 34.0
 offset_right = -40.0
 offset_bottom = -28.0

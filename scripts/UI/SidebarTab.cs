@@ -12,8 +12,11 @@ public partial class SidebarTab : Control
     [Export] public int TabIndex { get; set; } = 0;
     [Export] public bool IsActive { get; set; } = false;
 
-    [Export] private Texture2D _tickedTexture;
-    [Export] private Texture2D _untickTexture;
+    [Export] private Texture2D _tabBgTexture;
+
+    private static readonly Color ActiveBgTint = Colors.White;
+    private static readonly Color InactiveBgTint = new(0.76f, 0.80f, 0.86f, 0.96f);
+    private static readonly Color PressedBgTint = new(0.66f, 0.70f, 0.76f, 1.0f);
 
     private Control _bgTexture;
     private TextureRect _iconRect;
@@ -21,13 +24,13 @@ public partial class SidebarTab : Control
     private Button _clickBtn;
     private Tween _animTween;
 
-    public const float ActiveWidth = 460f;
-    public const float InactiveWidth = 380f;
-    public const float TabHeight = 158f;
+    public const float ActiveWidth = 350f;
+    public const float InactiveWidth = 286f;
+    public const float TabHeight = 134f;
 
-    private const float InactiveIconCenterX = 155f;
-    private const float InactiveIconCenterY = 24f;
-    private const float ActiveIconCenterY = 79f;
+    private const float InactiveIconCenterX = 118f;
+    private const float InactiveIconCenterY = 30f;
+    private const float ActiveIconCenterY = 67f;
 
     private string NormalizedTitle => Title?.Trim() ?? "";
 
@@ -42,52 +45,30 @@ public partial class SidebarTab : Control
 
     public Vector2 GetActiveIconSize()
     {
-        string t = NormalizedTitle;
-        if (TabIndex == 0 || t == "Sảnh")
-            return new Vector2(122f, 122f);
-        if (TabIndex == 1 || t == "Nhân vật")
-            return new Vector2(118f, 118f);
-        if (TabIndex == 2 || t == "Sự kiện")
-            return new Vector2(106f, 106f);
-        if (TabIndex == 3 || t == "Cửa hàng")
-            return new Vector2(109f, 109f);
-        if (TabIndex == 4 || t == "Túi đồ" || t == "Cài đặt")
-            return new Vector2(106f, 106f);
-        return new Vector2(112f, 112f);
+        return new Vector2(96f, 96f);
     }
 
     public Vector2 GetInactiveIconSize()
     {
-        string t = NormalizedTitle;
-        if (TabIndex == 0 || t == "Sảnh")
-            return new Vector2(110f, 110f);
-        if (TabIndex == 1 || t == "Nhân vật")
-            return new Vector2(106f, 106f);
-        if (TabIndex == 2 || t == "Sự kiện")
-            return new Vector2(95f, 95f);
-        if (TabIndex == 3 || t == "Cửa hàng")
-            return new Vector2(98f, 98f);
-        if (TabIndex == 4 || t == "Túi đồ" || t == "Cài đặt")
-            return new Vector2(96f, 96f);
-        return new Vector2(100f, 100f);
+        return new Vector2(88f, 88f);
     }
 
     public Vector2 GetActiveIconPos()
     {
         string t = NormalizedTitle;
         var size = GetActiveIconSize();
-        float centerX = 306f;
+        float centerX = 234f;
 
         if (TabIndex == 0 || t == "Sảnh")
-            centerX = 295f;
+            centerX = 226f;
         else if (TabIndex == 1 || t == "Nhân vật")
-            centerX = 318f;
+            centerX = 244f;
         else if (TabIndex == 2 || t == "Sự kiện")
-            centerX = 304f;
+            centerX = 234f;
         else if (TabIndex == 3 || t == "Cửa hàng")
-            centerX = 318f;
+            centerX = 244f;
         else if (TabIndex == 4 || t == "Túi đồ" || t == "Cài đặt")
-            centerX = 298f;
+            centerX = 230f;
 
         return new Vector2(centerX - size.X * 0.5f, ActiveIconCenterY - size.Y * 0.5f);
     }
@@ -102,26 +83,26 @@ public partial class SidebarTab : Control
     {
         string t = NormalizedTitle;
         if (TabIndex == 0 || t == "Sảnh")
-            return new Vector2(92f, 40f);
+            return new Vector2(62f, 37f);
         if (TabIndex == 1 || t == "Nhân vật")
-            return new Vector2(56f, 42f);
+            return new Vector2(36f, 38f);
         if (TabIndex == 2 || t == "Sự kiện")
-            return new Vector2(76f, 42f);
+            return new Vector2(50f, 38f);
         if (TabIndex == 3 || t == "Cửa hàng")
-            return new Vector2(54f, 42f);
+            return new Vector2(34f, 38f);
         if (TabIndex == 4 || t == "Túi đồ" || t == "Cài đặt")
-            return new Vector2(92f, 42f);
-        return new Vector2(64f, 42f);
+            return new Vector2(60f, 38f);
+        return new Vector2(44f, 38f);
     }
 
-    private static readonly Vector2 ActiveLabelSize = new(240f, 66f);
-    private static readonly Vector2 InactiveLabelPos = new(0f, 72f);
-    private static readonly Vector2 InactiveLabelSize = new(310f, 60f);
-    private const int InactiveFontSize = 57;
+    private static readonly Vector2 ActiveLabelSize = new(190f, 56f);
+    private static readonly Vector2 InactiveLabelPos = new(0f, 70f);
+    private static readonly Vector2 InactiveLabelSize = new(236f, 46f);
+    private const int InactiveFontSize = 38;
 
     private int GetActiveFontSize()
     {
-        return (Title != null && Title.Length <= 4) ? 60 : 52;
+        return (Title != null && Title.Length <= 4) ? 42 : 36;
     }
     public override void _Ready()
     {
@@ -130,8 +111,8 @@ public partial class SidebarTab : Control
         _titleLabel = GetNodeOrNull<Label>("TitleLabel");
         _clickBtn = GetNodeOrNull<Button>("ClickBtn");
 
-        _tickedTexture ??= GD.Load<Texture2D>("res://assets/sprites/ui/buttons/btn_sidebar_tab_normal.png");
-        _untickTexture ??= GD.Load<Texture2D>("res://assets/sprites/ui/buttons/btn_sidebar_tab_pressed.png");
+        _tabBgTexture ??= GD.Load<Texture2D>("res://assets/sprites/ui/buttons/btn_sidebar.png");
+        SetBgTexture(_tabBgTexture);
 
         if (_iconRect != null && IconTexture != null)
             _iconRect.Texture = IconTexture;
@@ -155,12 +136,14 @@ public partial class SidebarTab : Control
 
     private void OnPressVisualDown()
     {
-        SetBgTexture(_untickTexture);
+        if (_bgTexture != null)
+            _bgTexture.SelfModulate = PressedBgTint;
     }
 
     private void OnPressVisualUp()
     {
-        SetBgTexture(IsActive ? _tickedTexture : _untickTexture);
+        if (_bgTexture != null)
+            _bgTexture.SelfModulate = IsActive ? ActiveBgTint : InactiveBgTint;
     }
 
     private void OnClick()
@@ -187,8 +170,8 @@ public partial class SidebarTab : Control
 
         if (active)
         {
-            SetBgTexture(_tickedTexture);
-            _bgTexture.SelfModulate = Colors.White;
+            SetBgTexture(_tabBgTexture);
+            _bgTexture.SelfModulate = ActiveBgTint;
 
             _titleLabel.HorizontalAlignment = HorizontalAlignment.Left;
             var activeIconPos = GetActiveIconPos();
@@ -229,8 +212,8 @@ public partial class SidebarTab : Control
         }
         else
         {
-            SetBgTexture(_untickTexture);
-            _bgTexture.SelfModulate = new Color(0.84f, 0.86f, 0.90f, 0.96f);
+            SetBgTexture(_tabBgTexture);
+            _bgTexture.SelfModulate = InactiveBgTint;
 
             _titleLabel.HorizontalAlignment = HorizontalAlignment.Center;
             var inactiveIconPos = GetInactiveIconPos();

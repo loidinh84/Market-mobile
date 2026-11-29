@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b3q728uee5kx6"
-path="res://.godot/imported/backpack.png-78077015357fd9b5d8b6a5d42101fb2f.ctex"
+uid="uid://d3o17nvdv4s5h"
+path="res://.godot/imported/btn_chat_collapse.png-5aa9bf4f7a811395b71d45c4cb45a23e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/icons/backpack.png"
-dest_files=["res://.godot/imported/backpack.png-78077015357fd9b5d8b6a5d42101fb2f.ctex"]
+source_file="res://assets/sprites/icons/social/btn_chat_collapse.png"
+dest_files=["res://.godot/imported/btn_chat_collapse.png-5aa9bf4f7a811395b71d45c4cb45a23e.ctex"]
 
 [params]
 

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cfpcheaj7fsph"
-path="res://.godot/imported/background_navbar.png-c6f3aa70b675faf95490d61f4688348e.ctex"
+uid="uid://cwr0mhh6ssmoj"
+path="res://.godot/imported/banner_avatar_01.png-14ce14f2694021b3f23bf399bd22faed.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/ui/backgrounds/background_navbar.png"
-dest_files=["res://.godot/imported/background_navbar.png-c6f3aa70b675faf95490d61f4688348e.ctex"]
+source_file="res://assets/sprites/ui/banner_avatar_01.png"
+dest_files=["res://.godot/imported/banner_avatar_01.png-14ce14f2694021b3f23bf399bd22faed.ctex"]
 
 [params]
 

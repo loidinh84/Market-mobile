@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c4wv2gc3hmbrv"
-path="res://.godot/imported/profile_banner.png-2ef2812eed533f0e705415e8679a488c.ctex"
+uid="uid://7aj47ost680j"
+path="res://.godot/imported/icon_04_cua_hang_ghe_cho_noi.png-959e3e2de5bac16fbbf9d257458df7d2.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/ui/profile_banner.png"
-dest_files=["res://.godot/imported/profile_banner.png-2ef2812eed533f0e705415e8679a488c.ctex"]
+source_file="res://assets/sprites/ui/buttons/icon_04_cua_hang_ghe_cho_noi.png"
+dest_files=["res://.godot/imported/icon_04_cua_hang_ghe_cho_noi.png-959e3e2de5bac16fbbf9d257458df7d2.ctex"]
 
 [params]
 
