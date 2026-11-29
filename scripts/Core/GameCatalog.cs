@@ -175,7 +175,7 @@ public static class GameCatalog
 			Summary = "+25% Tốc chạy trong 15s",
 			Description = "Đẩy xe hàng nhẹ như bay, tăng tốc độ di chuyển và né đòn trong 15 giây.",
 			Price = 250, Currency = CurrencyType.Gold,
-			IconPath = "res://assets/sprites/ui/buttons/tab_shop.png", IconTint = new Color(1.0f, 0.92f, 0.65f, 1f),
+			IconPath = "res://assets/sprites/ui/buttons/icon_04_cua_hang_ghe_cho_noi.png", IconTint = new Color(1.0f, 0.92f, 0.65f, 1f),
 			IsConsumable = false
 		},
 		new()

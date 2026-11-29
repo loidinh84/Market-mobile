@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c4nltk5ryqhsf"
-path="res://.godot/imported/tab_events.png-e6e2d8ac035ba50dae8b72a69121377f.ctex"
+uid="uid://dilxatpl7rhey"
+path="res://.godot/imported/rank_06_dai_cao_thu.png-65b5d45e66d9397334b79809093a1e3b.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/ui/buttons/tab_events.png"
-dest_files=["res://.godot/imported/tab_events.png-e6e2d8ac035ba50dae8b72a69121377f.ctex"]
+source_file="res://assets/sprites/ui/ranks_128x128/rank_06_dai_cao_thu.png"
+dest_files=["res://.godot/imported/rank_06_dai_cao_thu.png-65b5d45e66d9397334b79809093a1e3b.ctex"]
 
 [params]
 

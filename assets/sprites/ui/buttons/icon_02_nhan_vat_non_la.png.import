@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://gjh0xd1vjtui"
-path="res://.godot/imported/setting.png-c4487bd0ddfdc1d9be6f2f5da3b0a4c2.ctex"
+uid="uid://brkqhx435snn"
+path="res://.godot/imported/icon_02_nhan_vat_non_la.png-c48a0d458be942a49e2b7794a26ea805.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/icons/setting.png"
-dest_files=["res://.godot/imported/setting.png-c4487bd0ddfdc1d9be6f2f5da3b0a4c2.ctex"]
+source_file="res://assets/sprites/ui/buttons/icon_02_nhan_vat_non_la.png"
+dest_files=["res://.godot/imported/icon_02_nhan_vat_non_la.png-c48a0d458be942a49e2b7794a26ea805.ctex"]
 
 [params]
 

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b3q728uee5kx6"
-path="res://.godot/imported/backpack.png-78077015357fd9b5d8b6a5d42101fb2f.ctex"
+uid="uid://dc1gqy3e2o4vg"
+path="res://.godot/imported/btn_sidebar.png-2d155caeb5f1daa3f0d88b6f8839225c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/icons/backpack.png"
-dest_files=["res://.godot/imported/backpack.png-78077015357fd9b5d8b6a5d42101fb2f.ctex"]
+source_file="res://assets/sprites/ui/buttons/btn_sidebar.png"
+dest_files=["res://.godot/imported/btn_sidebar.png-2d155caeb5f1daa3f0d88b6f8839225c.ctex"]
 
 [params]
 

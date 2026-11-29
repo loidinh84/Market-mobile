@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ct2mbelxko1v6"
-path="res://.godot/imported/btn_start_normal.png-51d305ff85a065e4076065165b14b723.ctex"
+uid="uid://xvkcapirgmtb"
+path="res://.godot/imported/sidebar_bg.png-0e008f3ff921c576be1339c442846650.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/ui/buttons/btn_start_normal.png"
-dest_files=["res://.godot/imported/btn_start_normal.png-51d305ff85a065e4076065165b14b723.ctex"]
+source_file="res://assets/sprites/ui/backgrounds/sidebar_bg.png"
+dest_files=["res://.godot/imported/sidebar_bg.png-0e008f3ff921c576be1339c442846650.ctex"]
 
 [params]
 

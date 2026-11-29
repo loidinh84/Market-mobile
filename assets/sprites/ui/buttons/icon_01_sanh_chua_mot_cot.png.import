@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://db5h6pt774bp7"
-path="res://.godot/imported/tab_shop.png-1f87039f56816e31a7cc75f9689e20db.ctex"
+uid="uid://4beyi1ue0wtk"
+path="res://.godot/imported/icon_01_sanh_chua_mot_cot.png-39b559fa769c9873745677c3c3f86ee9.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/ui/buttons/tab_shop.png"
-dest_files=["res://.godot/imported/tab_shop.png-1f87039f56816e31a7cc75f9689e20db.ctex"]
+source_file="res://assets/sprites/ui/buttons/icon_01_sanh_chua_mot_cot.png"
+dest_files=["res://.godot/imported/icon_01_sanh_chua_mot_cot.png-39b559fa769c9873745677c3c3f86ee9.ctex"]
 
 [params]
 
