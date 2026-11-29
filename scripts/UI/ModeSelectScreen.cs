@@ -17,26 +17,29 @@ public partial class ModeSelectScreen : Control
 	[Signal]
 	public delegate void ClosedEventHandler();
 
-	private const float ActiveTabWidth = 380f;
+	private const float ActiveTabWidth = 358f;
 	private const float InactiveTabWidth = 345f;
 	private const double InviteCooldownSeconds = 5.0;
 
 	private static readonly Font OrcishFont = GD.Load<Font>("res://assets/fonts/FZ-Orcish.ttf");
 	private static readonly Texture2D TexTabNormal = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/tab_normal.png");
-	private static readonly Texture2D TexTabRank = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/tab_rank.png");
-	private static readonly Texture2D TexTabBot = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/tab_bot.png");
+	private static readonly Texture2D TexTabRank = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/tab_ranked.png");
+	private static readonly Texture2D TexTabBot = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/tab_ai.png");
 	private static readonly Texture2D TexTabCustom = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/tab_custom.png");
 	private static readonly Texture2D TexTabLocked = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/tab_locked.png");
-	private static readonly Texture2D TexModeInactive = GD.Load<Texture2D>("res://assets/sprites/icons/1vs1.png");
-	private static readonly Texture2D TexModeActive = GD.Load<Texture2D>("res://assets/sprites/icons/2vs2.png");
+	private static readonly Texture2D TexMode1v1Active = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/btn_1v1.png");
+	private static readonly Texture2D TexMode2v2Active = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/btn_2v2.png");
+	private static readonly Texture2D TexModeInactive = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/btn_inactive.png");
 	private static readonly Texture2D TexLockedIcon = GD.Load<Texture2D>("res://assets/sprites/icons/locked.png");
 	private static readonly Texture2D TexFriendAvatar = GD.Load<Texture2D>("res://assets/sprites/icons/avatar_character.png");
+	private static readonly Texture2D TexModalTabActive = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/btn_modal_tab_active.png");
+	private static readonly Texture2D TexModalTabInactive = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/btn_modal_tab_inactive.png");
 
 	private PlayerDataManager _data;
 
 	private Control _rankAtmosphere;
 	private Control _rankPulseAura;
-	private Button _backBtn;
+	private BaseButton _backBtn;
 	private Button _rulesBtn;
 
 	// Left PlayType ribbon tabs
@@ -51,8 +54,6 @@ public partial class ModeSelectScreen : Control
 	private Control _teamSection;
 	private TextureButton _btn1vs1;
 	private TextureButton _btn2vs2;
-	private Control _marker1vs1;
-	private Control _marker2vs2;
 
 	// Right Section: Maps
 	private Control _mapSection;
@@ -156,9 +157,8 @@ public partial class ModeSelectScreen : Control
 	private StyleBoxFlat _friendCardStyle;
 	private StyleBoxFlat _cardBorderNormal;
 	private StyleBoxFlat _cardBorderSelected;
-	private StyleBoxFlat _confirmStyleGreen;
-	private StyleBoxFlat _rulesTabActive;
-	private StyleBoxFlat _rulesTabInactive;
+	private StyleBox _rulesTabActive;
+	private StyleBox _rulesTabInactive;
 	private StyleBoxFlat _inputActiveStyle;
 	private StyleBoxFlat _inputInactiveStyle;
 
@@ -168,7 +168,7 @@ public partial class ModeSelectScreen : Control
 
 		_rankAtmosphere = GetNodeOrNull<Control>("RankAtmosphere");
 		_rankPulseAura = GetNodeOrNull<Control>("RankAtmosphere/PulseAura");
-		_backBtn = GetNodeOrNull<Button>("SafeMargin/RootVBox/HeaderRow/BackBtn");
+		_backBtn = GetNodeOrNull<BaseButton>("SafeMargin/RootVBox/HeaderRow/BackBtn");
 		_rulesBtn = GetNodeOrNull<Button>("SafeMargin/RootVBox/HeaderRow/RulesBtn");
 
 		_tabNormal = GetNodeOrNull<TextureButton>("SafeMargin/RootVBox/MainSplit/LeftCol/TabNormal");
@@ -181,8 +181,6 @@ public partial class ModeSelectScreen : Control
 		_teamSection = GetNodeOrNull<Control>("SafeMargin/RootVBox/MainSplit/RightCol/TeamSection");
 		_btn1vs1 = GetNodeOrNull<TextureButton>("SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/TeamRow/Btn1vs1");
 		_btn2vs2 = GetNodeOrNull<TextureButton>("SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/TeamRow/Btn2vs2");
-		_marker1vs1 = GetNodeOrNull<Control>("SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/TeamRow/Btn1vs1/ActiveMarker");
-		_marker2vs2 = GetNodeOrNull<Control>("SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/TeamRow/Btn2vs2/ActiveMarker");
 
 		_mapSection = GetNodeOrNull<Control>("SafeMargin/RootVBox/MainSplit/RightCol/MapSection");
 		_mapsScroll = GetNodeOrNull<ScrollContainer>("SafeMargin/RootVBox/MainSplit/RightCol/MapSection/MapsPanel/Margin/MapsScroll");
@@ -241,7 +239,7 @@ public partial class ModeSelectScreen : Control
 		_rulesModal = GetNodeOrNull<Control>("RulesModal");
 		_rulesBackdrop = GetNodeOrNull<Control>("RulesModal/Backdrop");
 		_rulesDialogBox = GetNodeOrNull<Control>("RulesModal/Center/DialogBox");
-		_rulesCloseBtn = GetNodeOrNull<Button>("RulesModal/Center/DialogBox/Margin/VBox/Header/CloseBtn");
+		_rulesCloseBtn = GetNodeOrNull<Button>("RulesModal/Center/DialogBox/CloseBtn");
 		_rulesOkBtn = GetNodeOrNull<Button>("RulesModal/Center/DialogBox/Margin/VBox/Footer/OkBtn");
 		_rulesTabBtns = new[]
 		{
@@ -275,7 +273,7 @@ public partial class ModeSelectScreen : Control
 		if (_inviteModal != null) _inviteModal.Visible = false;
 		if (_rankAtmosphere != null) _rankAtmosphere.Modulate = new Color(1, 1, 1, 0);
 
-		UIButtonHelper.AttachToAllButtons(this);
+		UIButtonHelper.AttachToAllButtons(this, pressedScale: 0.968f);
 
 		if (GetTree().CurrentScene == this)
 		{
@@ -348,14 +346,25 @@ public partial class ModeSelectScreen : Control
 		_cardBorderNormal = MakeSharpStyle(new Color(0, 0, 0, 0), new Color(0.55f, 0.45f, 0.80f, 0.70f), 2, 6, 0, 0, 0);
 		_cardBorderSelected = MakeSharpStyle(new Color(0, 0, 0, 0), new Color(1.0f, 0.84f, 0.25f, 1f), 4, 6, 0, 0, 0);
 
-		_confirmStyleGreen = MakeSharpStyle(new Color(0.16f, 0.72f, 0.38f, 1f), new Color(0.50f, 0.98f, 0.68f, 0.95f), 2, 6, 26, 15, 6);
-
-		_rulesTabActive = MakeSharpStyle(new Color(0.95f, 0.72f, 0.16f, 1f), new Color(1.0f, 0.90f, 0.45f, 1f), 2, 6, 16, 12, 6);
-		_rulesTabInactive = MakeSharpStyle(new Color(0.22f, 0.14f, 0.38f, 0.95f), new Color(0.48f, 0.38f, 0.72f, 0.65f), 2, 6, 16, 12, 6);
+		_rulesTabActive = MakeModalTabStyle(TexModalTabActive);
+		_rulesTabInactive = MakeModalTabStyle(TexModalTabInactive);
 
 		_inputActiveStyle = MakeSharpStyle(new Color(0.10f, 0.05f, 0.22f, 0.98f), new Color(1.0f, 0.86f, 0.28f, 1f), 2, 6, 10, 10, 5);
 		_inputInactiveStyle = MakeSharpStyle(new Color(0.18f, 0.11f, 0.34f, 0.96f), new Color(0.52f, 0.42f, 0.76f, 0.65f), 2, 6, 10, 10, 5);
 	}
+
+	private static StyleBoxTexture MakeModalTabStyle(Texture2D tex) => new()
+	{
+		Texture = tex,
+		TextureMarginLeft = 30f,
+		TextureMarginTop = 14f,
+		TextureMarginRight = 30f,
+		TextureMarginBottom = 14f,
+		ContentMarginLeft = 14f,
+		ContentMarginTop = 12f,
+		ContentMarginRight = 14f,
+		ContentMarginBottom = 8f
+	};
 
 	private static StyleBoxFlat MakeSharpStyle(Color bg, Color border, int borderWidth, int radius, int padX, int padTop, int padBottom) => new()
 	{
@@ -639,6 +648,7 @@ public partial class ModeSelectScreen : Control
 		if (playType == PlayMatchType.Ranked && (_data == null || !_data.IsRankedUnlocked))
 		{
 			ShakeControl(_tabRanked);
+			RattleLockIcon(_rankLockIcon);
 			ShowToast($"Chỉ mở khi bạn đạt Level {PlayerDataManager.RankRequiredLevel}!");
 			return;
 		}
@@ -687,8 +697,8 @@ public partial class ModeSelectScreen : Control
 
 		UpdateRankAtmosphere(_draftPlayType == PlayMatchType.Ranked);
 
-		UpdateTeamBtnVisual(_btn1vs1, TexModeInactive, _marker1vs1, _draftTeamMode == TeamMode.Solo1v1);
-		UpdateTeamBtnVisual(_btn2vs2, TexModeActive, _marker2vs2, _draftTeamMode == TeamMode.Duo2v2);
+		UpdateTeamBtnVisual(_btn1vs1, TexMode1v1Active, _draftTeamMode == TeamMode.Solo1v1);
+		UpdateTeamBtnVisual(_btn2vs2, TexMode2v2Active, _draftTeamMode == TeamMode.Duo2v2);
 
 		RebuildMapsGrid();
 
@@ -706,9 +716,8 @@ public partial class ModeSelectScreen : Control
 
 		if (_confirmBtn != null)
 		{
-			_confirmBtn.AddThemeStyleboxOverride("normal", _confirmStyleGreen);
-			_confirmBtn.AddThemeStyleboxOverride("hover", _confirmStyleGreen);
-			_confirmBtn.AddThemeStyleboxOverride("pressed", _confirmStyleGreen);
+			bool canConfirm = !(_draftPlayType == PlayMatchType.Ranked && !rankUnlocked);
+			_confirmBtn.Disabled = !canConfirm;
 		}
 	}
 
@@ -735,17 +744,17 @@ public partial class ModeSelectScreen : Control
 		btn.Modulate = active ? Colors.White : new Color(0.84f, 0.84f, 0.90f, 0.94f);
 	}
 
-	private static void UpdateTeamBtnVisual(TextureButton btn, Texture2D dedicatedTex, Control activeMarker, bool active)
+	private static void UpdateTeamBtnVisual(TextureButton btn, Texture2D activeTex, bool active)
 	{
 		if (btn == null) return;
-		if (dedicatedTex != null) btn.TextureNormal = dedicatedTex;
-		btn.SelfModulate = active ? Colors.White : new Color(0.68f, 0.68f, 0.74f, 0.85f);
-		if (activeMarker != null) activeMarker.Visible = active;
+		var targetTex = active ? activeTex : TexModeInactive;
+		if (targetTex != null) btn.TextureNormal = targetTex;
+		btn.SelfModulate = Colors.White;
 
 		var lbl = btn.GetNodeOrNull<Label>("Label");
 		if (lbl != null)
 		{
-			lbl.AddThemeColorOverride("font_color", active ? new Color(1.0f, 0.94f, 0.45f, 1f) : new Color(0.92f, 0.92f, 0.96f, 0.85f));
+			lbl.AddThemeColorOverride("font_color", active ? Colors.White : new Color(0.88f, 0.90f, 0.94f, 0.90f));
 		}
 	}
 
@@ -1022,13 +1031,14 @@ public partial class ModeSelectScreen : Control
 		ApplyButtonStyle(btn, isOn ? _pillToggleOn : _pillToggleOff, Colors.White);
 	}
 
-	private static void ApplyButtonStyle(Button btn, StyleBoxFlat style, Color fontColor)
+	private static void ApplyButtonStyle(Button btn, StyleBox style, Color fontColor)
 	{
 		if (btn == null || style == null) return;
 		btn.AddThemeStyleboxOverride("normal", style);
 		btn.AddThemeStyleboxOverride("hover", style);
 		btn.AddThemeStyleboxOverride("pressed", style);
 		btn.AddThemeStyleboxOverride("disabled", style);
+		btn.AddThemeStyleboxOverride("focus", style);
 		btn.AddThemeColorOverride("font_color", fontColor);
 		btn.AddThemeColorOverride("font_hover_color", fontColor);
 		btn.AddThemeColorOverride("font_pressed_color", fontColor);
@@ -1335,8 +1345,9 @@ public partial class ModeSelectScreen : Control
 			var btn = _rulesTabBtns[i];
 			if (btn == null) continue;
 			bool active = i == (int)tab;
-			Color c = active ? new Color(0.20f, 0.10f, 0.04f, 1f) : new Color(0.92f, 0.90f, 0.98f, 1f);
+			Color c = active ? Colors.White : new Color(0.96f, 0.91f, 0.82f, 0.94f);
 			ApplyButtonStyle(btn, active ? _rulesTabActive : _rulesTabInactive, c);
+			btn.AddThemeColorOverride("font_outline_color", active ? new Color(0.28f, 0.10f, 0.02f, 0.88f) : new Color(0.22f, 0.12f, 0.05f, 0.78f));
 		}
 
 		if (_rulesBodyTitle == null || _rulesBodyLabel == null) return;
@@ -1464,6 +1475,18 @@ public partial class ModeSelectScreen : Control
 		tw.TweenProperty(target, "position:x", startX + 8f, 0.04f);
 		tw.TweenProperty(target, "position:x", startX - 5f, 0.04f);
 		tw.TweenProperty(target, "position:x", startX, 0.04f);
+	}
+
+	private void RattleLockIcon(Control lockIcon)
+	{
+		if (lockIcon == null || !lockIcon.Visible) return;
+		lockIcon.PivotOffset = lockIcon.Size * 0.5f;
+		float baseRot = -0.45f;
+		var tw = CreateTween();
+		tw.TweenProperty(lockIcon, "rotation", baseRot - 0.18f, 0.045f);
+		tw.TweenProperty(lockIcon, "rotation", baseRot + 0.20f, 0.055f);
+		tw.TweenProperty(lockIcon, "rotation", baseRot - 0.10f, 0.045f);
+		tw.TweenProperty(lockIcon, "rotation", baseRot, 0.05f);
 	}
 
 	private Texture2D LoadMapTexture(string path)

@@ -2,7 +2,8 @@
 
 [ext_resource type="PackedScene" uid="uid://cqikuvhbt1mqq" path="res://prefabs/ui/game_background.tscn" id="1_bg"]
 [ext_resource type="FontFile" uid="uid://cjd25dmr5o11b" path="res://assets/fonts/FZ-Orcish.ttf" id="2_font"]
-[ext_resource type="Texture2D" uid="uid://bbq64ldrfdvte" path="res://assets/sprites/icons/back.png" id="3_back"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_back_normal.png" id="3_back"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_back_disabled.png" id="9_back_disabled"]
 [ext_resource type="PackedScene" path="res://prefabs/ui/friend_item.tscn" id="5_friend_item"]
 [ext_resource type="Script" path="res://scripts/UI/FriendsScreen.cs" id="6_script"]
 [ext_resource type="Texture2D" uid="uid://cvlo6rthho87x" path="res://assets/sprites/icons/social/emotion.png" id="7_emotion"]
@@ -178,6 +179,7 @@ size_flags_vertical = 4
 focus_mode = 0
 mouse_default_cursor_shape = 2
 texture_normal = ExtResource("3_back")
+texture_disabled = ExtResource("9_back_disabled")
 ignore_texture_size = true
 stretch_mode = 5
 

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://duj585vlk58ye"
-path="res://.godot/imported/tab_rank.png-c8a78e2358cd6597dbdd94cbacc10028.ctex"
+uid="uid://byfsmsuy5v2u1"
+path="res://.godot/imported/btn_modal_tab_active.png-83c893e4cb25c3a2d06eb966a62505b0.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/ui/buttons/tab_rank.png"
-dest_files=["res://.godot/imported/tab_rank.png-c8a78e2358cd6597dbdd94cbacc10028.ctex"]
+source_file="res://assets/sprites/ui/buttons/btn_modal_tab_active.png"
+dest_files=["res://.godot/imported/btn_modal_tab_active.png-83c893e4cb25c3a2d06eb966a62505b0.ctex"]
 
 [params]
 
