@@ -1,16 +1,16 @@
 [gd_scene format=3 uid="uid://bo1iw1air8xno"]
 
 [ext_resource type="Script" path="res://scripts/UI/LeftSidebar.cs" id="1_sidebar_script"]
-[ext_resource type="Texture2D" uid="uid://cfpcheaj7fsph" path="res://assets/sprites/icons/background_navbar.png" id="1_bw1qk"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/backgrounds/sidebar_bg.png" id="1_bw1qk"]
 [ext_resource type="Script" uid="uid://q8sf68eptkfl" path="res://scripts/UI/SidebarTab.cs" id="2_7oy6l"]
-[ext_resource type="Texture2D" uid="uid://cy7sikbvc35k0" path="res://assets/sprites/icons/tab_ticked.png" id="3_hnh47"]
-[ext_resource type="Texture2D" uid="uid://dq0icct61slao" path="res://assets/sprites/icons/tab_lobby.png" id="4_qx0kb"]
+[ext_resource type="Texture2D" uid="uid://dc1gqy3e2o4vg" path="res://assets/sprites/ui/buttons/btn_sidebar.png" id="3_hnh47"]
+[ext_resource type="Texture2D" uid="uid://4beyi1ue0wtk" path="res://assets/sprites/ui/buttons/icon_01_sanh_chua_mot_cot.png" id="4_qx0kb"]
 [ext_resource type="FontFile" uid="uid://cjd25dmr5o11b" path="res://assets/fonts/FZ-Orcish.ttf" id="5_qmxam"]
-[ext_resource type="Texture2D" uid="uid://c0xjqmty7e2qt" path="res://assets/sprites/icons/tab_untick.png" id="6_jql8r"]
-[ext_resource type="Texture2D" uid="uid://4b781ymxkumt" path="res://assets/sprites/icons/tab_characters.png" id="7_uo5cp"]
-[ext_resource type="Texture2D" uid="uid://c4nltk5ryqhsf" path="res://assets/sprites/icons/tab_events.png" id="8_paoah"]
-[ext_resource type="Texture2D" uid="uid://db5h6pt774bp7" path="res://assets/sprites/icons/tab_shop.png" id="9_r2148"]
-[ext_resource type="Texture2D" uid="uid://cwan2oe3rh2gk" path="res://assets/sprites/icons/tab_setting.png" id="10_vifxs"]
+[ext_resource type="Texture2D" uid="uid://brkqhx435snn" path="res://assets/sprites/ui/buttons/icon_02_nhan_vat_non_la.png" id="7_uo5cp"]
+[ext_resource type="Texture2D" uid="uid://0q274cvkgepu" path="res://assets/sprites/ui/buttons/icon_03_su_kien_dau_lan.png" id="8_paoah"]
+[ext_resource type="Texture2D" uid="uid://7aj47ost680j" path="res://assets/sprites/ui/buttons/icon_04_cua_hang_ghe_cho_noi.png" id="9_r2148"]
+[ext_resource type="Texture2D" uid="uid://oidnwue2t2oo" path="res://assets/sprites/ui/buttons/icon_05_tui_do_gom_bat_trang.png" id="10_backpack"]
+[ext_resource type="Texture2D" path="res://assets/sprites/icons/icon_setting.png" id="11_setting"]
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_tabbtn"]
 
@@ -18,7 +18,7 @@
 layout_mode = 3
 anchors_preset = 9
 anchor_bottom = 1.0
-offset_right = 460.0
+offset_right = 356.0
 grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("1_sidebar_script")
@@ -27,57 +27,73 @@ script = ExtResource("1_sidebar_script")
 layout_mode = 1
 anchors_preset = 9
 anchor_bottom = 1.0
-offset_right = 310.0
+offset_right = 235.0
 grow_vertical = 2
 mouse_filter = 2
 texture = ExtResource("1_bw1qk")
 expand_mode = 1
 
+[node name="SettingBtn" type="TextureButton" parent="."]
+layout_mode = 0
+offset_left = 84.0
+offset_top = 38.0
+offset_right = 142.0
+offset_bottom = 96.0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("11_setting")
+ignore_texture_size = true
+stretch_mode = 5
+
 [node name="TabsVBox" type="VBoxContainer" parent="." unique_id=566464429]
 layout_mode = 1
 anchors_preset = 9
 anchor_bottom = 1.0
-offset_top = 110.0
-offset_right = 460.0
+offset_left = -8.0
+offset_top = 144.0
+offset_right = 348.0
 grow_vertical = 2
-theme_override_constants/separation = 26
+theme_override_constants/separation = 22
 
 [node name="Tab0_Sanh" type="Control" parent="TabsVBox" unique_id=1667004933]
-custom_minimum_size = Vector2(460, 158)
+custom_minimum_size = Vector2(350, 134)
 layout_mode = 2
 size_flags_horizontal = 0
 script = ExtResource("2_7oy6l")
 
-[node name="BgTexture" type="TextureRect" parent="TabsVBox/Tab0_Sanh" unique_id=1551150778]
+[node name="BgTexture" type="NinePatchRect" parent="TabsVBox/Tab0_Sanh" unique_id=1551150778]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+offset_left = -6.0
 grow_horizontal = 2
 grow_vertical = 2
 texture = ExtResource("3_hnh47")
-expand_mode = 1
+patch_margin_left = 36
+patch_margin_right = 92
 
 [node name="IconRect" type="TextureRect" parent="TabsVBox/Tab0_Sanh" unique_id=931331457]
 layout_mode = 0
-offset_left = 230.0
-offset_right = 380.0
-offset_bottom = 150.0
+offset_left = 178.0
+offset_top = 19.0
+offset_right = 274.0
+offset_bottom = 115.0
 texture = ExtResource("4_qx0kb")
 expand_mode = 1
 stretch_mode = 5
 
 [node name="TitleLabel" type="Label" parent="TabsVBox/Tab0_Sanh" unique_id=1276157160]
 layout_mode = 0
-offset_left = 50.0
-offset_top = 45.0
-offset_right = 270.0
-offset_bottom = 110.0
+offset_left = 62.0
+offset_top = 37.0
+offset_right = 252.0
+offset_bottom = 93.0
 theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.6)
-theme_override_constants/outline_size = 6
+theme_override_constants/outline_size = 5
 theme_override_fonts/font = ExtResource("5_qmxam")
-theme_override_font_sizes/font_size = 80
+theme_override_font_sizes/font_size = 42
 text = "Sảnh"
 vertical_alignment = 1
 
@@ -97,41 +113,44 @@ theme_override_styles/focus = SubResource("StyleBoxEmpty_tabbtn")
 flat = true
 
 [node name="Tab1_NhanVat" type="Control" parent="TabsVBox" unique_id=2073919720]
-custom_minimum_size = Vector2(380, 158)
+custom_minimum_size = Vector2(286, 134)
 layout_mode = 2
 size_flags_horizontal = 0
 script = ExtResource("2_7oy6l")
 
-[node name="BgTexture" type="TextureRect" parent="TabsVBox/Tab1_NhanVat" unique_id=1936879599]
+[node name="BgTexture" type="NinePatchRect" parent="TabsVBox/Tab1_NhanVat" unique_id=1936879599]
+self_modulate = Color(0.76, 0.8, 0.86, 0.96)
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+offset_left = -6.0
 grow_horizontal = 2
 grow_vertical = 2
-texture = ExtResource("6_jql8r")
-expand_mode = 1
+texture = ExtResource("3_hnh47")
+patch_margin_left = 36
+patch_margin_right = 92
 
 [node name="IconRect" type="TextureRect" parent="TabsVBox/Tab1_NhanVat" unique_id=453453670]
 layout_mode = 0
-offset_left = 120.0
-offset_top = -32.0
-offset_right = 240.0
-offset_bottom = 88.0
+offset_left = 74.0
+offset_top = -14.0
+offset_right = 162.0
+offset_bottom = 74.0
 texture = ExtResource("7_uo5cp")
 expand_mode = 1
 stretch_mode = 5
 
 [node name="TitleLabel" type="Label" parent="TabsVBox/Tab1_NhanVat" unique_id=346343365]
 layout_mode = 0
-offset_top = 85.0
-offset_right = 310.0
-offset_bottom = 151.0
+offset_top = 70.0
+offset_right = 236.0
+offset_bottom = 116.0
 theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.6)
-theme_override_constants/outline_size = 5
+theme_override_constants/outline_size = 4
 theme_override_fonts/font = ExtResource("5_qmxam")
-theme_override_font_sizes/font_size = 65
+theme_override_font_sizes/font_size = 38
 text = "Nhân vật"
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -152,41 +171,44 @@ theme_override_styles/focus = SubResource("StyleBoxEmpty_tabbtn")
 flat = true
 
 [node name="Tab2_SuKien" type="Control" parent="TabsVBox" unique_id=654005378]
-custom_minimum_size = Vector2(380, 158)
+custom_minimum_size = Vector2(286, 134)
 layout_mode = 2
 size_flags_horizontal = 0
 script = ExtResource("2_7oy6l")
 
-[node name="BgTexture" type="TextureRect" parent="TabsVBox/Tab2_SuKien" unique_id=1154978893]
+[node name="BgTexture" type="NinePatchRect" parent="TabsVBox/Tab2_SuKien" unique_id=1154978893]
+self_modulate = Color(0.76, 0.8, 0.86, 0.96)
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+offset_left = -6.0
 grow_horizontal = 2
 grow_vertical = 2
-texture = ExtResource("6_jql8r")
-expand_mode = 1
+texture = ExtResource("3_hnh47")
+patch_margin_left = 36
+patch_margin_right = 92
 
 [node name="IconRect" type="TextureRect" parent="TabsVBox/Tab2_SuKien" unique_id=2065949173]
 layout_mode = 0
-offset_left = 120.0
-offset_top = -40.0
-offset_right = 250.0
-offset_bottom = 90.0
+offset_left = 74.0
+offset_top = -14.0
+offset_right = 162.0
+offset_bottom = 74.0
 texture = ExtResource("8_paoah")
 expand_mode = 1
 stretch_mode = 5
 
 [node name="TitleLabel" type="Label" parent="TabsVBox/Tab2_SuKien" unique_id=1881548905]
 layout_mode = 0
-offset_top = 85.0
-offset_right = 310.0
-offset_bottom = 137.0
+offset_top = 70.0
+offset_right = 236.0
+offset_bottom = 116.0
 theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.6)
-theme_override_constants/outline_size = 5
+theme_override_constants/outline_size = 4
 theme_override_fonts/font = ExtResource("5_qmxam")
-theme_override_font_sizes/font_size = 65
+theme_override_font_sizes/font_size = 38
 text = "Sự kiện"
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -207,41 +229,44 @@ theme_override_styles/focus = SubResource("StyleBoxEmpty_tabbtn")
 flat = true
 
 [node name="Tab3_CuaHang" type="Control" parent="TabsVBox" unique_id=1501538840]
-custom_minimum_size = Vector2(380, 158)
+custom_minimum_size = Vector2(286, 134)
 layout_mode = 2
 size_flags_horizontal = 0
 script = ExtResource("2_7oy6l")
 
-[node name="BgTexture" type="TextureRect" parent="TabsVBox/Tab3_CuaHang" unique_id=1968547369]
+[node name="BgTexture" type="NinePatchRect" parent="TabsVBox/Tab3_CuaHang" unique_id=1968547369]
+self_modulate = Color(0.76, 0.8, 0.86, 0.96)
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+offset_left = -6.0
 grow_horizontal = 2
 grow_vertical = 2
-texture = ExtResource("6_jql8r")
-expand_mode = 1
+texture = ExtResource("3_hnh47")
+patch_margin_left = 36
+patch_margin_right = 92
 
 [node name="IconRect" type="TextureRect" parent="TabsVBox/Tab3_CuaHang" unique_id=779939281]
 layout_mode = 0
-offset_left = 105.0
-offset_top = -35.0
-offset_right = 235.0
-offset_bottom = 95.0
+offset_left = 74.0
+offset_top = -14.0
+offset_right = 162.0
+offset_bottom = 74.0
 texture = ExtResource("9_r2148")
 expand_mode = 1
 stretch_mode = 5
 
 [node name="TitleLabel" type="Label" parent="TabsVBox/Tab3_CuaHang" unique_id=551037839]
 layout_mode = 0
-offset_top = 85.0
-offset_right = 310.0
-offset_bottom = 137.0
+offset_top = 70.0
+offset_right = 236.0
+offset_bottom = 116.0
 theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.6)
-theme_override_constants/outline_size = 5
+theme_override_constants/outline_size = 4
 theme_override_fonts/font = ExtResource("5_qmxam")
-theme_override_font_sizes/font_size = 65
+theme_override_font_sizes/font_size = 38
 text = "Cửa hàng"
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -261,47 +286,50 @@ theme_override_styles/hover = SubResource("StyleBoxEmpty_tabbtn")
 theme_override_styles/focus = SubResource("StyleBoxEmpty_tabbtn")
 flat = true
 
-[node name="Tab4_CaiDat" type="Control" parent="TabsVBox" unique_id=895914699]
-custom_minimum_size = Vector2(380, 158)
+[node name="Tab4_TuiDo" type="Control" parent="TabsVBox" unique_id=895914699]
+custom_minimum_size = Vector2(286, 134)
 layout_mode = 2
 size_flags_horizontal = 0
 script = ExtResource("2_7oy6l")
 
-[node name="BgTexture" type="TextureRect" parent="TabsVBox/Tab4_CaiDat" unique_id=1801501194]
+[node name="BgTexture" type="NinePatchRect" parent="TabsVBox/Tab4_TuiDo" unique_id=1801501194]
+self_modulate = Color(0.76, 0.8, 0.86, 0.96)
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+offset_left = -6.0
 grow_horizontal = 2
 grow_vertical = 2
-texture = ExtResource("6_jql8r")
-expand_mode = 1
+texture = ExtResource("3_hnh47")
+patch_margin_left = 36
+patch_margin_right = 92
 
-[node name="IconRect" type="TextureRect" parent="TabsVBox/Tab4_CaiDat" unique_id=451792846]
+[node name="IconRect" type="TextureRect" parent="TabsVBox/Tab4_TuiDo" unique_id=451792846]
 layout_mode = 0
-offset_left = 90.0
-offset_top = -45.0
-offset_right = 240.0
-offset_bottom = 105.0
-texture = ExtResource("10_vifxs")
+offset_left = 74.0
+offset_top = -14.0
+offset_right = 162.0
+offset_bottom = 74.0
+texture = ExtResource("10_backpack")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="TitleLabel" type="Label" parent="TabsVBox/Tab4_CaiDat" unique_id=952385674]
+[node name="TitleLabel" type="Label" parent="TabsVBox/Tab4_TuiDo" unique_id=952385674]
 layout_mode = 0
-offset_top = 85.0
-offset_right = 310.0
-offset_bottom = 137.0
+offset_top = 70.0
+offset_right = 236.0
+offset_bottom = 116.0
 theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.6)
-theme_override_constants/outline_size = 5
+theme_override_constants/outline_size = 4
 theme_override_fonts/font = ExtResource("5_qmxam")
-theme_override_font_sizes/font_size = 65
-text = "Cài đặt"
+theme_override_font_sizes/font_size = 38
+text = "Túi đồ"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="ClickBtn" type="Button" parent="TabsVBox/Tab4_CaiDat" unique_id=1819119819]
+[node name="ClickBtn" type="Button" parent="TabsVBox/Tab4_TuiDo" unique_id=1819119819]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0

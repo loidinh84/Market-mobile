@@ -64,6 +64,9 @@ public class CharacterProfile
     public CurrencyType AltCurrency { get; set; } = CurrencyType.Rau;
     public bool IsUnlocked { get; set; }
     public Color Tint { get; set; } = Colors.White;
+    public int RedRadishCost { get; set; } = 0;
+    public int WhiteRadishCost { get; set; } = 0;
+    public float DeployCooldownSeconds { get; set; } = 2.0f;
 }
 
 /// <summary>
@@ -85,17 +88,38 @@ public partial class PlayerDataManager : Node
     [Signal]
     public delegate void GachaStateChangedEventHandler(int tickets, int pityCount);
 
+    [Signal]
+    public delegate void MatchConfigChangedEventHandler();
+
+    [Signal]
+    public delegate void ProfileChangedEventHandler(string playerName, int avatarStyleIndex);
+
     private const string SaveFilePath = "user://save_data.json";
+    private const string DefaultPlayerName = "Nguyễn Văn A";
+    private const string DefaultPlayerId = "123467";
     private const int DefaultCoins = 123456;
     private const int DefaultRau = 123456;
     private const int DefaultGachaTickets = 5;
 
+    public const string RenameCardItemId = "item_the_doi_ten";
     public const int TicketPriceGold = 100;
     public const int TicketPriceRau = 10;
     public const int GachaPityLimit = 50;
     public const int GachaMilestoneMax = 30;
     public static readonly int[] GachaMilestoneTargets = { 1, 5, 10, 15, 30 };
 
+    public string PlayerName { get; private set; } = DefaultPlayerName;
+    public string PlayerId { get; private set; } = DefaultPlayerId;
+    public int AvatarStyleIndex { get; private set; } = 0;
+    public int PlayerLevel { get; private set; } = 12;
+    public int PlayerExp { get; private set; } = 1450;
+    public int PlayerExpToNextLevel => 500 + PlayerLevel * 125;
+    public int CurrentSeasonRankIndex { get; private set; } = 3; // 0..6 (mẫu: Ngọc Bích)
+    public int CurrentRankPoints { get; private set; } = 1850;
+    public int HighestRankIndex { get; private set; } = 6;       // 0..6 (mẫu: Thách Đấu)
+    public int TotalMatches { get; private set; } = 48;
+    public int TotalWins { get; private set; } = 33;
+    public float WinRatePercent => TotalMatches > 0 ? (TotalWins * 100f) / TotalMatches : 0f;
     public int Coins { get; private set; } = DefaultCoins;
     public int Rau { get; private set; } = DefaultRau;
     public int GachaTickets { get; private set; } = DefaultGachaTickets;
@@ -105,7 +129,28 @@ public partial class PlayerDataManager : Node
     public bool IsHatUnlocked { get; private set; } = false;
     public int EquippedSkinIndex { get; private set; } = 0;
     public string EquippedShopSkinId { get; private set; } = "outfit_default";
+    public const int RankRequiredLevel = 10;
+
     public bool HasClaimedStarterShopGift { get; private set; } = false;
+    public bool HasReceivedInventoryStarterGift { get; private set; } = false;
+    public bool HasReceivedLuckBagGift { get; private set; } = false;
+    public bool HasReceivedRenameCardGift { get; private set; } = false;
+    public int RenameCardCount => GetItemQuantity(RenameCardItemId);
+
+    public bool IsRankedUnlocked => PlayerLevel >= RankRequiredLevel;
+    public PlayMatchType SelectedPlayType { get; private set; } = PlayMatchType.Normal;
+    public TeamMode SelectedTeamMode { get; private set; } = TeamMode.Solo1v1;
+    public string SelectedMapId { get; private set; } = "map_cho_dau_moi";
+    public BotDifficulty SelectedBotDifficulty { get; private set; } = BotDifficulty.Easy;
+    public int CustomSpectatorCount { get; private set; } = 2;
+    public int CustomMatchMinutes { get; private set; } = 5; // 0 = Không giới hạn
+    public int CustomStartingRedRadish { get; private set; } = 0; // -1 = Không giới hạn
+    public int CustomStartingWhiteRadish { get; private set; } = 0; // -1 = Không giới hạn
+    public bool CustomAllowConsumables { get; private set; } = true;
+    public bool CustomIsPrivate { get; private set; } = false;
+
+    public bool CustomUnlimitedRedRadish => CustomStartingRedRadish < 0;
+    public bool CustomUnlimitedWhiteRadish => CustomStartingWhiteRadish < 0;
 
     /// <summary>
     /// Chỉ số tab Nạp tiền trong shop_screen (0=Nhân vật, 1=Vật phẩm, 2=Trang phục, 3=Chợ phiên, 4=Nạp tiền).
@@ -123,18 +168,32 @@ public partial class PlayerDataManager : Node
     public int PendingPreviewCharacterIndex { get; set; } = -1;
 
     /// <summary>
-    /// Khi true, lobby_screen sẽ tự mở SettingsPanel ngay khi _Ready().
+    /// Khi true, lobby_screen sẽ tự mở popup Cài đặt ngay khi _Ready().
     /// </summary>
     public bool PendingOpenSettings { get; set; } = false;
 
+    /// <summary>
+    /// Khi true, lobby_screen sẽ tự mở tab Túi đồ (tab 4) ngay khi _Ready().
+    /// </summary>
+    public bool PendingOpenInventory { get; set; } = false;
+
+    /// <summary>
+    /// Dữ liệu đội hình & bản đồ của trận sắp vào (truyền từ PreMatchPrepScreen sang MatchLoadingScreen và Map).
+    /// </summary>
+    public int[] ActiveMatchCharacterIndices { get; set; } = new[] { 0 };
+    public string[] ActiveMatchItemIds { get; set; } = System.Array.Empty<string>();
+    public string ActiveMatchScenePath { get; set; } = "res://scenes/gameplay/map_01_street.tscn";
+
     private CharacterProfile[] _characters;
     private readonly Dictionary<string, int> _itemQuantities = new();
+    private readonly List<string> _recentItemIds = new();
     private readonly HashSet<string> _unlockedExtraSkins = new();
     private readonly HashSet<int> _claimedGachaMilestones = new();
     private readonly List<MarketTradeListing> _playerMarketListings = new();
     public CharacterProfile[] Characters => _characters;
     public IReadOnlyList<MarketTradeListing> PlayerMarketListings => _playerMarketListings;
     public IReadOnlyDictionary<string, int> ItemQuantities => _itemQuantities;
+    public IReadOnlyList<string> RecentItemIds => _recentItemIds;
 
     public CharacterProfile ActiveCharacter =>
         _characters != null && SelectedCharacterIndex >= 0 && SelectedCharacterIndex < _characters.Length
@@ -143,6 +202,16 @@ public partial class PlayerDataManager : Node
 
     private class SaveDataDto
     {
+        public string PlayerName { get; set; } = DefaultPlayerName;
+        public string PlayerId { get; set; } = DefaultPlayerId;
+        public int AvatarStyleIndex { get; set; } = 0;
+        public int PlayerLevel { get; set; } = 12;
+        public int PlayerExp { get; set; } = 1450;
+        public int CurrentSeasonRankIndex { get; set; } = 3;
+        public int CurrentRankPoints { get; set; } = 1850;
+        public int HighestRankIndex { get; set; } = 6;
+        public int TotalMatches { get; set; } = 48;
+        public int TotalWins { get; set; } = 33;
         public int Coins { get; set; } = DefaultCoins;
         public int Rau { get; set; } = DefaultRau;
         public int GachaTickets { get; set; } = DefaultGachaTickets;
@@ -154,7 +223,21 @@ public partial class PlayerDataManager : Node
         public int EquippedSkinIndex { get; set; } = 0;
         public string EquippedShopSkinId { get; set; } = "outfit_default";
         public bool HasClaimedStarterShopGift { get; set; } = false;
+        public bool HasReceivedInventoryStarterGift { get; set; } = false;
+        public bool HasReceivedLuckBagGift { get; set; } = false;
+        public bool HasReceivedRenameCardGift { get; set; } = false;
+        public int SelectedPlayType { get; set; } = 0;
+        public int SelectedTeamMode { get; set; } = 0;
+        public string SelectedMapId { get; set; } = "map_cho_dau_moi";
+        public int SelectedBotDifficulty { get; set; } = 0;
+        public int CustomSpectatorCount { get; set; } = 2;
+        public int CustomMatchMinutes { get; set; } = 5;
+        public int CustomStartingRedRadish { get; set; } = 0;
+        public int CustomStartingWhiteRadish { get; set; } = 0;
+        public bool CustomAllowConsumables { get; set; } = true;
+        public bool CustomIsPrivate { get; set; } = false;
         public Dictionary<string, int> Items { get; set; } = new();
+        public List<string> RecentItems { get; set; } = new();
         public List<string> UnlockedExtraSkins { get; set; } = new();
         public List<MarketTradeListing> PlayerMarketListings { get; set; } = new();
         public List<CharacterSaveDto> Characters { get; set; } = new();
@@ -186,6 +269,16 @@ public partial class PlayerDataManager : Node
 
     private void InitializeDefaults()
     {
+        PlayerName = DefaultPlayerName;
+        PlayerId = DefaultPlayerId;
+        AvatarStyleIndex = 0;
+        PlayerLevel = 12;
+        PlayerExp = 1450;
+        CurrentSeasonRankIndex = 3;
+        CurrentRankPoints = 1850;
+        HighestRankIndex = 6;
+        TotalMatches = 48;
+        TotalWins = 33;
         Coins = DefaultCoins;
         Rau = DefaultRau;
         GachaTickets = DefaultGachaTickets;
@@ -196,7 +289,27 @@ public partial class PlayerDataManager : Node
         EquippedSkinIndex = 0;
         EquippedShopSkinId = "outfit_default";
         HasClaimedStarterShopGift = false;
+        HasReceivedInventoryStarterGift = true;
+        HasReceivedLuckBagGift = true;
+        HasReceivedRenameCardGift = true;
+        SelectedPlayType = PlayMatchType.Normal;
+        SelectedTeamMode = TeamMode.Solo1v1;
+        SelectedMapId = "map_cho_dau_moi";
+        SelectedBotDifficulty = BotDifficulty.Easy;
+        CustomSpectatorCount = 2;
+        CustomMatchMinutes = 5;
+        CustomStartingRedRadish = 0;
+        CustomStartingWhiteRadish = 0;
+        CustomAllowConsumables = true;
+        CustomIsPrivate = false;
         _itemQuantities.Clear();
+        _itemQuantities["gift_tan_thu"] = 1;
+        _itemQuantities["gift_loc_cho"] = 1;
+        _itemQuantities[RenameCardItemId] = 1;
+        _recentItemIds.Clear();
+        _recentItemIds.Add(RenameCardItemId);
+        _recentItemIds.Add("gift_loc_cho");
+        _recentItemIds.Add("gift_tan_thu");
         _unlockedExtraSkins.Clear();
         _claimedGachaMilestones.Clear();
         _playerMarketListings.Clear();
@@ -205,10 +318,10 @@ public partial class PlayerDataManager : Node
 
     public static CharacterProfile[] CreateDefaultCharacters() => new[]
     {
-        new CharacterProfile { Id = 0, Name = "Bà Bảy", Role = "Cận chiến", Damage = 15, Health = 250, Defense = 20, Price = 0, IsUnlocked = true, Tint = Colors.White },
-        new CharacterProfile { Id = 1, Name = "Chú Tư Bán Cá", Role = "Đỡ đòn", Damage = 10, Health = 420, Defense = 40, Price = 2500, Currency = CurrencyType.Gold, AltPrice = 200, AltCurrency = CurrencyType.Rau, IsUnlocked = false, Tint = new Color(0.9f, 0.95f, 1.0f) },
-        new CharacterProfile { Id = 2, Name = "Bé Ba Bán Hoa", Role = "Xạ thủ", Damage = 35, Health = 180, Defense = 15, Price = 5000, Currency = CurrencyType.Gold, IsUnlocked = false, Tint = new Color(1.0f, 0.9f, 0.95f) },
-        new CharacterProfile { Id = 3, Name = "Cậu Năm Shipper", Role = "Sát thủ", Damage = 45, Health = 210, Defense = 10, Price = 500, Currency = CurrencyType.Rau, IsUnlocked = false, Tint = new Color(0.95f, 1.0f, 0.9f) },
+        new CharacterProfile { Id = 0, Name = "Bà Bảy", Role = "Cận chiến", Damage = 15, Health = 250, Defense = 20, Price = 0, IsUnlocked = true, Tint = Colors.White, RedRadishCost = 3, WhiteRadishCost = 0, DeployCooldownSeconds = 2.0f },
+        new CharacterProfile { Id = 1, Name = "Chú Tư Bán Cá", Role = "Đỡ đòn", Damage = 10, Health = 420, Defense = 40, Price = 2500, Currency = CurrencyType.Gold, AltPrice = 200, AltCurrency = CurrencyType.Rau, IsUnlocked = false, Tint = new Color(0.9f, 0.95f, 1.0f), RedRadishCost = 0, WhiteRadishCost = 2, DeployCooldownSeconds = 3.5f },
+        new CharacterProfile { Id = 2, Name = "Bé Ba Bán Hoa", Role = "Xạ thủ", Damage = 35, Health = 180, Defense = 15, Price = 5000, Currency = CurrencyType.Gold, IsUnlocked = false, Tint = new Color(1.0f, 0.9f, 0.95f), RedRadishCost = 3, WhiteRadishCost = 2, DeployCooldownSeconds = 5.0f },
+        new CharacterProfile { Id = 3, Name = "Cậu Năm Shipper", Role = "Sát thủ", Damage = 45, Health = 210, Defense = 10, Price = 500, Currency = CurrencyType.Rau, IsUnlocked = false, Tint = new Color(0.95f, 1.0f, 0.9f), RedRadishCost = 4, WhiteRadishCost = 3, DeployCooldownSeconds = 6.0f },
     };
 
     public int GetBalance(CurrencyType currency) => currency == CurrencyType.Rau ? Rau : Coins;
@@ -340,8 +453,63 @@ public partial class PlayerDataManager : Node
         return index;
     }
 
+    public void SetPlayerLevel(int level)
+    {
+        PlayerLevel = Mathf.Max(1, level);
+        SaveToDisk();
+    }
+
+    public void SetMatchConfiguration(
+        PlayMatchType playType,
+        TeamMode teamMode,
+        string mapId,
+        BotDifficulty botDifficulty,
+        int customSpectatorCount,
+        int customMatchMinutes,
+        int customStartingRedRadish,
+        int customStartingWhiteRadish,
+        bool customAllowConsumables,
+        bool customIsPrivate)
+    {
+        if (playType == PlayMatchType.Ranked && !IsRankedUnlocked)
+        {
+            playType = PlayMatchType.Normal;
+        }
+
+        var map = GameCatalog.FindMap(mapId);
+        if (map == null || map.IsComingSoon || (playType == PlayMatchType.Ranked && !map.AllowInRanked))
+        {
+            map = GameCatalog.Maps[0];
+        }
+
+        SelectedPlayType = playType;
+        SelectedTeamMode = teamMode;
+        SelectedMapId = map.Id;
+        SelectedBotDifficulty = botDifficulty;
+        CustomSpectatorCount = GameCatalog.NormalizeSpectatorCount(customSpectatorCount);
+        CustomMatchMinutes = customMatchMinutes <= 0 ? 0 : Mathf.Clamp(customMatchMinutes, 1, 99);
+        CustomStartingRedRadish = customStartingRedRadish < 0 ? -1 : Mathf.Clamp(customStartingRedRadish, 0, 999);
+        CustomStartingWhiteRadish = customStartingWhiteRadish < 0 ? -1 : Mathf.Clamp(customStartingWhiteRadish, 0, 999);
+        CustomAllowConsumables = customAllowConsumables;
+        CustomIsPrivate = customIsPrivate;
+
+        EmitSignal(SignalName.MatchConfigChanged);
+        SaveToDisk();
+    }
+
     public int GetItemQuantity(string itemId) =>
         !string.IsNullOrEmpty(itemId) && _itemQuantities.TryGetValue(itemId, out int qty) ? qty : 0;
+
+    private void RecordRecentItem(string itemId)
+    {
+        if (string.IsNullOrEmpty(itemId)) return;
+        _recentItemIds.Remove(itemId);
+        _recentItemIds.Insert(0, itemId);
+        if (_recentItemIds.Count > 24)
+        {
+            _recentItemIds.RemoveRange(24, _recentItemIds.Count - 24);
+        }
+    }
 
     public bool TryBuyShopItem(string itemId, int quantity, CurrencyType currency, int totalPrice)
     {
@@ -349,6 +517,103 @@ public partial class PlayerDataManager : Node
         if (!TrySpendCurrency(currency, totalPrice)) return false;
 
         _itemQuantities[itemId] = GetItemQuantity(itemId) + quantity;
+        RecordRecentItem(itemId);
+        EmitSignal(SignalName.InventoryChanged);
+        SaveToDisk();
+        return true;
+    }
+
+    public sealed class GiftRewardEntry
+    {
+        public string Name { get; init; }
+        public string AmountText { get; init; }
+        public string IconPath { get; init; }
+        public Color IconTint { get; init; } = Colors.White;
+        public Color AccentColor { get; init; } = new Color(1.0f, 0.85f, 0.30f, 1f);
+    }
+
+    public bool TryOpenGiftBag(string giftId, out List<GiftRewardEntry> rewards, out string rewardSummary)
+    {
+        rewards = new List<GiftRewardEntry>();
+        rewardSummary = "";
+        int qty = GetItemQuantity(giftId);
+        if (string.IsNullOrEmpty(giftId) || qty <= 0) return false;
+
+        int nextQty = qty - 1;
+        if (nextQty > 0) _itemQuantities[giftId] = nextQty;
+        else _itemQuantities.Remove(giftId);
+
+        if (giftId == "gift_tan_thu")
+        {
+            Coins += 300;
+            Rau += 50;
+            _itemQuantities["item_tra_da"] = GetItemQuantity("item_tra_da") + 2;
+            RecordRecentItem("item_tra_da");
+
+            rewards.Add(new GiftRewardEntry
+            {
+                Name = "Vàng Chợ",
+                AmountText = "+300",
+                IconPath = "res://assets/sprites/icons/coin.png",
+                AccentColor = new Color(1.0f, 0.84f, 0.25f, 1f)
+            });
+            rewards.Add(new GiftRewardEntry
+            {
+                Name = "Rau Sạch",
+                AmountText = "+50",
+                IconPath = "res://assets/sprites/icons/rau.png",
+                AccentColor = new Color(0.45f, 0.94f, 0.45f, 1f)
+            });
+            rewards.Add(new GiftRewardEntry
+            {
+                Name = "Trà Đá Hồi Sức",
+                AmountText = "x2",
+                IconPath = "res://assets/sprites/icons/social/emotion.png",
+                IconTint = new Color(0.55f, 0.95f, 1.0f, 1f),
+                AccentColor = new Color(0.42f, 0.90f, 1.0f, 1f)
+            });
+            rewardSummary = "Đã mở Túi Quà Tân Thủ: +300 Vàng · +50 Rau · x2 Trà Đá Hồi Sức!";
+        }
+        else
+        {
+            int rollGold = GD.RandRange(150, 400);
+            int rollRau = GD.RandRange(25, 65);
+            string[] consumablePool = { "item_tra_da", "item_nuoc_mia", "item_bua_x2", "item_hat_giong" };
+            string pickedId = consumablePool[GD.RandRange(0, consumablePool.Length - 1)];
+            var pickedMeta = GameCatalog.FindConsumable(pickedId);
+            string pickedName = pickedMeta?.Name ?? pickedId;
+
+            Coins += rollGold;
+            Rau += rollRau;
+            _itemQuantities[pickedId] = GetItemQuantity(pickedId) + 1;
+            RecordRecentItem(pickedId);
+
+            rewards.Add(new GiftRewardEntry
+            {
+                Name = "Vàng Chợ",
+                AmountText = $"+{rollGold:N0}",
+                IconPath = "res://assets/sprites/icons/coin.png",
+                AccentColor = new Color(1.0f, 0.84f, 0.25f, 1f)
+            });
+            rewards.Add(new GiftRewardEntry
+            {
+                Name = "Rau Sạch",
+                AmountText = $"+{rollRau}",
+                IconPath = "res://assets/sprites/icons/rau.png",
+                AccentColor = new Color(0.45f, 0.94f, 0.45f, 1f)
+            });
+            rewards.Add(new GiftRewardEntry
+            {
+                Name = pickedName,
+                AmountText = "x1",
+                IconPath = pickedMeta?.IconPath ?? "res://assets/sprites/ui/buttons/icon_04_cua_hang_ghe_cho_noi.png",
+                IconTint = pickedMeta?.IconTint ?? Colors.White,
+                AccentColor = new Color(0.55f, 0.95f, 0.72f, 1f)
+            });
+            rewardSummary = $"Đã mở Túi Lộc: +{rollGold:N0} Vàng · +{rollRau} Rau · x1 {pickedName}!";
+        }
+
+        EmitSignal(SignalName.CurrenciesChanged, Coins, Rau);
         EmitSignal(SignalName.InventoryChanged);
         SaveToDisk();
         return true;
@@ -456,6 +721,7 @@ public partial class PlayerDataManager : Node
         if (listing.ReceiveType == TradeAssetType.Item && !string.IsNullOrEmpty(listing.ReceiveItemId))
         {
             _itemQuantities[listing.ReceiveItemId] = GetItemQuantity(listing.ReceiveItemId) + listing.ReceiveAmount;
+            RecordRecentItem(listing.ReceiveItemId);
         }
         else if (listing.ReceiveType == TradeAssetType.Gold)
         {
@@ -531,6 +797,7 @@ public partial class PlayerDataManager : Node
 
         long nextTickets = (long)GachaTickets + count;
         GachaTickets = nextTickets > int.MaxValue ? int.MaxValue : (int)nextTickets;
+        RecordRecentItem("res_gacha_ticket");
         EmitSignal(SignalName.CurrenciesChanged, Coins, Rau);
         EmitSignal(SignalName.GachaStateChanged, GachaTickets, GachaPityCount);
         SaveToDisk();
@@ -593,6 +860,7 @@ public partial class PlayerDataManager : Node
                 else if (roll < 1000) // 6% +2 Vé
                 {
                     GachaTickets += 2;
+                    RecordRecentItem("res_gacha_ticket");
                     reward = new GachaRewardResult
                     {
                         Name = "Vé Rương May Mắn",
@@ -744,15 +1012,29 @@ public partial class PlayerDataManager : Node
 
     private GachaRewardResult GrantCommonGachaReward()
     {
-        if (GD.Randf() < 0.35f)
+        float roll = GD.Randf();
+        if (roll < 0.30f)
         {
             return GrantResourcePackReward(largePack: false);
+        }
+        if (roll < 0.42f)
+        {
+            _itemQuantities["gift_loc_cho"] = GetItemQuantity("gift_loc_cho") + 1;
+            RecordRecentItem("gift_loc_cho");
+            return new GachaRewardResult
+            {
+                Name = "Túi Lộc Phiên Chợ",
+                AmountText = "x1",
+                IconPath = "res://assets/sprites/ui/posters/coin_poster.png",
+                Rarity = GachaRarity.Uncommon,
+                Note = "Mở trong Túi đồ -> Túi quà"
+            };
         }
 
         (string Id, string Name, string IconPath, Color Tint)[] items =
         {
-            ("item_tra_da", "Trà Đá Hồi Sức", "res://assets/sprites/icons/emotion.png", new Color(0.55f, 0.95f, 1.0f, 1f)),
-            ("item_gio_hang", "Giỏ Hàng Siêu Tốc", "res://assets/sprites/icons/tab_shop.png", new Color(1.0f, 0.92f, 0.65f, 1f)),
+            ("item_tra_da", "Trà Đá Hồi Sức", "res://assets/sprites/icons/social/emotion.png", new Color(0.55f, 0.95f, 1.0f, 1f)),
+            ("item_gio_hang", "Giỏ Hàng Siêu Tốc", "res://assets/sprites/ui/buttons/icon_04_cua_hang_ghe_cho_noi.png", new Color(1.0f, 0.92f, 0.65f, 1f)),
             ("item_nuoc_mia", "Nước Mía Tăng Lực", "res://assets/sprites/icons/upgrade.png", new Color(1.0f, 0.85f, 0.35f, 1f)),
             ("item_bua_x2", "Bùa X2 Doanh Thu", "res://assets/sprites/icons/coin.png", Colors.White),
             ("item_hat_giong", "Túi Hạt Giống Quý", "res://assets/sprites/icons/rau.png", Colors.White),
@@ -761,6 +1043,7 @@ public partial class PlayerDataManager : Node
 
         var picked = items[GD.RandRange(0, items.Length - 1)];
         _itemQuantities[picked.Id] = GetItemQuantity(picked.Id) + 1;
+        RecordRecentItem(picked.Id);
         return new GachaRewardResult
         {
             Name = picked.Name,
@@ -811,11 +1094,12 @@ public partial class PlayerDataManager : Node
                 };
             case 5:
                 _itemQuantities["item_tra_da"] = GetItemQuantity("item_tra_da") + 1;
+                RecordRecentItem("item_tra_da");
                 return new GachaRewardResult
                 {
                     Name = "Trà Đá Hồi Sức",
                     AmountText = "x1",
-                    IconPath = "res://assets/sprites/icons/emotion.png",
+                    IconPath = "res://assets/sprites/icons/social/emotion.png",
                     IconTint = new Color(0.55f, 0.95f, 1.0f, 1f),
                     Rarity = GachaRarity.Uncommon,
                     Note = "Quà mốc 5 lượt"
@@ -832,6 +1116,7 @@ public partial class PlayerDataManager : Node
                 };
             case 15:
                 GachaTickets += 2;
+                RecordRecentItem("res_gacha_ticket");
                 return new GachaRewardResult
                 {
                     Name = "Vé Rương May Mắn",
@@ -847,7 +1132,7 @@ public partial class PlayerDataManager : Node
                 {
                     Name = "Túi Lộc Đại Cát",
                     AmountText = "+1,200V · +80R",
-                    IconPath = "res://assets/sprites/icons/coin_poster.png",
+                    IconPath = "res://assets/sprites/ui/posters/coin_poster.png",
                     Rarity = GachaRarity.Legendary,
                     Note = "Quà mốc 30 lượt"
                 };
@@ -872,12 +1157,128 @@ public partial class PlayerDataManager : Node
         SaveToDisk();
     }
 
+    public bool TryRenamePlayer(string newName, out string errorMessage)
+    {
+        errorMessage = string.Empty;
+        string trimmed = (newName ?? string.Empty).Trim();
+        if (trimmed.Length < 2 || trimmed.Length > 18)
+        {
+            errorMessage = "Tên cần từ 2 đến 18 ký tự!";
+            return false;
+        }
+
+        if (string.Equals(trimmed, PlayerName, StringComparison.Ordinal))
+        {
+            errorMessage = "Tên mới phải khác tên hiện tại!";
+            return false;
+        }
+
+        int currentCards = GetItemQuantity(RenameCardItemId);
+        if (currentCards < 1)
+        {
+            errorMessage = "Thiếu Thẻ Đổi Tên (mua ở Cửa hàng)!";
+            return false;
+        }
+
+        int nextCards = currentCards - 1;
+        if (nextCards <= 0)
+        {
+            _itemQuantities.Remove(RenameCardItemId);
+        }
+        else
+        {
+            _itemQuantities[RenameCardItemId] = nextCards;
+        }
+
+        PlayerName = trimmed;
+        SaveToDisk();
+        EmitSignal(SignalName.InventoryChanged);
+        EmitSignal(SignalName.ProfileChanged, PlayerName, AvatarStyleIndex);
+        return true;
+    }
+
+    public bool SetPlayerName(string newName)
+    {
+        string trimmed = (newName ?? string.Empty).Trim();
+        if (trimmed.Length < 2 || trimmed.Length > 18)
+        {
+            return false;
+        }
+
+        PlayerName = trimmed;
+        SaveToDisk();
+        EmitSignal(SignalName.ProfileChanged, PlayerName, AvatarStyleIndex);
+        return true;
+    }
+
+    public void SetAvatarStyle(int styleIndex)
+    {
+        int clamped = Mathf.Clamp(styleIndex, 0, 3);
+        if (AvatarStyleIndex == clamped) return;
+
+        AvatarStyleIndex = clamped;
+        SaveToDisk();
+        EmitSignal(SignalName.ProfileChanged, PlayerName, AvatarStyleIndex);
+    }
+
+    public void AddPlayerExp(int amount)
+    {
+        if (amount <= 0) return;
+        PlayerExp += amount;
+        while (PlayerExp >= PlayerExpToNextLevel)
+        {
+            PlayerExp -= PlayerExpToNextLevel;
+            PlayerLevel++;
+        }
+
+        SaveToDisk();
+        EmitSignal(SignalName.ProfileChanged, PlayerName, AvatarStyleIndex);
+    }
+
+    public void SetSeasonRank(int rankIndex, int points)
+    {
+        CurrentSeasonRankIndex = Mathf.Clamp(rankIndex, 0, 6);
+        CurrentRankPoints = Mathf.Max(0, points);
+        if (CurrentSeasonRankIndex > HighestRankIndex)
+        {
+            HighestRankIndex = CurrentSeasonRankIndex;
+        }
+
+        SaveToDisk();
+        EmitSignal(SignalName.ProfileChanged, PlayerName, AvatarStyleIndex);
+    }
+
+    public void SetHighestRankForPreview(int rankIndex)
+    {
+        HighestRankIndex = Mathf.Clamp(rankIndex, 0, 6);
+        SaveToDisk();
+        EmitSignal(SignalName.ProfileChanged, PlayerName, AvatarStyleIndex);
+    }
+
+    public void RecordMatchResult(bool isWin)
+    {
+        TotalMatches++;
+        if (isWin) TotalWins++;
+        SaveToDisk();
+        EmitSignal(SignalName.ProfileChanged, PlayerName, AvatarStyleIndex);
+    }
+
     public void SaveToDisk()
     {
         try
         {
             var dto = new SaveDataDto
             {
+                PlayerName = PlayerName,
+                PlayerId = PlayerId,
+                AvatarStyleIndex = AvatarStyleIndex,
+                PlayerLevel = PlayerLevel,
+                PlayerExp = PlayerExp,
+                CurrentSeasonRankIndex = CurrentSeasonRankIndex,
+                CurrentRankPoints = CurrentRankPoints,
+                HighestRankIndex = HighestRankIndex,
+                TotalMatches = TotalMatches,
+                TotalWins = TotalWins,
                 Coins = Coins,
                 Rau = Rau,
                 GachaTickets = GachaTickets,
@@ -889,7 +1290,21 @@ public partial class PlayerDataManager : Node
                 EquippedSkinIndex = EquippedSkinIndex,
                 EquippedShopSkinId = EquippedShopSkinId,
                 HasClaimedStarterShopGift = HasClaimedStarterShopGift,
+                HasReceivedInventoryStarterGift = HasReceivedInventoryStarterGift,
+                HasReceivedLuckBagGift = HasReceivedLuckBagGift,
+                HasReceivedRenameCardGift = HasReceivedRenameCardGift,
+                SelectedPlayType = (int)SelectedPlayType,
+                SelectedTeamMode = (int)SelectedTeamMode,
+                SelectedMapId = SelectedMapId,
+                SelectedBotDifficulty = (int)SelectedBotDifficulty,
+                CustomSpectatorCount = CustomSpectatorCount,
+                CustomMatchMinutes = CustomMatchMinutes,
+                CustomStartingRedRadish = CustomStartingRedRadish,
+                CustomStartingWhiteRadish = CustomStartingWhiteRadish,
+                CustomAllowConsumables = CustomAllowConsumables,
+                CustomIsPrivate = CustomIsPrivate,
                 Items = new Dictionary<string, int>(_itemQuantities),
+                RecentItems = new List<string>(_recentItemIds),
                 UnlockedExtraSkins = new List<string>(_unlockedExtraSkins),
                 PlayerMarketListings = new List<MarketTradeListing>(_playerMarketListings),
                 Characters = new List<CharacterSaveDto>(_characters.Length)
@@ -939,6 +1354,22 @@ public partial class PlayerDataManager : Node
             var dto = JsonSerializer.Deserialize<SaveDataDto>(json);
             if (dto == null) return;
 
+            if (!string.IsNullOrWhiteSpace(dto.PlayerName))
+            {
+                PlayerName = dto.PlayerName.Trim();
+            }
+            if (!string.IsNullOrWhiteSpace(dto.PlayerId))
+            {
+                PlayerId = dto.PlayerId.Trim();
+            }
+            AvatarStyleIndex = Mathf.Clamp(dto.AvatarStyleIndex, 0, 3);
+            PlayerLevel = Mathf.Max(1, dto.PlayerLevel);
+            PlayerExp = Mathf.Max(0, dto.PlayerExp);
+            CurrentSeasonRankIndex = Mathf.Clamp(dto.CurrentSeasonRankIndex, 0, 6);
+            CurrentRankPoints = Mathf.Max(0, dto.CurrentRankPoints);
+            HighestRankIndex = Mathf.Clamp(Mathf.Max(dto.HighestRankIndex, CurrentSeasonRankIndex), 0, 6);
+            TotalMatches = Mathf.Max(0, dto.TotalMatches);
+            TotalWins = Mathf.Clamp(dto.TotalWins, 0, TotalMatches);
             Coins = Mathf.Max(0, dto.Coins);
             Rau = Mathf.Max(0, dto.Rau);
             GachaTickets = Mathf.Max(0, dto.GachaTickets);
@@ -956,6 +1387,26 @@ public partial class PlayerDataManager : Node
             IsHatUnlocked = dto.IsHatUnlocked;
             EquippedSkinIndex = (dto.EquippedSkinIndex == 1 && IsHatUnlocked) ? 1 : 0;
             HasClaimedStarterShopGift = dto.HasClaimedStarterShopGift;
+            HasReceivedInventoryStarterGift = dto.HasReceivedInventoryStarterGift;
+            HasReceivedLuckBagGift = dto.HasReceivedLuckBagGift;
+            HasReceivedRenameCardGift = dto.HasReceivedRenameCardGift;
+            SelectedPlayType = Enum.IsDefined(typeof(PlayMatchType), dto.SelectedPlayType)
+                ? (PlayMatchType)dto.SelectedPlayType : PlayMatchType.Normal;
+            if (SelectedPlayType == PlayMatchType.Ranked && !IsRankedUnlocked)
+            {
+                SelectedPlayType = PlayMatchType.Normal;
+            }
+            SelectedTeamMode = Enum.IsDefined(typeof(TeamMode), dto.SelectedTeamMode)
+                ? (TeamMode)dto.SelectedTeamMode : TeamMode.Solo1v1;
+            SelectedMapId = GameCatalog.FindMap(dto.SelectedMapId)?.Id ?? "map_cho_dau_moi";
+            SelectedBotDifficulty = Enum.IsDefined(typeof(BotDifficulty), dto.SelectedBotDifficulty)
+                ? (BotDifficulty)dto.SelectedBotDifficulty : BotDifficulty.Easy;
+            CustomSpectatorCount = GameCatalog.NormalizeSpectatorCount(dto.CustomSpectatorCount);
+            CustomMatchMinutes = dto.CustomMatchMinutes <= 0 ? 0 : Mathf.Clamp(dto.CustomMatchMinutes, 1, 99);
+            CustomStartingRedRadish = dto.CustomStartingRedRadish < 0 ? -1 : Mathf.Clamp(dto.CustomStartingRedRadish, 0, 999);
+            CustomStartingWhiteRadish = dto.CustomStartingWhiteRadish < 0 ? -1 : Mathf.Clamp(dto.CustomStartingWhiteRadish, 0, 999);
+            CustomAllowConsumables = dto.CustomAllowConsumables;
+            CustomIsPrivate = dto.CustomIsPrivate;
 
             _itemQuantities.Clear();
             if (dto.Items != null)
@@ -969,6 +1420,25 @@ public partial class PlayerDataManager : Node
                 }
             }
 
+            if (!HasReceivedInventoryStarterGift)
+            {
+                HasReceivedInventoryStarterGift = true;
+                _itemQuantities["gift_tan_thu"] = GetItemQuantity("gift_tan_thu") + 1;
+                RecordRecentItem("gift_tan_thu");
+            }
+            if (!HasReceivedLuckBagGift)
+            {
+                HasReceivedLuckBagGift = true;
+                _itemQuantities["gift_loc_cho"] = GetItemQuantity("gift_loc_cho") + 1;
+                RecordRecentItem("gift_loc_cho");
+            }
+            if (!HasReceivedRenameCardGift)
+            {
+                HasReceivedRenameCardGift = true;
+                _itemQuantities[RenameCardItemId] = GetItemQuantity(RenameCardItemId) + 1;
+                RecordRecentItem(RenameCardItemId);
+            }
+
             _unlockedExtraSkins.Clear();
             if (dto.UnlockedExtraSkins != null)
             {
@@ -977,6 +1447,18 @@ public partial class PlayerDataManager : Node
                     if (!string.IsNullOrEmpty(skinId))
                     {
                         _unlockedExtraSkins.Add(skinId);
+                    }
+                }
+            }
+
+            _recentItemIds.Clear();
+            if (dto.RecentItems != null)
+            {
+                foreach (var recentId in dto.RecentItems)
+                {
+                    if (!string.IsNullOrEmpty(recentId) && !_recentItemIds.Contains(recentId))
+                    {
+                        _recentItemIds.Add(recentId);
                     }
                 }
             }

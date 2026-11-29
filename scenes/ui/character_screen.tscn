@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://iu8nshbrftqj"]
 
-[ext_resource type="Texture2D" uid="uid://iuithbsk4sn3" path="res://assets/sprites/icons/background_character.png" id="1_skmd1"]
+[ext_resource type="Texture2D" uid="uid://iuithbsk4sn3" path="res://assets/sprites/ui/backgrounds/background_character.png" id="1_skmd1"]
 [ext_resource type="SpriteFrames" uid="uid://eme5isxr5x2a" path="res://resources/sprite_frames/mrs_7_frames.tres" id="2_g28ar"]
 [ext_resource type="PackedScene" uid="uid://bo1iw1air8xno" path="res://prefabs/ui/left_sidebar.tscn" id="3_8nc40"]
 [ext_resource type="Texture2D" uid="uid://cy8gr4eifo602" path="res://assets/sprites/icons/avatar_character.png" id="4_g77md"]
@@ -11,7 +11,7 @@
 [ext_resource type="Texture2D" uid="uid://pwj0gm25rqlh" path="res://assets/sprites/icons/ao_dai.png" id="9_aodai"]
 [ext_resource type="Texture2D" uid="uid://2xluolj4bpjd" path="res://assets/sprites/icons/hat_pink.png" id="10_hatpink"]
 [ext_resource type="Texture2D" uid="uid://bvfem2paim6ka" path="res://assets/sprites/icons/locked.png" id="11_locked"]
-[ext_resource type="Texture2D" uid="uid://iet6ido3sk2t" path="res://assets/sprites/icons/close.png" id="12_close"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_close_normal.png" id="12_close"]
 [ext_resource type="PackedScene" path="res://prefabs/ui/coin_bar.tscn" id="13_coinbar"]
 [ext_resource type="Texture2D" uid="uid://py6k86kkpec5" path="res://assets/sprites/icons/rau.png" id="14_rau"]
 
