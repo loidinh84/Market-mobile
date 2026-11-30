@@ -618,7 +618,7 @@ public partial class SettingsPanel : Control
 			}
 			else if (_selectedEntry.Category == BagCategory.Resources)
 			{
-				_detailActionBtn.Text = "Đổi thêm ở Cửa hàng";
+				_detailActionBtn.Text = "Nạp thêm ở Cửa hàng";
 				ApplyBtnStyle(_detailActionBtn, _styleActionSecondary, Colors.White);
 			}
 			else
@@ -663,7 +663,7 @@ public partial class SettingsPanel : Control
 		}
 		else if (_selectedEntry.Category == BagCategory.Resources)
 		{
-			EmitSignal(SignalName.GoToShopRequested, 3);
+			EmitSignal(SignalName.GoToShopRequested, PlayerDataManager.ShopTabTopUpIndex);
 		}
 		else
 		{
