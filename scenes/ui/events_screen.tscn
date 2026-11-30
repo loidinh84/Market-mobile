@@ -21,6 +21,8 @@
 [ext_resource type="Texture2D" uid="uid://dy06cpkpenosu" path="res://assets/sprites/icons/refresh.svg" id="19_refresh"]
 [ext_resource type="Texture2D" uid="uid://32v1ugfxvx62" path="res://assets/sprites/ui/posters/coin_poster.png" id="20_coin_poster"]
 [ext_resource type="Texture2D" uid="uid://c0y8xxfrqol7" path="res://assets/sprites/icons/check.svg" id="21_check"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_cancel_active.png" id="22_cancel_active"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_confirm_active.png" id="23_confirm_active"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_subtle"]
 content_margin_left = 16.0
@@ -147,21 +149,19 @@ corner_radius_top_right = 14
 corner_radius_bottom_right = 14
 corner_radius_bottom_left = 14
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_cancel"]
+[sub_resource type="StyleBoxTexture" id="StyleBoxFlat_btn_cancel"]
 content_margin_left = 24.0
 content_margin_top = 10.0
 content_margin_right = 24.0
-content_margin_bottom = 10.0
-bg_color = Color(0.28, 0.2, 0.42, 1)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.48, 0.38, 0.68, 0.8)
-corner_radius_top_left = 12
-corner_radius_top_right = 12
-corner_radius_bottom_right = 12
-corner_radius_bottom_left = 12
+content_margin_bottom = 8.0
+texture = ExtResource("22_cancel_active")
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_btn_confirm"]
+content_margin_left = 24.0
+content_margin_top = 10.0
+content_margin_right = 24.0
+content_margin_bottom = 8.0
+texture = ExtResource("23_confirm_active")
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_toast"]
 content_margin_left = 30.0
@@ -1514,15 +1514,15 @@ text = "• Mỗi lượt mở rương tiêu hao 1 Vé Rương May Mắn.
 autowrap_mode = 2
 
 [node name="OkBtn" type="Button" parent="RulesModal/Center/DialogBox/DialogVBox" unique_id=134258077]
-custom_minimum_size = Vector2(220, 62)
+custom_minimum_size = Vector2(220, 66)
 layout_mode = 2
 size_flags_horizontal = 4
 mouse_default_cursor_shape = 2
 theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_font_sizes/font_size = 28
-theme_override_styles/normal = SubResource("StyleBoxFlat_btn_cancel")
-theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_cancel")
-theme_override_styles/hover = SubResource("StyleBoxFlat_btn_cancel")
+theme_override_styles/normal = SubResource("StyleBoxTexture_btn_confirm")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_btn_confirm")
+theme_override_styles/hover = SubResource("StyleBoxTexture_btn_confirm")
 text = "Đã hiểu"
 
 [node name="RewardResultModal" type="Control" parent="." unique_id=1433001225]
