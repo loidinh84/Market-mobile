@@ -1372,7 +1372,7 @@ public partial class PreMatchPrepScreen : Control
 		var map = GameCatalog.FindMap(_mapId);
 		string scenePath = map != null && !string.IsNullOrEmpty(map.ScenePath)
 			? map.ScenePath
-			: "res://scenes/gameplay/map_01_street.tscn";
+			: "res://scenes/gameplay/map_01_market_village.tscn";
 
 		if (_data != null)
 		{

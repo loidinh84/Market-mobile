@@ -185,7 +185,7 @@ public partial class PlayerDataManager : Node
     /// </summary>
     public int[] ActiveMatchCharacterIndices { get; set; } = new[] { 0 };
     public string[] ActiveMatchItemIds { get; set; } = System.Array.Empty<string>();
-    public string ActiveMatchScenePath { get; set; } = "res://scenes/gameplay/map_01_street.tscn";
+    public string ActiveMatchScenePath { get; set; } = "res://scenes/gameplay/map_01_market_village.tscn";
 
     private CharacterProfile[] _characters;
     private readonly Dictionary<string, int> _itemQuantities = new();

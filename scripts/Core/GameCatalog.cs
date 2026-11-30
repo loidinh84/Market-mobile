@@ -30,7 +30,7 @@ public sealed class MapMeta
 	public string Name { get; init; }
 	public string Subtitle { get; init; }
 	public string TexturePath { get; init; }
-	public string ScenePath { get; init; } = "res://scenes/gameplay/map_01_street.tscn";
+	public string ScenePath { get; init; } = "res://scenes/gameplay/map_01_market_village.tscn";
 	public Color BannerTint { get; init; } = Colors.White;
 	public Color TitleColor { get; init; } = Colors.White;
 	public bool AllowInRanked { get; init; } = true;
@@ -318,7 +318,7 @@ public static class GameCatalog
 			Name = "Ngã Tư Thủ Đức",
 			Subtitle = "Chỉ mở Đấu Thường / Máy / Custom",
 			TexturePath = "res://assets/sprites/ui/maps/map_nga_tu_thu_duc.png",
-			ScenePath = "res://scenes/gameplay/map_02_village.tscn",
+			ScenePath = "res://scenes/gameplay/map_01_market_village.tscn",
 			BannerTint = Colors.White,
 			TitleColor = new Color(1.0f, 0.86f, 0.56f, 1f),
 			AllowInRanked = false
@@ -359,7 +359,7 @@ public static class GameCatalog
 			Name = "Chợ Đồng Xuân",
 			Subtitle = "Bản đồ chuẩn · Nhịp độ cao",
 			TexturePath = "res://assets/sprites/ui/maps/map_nga_tu_thu_duc.png",
-			ScenePath = "res://scenes/gameplay/map_02_village.tscn",
+			ScenePath = "res://scenes/gameplay/map_01_market_village.tscn",
 			BannerTint = Colors.White,
 			TitleColor = new Color(1.0f, 0.84f, 0.56f, 1f),
 			AllowInRanked = true
