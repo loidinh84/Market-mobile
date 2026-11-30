@@ -985,7 +985,7 @@ public partial class CharacterScreen : Control
     {
         if (_data != null)
         {
-            _data.PendingShopTabIndex = 3; // Mở thẳng tab Đổi Vàng/Rau khi bấm + hoặc Đến Cửa Hàng
+            _data.PendingShopTabIndex = PlayerDataManager.ShopTabTopUpIndex; // Mở thẳng tab Nạp tiền khi bấm + hoặc Đến Cửa Hàng
         }
 
         if (_shellSidebar != null)

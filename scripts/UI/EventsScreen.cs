@@ -26,9 +26,54 @@ public partial class EventsScreen : Control
 	private Button _ratesBtn;
 	private Button _rulesBtn;
 
+	private const float StageIdleOffsetLeft = 336f;
+	private const float ChestRigIdleOffsetY = -24f;
+	private const float ChestRigCutsceneOffsetY = 26f;
+	private const int ChestFrameCount = 16;
+	private const int ChestCols = 4;
+	private const int ChestCellSize = 320;
+	private const int BgTransFrameCount = 24;
+	private const int BgTransCols = 4;
+	private const int BgTransCellW = 640;
+	private const int BgTransCellH = 360;
+	private const int BeamFrameCount = 8;
+	private const int BeamCols = 4;
+	private const int BeamCellW = 256;
+	private const int BeamCellH = 512;
+
+	private Control _courtyardStage;
+	private Control _stageCamera;
+	private TextureRect _courtyardBg;
+	private Control _chestRig;
 	private Control _glowRing;
 	private TextureRect _chestImage;
-	private readonly Texture2D[] _chestFrames = new Texture2D[32];
+	private TextureRect _beamWhiteRect;
+	private TextureRect _beamRarityRect;
+	private Control _topScrim;
+	private Control _bottomScrim;
+	private ColorRect _screenFlash;
+
+	private Texture2D _bgCourtyard01;
+	private Texture2D _bgCourtyard02;
+	private Texture2D _beamWhiteSheet;
+	private readonly Dictionary<GachaRarity, Texture2D> _rarityBeamSheets = new();
+	private AtlasTexture _chestAtlas;
+	private AtlasTexture _bgTransitionAtlas;
+	private AtlasTexture _beamWhiteAtlas;
+	private AtlasTexture _beamRarityAtlas;
+
+	// Hall Reward Overlay (bày trực tiếp thẻ quà trên nền sảnh thưởng bg_vn_02)
+	private Control _hallRewardLayer;
+	private Control _hallVignette;
+	private Button _skipBtn;
+	private Control _hallContentVBox;
+	private Label _hallTitleLabel;
+	private Label _hallHintLabel;
+	private GridContainer _hallRewardsGrid;
+	private Button _hallOkBtn;
+	private Button _hallRoll1Btn;
+	private Button _hallRoll10Btn;
+
 	private Texture2D _greenCardTex;
 	private Texture2D _blueCardTex;
 	private readonly Texture2D[] _purpleCardFrames = new Texture2D[12];
@@ -101,7 +146,15 @@ public partial class EventsScreen : Control
 	private Tween _viewSwitchTween;
 	private Tween _chestIdleTween;
 	private Tween _chestRollTween;
+	private Tween _beamWhiteTween;
+	private Tween _beamRarityTween;
+	private Tween _cameraShakeTween;
+	private Tween _hallFadeTween;
 	private bool _isRolling = false;
+	private bool _isInHallRewardMode = false;
+	private bool _cutsceneFinalized = true;
+	private List<GachaRewardResult> _activeCutsceneRewards;
+	private GachaRarity _activeCutsceneHighestRarity = GachaRarity.Common;
 	private readonly Dictionary<string, Texture2D> _iconCache = new();
 	private readonly Dictionary<Control, Vector2> _modalBaseScales = new();
 
@@ -135,10 +188,11 @@ public partial class EventsScreen : Control
 
 	public override void _ExitTree()
 	{
+		KillAllCutsceneTweens();
 		_chestIdleTween?.Kill();
-		_chestRollTween?.Kill();
 		_viewSwitchTween?.Kill();
 		_toastTween?.Kill();
+		RestoreActiveSidebarImmediate();
 
 		if (_localSidebar != null)
 		{
@@ -190,6 +244,7 @@ public partial class EventsScreen : Control
 	/// </summary>
 	public void ReturnToPosterList(bool animate = true)
 	{
+		if (_isRolling || _isInHallRewardMode) return;
 		if (_gachaDetailView != null && _gachaDetailView.Visible)
 		{
 			ShowPosterList(animate);
@@ -209,7 +264,11 @@ public partial class EventsScreen : Control
 	/// </summary>
 	public void OnActivatedInShell()
 	{
+		_cutsceneFinalized = true;
 		_isRolling = false;
+		_isInHallRewardMode = false;
+		KillAllCutsceneTweens();
+		RestoreActiveSidebarImmediate();
 		SetRollButtonsDisabled(false);
 		ShowPosterList(animate: false);
 		SyncAllBalancesAndPity(animate: false);
@@ -220,17 +279,22 @@ public partial class EventsScreen : Control
 	/// </summary>
 	public void OnDeactivatedInShell()
 	{
+		_cutsceneFinalized = true;
 		_isRolling = false;
+		_isInHallRewardMode = false;
 		SetRollButtonsDisabled(false);
-		_chestRollTween?.Kill();
+		KillAllCutsceneTweens();
 		StopChestIdleAnimation();
 		ResetChestToClosed();
+		RestoreActiveSidebarImmediate();
 		_toastTween?.Kill();
 		_buyTicketTween?.Kill();
 		_dropRateTween?.Kill();
 		_rulesTween?.Kill();
 		_rewardTween?.Kill();
 
+		if (_courtyardStage != null) _courtyardStage.Visible = false;
+		if (_hallRewardLayer != null) _hallRewardLayer.Visible = false;
 		if (_toastBanner != null) _toastBanner.Visible = false;
 		if (_buyTicketModal != null) _buyTicketModal.Visible = false;
 		if (_dropRateModal != null) _dropRateModal.Visible = false;
@@ -238,6 +302,7 @@ public partial class EventsScreen : Control
 		if (_rewardModal != null) _rewardModal.Visible = false;
 		_pendingRevealActions.Clear();
 		_queuedMilestoneRewards.Clear();
+		_activeCutsceneRewards = null;
 		ShowPosterList(animate: false);
 	}
 
@@ -282,8 +347,54 @@ public partial class EventsScreen : Control
 		_ratesBtn = GetNodeOrNull<Button>("ContentArea/GachaDetailView/TopBar/TitleBlock/TitleHBox/RatesBtn");
 		_rulesBtn = GetNodeOrNull<Button>("ContentArea/GachaDetailView/TopBar/TitleBlock/TitleHBox/RulesBtn");
 
-		_glowRing = GetNodeOrNull<Control>("ContentArea/GachaDetailView/BodySplit/StageCol/ChestStage/GlowRing");
-		_chestImage = GetNodeOrNull<TextureRect>("ContentArea/GachaDetailView/BodySplit/StageCol/ChestStage/ChestImage");
+		_courtyardStage = GetNodeOrNull<Control>("GachaCourtyardStage");
+		_stageCamera = GetNodeOrNull<Control>("GachaCourtyardStage/StageCamera");
+		_courtyardBg = GetNodeOrNull<TextureRect>("GachaCourtyardStage/StageCamera/CourtyardBg");
+		_chestRig = GetNodeOrNull<Control>("GachaCourtyardStage/StageCamera/ChestRig");
+		_glowRing = GetNodeOrNull<Control>("GachaCourtyardStage/StageCamera/ChestRig/GlowRing");
+		_chestImage = GetNodeOrNull<TextureRect>("GachaCourtyardStage/StageCamera/ChestRig/ChestRect");
+		_beamWhiteRect = GetNodeOrNull<TextureRect>("GachaCourtyardStage/StageCamera/ChestRig/BeamWhiteRect");
+		_beamRarityRect = GetNodeOrNull<TextureRect>("GachaCourtyardStage/StageCamera/ChestRig/BeamRarityRect");
+		_topScrim = GetNodeOrNull<Control>("GachaCourtyardStage/TopScrim");
+		_bottomScrim = GetNodeOrNull<Control>("GachaCourtyardStage/BottomScrim");
+		_screenFlash = GetNodeOrNull<ColorRect>("GachaCourtyardStage/ScreenFlash");
+
+		if (_chestImage?.Texture is AtlasTexture origChestAtlas)
+		{
+			_chestAtlas = (AtlasTexture)origChestAtlas.Duplicate();
+			_chestImage.Texture = _chestAtlas;
+		}
+		if (_beamWhiteRect?.Texture is AtlasTexture origWhiteAtlas)
+		{
+			_beamWhiteAtlas = (AtlasTexture)origWhiteAtlas.Duplicate();
+			_beamWhiteRect.Texture = _beamWhiteAtlas;
+		}
+		if (_beamRarityRect?.Texture is AtlasTexture origRarityAtlas)
+		{
+			_beamRarityAtlas = (AtlasTexture)origRarityAtlas.Duplicate();
+			_beamRarityRect.Texture = _beamRarityAtlas;
+		}
+		var transSheet = GD.Load<Texture2D>("res://assets/sprites/icons/animation_chest/bg_transition_sheet_4x6.jpg");
+		if (transSheet != null)
+		{
+			_bgTransitionAtlas = new AtlasTexture
+			{
+				Atlas = transSheet,
+				Region = new Rect2(0, 0, BgTransCellW, BgTransCellH)
+			};
+		}
+
+		_hallRewardLayer = GetNodeOrNull<Control>("GachaHallRewardLayer");
+		_hallVignette = GetNodeOrNull<Control>("GachaHallRewardLayer/HallVignette");
+		_skipBtn = GetNodeOrNull<Button>("GachaHallRewardLayer/SkipBtn");
+		_hallContentVBox = GetNodeOrNull<Control>("GachaHallRewardLayer/HallContentVBox");
+		_hallTitleLabel = GetNodeOrNull<Label>("GachaHallRewardLayer/HallContentVBox/HallHeader/HallTitleLabel");
+		_hallHintLabel = GetNodeOrNull<Label>("GachaHallRewardLayer/HallContentVBox/HallHeader/HallHintLabel");
+		_hallRewardsGrid = GetNodeOrNull<GridContainer>("GachaHallRewardLayer/HallContentVBox/CardsCenter/HallRewardsGrid");
+		_hallOkBtn = GetNodeOrNull<Button>("GachaHallRewardLayer/HallContentVBox/HallActionsRow/HallOkBtn");
+		_hallRoll1Btn = GetNodeOrNull<Button>("GachaHallRewardLayer/HallContentVBox/HallActionsRow/HallRoll1Btn");
+		_hallRoll10Btn = GetNodeOrNull<Button>("GachaHallRewardLayer/HallContentVBox/HallActionsRow/HallRoll10Btn");
+		if (_hallRewardLayer != null) _hallRewardLayer.Visible = false;
 
 		_milestoneLabel = GetNodeOrNull<Label>("ContentArea/GachaDetailView/BodySplit/StageCol/MilestoneArea/MilestoneHeaderHBox/MilestoneLabel");
 		_milestoneBar = GetNodeOrNull<ProgressBar>("ContentArea/GachaDetailView/BodySplit/StageCol/MilestoneArea/MilestoneTrack/MilestoneBar");
@@ -292,7 +403,15 @@ public partial class EventsScreen : Control
 		foreach (int m in PlayerDataManager.GachaMilestoneTargets)
 		{
 			var btn = GetNodeOrNull<Button>($"ContentArea/GachaDetailView/BodySplit/StageCol/MilestoneArea/MilestoneTrack/MilestonesHBox/Milestone{m}Btn");
-			if (btn != null) _milestoneButtons[m] = btn;
+			if (btn != null)
+			{
+				_milestoneButtons[m] = btn;
+				if (btn.FindChild("StepLabel", true, false) is Label stepLbl)
+				{
+					stepLbl.AddThemeColorOverride("font_outline_color", new Color(0.14f, 0.05f, 0.02f, 0.94f));
+					stepLbl.AddThemeConstantOverride("outline_size", 4);
+				}
+			}
 		}
 
 		_roll1Btn = GetNodeOrNull<Button>("ContentArea/GachaDetailView/BodySplit/StageCol/RollButtonsRow/Roll1Btn");
@@ -366,8 +485,12 @@ public partial class EventsScreen : Control
 		if (_coinBar != null) _coinBar.AddCoinPressed += NavigateToShopExchange;
 		if (_rauBar != null) _rauBar.AddCoinPressed += NavigateToShopExchange;
 
-		if (_roll1Btn != null) _roll1Btn.Pressed += () => OnRollPressed(1);
-		if (_roll10Btn != null) _roll10Btn.Pressed += () => OnRollPressed(10);
+		if (_roll1Btn != null) _roll1Btn.Pressed += () => OnRollPressed(1, fromHallReward: false);
+		if (_roll10Btn != null) _roll10Btn.Pressed += () => OnRollPressed(10, fromHallReward: false);
+		if (_skipBtn != null) _skipBtn.Pressed += OnSkipCutscenePressed;
+		if (_hallOkBtn != null) _hallOkBtn.Pressed += OnHallOkPressed;
+		if (_hallRoll1Btn != null) _hallRoll1Btn.Pressed += () => OnHallRollAgainPressed(1);
+		if (_hallRoll10Btn != null) _hallRoll10Btn.Pressed += () => OnHallRollAgainPressed(10);
 
 		if (_buyTicketCloseBtn != null) _buyTicketCloseBtn.Pressed += CloseBuyTicketModal;
 		if (_buyTicketMinusBtn != null) _buyTicketMinusBtn.Pressed += () => ChangeTicketQty(-1);
@@ -562,11 +685,64 @@ public partial class EventsScreen : Control
 		ShowToast("Đã đặt lại mốc phần thưởng về ban đầu!");
 	}
 
+	private Control GetActiveSidebar() => _shellSidebar ?? _localSidebar;
+
+	private void KillAllCutsceneTweens()
+	{
+		_chestRollTween?.Kill();
+		_beamWhiteTween?.Kill();
+		_beamRarityTween?.Kill();
+		_cameraShakeTween?.Kill();
+		_hallFadeTween?.Kill();
+	}
+
+	private void RestoreActiveSidebarImmediate()
+	{
+		var sidebar = GetActiveSidebar();
+		if (sidebar == null) return;
+		sidebar.Visible = true;
+		sidebar.Position = Vector2.Zero;
+		sidebar.Modulate = Colors.White;
+	}
+
+	private void ResetCourtyardToIdleImmediate()
+	{
+		if (_courtyardBg != null && _bgCourtyard01 != null)
+		{
+			_courtyardBg.Texture = _bgCourtyard01;
+		}
+		if (_stageCamera != null)
+		{
+			_stageCamera.OffsetLeft = StageIdleOffsetLeft;
+			_stageCamera.OffsetTop = 0f;
+			_stageCamera.OffsetRight = 0f;
+			_stageCamera.OffsetBottom = 0f;
+		}
+		if (_chestRig != null)
+		{
+			_chestRig.Visible = true;
+			_chestRig.OffsetTop = ChestRigIdleOffsetY;
+			_chestRig.OffsetBottom = ChestRigIdleOffsetY;
+			_chestRig.Scale = Vector2.One;
+			_chestRig.Modulate = Colors.White;
+		}
+		if (_beamWhiteRect != null) _beamWhiteRect.Visible = false;
+		if (_beamRarityRect != null) _beamRarityRect.Visible = false;
+		if (_screenFlash != null) _screenFlash.Color = new Color(1f, 0.96f, 0.85f, 0f);
+		if (_topScrim != null) { _topScrim.Visible = true; _topScrim.Modulate = Colors.White; }
+		if (_bottomScrim != null) { _bottomScrim.Visible = true; _bottomScrim.Modulate = Colors.White; }
+		if (_hallRewardLayer != null) _hallRewardLayer.Visible = false;
+		ResetChestToClosed();
+	}
+
 	private void ShowPosterList(bool animate)
 	{
-		if (_isRolling) return;
+		if (_isRolling || _isInHallRewardMode) return;
 		StopChestIdleAnimation();
+		RestoreActiveSidebarImmediate();
 
+		if (_courtyardStage != null) _courtyardStage.Visible = false;
+		if (_hallRewardLayer != null) _hallRewardLayer.Visible = false;
 		if (_currenciesHBox != null) _currenciesHBox.Visible = false;
 		if (_gachaDetailView != null) _gachaDetailView.Visible = false;
 		if (_posterListView == null) return;
@@ -577,7 +753,16 @@ public partial class EventsScreen : Control
 
 	private void ShowGachaDetail(bool animate)
 	{
+		_isInHallRewardMode = false;
+		RestoreActiveSidebarImmediate();
+		ResetCourtyardToIdleImmediate();
+
 		if (_posterListView != null) _posterListView.Visible = false;
+		if (_courtyardStage != null)
+		{
+			_courtyardStage.Visible = true;
+			_courtyardStage.Modulate = animate ? new Color(1f, 1f, 1f, 0f) : Colors.White;
+		}
 		if (_currenciesHBox != null)
 		{
 			_currenciesHBox.Visible = true;
@@ -587,9 +772,16 @@ public partial class EventsScreen : Control
 
 		_gachaDetailView.Visible = true;
 		FadeInView(_gachaDetailView, animate);
-		if (animate && _currenciesHBox != null)
+		if (animate)
 		{
-			_viewSwitchTween?.Parallel().TweenProperty(_currenciesHBox, "modulate:a", 1f, 0.16f);
+			if (_courtyardStage != null)
+			{
+				_viewSwitchTween?.Parallel().TweenProperty(_courtyardStage, "modulate:a", 1f, 0.22f);
+			}
+			if (_currenciesHBox != null)
+			{
+				_viewSwitchTween?.Parallel().TweenProperty(_currenciesHBox, "modulate:a", 1f, 0.16f);
+			}
 		}
 		CallDeferred(MethodName.StartChestIdleAnimation);
 	}
@@ -610,26 +802,34 @@ public partial class EventsScreen : Control
 
 	private void StartChestIdleAnimation()
 	{
-		if (_chestImage == null || !IsInsideTree() || (_gachaDetailView != null && !_gachaDetailView.Visible))
+		if (_chestImage == null || !IsInsideTree() || _isRolling || _isInHallRewardMode || (_gachaDetailView != null && !_gachaDetailView.Visible))
 			return;
 
 		_chestIdleTween?.Kill();
-		_chestImage.PivotOffset = _chestImage.Size / 2f;
+		_chestImage.PivotOffset = new Vector2(_chestImage.Size.X * 0.5f, _chestImage.Size.Y * 0.805f);
 		_chestImage.Rotation = 0f;
 		_chestImage.Scale = Vector2.One;
 
+		_chestIdleTween = CreateTween().SetLoops();
+		_chestIdleTween.TweenProperty(_chestImage, "scale", new Vector2(1.018f, 1.022f), 1.35f)
+			.SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
 		if (_glowRing != null)
 		{
-			_glowRing.PivotOffset = _glowRing.Size / 2f;
-			_chestIdleTween = CreateTween().SetLoops();
-			_chestIdleTween.TweenProperty(_glowRing, "scale", new Vector2(1.10f, 1.10f), 1.25f)
+			_glowRing.PivotOffset = _glowRing.Size * 0.5f;
+			_glowRing.Modulate = new Color(1f, 0.88f, 0.52f, 0.68f);
+			_chestIdleTween.Parallel().TweenProperty(_glowRing, "scale", new Vector2(1.12f, 1.12f), 1.35f)
 				.SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
-			_chestIdleTween.Parallel().TweenProperty(_glowRing, "modulate:a", 1.0f, 1.25f)
+			_chestIdleTween.Parallel().TweenProperty(_glowRing, "modulate:a", 0.96f, 1.35f)
 				.SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
+		}
 
-			_chestIdleTween.TweenProperty(_glowRing, "scale", Vector2.One, 1.25f)
+		_chestIdleTween.TweenProperty(_chestImage, "scale", Vector2.One, 1.35f)
+			.SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
+		if (_glowRing != null)
+		{
+			_chestIdleTween.Parallel().TweenProperty(_glowRing, "scale", Vector2.One, 1.35f)
 				.SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
-			_chestIdleTween.Parallel().TweenProperty(_glowRing, "modulate:a", 0.72f, 1.25f)
+			_chestIdleTween.Parallel().TweenProperty(_glowRing, "modulate:a", 0.62f, 1.35f)
 				.SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
 		}
 	}
@@ -645,16 +845,21 @@ public partial class EventsScreen : Control
 		if (_glowRing != null)
 		{
 			_glowRing.Scale = Vector2.One;
-			_glowRing.Modulate = Colors.White;
+			_glowRing.Modulate = new Color(1f, 0.88f, 0.52f, 0.72f);
 		}
 	}
 
 	private void LoadChestAnimationFrames()
 	{
-		for (int i = 0; i < _chestFrames.Length; i++)
-		{
-			_chestFrames[i] = GD.Load<Texture2D>($"res://assets/sprites/icons/animation_chest/chest_full_{i:D2}.png");
-		}
+		_bgCourtyard01 = GD.Load<Texture2D>("res://assets/sprites/icons/animation_chest/bg_vn_01_chon_ruong_1280x720.png");
+		_bgCourtyard02 = GD.Load<Texture2D>("res://assets/sprites/icons/animation_chest/bg_vn_02_lui_vua_sanh_thuong_1280x720.png");
+		_beamWhiteSheet = GD.Load<Texture2D>("res://assets/sprites/icons/animation_chest/spritesheets/beam_01_trang_thuong_8frames.png");
+
+		_rarityBeamSheets[GachaRarity.Common] = GD.Load<Texture2D>("res://assets/sprites/icons/animation_chest/spritesheets/beam_02_xanh_la_cui_8frames.png");
+		_rarityBeamSheets[GachaRarity.Uncommon] = GD.Load<Texture2D>("res://assets/sprites/icons/animation_chest/spritesheets/beam_03_xanh_duong_so_cap_8frames.png");
+		_rarityBeamSheets[GachaRarity.Rare] = GD.Load<Texture2D>("res://assets/sprites/icons/animation_chest/spritesheets/beam_04_tim_trung_cap_8frames.png");
+		_rarityBeamSheets[GachaRarity.Epic] = GD.Load<Texture2D>("res://assets/sprites/icons/animation_chest/spritesheets/beam_05_vang_cao_cap_8frames.png");
+		_rarityBeamSheets[GachaRarity.Legendary] = GD.Load<Texture2D>("res://assets/sprites/icons/animation_chest/spritesheets/beam_06_do_sieu_cao_cap_8frames.png");
 
 		_greenCardTex = GD.Load<Texture2D>("res://assets/sprites/icons/cards/static/card_01_cui_green.png");
 		_blueCardTex = GD.Load<Texture2D>("res://assets/sprites/icons/cards/static/card_02_so_cap_blue.png");
@@ -669,41 +874,152 @@ public partial class EventsScreen : Control
 
 	private void SetChestFrame(int frameIndex)
 	{
-		if (_chestImage == null || frameIndex < 0 || frameIndex >= _chestFrames.Length) return;
-		var tex = _chestFrames[frameIndex];
-		if (tex != null)
-		{
-			_chestImage.Texture = tex;
-		}
+		if (_chestAtlas == null) return;
+		int idx = Mathf.Clamp(frameIndex, 0, ChestFrameCount - 1);
+		int col = idx % ChestCols;
+		int row = idx / ChestCols;
+		_chestAtlas.Region = new Rect2(col * ChestCellSize, row * ChestCellSize, ChestCellSize, ChestCellSize);
 	}
 
-	private void OnChestFrameStep(int frameIdx, GachaRarity highestRarity = GachaRarity.Common)
+	private void SetTransitionFrame(int frameIndex)
 	{
-		SetChestFrame(frameIdx);
-		if (frameIdx == 15 && _glowRing != null)
-		{
-			Color burstGlow = highestRarity switch
-			{
-				GachaRarity.Legendary => new Color(1.50f, 0.56f, 0.44f, 1f),
-				GachaRarity.Epic => new Color(1.36f, 1.18f, 0.42f, 1f),
-				GachaRarity.Rare => new Color(1.20f, 0.72f, 1.40f, 1f),
-				_ => new Color(1.28f, 1.16f, 0.92f, 1f)
-			};
+		if (_bgTransitionAtlas == null) return;
+		int idx = Mathf.Clamp(frameIndex, 0, BgTransFrameCount - 1);
+		int col = idx % BgTransCols;
+		int row = idx / BgTransCols;
+		_bgTransitionAtlas.Region = new Rect2(col * BgTransCellW, row * BgTransCellH, BgTransCellW, BgTransCellH);
+	}
 
-			var burst = CreateTween().SetParallel(true);
-			_glowRing.PivotOffset = _glowRing.Size / 2f;
-			burst.TweenProperty(_glowRing, "scale", new Vector2(1.52f, 1.52f), 0.34f)
-				.SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
-			burst.TweenProperty(_glowRing, "modulate", burstGlow, 0.28f);
-		}
+	private static void SetBeamAtlasFrame(AtlasTexture atlas, int frameIndex)
+	{
+		if (atlas == null) return;
+		int idx = Mathf.Clamp(frameIndex, 0, BeamFrameCount - 1);
+		int col = idx % BeamCols;
+		int row = idx / BeamCols;
+		atlas.Region = new Rect2(col * BeamCellW, row * BeamCellH, BeamCellW, BeamCellH);
 	}
 
 	private void ResetChestToClosed()
 	{
 		SetChestFrame(0);
+		if (_chestImage != null)
+		{
+			_chestImage.Rotation = 0f;
+			_chestImage.Scale = Vector2.One;
+		}
 	}
 
-	private async void OnRollPressed(int count)
+	private static Color GetRarityGlowColor(GachaRarity rarity) => rarity switch
+	{
+		GachaRarity.Legendary => new Color(1.55f, 0.38f, 0.28f, 1f),
+		GachaRarity.Epic => new Color(1.48f, 1.16f, 0.34f, 1f),
+		GachaRarity.Rare => new Color(1.22f, 0.56f, 1.48f, 1f),
+		GachaRarity.Uncommon => new Color(0.46f, 1.05f, 1.48f, 1f),
+		_ => new Color(0.56f, 1.32f, 0.72f, 1f)
+	};
+
+	private void LaunchWhiteCrackBeam()
+	{
+		if (_beamWhiteRect == null || _beamWhiteAtlas == null || _beamWhiteSheet == null) return;
+		_beamWhiteTween?.Kill();
+		_beamWhiteAtlas.Atlas = _beamWhiteSheet;
+		SetBeamAtlasFrame(_beamWhiteAtlas, 0);
+		_beamWhiteRect.Visible = true;
+		_beamWhiteRect.Scale = new Vector2(0.95f, 0.95f);
+		_beamWhiteRect.Modulate = new Color(1f, 1f, 1f, 0.92f);
+
+		_beamWhiteTween = CreateTween();
+		const float step = 0.044f; // ~22.5 FPS: tia lóe trắng trung tính cực nhanh lúc nắp vừa bật hé
+		for (int f = 0; f < BeamFrameCount; f++)
+		{
+			int frame = f;
+			_beamWhiteTween.TweenCallback(Callable.From(() => SetBeamAtlasFrame(_beamWhiteAtlas, frame)));
+			_beamWhiteTween.TweenInterval(step);
+		}
+		_beamWhiteTween.TweenCallback(Callable.From(() =>
+		{
+			if (IsInstanceValid(_beamWhiteRect)) _beamWhiteRect.Visible = false;
+		}));
+	}
+
+	private void LaunchRaritySkyBeam(GachaRarity rarity)
+	{
+		if (_beamRarityRect == null || _beamRarityAtlas == null) return;
+		if (!_rarityBeamSheets.TryGetValue(rarity, out var sheet) || sheet == null) return;
+
+		_beamRarityTween?.Kill();
+		_beamRarityAtlas.Atlas = sheet;
+		SetBeamAtlasFrame(_beamRarityAtlas, 0);
+
+		float beamScale = rarity switch
+		{
+			GachaRarity.Legendary => 1.26f,
+			GachaRarity.Epic => 1.18f,
+			GachaRarity.Rare => 1.10f,
+			GachaRarity.Uncommon => 1.03f,
+			_ => 0.96f
+		};
+
+		_beamRarityRect.Visible = true;
+		_beamRarityRect.Scale = new Vector2(beamScale, beamScale);
+		_beamRarityRect.Modulate = Colors.White;
+
+		_beamRarityTween = CreateTween();
+		const float step = 0.068f; // ~14.7 FPS đúng chuẩn README 14-16 FPS
+		for (int f = 0; f < BeamFrameCount; f++)
+		{
+			int frame = f;
+			_beamRarityTween.TweenCallback(Callable.From(() => SetBeamAtlasFrame(_beamRarityAtlas, frame)));
+			_beamRarityTween.TweenInterval(step);
+		}
+		_beamRarityTween.TweenCallback(Callable.From(() =>
+		{
+			if (IsInstanceValid(_beamRarityRect)) _beamRarityRect.Visible = false;
+		}));
+	}
+
+	private void TriggerOpeningImpactFX(GachaRarity rarity)
+	{
+		Color flashCol = rarity switch
+		{
+			GachaRarity.Legendary => new Color(1.0f, 0.72f, 0.56f, 0.54f),
+			GachaRarity.Epic => new Color(1.0f, 0.93f, 0.62f, 0.48f),
+			GachaRarity.Rare => new Color(0.92f, 0.78f, 1.0f, 0.42f),
+			_ => new Color(1.0f, 0.98f, 0.88f, 0.36f)
+		};
+
+		if (_screenFlash != null)
+		{
+			_screenFlash.Color = flashCol;
+			var ft = CreateTween();
+			ft.TweenProperty(_screenFlash, "color:a", 0f, 0.32f)
+				.SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+		}
+
+		if (_glowRing != null)
+		{
+			Color glowCol = GetRarityGlowColor(rarity);
+			var gt = CreateTween().SetParallel(true);
+			_glowRing.PivotOffset = _glowRing.Size * 0.5f;
+			gt.TweenProperty(_glowRing, "scale", new Vector2(1.75f, 1.75f), 0.30f)
+				.SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+			gt.TweenProperty(_glowRing, "modulate", glowCol, 0.24f);
+		}
+
+		if (_stageCamera != null)
+		{
+			_cameraShakeTween?.Kill();
+			float amp = rarity >= GachaRarity.Epic ? 11f : 7f;
+			_cameraShakeTween = CreateTween();
+			_cameraShakeTween.TweenProperty(_stageCamera, "position", new Vector2(-amp, -amp * 0.6f), 0.04f);
+			_cameraShakeTween.TweenProperty(_stageCamera, "position", new Vector2(amp * 0.85f, amp * 0.5f), 0.045f);
+			_cameraShakeTween.TweenProperty(_stageCamera, "position", new Vector2(-amp * 0.45f, amp * 0.3f), 0.045f);
+			_cameraShakeTween.TweenProperty(_stageCamera, "position", Vector2.Zero, 0.06f)
+				.SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+		}
+	}
+
+	private void OnRollPressed(int count, bool fromHallReward = false)
 	{
 		if (_isRolling || _data == null) return;
 
@@ -724,93 +1040,464 @@ public partial class EventsScreen : Control
 			if (r.Rarity > highestRarity) highestRarity = r.Rarity;
 		}
 
-		int shakeRepeats = highestRarity switch
-		{
-			GachaRarity.Legendary => 3, // Đỏ: lắc lâu hơn nữa
-			GachaRarity.Epic => 2,      // Vàng: lắc lâu hơn xíu
-			GachaRarity.Rare => 1,      // Tím: lặp lại nhịp lắc
-			_ => 0                      // Xanh lá / Xanh dương: bình thường
-		};
-
-		_isRolling = true;
-		SetRollButtonsDisabled(true);
-		StopChestIdleAnimation();
-		ResetChestToClosed();
-
-		// Hiệu ứng mở rương Chợ Lớn 32 frame chậm rãi; lặp lại nhịp lắc 02->12 nếu trúng đồ hiếm
-		if (_chestImage != null)
-		{
-			_chestImage.PivotOffset = _chestImage.Size / 2f;
-			_chestRollTween?.Kill();
-			_chestRollTween = CreateTween();
-
-			const float shakeStep = 0.068f;
-			const float openStep = 0.074f;
-
-			// Lắc ban đầu 01 -> 12
-			for (int i = 1; i <= 12; i++)
-			{
-				int frameIdx = i;
-				_chestRollTween.TweenCallback(Callable.From(() => OnChestFrameStep(frameIdx, highestRarity)));
-				_chestRollTween.TweenInterval(shakeStep);
-			}
-
-			// Lặp lại nhịp lắc rương (02 -> 12) tùy theo bậc quà hiếm
-			if (shakeRepeats > 0 && _glowRing != null)
-			{
-				Color hintColor = highestRarity switch
-				{
-					GachaRarity.Legendary => new Color(1.45f, 0.52f, 0.42f, 1f),
-					GachaRarity.Epic => new Color(1.32f, 1.15f, 0.48f, 1f),
-					_ => new Color(1.15f, 0.72f, 1.35f, 1f)
-				};
-				_chestRollTween.TweenCallback(Callable.From(() =>
-				{
-					if (!IsInstanceValid(_glowRing)) return;
-					var glowHint = CreateTween();
-					glowHint.TweenProperty(_glowRing, "modulate", hintColor, 0.30f);
-				}));
-
-				for (int rep = 0; rep < shakeRepeats; rep++)
-				{
-					for (int i = 2; i <= 12; i++)
-					{
-						int frameIdx = i;
-						_chestRollTween.TweenCallback(Callable.From(() => OnChestFrameStep(frameIdx, highestRarity)));
-						_chestRollTween.TweenInterval(shakeStep);
-					}
-				}
-			}
-
-			// Bật nắp & bùng sáng 13 -> 31
-			for (int i = 13; i < _chestFrames.Length; i++)
-			{
-				int frameIdx = i;
-				_chestRollTween.TweenCallback(Callable.From(() => OnChestFrameStep(frameIdx, highestRarity)));
-				_chestRollTween.TweenInterval(openStep);
-			}
-
-			_chestRollTween.TweenInterval(0.42f);
-			await ToSignal(_chestRollTween, Tween.SignalName.Finished);
-		}
-
-		if (!IsInstanceValid(this) || !IsInsideTree()) return;
-
-		_isRolling = false;
-		SetRollButtonsDisabled(false);
-
 		_queuedMilestoneRewards.Clear();
 		if (_data.LastAutoClaimedMilestones.Count > 0)
 		{
 			_queuedMilestoneRewards.AddRange(_data.LastAutoClaimedMilestones);
 		}
-		OpenRewardModal(rewards, allowMysteryFlip: true, title: "Phần Quà Mở Rương");
+
+		PlayCourtyardCutscene(rewards, highestRarity, fromHallReward);
+	}
+
+	private void PlayCourtyardCutscene(List<GachaRewardResult> rewards, GachaRarity highestRarity, bool fromHallReward)
+	{
+		KillAllCutsceneTweens();
+		StopChestIdleAnimation();
+
+		_isRolling = true;
+		_isInHallRewardMode = true;
+		_cutsceneFinalized = false;
+		_activeCutsceneRewards = rewards;
+		_activeCutsceneHighestRarity = highestRarity;
+		_pendingRevealActions.Clear();
+		SetRollButtonsDisabled(true);
+
+		if (_courtyardStage != null)
+		{
+			_courtyardStage.Visible = true;
+			_courtyardStage.Modulate = Colors.White;
+		}
+		if (_hallRewardLayer != null)
+		{
+			_hallRewardLayer.Visible = true;
+			_hallRewardLayer.Modulate = Colors.White;
+		}
+		if (_skipBtn != null)
+		{
+			_skipBtn.Visible = true;
+			_skipBtn.Modulate = new Color(1f, 1f, 1f, 0f);
+		}
+		if (_beamWhiteRect != null) _beamWhiteRect.Visible = false;
+		if (_beamRarityRect != null) _beamRarityRect.Visible = false;
+		if (_screenFlash != null) _screenFlash.Color = new Color(1f, 0.96f, 0.85f, 0f);
+
+		_chestRollTween = CreateTween();
+
+		// === GIAI ĐOẠN 1: Ẩn HUD/Sidebar & lướt toàn màn hình sảnh chọn rương (bg_vn_01) ===
+		if (!fromHallReward)
+		{
+			if (_hallVignette != null) _hallVignette.Visible = false;
+			if (_hallContentVBox != null) _hallContentVBox.Visible = false;
+
+			var sidebar = GetActiveSidebar();
+			_chestRollTween.SetParallel(true);
+			if (_gachaDetailView != null)
+			{
+				_chestRollTween.TweenProperty(_gachaDetailView, "modulate:a", 0f, 0.24f)
+					.SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+			}
+			if (_currenciesHBox != null)
+			{
+				_chestRollTween.TweenProperty(_currenciesHBox, "modulate:a", 0f, 0.22f)
+					.SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+			}
+			if (_topScrim != null) _chestRollTween.TweenProperty(_topScrim, "modulate:a", 0f, 0.24f);
+			if (_bottomScrim != null) _chestRollTween.TweenProperty(_bottomScrim, "modulate:a", 0f, 0.24f);
+			if (sidebar != null)
+			{
+				_chestRollTween.TweenProperty(sidebar, "position:x", -360f, 0.30f)
+					.SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+				_chestRollTween.TweenProperty(sidebar, "modulate:a", 0f, 0.24f);
+			}
+			if (_stageCamera != null)
+			{
+				_chestRollTween.TweenProperty(_stageCamera, "offset_left", 0f, 0.34f)
+					.SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+			}
+			if (_chestRig != null)
+			{
+				_chestRig.Visible = true;
+				_chestRig.Modulate = Colors.White;
+				_chestRollTween.TweenProperty(_chestRig, "offset_top", ChestRigCutsceneOffsetY, 0.34f)
+					.SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+				_chestRollTween.TweenProperty(_chestRig, "offset_bottom", ChestRigCutsceneOffsetY, 0.34f)
+					.SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+				_chestRollTween.TweenProperty(_chestRig, "scale", new Vector2(1.08f, 1.08f), 0.34f)
+					.SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+			}
+			if (_skipBtn != null)
+			{
+				_chestRollTween.TweenProperty(_skipBtn, "modulate:a", 1f, 0.22f).SetDelay(0.12f);
+			}
+
+			_chestRollTween.Chain().SetParallel(false);
+			_chestRollTween.TweenCallback(Callable.From(() =>
+			{
+				if (_gachaDetailView != null) _gachaDetailView.Visible = false;
+				if (_currenciesHBox != null) _currenciesHBox.Visible = false;
+				if (_topScrim != null) _topScrim.Visible = false;
+				if (_bottomScrim != null) _bottomScrim.Visible = false;
+				if (sidebar != null) sidebar.Visible = false;
+			}));
+		}
+		else
+		{
+			// Mở tiếp trực tiếp từ sảnh thưởng: thu gọn thẻ cũ và bật lại sảnh chọn rương bg_vn_01
+			_chestRollTween.SetParallel(true);
+			if (_hallContentVBox != null) _chestRollTween.TweenProperty(_hallContentVBox, "modulate:a", 0f, 0.16f);
+			if (_hallVignette != null) _chestRollTween.TweenProperty(_hallVignette, "modulate:a", 0f, 0.16f);
+
+			_chestRollTween.Chain().SetParallel(false);
+			_chestRollTween.TweenCallback(Callable.From(() =>
+			{
+				if (_hallContentVBox != null) _hallContentVBox.Visible = false;
+				if (_hallVignette != null) _hallVignette.Visible = false;
+				if (_courtyardBg != null && _bgCourtyard01 != null) _courtyardBg.Texture = _bgCourtyard01;
+				if (_stageCamera != null)
+				{
+					_stageCamera.OffsetLeft = 0f;
+					_stageCamera.OffsetTop = 0f;
+					_stageCamera.OffsetRight = 0f;
+					_stageCamera.OffsetBottom = 0f;
+				}
+				if (_chestRig != null)
+				{
+					_chestRig.Visible = true;
+					_chestRig.OffsetTop = ChestRigCutsceneOffsetY;
+					_chestRig.OffsetBottom = ChestRigCutsceneOffsetY;
+					_chestRig.Scale = new Vector2(0.84f, 0.84f);
+					_chestRig.Modulate = new Color(1f, 1f, 1f, 0f);
+				}
+				ResetChestToClosed();
+			}));
+
+			_chestRollTween.Chain().SetParallel(true);
+			if (_chestRig != null)
+			{
+				_chestRollTween.TweenProperty(_chestRig, "scale", new Vector2(1.08f, 1.08f), 0.22f)
+					.SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+				_chestRollTween.TweenProperty(_chestRig, "modulate:a", 1f, 0.18f);
+			}
+			if (_skipBtn != null)
+			{
+				_chestRollTween.TweenProperty(_skipBtn, "modulate:a", 1f, 0.18f);
+			}
+			_chestRollTween.Chain().SetParallel(false);
+		}
+
+		// === GIAI ĐOẠN 2: Rương tụ lực & rung lắc hồi hộp (frames 0 -> 4) ===
+		int extraPulses = highestRarity switch
+		{
+			GachaRarity.Legendary => 3,
+			GachaRarity.Epic => 2,
+			GachaRarity.Rare => 1,
+			_ => 0
+		};
+
+		Color chargeGlow = GetRarityGlowColor(highestRarity);
+		_chestRollTween.TweenCallback(Callable.From(() =>
+		{
+			if (_chestImage != null)
+			{
+				_chestImage.PivotOffset = new Vector2(_chestImage.Size.X * 0.5f, _chestImage.Size.Y * 0.805f);
+			}
+			if (_glowRing != null)
+			{
+				var gCharge = CreateTween().SetParallel(true);
+				gCharge.TweenProperty(_glowRing, "modulate", new Color(chargeGlow.R, chargeGlow.G, chargeGlow.B, 0.92f), 0.34f);
+				gCharge.TweenProperty(_glowRing, "scale", new Vector2(1.26f, 1.26f), 0.34f);
+			}
+		}));
+
+		float[] shakeAngles = { -0.045f, 0.052f, -0.058f, 0.055f, 0f };
+		for (int f = 0; f <= 4; f++)
+		{
+			int frame = f;
+			float rot = shakeAngles[f];
+			_chestRollTween.TweenCallback(Callable.From(() => SetChestFrame(frame)));
+			if (_chestImage != null)
+			{
+				_chestRollTween.TweenProperty(_chestImage, "rotation", rot, 0.068f)
+					.SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
+				_chestRollTween.Parallel().TweenProperty(_chestImage, "scale", f % 2 == 0 ? new Vector2(1.04f, 0.96f) : new Vector2(0.97f, 1.04f), 0.068f);
+			}
+			else
+			{
+				_chestRollTween.TweenInterval(0.068f);
+			}
+		}
+
+		// Lặp nhịp rung tụ lực mạnh hơn khi trúng Tím / Vàng / Đỏ
+		for (int p = 0; p < extraPulses; p++)
+		{
+			float intensity = 0.062f + p * 0.014f;
+			for (int f = 2; f <= 4; f++)
+			{
+				int frame = f;
+				float dir = (f % 2 == 0) ? -1f : 1f;
+				_chestRollTween.TweenCallback(Callable.From(() => SetChestFrame(frame)));
+				if (_chestImage != null)
+				{
+					_chestRollTween.TweenProperty(_chestImage, "rotation", dir * intensity, 0.062f);
+					_chestRollTween.Parallel().TweenProperty(_chestImage, "scale", dir < 0 ? new Vector2(1.06f, 0.94f) : new Vector2(0.95f, 1.06f), 0.062f);
+				}
+				else
+				{
+					_chestRollTween.TweenInterval(0.062f);
+				}
+			}
+		}
+
+		// Nén rương lại ngay trước khoảnh khắc bật nắp
+		if (_chestImage != null)
+		{
+			_chestRollTween.TweenProperty(_chestImage, "rotation", 0f, 0.06f);
+			_chestRollTween.Parallel().TweenProperty(_chestImage, "scale", new Vector2(1.10f, 0.88f), 0.065f)
+				.SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
+		}
+
+		// === GIAI ĐOẠN 3: Bật nắp 100° (frames 5 -> 15) + Tia lóe trắng (01) + Chùm tia theo bậc quà (02 -> 06) ===
+		const float openFrameStep = 0.060f; // ~16.6 FPS đúng chuẩn README 15-18 FPS
+		for (int f = 5; f < ChestFrameCount; f++)
+		{
+			int frame = f;
+			_chestRollTween.TweenCallback(Callable.From(() =>
+			{
+				SetChestFrame(frame);
+				if (frame == 5)
+				{
+					if (_chestImage != null)
+					{
+						var rebound = CreateTween();
+						rebound.TweenProperty(_chestImage, "scale", new Vector2(0.96f, 1.06f), 0.09f)
+							.SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+						rebound.TweenProperty(_chestImage, "scale", Vector2.One, 0.14f)
+							.SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+					}
+					LaunchWhiteCrackBeam();
+					TriggerOpeningImpactFX(highestRarity);
+				}
+				else if (frame == 6)
+				{
+					LaunchRaritySkyBeam(highestRarity);
+				}
+			}));
+			_chestRollTween.TweenInterval(openFrameStep);
+		}
+
+		// Giữ nhịp ngắn để người chơi cảm nhận trọn cột sáng rực trên miệng rương
+		_chestRollTween.TweenInterval(0.14f);
+
+		// === GIAI ĐOẠN 4: Lùi camera mượt 24 frame sang sảnh thưởng bg_vn_02 ===
+		_chestRollTween.TweenCallback(Callable.From(() =>
+		{
+			if (_courtyardBg != null && _bgTransitionAtlas != null)
+			{
+				SetTransitionFrame(0);
+				_courtyardBg.Texture = _bgTransitionAtlas;
+			}
+			if (_chestRig != null)
+			{
+				var recede = CreateTween().SetParallel(true);
+				recede.TweenProperty(_chestRig, "scale", new Vector2(0.36f, 0.36f), 0.68f)
+					.SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.InOut);
+				recede.TweenProperty(_chestRig, "offset_top", -48f, 0.68f)
+					.SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.InOut);
+				recede.TweenProperty(_chestRig, "offset_bottom", -48f, 0.68f)
+					.SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.InOut);
+				recede.TweenProperty(_chestRig, "modulate:a", 0f, 0.34f).SetDelay(0.34f);
+			}
+		}));
+
+		const float pullbackStep = 0.029f; // 24 frame * 0.029s ≈ 0.70s cực mượt
+		for (int t = 0; t < BgTransFrameCount; t++)
+		{
+			int frame = t;
+			_chestRollTween.TweenCallback(Callable.From(() => SetTransitionFrame(frame)));
+			_chestRollTween.TweenInterval(pullbackStep);
+		}
+
+		// === GIAI ĐOẠN 5: Đáp sảnh thưởng nét cao bg_vn_02 & bày trực tiếp thẻ quà ===
+		_chestRollTween.TweenCallback(Callable.From(FinishCutsceneAndShowHallRewards));
+	}
+
+	private void OnSkipCutscenePressed()
+	{
+		if (!_isRolling || _cutsceneFinalized) return;
+		KillAllCutsceneTweens();
+		FinishCutsceneAndShowHallRewards();
+	}
+
+	private void FinishCutsceneAndShowHallRewards()
+	{
+		if (_cutsceneFinalized || !IsInstanceValid(this) || !IsInsideTree()) return;
+		_cutsceneFinalized = true;
+		_isRolling = false;
+		SetRollButtonsDisabled(false);
+
+		// Đảm bảo nền dừng chuẩn nét ở sảnh thưởng bg_vn_02 và dọn sạch lớp rương/tia
+		var sidebar = GetActiveSidebar();
+		if (sidebar != null) sidebar.Visible = false;
+		if (_gachaDetailView != null) _gachaDetailView.Visible = false;
+		if (_currenciesHBox != null) _currenciesHBox.Visible = false;
+		if (_topScrim != null) _topScrim.Visible = false;
+		if (_bottomScrim != null) _bottomScrim.Visible = false;
+
+		if (_stageCamera != null)
+		{
+			_stageCamera.OffsetLeft = 0f;
+			_stageCamera.OffsetTop = 0f;
+			_stageCamera.OffsetRight = 0f;
+			_stageCamera.OffsetBottom = 0f;
+		}
+		if (_courtyardBg != null && _bgCourtyard02 != null)
+		{
+			_courtyardBg.Texture = _bgCourtyard02;
+		}
+		if (_chestRig != null) _chestRig.Visible = false;
+		if (_beamWhiteRect != null) _beamWhiteRect.Visible = false;
+		if (_beamRarityRect != null) _beamRarityRect.Visible = false;
+		if (_screenFlash != null) _screenFlash.Color = new Color(1f, 0.96f, 0.85f, 0f);
+		if (_skipBtn != null) _skipBtn.Visible = false;
+
+		var rewards = _activeCutsceneRewards;
+		if (rewards == null || rewards.Count == 0)
+		{
+			CloseHallRewardView();
+			return;
+		}
+
+		ShowRewardsInCourtyardHall(rewards, _activeCutsceneHighestRarity);
+	}
+
+	private void ShowRewardsInCourtyardHall(List<GachaRewardResult> rewards, GachaRarity highestRarity)
+	{
+		if (_hallRewardLayer == null || _hallRewardsGrid == null || _rewardItemScene == null)
+		{
+			OpenRewardModal(rewards, allowMysteryFlip: true, title: "Phần Quà Mở Rương");
+			return;
+		}
+
+		if (_hallTitleLabel != null)
+		{
+			_hallTitleLabel.Text = highestRarity >= GachaRarity.Epic
+				? "Nổ Hũ Rương May Mắn!"
+				: "Phần Quà Mở Rương";
+			_hallTitleLabel.AddThemeColorOverride("font_color", highestRarity == GachaRarity.Legendary
+				? new Color(1.0f, 0.56f, 0.44f, 1f)
+				: new Color(1.0f, 0.90f, 0.40f, 1f));
+		}
+
+		PopulateRewardCardsIntoGrid(_hallRewardsGrid, rewards, allowMysteryFlip: true, isHallLayout: true);
+		UpdateRewardOkButtonText();
+
+		_hallRewardLayer.Visible = true;
+		if (_hallVignette != null)
+		{
+			_hallVignette.Visible = true;
+			_hallVignette.Modulate = new Color(1f, 1f, 1f, 0f);
+		}
+		if (_hallContentVBox != null)
+		{
+			_hallContentVBox.Visible = true;
+			_hallContentVBox.Modulate = new Color(1f, 1f, 1f, 0f);
+		}
+
+		_hallFadeTween?.Kill();
+		_hallFadeTween = CreateTween().SetParallel(true);
+		if (_hallVignette != null)
+		{
+			_hallFadeTween.TweenProperty(_hallVignette, "modulate:a", 1f, 0.24f)
+				.SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+		}
+		if (_hallContentVBox != null)
+		{
+			_hallFadeTween.TweenProperty(_hallContentVBox, "modulate:a", 1f, 0.28f)
+				.SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+		}
+	}
+
+	private void CloseHallRewardView()
+	{
+		if (_isRolling) return;
+		_pendingRevealActions.Clear();
+		_isInHallRewardMode = false;
+		_activeCutsceneRewards = null;
+		_hallFadeTween?.Kill();
+
+		var sidebar = GetActiveSidebar();
+
+		// Trở về sảnh chọn rương bg_vn_01 + hiện lại HUD & sidebar mượt mà
+		if (_hallRewardLayer != null) _hallRewardLayer.Visible = false;
+		if (_hallVignette != null) _hallVignette.Visible = false;
+		if (_hallContentVBox != null) _hallContentVBox.Visible = false;
+		if (_skipBtn != null) _skipBtn.Visible = false;
+
+		if (_courtyardBg != null && _bgCourtyard01 != null) _courtyardBg.Texture = _bgCourtyard01;
+		if (_chestRig != null)
+		{
+			_chestRig.Visible = true;
+			_chestRig.Scale = new Vector2(0.92f, 0.92f);
+			_chestRig.OffsetTop = ChestRigIdleOffsetY;
+			_chestRig.OffsetBottom = ChestRigIdleOffsetY;
+			_chestRig.Modulate = new Color(1f, 1f, 1f, 0f);
+		}
+		ResetChestToClosed();
+
+		if (_gachaDetailView != null) { _gachaDetailView.Visible = true; _gachaDetailView.Modulate = new Color(1f, 1f, 1f, 0f); }
+		if (_currenciesHBox != null) { _currenciesHBox.Visible = true; _currenciesHBox.Modulate = new Color(1f, 1f, 1f, 0f); }
+		if (_topScrim != null) { _topScrim.Visible = true; _topScrim.Modulate = new Color(1f, 1f, 1f, 0f); }
+		if (_bottomScrim != null) { _bottomScrim.Visible = true; _bottomScrim.Modulate = new Color(1f, 1f, 1f, 0f); }
+		if (sidebar != null)
+		{
+			sidebar.Visible = true;
+			sidebar.Position = new Vector2(-360f, 0f);
+			sidebar.Modulate = new Color(1f, 1f, 1f, 0f);
+		}
+
+		var backTween = CreateTween().SetParallel(true);
+		if (_stageCamera != null)
+		{
+			backTween.TweenProperty(_stageCamera, "offset_left", StageIdleOffsetLeft, 0.28f)
+				.SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+		}
+		if (_chestRig != null)
+		{
+			backTween.TweenProperty(_chestRig, "scale", Vector2.One, 0.28f)
+				.SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+			backTween.TweenProperty(_chestRig, "modulate:a", 1f, 0.22f);
+		}
+		if (_gachaDetailView != null) backTween.TweenProperty(_gachaDetailView, "modulate:a", 1f, 0.24f);
+		if (_currenciesHBox != null) backTween.TweenProperty(_currenciesHBox, "modulate:a", 1f, 0.24f);
+		if (_topScrim != null) backTween.TweenProperty(_topScrim, "modulate:a", 1f, 0.24f);
+		if (_bottomScrim != null) backTween.TweenProperty(_bottomScrim, "modulate:a", 1f, 0.24f);
+		if (sidebar != null)
+		{
+			backTween.TweenProperty(sidebar, "position:x", 0f, 0.28f)
+				.SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+			backTween.TweenProperty(sidebar, "modulate:a", 1f, 0.22f);
+		}
+
+		backTween.Chain().TweenCallback(Callable.From(() =>
+		{
+			if (!IsInstanceValid(this) || !IsInsideTree()) return;
+			StartChestIdleAnimation();
+			if (_queuedMilestoneRewards.Count > 0)
+			{
+				var queued = new List<GachaRewardResult>(_queuedMilestoneRewards);
+				_queuedMilestoneRewards.Clear();
+				ShowToast("Đã đạt đầy mốc 30 lượt — tự nhận quà & bắt đầu vòng mới!");
+				OpenRewardModal(queued, allowMysteryFlip: false, title: "Quà Hoàn Tất Mốc Thưởng");
+			}
+		}));
 	}
 
 	private void SetRollButtonsDisabled(bool disabled)
 	{
 		if (_roll1Btn != null) _roll1Btn.Disabled = disabled;
 		if (_roll10Btn != null) _roll10Btn.Disabled = disabled;
+		if (_hallRoll1Btn != null) _hallRoll1Btn.Disabled = disabled;
+		if (_hallRoll10Btn != null) _hallRoll10Btn.Disabled = disabled;
 		if (_modalRoll1Btn != null) _modalRoll1Btn.Disabled = disabled;
 		if (_modalRoll10Btn != null) _modalRoll10Btn.Disabled = disabled;
 	}
@@ -999,26 +1686,43 @@ public partial class EventsScreen : Control
 		{
 			_rewardTitleLabel.Text = title;
 		}
-		_pendingRevealActions.Clear();
-		foreach (Node child in _rewardsGrid.GetChildren())
-		{
-			child.QueueFree();
-		}
 
 		if (_modalRoll1Btn != null) _modalRoll1Btn.Visible = allowMysteryFlip;
 		if (_modalRoll10Btn != null) _modalRoll10Btn.Visible = allowMysteryFlip;
 
-		_rewardsGrid.Columns = rewards.Count == 1 ? 1 : (rewards.Count <= 5 ? rewards.Count : 5);
 		if (_rewardDialog != null)
 		{
 			float singleWidth = allowMysteryFlip ? 680f : 440f;
 			_rewardDialog.CustomMinimumSize = rewards.Count == 1 ? new Vector2(singleWidth, 420) : new Vector2(880, 620);
 		}
 
+		PopulateRewardCardsIntoGrid(_rewardsGrid, rewards, allowMysteryFlip, isHallLayout: false);
+		UpdateRewardOkButtonText();
+		AnimateModalOpen(_rewardModal, _rewardDialog, ref _rewardTween);
+	}
+
+	private void PopulateRewardCardsIntoGrid(GridContainer targetGrid, List<GachaRewardResult> rewards, bool allowMysteryFlip, bool isHallLayout)
+	{
+		_pendingRevealActions.Clear();
+		foreach (Node child in targetGrid.GetChildren())
+		{
+			child.QueueFree();
+		}
+
+		targetGrid.Columns = rewards.Count == 1 ? 1 : (rewards.Count <= 5 ? rewards.Count : 5);
+
+		Vector2 itemMinSize = isHallLayout
+			? (rewards.Count == 1 ? new Vector2(216f, 296f) : new Vector2(174f, 238f))
+			: new Vector2(150f, 206f);
+		Vector2 frontMinSize = isHallLayout
+			? (rewards.Count == 1 ? new Vector2(182f, 252f) : new Vector2(146f, 204f))
+			: new Vector2(124f, 174f);
+
 		for (int i = 0; i < rewards.Count; i++)
 		{
 			var reward = rewards[i];
 			var item = _rewardItemScene.Instantiate<PanelContainer>();
+			item.CustomMinimumSize = itemMinSize;
 			bool isHighTier = reward.Rarity >= GachaRarity.Rare;
 
 			var frontWrap = item.FindChild("FrontWrap", true, false) as Control;
@@ -1027,10 +1731,20 @@ public partial class EventsScreen : Control
 			var cardArtRect = item.FindChild("CardArtRect", true, false) as TextureRect;
 			var flipHitBtn = item.FindChild("FlipHitBtn", true, false) as Button;
 
+			if (frontCard != null)
+			{
+				frontCard.CustomMinimumSize = frontMinSize;
+				ApplyRarityStyle(frontCard, reward.Rarity, isFaceDown: false);
+			}
+
 			if (item.FindChild("IconRect", true, false) is TextureRect iconRect)
 			{
 				iconRect.Texture = LoadIcon(reward.IconPath);
 				iconRect.Modulate = reward.IconTint;
+				if (isHallLayout)
+				{
+					iconRect.CustomMinimumSize = rewards.Count == 1 ? new Vector2(82f, 82f) : new Vector2(66f, 66f);
+				}
 			}
 			if (item.FindChild("AmountLabel", true, false) is Label amountLabel)
 			{
@@ -1044,11 +1758,6 @@ public partial class EventsScreen : Control
 			if (item.FindChild("NoteLabel", true, false) is Label noteLabel)
 			{
 				noteLabel.Text = reward.Note;
-			}
-
-			if (frontCard != null)
-			{
-				ApplyRarityStyle(frontCard, reward.Rarity, isFaceDown: false);
 			}
 
 			if (allowMysteryFlip)
@@ -1066,16 +1775,16 @@ public partial class EventsScreen : Control
 				if (cardBack != null) cardBack.Visible = false;
 			}
 
-			_rewardsGrid.AddChild(item);
+			targetGrid.AddChild(item);
 
-			// Hiệu ứng xuất hiện từ từ từng thẻ quà để tạo nhịp hồi hộp
+			// Hiệu ứng thẻ quà bay mở lần lượt trên nền sảnh thưởng
 			item.Modulate = new Color(1f, 1f, 1f, 0f);
-			item.Scale = new Vector2(0.76f, 0.76f);
-			item.PivotOffset = new Vector2(75f, 103f);
+			item.Scale = new Vector2(0.72f, 0.72f);
+			item.PivotOffset = itemMinSize * 0.5f;
 			var pop = item.CreateTween().SetParallel(true);
-			float delay = 0.18f + i * 0.20f;
-			pop.TweenProperty(item, "modulate:a", 1f, 0.36f).SetDelay(delay);
-			pop.TweenProperty(item, "scale", Vector2.One, 0.44f).SetDelay(delay)
+			float delay = isHallLayout ? (0.08f + i * 0.11f) : (0.18f + i * 0.20f);
+			pop.TweenProperty(item, "modulate:a", 1f, 0.28f).SetDelay(delay);
+			pop.TweenProperty(item, "scale", Vector2.One, 0.38f).SetDelay(delay)
 				.SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
 
 			if (allowMysteryFlip)
@@ -1116,8 +1825,7 @@ public partial class EventsScreen : Control
 				}
 				else
 				{
-					// Thẻ Xanh lá / Xanh dương hiện mặt lưng rồi tự lật mở sau một nhịp chậm rãi
-					pop.Chain().TweenInterval(0.38f);
+					pop.Chain().TweenInterval(0.32f);
 					pop.Chain().TweenCallback(Callable.From(flipAction));
 				}
 
@@ -1127,9 +1835,6 @@ public partial class EventsScreen : Control
 				}
 			}
 		}
-
-		UpdateRewardOkButtonText();
-		AnimateModalOpen(_rewardModal, _rewardDialog, ref _rewardTween);
 	}
 
 	private void FlipMysteryRewardCard(PanelContainer card, Control frontWrap, Control cardBack, bool slowDramatic = true)
@@ -1163,20 +1868,58 @@ public partial class EventsScreen : Control
 		}));
 	}
 
-	private async void OnRewardOkPressed()
+	private async void RevealAllPendingCards()
+	{
+		var snapshot = new List<Action>(_pendingRevealActions);
+		for (int i = 0; i < snapshot.Count; i++)
+		{
+			snapshot[i]?.Invoke();
+			if (i < snapshot.Count - 1 && IsInsideTree())
+			{
+				await ToSignal(GetTree().CreateTimer(0.22f), SceneTreeTimer.SignalName.Timeout);
+				if (!IsInstanceValid(this) || !IsInsideTree()) return;
+			}
+		}
+	}
+
+	private void OnHallOkPressed()
+	{
+		if (_isRolling) return;
+		if (_pendingRevealActions.Count > 0)
+		{
+			RevealAllPendingCards();
+			return;
+		}
+		CloseHallRewardView();
+	}
+
+	private void OnHallRollAgainPressed(int count)
+	{
+		if (_isRolling || _data == null) return;
+
+		if (_data.GachaTickets < count)
+		{
+			int missing = count - _data.GachaTickets;
+			ShowToast($"Cần thêm {missing} Vé để Quay {count} — hãy đổi Vé tại đây!");
+			OpenBuyTicketModal(missing);
+			return;
+		}
+
+		_pendingRevealActions.Clear();
+		if (_queuedMilestoneRewards.Count > 0)
+		{
+			_queuedMilestoneRewards.Clear();
+			ShowToast("Đã tự động cộng quà mốc 30 lượt vào túi đồ!");
+		}
+
+		OnRollPressed(count, fromHallReward: true);
+	}
+
+	private void OnRewardOkPressed()
 	{
 		if (_pendingRevealActions.Count > 0)
 		{
-			var snapshot = new List<Action>(_pendingRevealActions);
-			for (int i = 0; i < snapshot.Count; i++)
-			{
-				snapshot[i]?.Invoke();
-				if (i < snapshot.Count - 1 && IsInsideTree())
-				{
-					await ToSignal(GetTree().CreateTimer(0.24f), SceneTreeTimer.SignalName.Timeout);
-					if (!IsInstanceValid(this) || !IsInsideTree()) return;
-				}
-			}
+			RevealAllPendingCards();
 			return;
 		}
 
@@ -1207,15 +1950,21 @@ public partial class EventsScreen : Control
 			return;
 		}
 
-		OnRollPressed(count);
+		OnRollPressed(count, fromHallReward: false);
 	}
 
 	private void UpdateRewardOkButtonText()
 	{
-		if (_rewardOkBtn == null) return;
-		_rewardOkBtn.Text = _pendingRevealActions.Count > 0
-			? "Lật tất cả"
-			: "Nhận Quà";
+		bool hasPending = _pendingRevealActions.Count > 0;
+		string label = hasPending ? "Lật tất cả" : "Nhận Quà";
+		if (_rewardOkBtn != null) _rewardOkBtn.Text = label;
+		if (_hallOkBtn != null) _hallOkBtn.Text = label;
+		if (_hallHintLabel != null)
+		{
+			_hallHintLabel.Text = hasPending
+				? "Bấm vào thẻ phát sáng để lật mở quà hiếm!"
+				: "Nhận quà hoặc mở thêm rương tiếp!";
+		}
 	}
 
 	private void CloseRewardModal()
@@ -1285,7 +2034,7 @@ public partial class EventsScreen : Control
 	{
 		if (_data != null)
 		{
-			_data.PendingShopTabIndex = 3; // Mở thẳng tab Đổi Vàng/Rau
+			_data.PendingShopTabIndex = PlayerDataManager.ShopTabTopUpIndex; // Mở thẳng tab Nạp tiền
 		}
 		if (_shellSidebar != null)
 		{

@@ -1,3 +1,4 @@
+using System;
 using Godot;
 
 namespace MarketMobile.Core;
@@ -96,6 +97,18 @@ public sealed class StickerPackMeta
 	public string Name { get; init; }
 	public string CoverPath { get; init; }
 	public StickerMeta[] Items { get; init; }
+}
+
+public sealed class RankTierMeta
+{
+	public int Index { get; init; }
+	public string Name { get; init; }
+	public int MinRp { get; init; }
+	public string IconPath { get; init; }
+	public Color AccentColor { get; init; }
+	public int RewardGold { get; init; }
+	public int RewardRau { get; init; }
+	public int RewardTickets { get; init; }
 }
 
 /// <summary>
@@ -507,5 +520,124 @@ public static class GameCatalog
 			}
 		}
 		return null;
+	}
+
+	public const int CurrentSeasonNumber = 1;
+	public const string CurrentSeasonName = "Mùa 1";
+	public static readonly DateTime Season1EndDateUtc = new(2026, 12, 24, 23, 59, 59, DateTimeKind.Utc);
+
+	public static int GetSeasonDaysRemaining()
+	{
+		TimeSpan remaining = Season1EndDateUtc - DateTime.UtcNow;
+		if (remaining.TotalDays >= 1.0)
+		{
+			return Mathf.CeilToInt((float)remaining.TotalDays);
+		}
+		return 1;
+	}
+
+	public static readonly RankTierMeta[] RankTiers =
+	{
+		new()
+		{
+			Index = 0,
+			Name = "Đồng",
+			MinRp = 0,
+			IconPath = "res://assets/sprites/ui/ranks_128x128/rank_01_dong.png",
+			AccentColor = new Color(0.90f, 0.64f, 0.44f, 1f),
+			RewardGold = 500,
+			RewardRau = 50,
+			RewardTickets = 0
+		},
+		new()
+		{
+			Index = 1,
+			Name = "Bạc",
+			MinRp = 500,
+			IconPath = "res://assets/sprites/ui/ranks_128x128/rank_02_bac.png",
+			AccentColor = new Color(0.86f, 0.92f, 0.98f, 1f),
+			RewardGold = 1000,
+			RewardRau = 100,
+			RewardTickets = 1
+		},
+		new()
+		{
+			Index = 2,
+			Name = "Vàng",
+			MinRp = 1000,
+			IconPath = "res://assets/sprites/ui/ranks_128x128/rank_03_vang.png",
+			AccentColor = new Color(1.00f, 0.85f, 0.36f, 1f),
+			RewardGold = 1800,
+			RewardRau = 150,
+			RewardTickets = 1
+		},
+		new()
+		{
+			Index = 3,
+			Name = "Ngọc Bích",
+			MinRp = 1500,
+			IconPath = "res://assets/sprites/ui/ranks_128x128/rank_04_ngoc_bich.png",
+			AccentColor = new Color(0.45f, 0.96f, 0.72f, 1f),
+			RewardGold = 2500,
+			RewardRau = 220,
+			RewardTickets = 2
+		},
+		new()
+		{
+			Index = 4,
+			Name = "Kim Cương",
+			MinRp = 2000,
+			IconPath = "res://assets/sprites/ui/ranks_128x128/rank_05_kim_cuong.png",
+			AccentColor = new Color(0.50f, 0.91f, 1.00f, 1f),
+			RewardGold = 4000,
+			RewardRau = 320,
+			RewardTickets = 3
+		},
+		new()
+		{
+			Index = 5,
+			Name = "Đại Cao Thủ",
+			MinRp = 2600,
+			IconPath = "res://assets/sprites/ui/ranks_128x128/rank_06_dai_cao_thu.png",
+			AccentColor = new Color(0.84f, 0.62f, 1.00f, 1f),
+			RewardGold = 6000,
+			RewardRau = 450,
+			RewardTickets = 5
+		},
+		new()
+		{
+			Index = 6,
+			Name = "Thách Đấu",
+			MinRp = 3300,
+			IconPath = "res://assets/sprites/ui/ranks_128x128/rank_07_thach_dau.png",
+			AccentColor = new Color(1.00f, 0.64f, 0.32f, 1f),
+			RewardGold = 10000,
+			RewardRau = 700,
+			RewardTickets = 8
+		}
+	};
+
+	public static RankTierMeta GetRankTier(int index)
+	{
+		return RankTiers[Mathf.Clamp(index, 0, RankTiers.Length - 1)];
+	}
+
+	public static RankTierMeta GetNextRankTier(int currentIndex)
+	{
+		int next = currentIndex + 1;
+		return next >= 0 && next < RankTiers.Length ? RankTiers[next] : null;
+	}
+
+	public static int GetRankIndexForRp(int rp)
+	{
+		int matched = 0;
+		for (int i = 0; i < RankTiers.Length; i++)
+		{
+			if (rp >= RankTiers[i].MinRp)
+			{
+				matched = i;
+			}
+		}
+		return matched;
 	}
 }

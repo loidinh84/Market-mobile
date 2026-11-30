@@ -20,6 +20,13 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/frames/frame_modal_form.png" id="18_modal_form"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_modal_tab_active.png" id="19_modal_tab_active"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_modal_tab_inactive.png" id="20_modal_tab_inactive"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/frames/frame_rank_info_9patch.png" id="21_rank_frame"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/effects/fx_rank_halo.png" id="23_fx_halo"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_season_rewards.png" id="26_btn_season_rewards"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/ranks_128x128/rank_04_ngoc_bich.png" id="27_rank_default"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/icons_profile/icon_winrate.png" id="28_icon_winrate"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_cancel_active.png" id="31_cancel_active"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_cancel_disabled.png" id="32_cancel_disabled"]
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_modal_close_normal"]
 texture = ExtResource("13_close_normal")
@@ -27,13 +34,69 @@ texture = ExtResource("13_close_normal")
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_modal_close_pressed"]
 texture = ExtResource("14_close_pressed")
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_rank_aura"]
-bg_color = Color(0.85, 0.1, 0.35, 0)
-border_width_left = 10
-border_width_top = 10
-border_width_right = 10
-border_width_bottom = 10
-border_color = Color(1, 0.25, 0.45, 0.65)
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_add"]
+blend_mode = 1
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_cancel_active"]
+content_margin_left = 26.0
+content_margin_top = 12.0
+content_margin_right = 26.0
+content_margin_bottom = 10.0
+texture = ExtResource("31_cancel_active")
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_cancel_disabled"]
+content_margin_left = 26.0
+content_margin_top = 12.0
+content_margin_right = 26.0
+content_margin_bottom = 10.0
+texture = ExtResource("32_cancel_disabled")
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_season_pill"]
+content_margin_left = 12.0
+content_margin_top = 4.0
+content_margin_right = 12.0
+content_margin_bottom = 3.0
+bg_color = Color(0.48, 0.09, 0.14, 0.92)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.95, 0.76, 0.36, 0.88)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_rp_bg"]
+bg_color = Color(0.16, 0.07, 0.24, 0.58)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(1, 0.82, 0.42, 0.52)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_rp_fill"]
+bg_color = Color(0.45, 0.96, 0.72, 1)
+corner_radius_top_left = 7
+corner_radius_top_right = 7
+corner_radius_bottom_right = 7
+corner_radius_bottom_left = 7
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_notif_badge"]
+bg_color = Color(0.88, 0.12, 0.16, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(1, 0.92, 0.56, 1)
+corner_radius_top_left = 15
+corner_radius_top_right = 15
+corner_radius_bottom_right = 15
+corner_radius_bottom_left = 15
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_btn"]
 
@@ -214,35 +277,6 @@ script = ExtResource("3_script")
 
 [node name="Background" parent="." instance=ExtResource("1_bg")]
 layout_mode = 1
-
-[node name="RankAtmosphere" type="Control" parent="."]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-
-[node name="RankTint" type="ColorRect" parent="RankAtmosphere"]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-color = Color(0.55, 0.04, 0.22, 0.34)
-
-[node name="PulseAura" type="Panel" parent="RankAtmosphere"]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_rank_aura")
 
 [node name="SafeMargin" type="MarginContainer" parent="."]
 layout_mode = 1
@@ -507,11 +541,15 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 16
 
-[node name="TeamSection" type="VBoxContainer" parent="SafeMargin/RootVBox/MainSplit/RightCol"]
+[node name="TeamSection" type="HBoxContainer" parent="SafeMargin/RootVBox/MainSplit/RightCol"]
+layout_mode = 2
+theme_override_constants/separation = 20
+
+[node name="LeftModeBox" type="VBoxContainer" parent="SafeMargin/RootVBox/MainSplit/RightCol/TeamSection"]
 layout_mode = 2
 theme_override_constants/separation = 10
 
-[node name="Header" type="Label" parent="SafeMargin/RootVBox/MainSplit/RightCol/TeamSection"]
+[node name="Header" type="Label" parent="SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/LeftModeBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.65)
@@ -520,11 +558,11 @@ theme_override_fonts/font = ExtResource("2_font")
 theme_override_font_sizes/font_size = 44
 text = "Chế độ"
 
-[node name="TeamRow" type="HBoxContainer" parent="SafeMargin/RootVBox/MainSplit/RightCol/TeamSection"]
+[node name="TeamRow" type="HBoxContainer" parent="SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/LeftModeBox"]
 layout_mode = 2
 theme_override_constants/separation = 28
 
-[node name="Btn1vs1" type="TextureButton" parent="SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/TeamRow"]
+[node name="Btn1vs1" type="TextureButton" parent="SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/LeftModeBox/TeamRow"]
 custom_minimum_size = Vector2(252, 126)
 layout_mode = 2
 focus_mode = 0
@@ -533,7 +571,7 @@ texture_normal = ExtResource("10_1v1")
 ignore_texture_size = true
 stretch_mode = 5
 
-[node name="Label" type="Label" parent="SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/TeamRow/Btn1vs1"]
+[node name="Label" type="Label" parent="SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/LeftModeBox/TeamRow/Btn1vs1"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -550,7 +588,7 @@ text = "1 VS 1"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="Btn2vs2" type="TextureButton" parent="SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/TeamRow"]
+[node name="Btn2vs2" type="TextureButton" parent="SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/LeftModeBox/TeamRow"]
 custom_minimum_size = Vector2(252, 126)
 layout_mode = 2
 focus_mode = 0
@@ -559,7 +597,7 @@ texture_normal = ExtResource("11_2v2")
 ignore_texture_size = true
 stretch_mode = 5
 
-[node name="Label" type="Label" parent="SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/TeamRow/Btn2vs2"]
+[node name="Label" type="Label" parent="SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/LeftModeBox/TeamRow/Btn2vs2"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -575,6 +613,257 @@ theme_override_font_sizes/font_size = 40
 text = "2 VS 2"
 horizontal_alignment = 1
 vertical_alignment = 1
+
+[node name="Spacer" type="Control" parent="SafeMargin/RootVBox/MainSplit/RightCol/TeamSection"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="RankInfoCard" type="Control" parent="SafeMargin/RootVBox/MainSplit/RightCol/TeamSection"]
+visible = false
+custom_minimum_size = Vector2(796, 176)
+layout_mode = 2
+size_flags_vertical = 8
+
+[node name="FrameBg" type="NinePatchRect" parent="SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/RankInfoCard"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("21_rank_frame")
+patch_margin_left = 36
+patch_margin_top = 36
+patch_margin_right = 36
+patch_margin_bottom = 36
+
+[node name="ContentMargin" type="MarginContainer" parent="SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/RankInfoCard"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 22
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 14
+
+[node name="Row" type="HBoxContainer" parent="SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/RankInfoCard/ContentMargin"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="EmblemWrap" type="Control" parent="SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/RankInfoCard/ContentMargin/Row"]
+custom_minimum_size = Vector2(122, 122)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+
+[node name="RankHalo" type="TextureRect" parent="SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/RankInfoCard/ContentMargin/Row/EmblemWrap"]
+material = SubResource("CanvasItemMaterial_add")
+layout_mode = 1
+offset_left = -7.0
+offset_top = -7.0
+offset_right = 129.0
+offset_bottom = 129.0
+pivot_offset = Vector2(68, 68)
+mouse_filter = 2
+texture = ExtResource("23_fx_halo")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="RankIcon" type="TextureRect" parent="SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/RankInfoCard/ContentMargin/Row/EmblemWrap"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 4.0
+offset_top = 4.0
+offset_right = -4.0
+offset_bottom = -4.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("27_rank_default")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="InfoVBox" type="VBoxContainer" parent="SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/RankInfoCard/ContentMargin/Row"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_override_constants/separation = 7
+
+[node name="TopLine" type="HBoxContainer" parent="SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/RankInfoCard/ContentMargin/Row/InfoVBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="RankNameLabel" type="Label" parent="SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/RankInfoCard/ContentMargin/Row/InfoVBox/TopLine"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.45, 0.96, 0.72, 1)
+theme_override_colors/font_outline_color = Color(0.1, 0.03, 0.14, 0.9)
+theme_override_constants/outline_size = 4
+theme_override_fonts/font = ExtResource("2_font")
+theme_override_font_sizes/font_size = 34
+text = "Ngọc Bích"
+vertical_alignment = 1
+
+[node name="SeasonLabel" type="Label" parent="SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/RankInfoCard/ContentMargin/Row/InfoVBox/TopLine"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_override_colors/font_color = Color(1, 0.92, 0.68, 0.96)
+theme_override_colors/font_outline_color = Color(0.12, 0.03, 0.16, 0.88)
+theme_override_constants/outline_size = 3
+theme_override_fonts/font = ExtResource("2_font")
+theme_override_font_sizes/font_size = 20
+text = "· Mùa 1 · Còn 24 ngày"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="RpBlock" type="VBoxContainer" parent="SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/RankInfoCard/ContentMargin/Row/InfoVBox"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="RpTextRow" type="HBoxContainer" parent="SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/RankInfoCard/ContentMargin/Row/InfoVBox/RpBlock"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="RpValueLabel" type="Label" parent="SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/RankInfoCard/ContentMargin/Row/InfoVBox/RpBlock/RpTextRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.96, 0.86, 1)
+theme_override_colors/font_outline_color = Color(0.08, 0.02, 0.04, 0.85)
+theme_override_constants/outline_size = 3
+theme_override_fonts/font = ExtResource("2_font")
+theme_override_font_sizes/font_size = 21
+text = "1,850 / 2,000 RP"
+
+[node name="RpNextLabel" type="Label" parent="SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/RankInfoCard/ContentMargin/Row/InfoVBox/RpBlock/RpTextRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.98, 0.82, 0.48, 0.96)
+theme_override_colors/font_outline_color = Color(0.08, 0.02, 0.04, 0.8)
+theme_override_constants/outline_size = 2
+theme_override_fonts/font = ExtResource("2_font")
+theme_override_font_sizes/font_size = 19
+text = "Còn 150 RP lên Kim Cương"
+horizontal_alignment = 2
+
+[node name="RpBar" type="ProgressBar" parent="SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/RankInfoCard/ContentMargin/Row/InfoVBox/RpBlock"]
+custom_minimum_size = Vector2(0, 17)
+layout_mode = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_rp_bg")
+theme_override_styles/fill = SubResource("StyleBoxFlat_rp_fill")
+value = 70.0
+show_percentage = false
+
+[node name="StatsLine" type="HBoxContainer" parent="SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/RankInfoCard/ContentMargin/Row/InfoVBox"]
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="HighestWrap" type="HBoxContainer" parent="SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/RankInfoCard/ContentMargin/Row/InfoVBox/StatsLine"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="HighestIcon" type="TextureRect" parent="SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/RankInfoCard/ContentMargin/Row/InfoVBox/StatsLine/HighestWrap"]
+custom_minimum_size = Vector2(26, 26)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+texture = ExtResource("27_rank_default")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="HighestLabel" type="Label" parent="SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/RankInfoCard/ContentMargin/Row/InfoVBox/StatsLine/HighestWrap"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.98, 0.94, 0.86, 0.98)
+theme_override_colors/font_outline_color = Color(0.1, 0.03, 0.14, 0.86)
+theme_override_constants/outline_size = 3
+theme_override_fonts/font = ExtResource("2_font")
+theme_override_font_sizes/font_size = 20
+text = "Cao nhất: Thách Đấu"
+vertical_alignment = 1
+
+[node name="WinRateWrap" type="HBoxContainer" parent="SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/RankInfoCard/ContentMargin/Row/InfoVBox/StatsLine"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="WinRateIcon" type="TextureRect" parent="SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/RankInfoCard/ContentMargin/Row/InfoVBox/StatsLine/WinRateWrap"]
+custom_minimum_size = Vector2(22, 22)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+texture = ExtResource("28_icon_winrate")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="WinRateLabel" type="Label" parent="SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/RankInfoCard/ContentMargin/Row/InfoVBox/StatsLine/WinRateWrap"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.98, 0.94, 0.86, 0.98)
+theme_override_colors/font_outline_color = Color(0.1, 0.03, 0.14, 0.86)
+theme_override_constants/outline_size = 3
+theme_override_fonts/font = ExtResource("2_font")
+theme_override_font_sizes/font_size = 20
+text = "Thắng: 69% (48 trận)"
+vertical_alignment = 1
+
+[node name="RewardCol" type="VBoxContainer" parent="SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/RankInfoCard/ContentMargin/Row"]
+custom_minimum_size = Vector2(102, 0)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_constants/separation = 3
+alignment = 1
+
+[node name="SeasonRewardBtn" type="TextureButton" parent="SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/RankInfoCard/ContentMargin/Row/RewardCol"]
+custom_minimum_size = Vector2(88, 88)
+layout_mode = 2
+size_flags_horizontal = 4
+pivot_offset = Vector2(44, 44)
+focus_mode = 0
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("26_btn_season_rewards")
+ignore_texture_size = true
+stretch_mode = 5
+
+[node name="NotifBadge" type="PanelContainer" parent="SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/RankInfoCard/ContentMargin/Row/RewardCol/SeasonRewardBtn"]
+visible = false
+custom_minimum_size = Vector2(30, 30)
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -28.0
+offset_top = -2.0
+offset_right = 2.0
+offset_bottom = 28.0
+grow_horizontal = 0
+pivot_offset = Vector2(15, 15)
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_notif_badge")
+
+[node name="CountLabel" type="Label" parent="SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/RankInfoCard/ContentMargin/Row/RewardCol/SeasonRewardBtn/NotifBadge"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0.28, 0.02, 0.04, 0.9)
+theme_override_constants/outline_size = 2
+theme_override_fonts/font = ExtResource("2_font")
+theme_override_font_sizes/font_size = 18
+text = "4"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="RewardCaption" type="Label" parent="SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/RankInfoCard/ContentMargin/Row/RewardCol"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.89, 0.56, 1)
+theme_override_colors/font_outline_color = Color(0.12, 0.03, 0.03, 0.9)
+theme_override_constants/outline_size = 3
+theme_override_fonts/font = ExtResource("2_font")
+theme_override_font_sizes/font_size = 18
+text = "Thưởng mùa"
+horizontal_alignment = 1
 
 [node name="MapSection" type="VBoxContainer" parent="SafeMargin/RootVBox/MainSplit/RightCol"]
 layout_mode = 2
@@ -1411,6 +1700,201 @@ theme_override_styles/hover = SubResource("StyleBoxTexture_confirm_active")
 theme_override_styles/disabled = SubResource("StyleBoxTexture_confirm_disabled")
 theme_override_styles/focus = SubResource("StyleBoxTexture_confirm_active")
 text = "Xong"
+
+[node name="SeasonRewardModal" type="Control" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Backdrop" type="ColorRect" parent="SeasonRewardModal"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.06, 0.02, 0.08, 0.66)
+
+[node name="Center" type="CenterContainer" parent="SeasonRewardModal"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="DialogBox" type="Control" parent="SeasonRewardModal/Center"]
+custom_minimum_size = Vector2(980, 690)
+layout_mode = 2
+
+[node name="BgPanel" type="Panel" parent="SeasonRewardModal/Center/DialogBox"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxTexture_rules_modal")
+
+[node name="Margin" type="MarginContainer" parent="SeasonRewardModal/Center/DialogBox"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 44
+theme_override_constants/margin_top = 34
+theme_override_constants/margin_right = 44
+theme_override_constants/margin_bottom = 26
+
+[node name="VBox" type="VBoxContainer" parent="SeasonRewardModal/Center/DialogBox/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Header" type="HBoxContainer" parent="SeasonRewardModal/Center/DialogBox/Margin/VBox"]
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+alignment = 1
+
+[node name="TitleLabel" type="Label" parent="SeasonRewardModal/Center/DialogBox/Margin/VBox/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.32, 0.14, 0.04, 1)
+theme_override_fonts/font = ExtResource("2_font")
+theme_override_font_sizes/font_size = 42
+text = "Thưởng Xếp Hạng · Mùa 1"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="SummaryRow" type="HBoxContainer" parent="SeasonRewardModal/Center/DialogBox/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="SummaryIcon" type="TextureRect" parent="SeasonRewardModal/Center/DialogBox/Margin/VBox/SummaryRow"]
+custom_minimum_size = Vector2(44, 44)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+texture = ExtResource("27_rank_default")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="SummaryRankLabel" type="Label" parent="SeasonRewardModal/Center/DialogBox/Margin/VBox/SummaryRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.32, 0.14, 0.04, 1)
+theme_override_fonts/font = ExtResource("2_font")
+theme_override_font_sizes/font_size = 25
+text = "Bậc hiện tại: Ngọc Bích · 1,850 RP"
+vertical_alignment = 1
+
+[node name="CountdownPill" type="PanelContainer" parent="SeasonRewardModal/Center/DialogBox/Margin/VBox/SummaryRow"]
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_styles/panel = SubResource("StyleBoxFlat_season_pill")
+
+[node name="CountdownLabel" type="Label" parent="SeasonRewardModal/Center/DialogBox/Margin/VBox/SummaryRow/CountdownPill"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.92, 0.68, 1)
+theme_override_fonts/font = ExtResource("2_font")
+theme_override_font_sizes/font_size = 21
+text = "Còn 24 ngày kết thúc mùa"
+vertical_alignment = 1
+
+[node name="RewardsPanel" type="PanelContainer" parent="SeasonRewardModal/Center/DialogBox/Margin/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_styles/panel = SubResource("StyleBoxFlat_rules_body")
+
+[node name="Margin" type="MarginContainer" parent="SeasonRewardModal/Center/DialogBox/Margin/VBox/RewardsPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 14
+
+[node name="RewardsScroll" type="ScrollContainer" parent="SeasonRewardModal/Center/DialogBox/Margin/VBox/RewardsPanel/Margin"]
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="ContentMargin" type="MarginContainer" parent="SeasonRewardModal/Center/DialogBox/Margin/VBox/RewardsPanel/Margin/RewardsScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/margin_left = 2
+theme_override_constants/margin_top = 2
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 2
+
+[node name="RewardsListVBox" type="VBoxContainer" parent="SeasonRewardModal/Center/DialogBox/Margin/VBox/RewardsPanel/Margin/RewardsScroll/ContentMargin"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="Footer" type="HBoxContainer" parent="SeasonRewardModal/Center/DialogBox/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 20
+alignment = 1
+
+[node name="ClaimAllBtn" type="Button" parent="SeasonRewardModal/Center/DialogBox/Margin/VBox/Footer"]
+custom_minimum_size = Vector2(246, 68)
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_disabled_color = Color(0.84, 0.86, 0.9, 0.88)
+theme_override_colors/font_outline_color = Color(0.04, 0.24, 0.1, 0.85)
+theme_override_constants/outline_size = 4
+theme_override_fonts/font = ExtResource("2_font")
+theme_override_font_sizes/font_size = 28
+theme_override_styles/normal = SubResource("StyleBoxTexture_confirm_active")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_confirm_active")
+theme_override_styles/hover = SubResource("StyleBoxTexture_confirm_active")
+theme_override_styles/disabled = SubResource("StyleBoxTexture_confirm_disabled")
+theme_override_styles/focus = SubResource("StyleBoxTexture_confirm_active")
+text = "Nhận tất cả"
+
+[node name="CloseOkBtn" type="Button" parent="SeasonRewardModal/Center/DialogBox/Margin/VBox/Footer"]
+custom_minimum_size = Vector2(186, 68)
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_disabled_color = Color(0.84, 0.86, 0.9, 0.88)
+theme_override_colors/font_outline_color = Color(0.32, 0.04, 0.04, 0.88)
+theme_override_constants/outline_size = 4
+theme_override_fonts/font = ExtResource("2_font")
+theme_override_font_sizes/font_size = 28
+theme_override_styles/normal = SubResource("StyleBoxTexture_cancel_active")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_cancel_active")
+theme_override_styles/hover = SubResource("StyleBoxTexture_cancel_active")
+theme_override_styles/disabled = SubResource("StyleBoxTexture_cancel_disabled")
+theme_override_styles/focus = SubResource("StyleBoxTexture_cancel_active")
+text = "Đóng"
+
+[node name="CloseBtn" type="Button" parent="SeasonRewardModal/Center/DialogBox"]
+custom_minimum_size = Vector2(56, 56)
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -80.0
+offset_top = 24.0
+offset_right = -24.0
+offset_bottom = 80.0
+grow_horizontal = 0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_styles/normal = SubResource("StyleBoxTexture_modal_close_normal")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_modal_close_pressed")
+theme_override_styles/hover = SubResource("StyleBoxTexture_modal_close_normal")
+theme_override_styles/focus = SubResource("StyleBoxTexture_modal_close_normal")
 
 [node name="ToastBanner" type="PanelContainer" parent="."]
 visible = false

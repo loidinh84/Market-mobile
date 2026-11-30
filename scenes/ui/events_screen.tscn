@@ -9,7 +9,6 @@
 [ext_resource type="Texture2D" uid="uid://7tts6jjdnslp" path="res://assets/sprites/icons/ticket.png" id="7_ticket"]
 [ext_resource type="Texture2D" uid="uid://bhpfaoskgd5o1" path="res://assets/sprites/icons/coin.png" id="8_coin"]
 [ext_resource type="Texture2D" uid="uid://py6k86kkpec5" path="res://assets/sprites/icons/rau.png" id="9_rau"]
-[ext_resource type="Texture2D" path="res://assets/sprites/icons/animation_chest/chest_full_00.png" id="10_chest"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_back_normal.png" id="11_back"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_back_disabled.png" id="16_back_disabled"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_close_normal.png" id="12_close"]
@@ -21,6 +20,16 @@
 [ext_resource type="Texture2D" uid="uid://dy06cpkpenosu" path="res://assets/sprites/icons/refresh.svg" id="19_refresh"]
 [ext_resource type="Texture2D" uid="uid://32v1ugfxvx62" path="res://assets/sprites/ui/posters/coin_poster.png" id="20_coin_poster"]
 [ext_resource type="Texture2D" uid="uid://c0y8xxfrqol7" path="res://assets/sprites/icons/check.svg" id="21_check"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_cancel_active.png" id="22_cancel_active"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_confirm_active.png" id="23_confirm_active"]
+[ext_resource type="Texture2D" path="res://assets/sprites/icons/animation_chest/bg_vn_01_chon_ruong_1280x720.png" id="24_bg_vn01"]
+[ext_resource type="Texture2D" path="res://assets/sprites/icons/animation_chest/bg_vn_02_lui_vua_sanh_thuong_1280x720.png" id="25_bg_vn02"]
+[ext_resource type="Texture2D" path="res://assets/sprites/icons/animation_chest/bg_transition_sheet_4x6.jpg" id="26_bg_trans"]
+[ext_resource type="Texture2D" path="res://assets/sprites/icons/animation_chest/chest_pedestal_with_shadow_512w.png" id="27_pedestal"]
+[ext_resource type="Texture2D" path="res://assets/sprites/icons/animation_chest/chest_open_100deg_spritesheet_16frames.png" id="28_chest_sheet"]
+[ext_resource type="Texture2D" path="res://assets/sprites/icons/animation_chest/spritesheets/beam_01_trang_thuong_8frames.png" id="29_beam_white"]
+[ext_resource type="Texture2D" path="res://assets/sprites/icons/animation_chest/spritesheets/beam_05_vang_cao_cap_8frames.png" id="30_beam_gold"]
+[ext_resource type="FontFile" uid="uid://cjd25dmr5o11b" path="res://assets/fonts/FZ-Orcish.ttf" id="31_font_orcish"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_subtle"]
 content_margin_left = 16.0
@@ -147,21 +156,19 @@ corner_radius_top_right = 14
 corner_radius_bottom_right = 14
 corner_radius_bottom_left = 14
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_cancel"]
+[sub_resource type="StyleBoxTexture" id="StyleBoxFlat_btn_cancel"]
 content_margin_left = 24.0
 content_margin_top = 10.0
 content_margin_right = 24.0
-content_margin_bottom = 10.0
-bg_color = Color(0.28, 0.2, 0.42, 1)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.48, 0.38, 0.68, 0.8)
-corner_radius_top_left = 12
-corner_radius_top_right = 12
-corner_radius_bottom_right = 12
-corner_radius_bottom_left = 12
+content_margin_bottom = 8.0
+texture = ExtResource("22_cancel_active")
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_btn_confirm"]
+content_margin_left = 24.0
+content_margin_top = 10.0
+content_margin_right = 24.0
+content_margin_bottom = 8.0
+texture = ExtResource("23_confirm_active")
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_toast"]
 content_margin_left = 30.0
@@ -227,6 +234,75 @@ corner_radius_top_right = 12
 corner_radius_bottom_right = 12
 corner_radius_bottom_left = 12
 
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_add"]
+blend_mode = 1
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_chest_frame"]
+atlas = ExtResource("28_chest_sheet")
+region = Rect2(0, 0, 320, 320)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_bg_transition"]
+atlas = ExtResource("26_bg_trans")
+region = Rect2(0, 0, 640, 360)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_beam_white"]
+atlas = ExtResource("29_beam_white")
+region = Rect2(0, 0, 256, 512)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_beam_rarity"]
+atlas = ExtResource("30_beam_gold")
+region = Rect2(0, 0, 256, 512)
+
+[sub_resource type="Gradient" id="Gradient_top_scrim"]
+offsets = PackedFloat32Array(0, 1)
+colors = PackedColorArray(0.08, 0.03, 0.01, 0.62, 0.08, 0.03, 0.01, 0)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_top_scrim"]
+gradient = SubResource("Gradient_top_scrim")
+width = 8
+height = 128
+fill_from = Vector2(0.5, 0)
+fill_to = Vector2(0.5, 1)
+
+[sub_resource type="Gradient" id="Gradient_bottom_scrim"]
+offsets = PackedFloat32Array(0, 0.42, 1)
+colors = PackedColorArray(0.08, 0.03, 0.01, 0, 0.1, 0.04, 0.01, 0.56, 0.08, 0.03, 0.01, 0.78)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_bottom_scrim"]
+gradient = SubResource("Gradient_bottom_scrim")
+width = 8
+height = 128
+fill_from = Vector2(0.5, 0)
+fill_to = Vector2(0.5, 1)
+
+[sub_resource type="Gradient" id="Gradient_hall_vignette"]
+offsets = PackedFloat32Array(0, 0.55, 1)
+colors = PackedColorArray(0.09, 0.04, 0.02, 0.22, 0.09, 0.04, 0.02, 0.42, 0.06, 0.02, 0.01, 0.68)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_hall_vignette"]
+gradient = SubResource("Gradient_hall_vignette")
+width = 256
+height = 256
+fill = 1
+fill_from = Vector2(0.5, 0.48)
+fill_to = Vector2(1.05, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_skip_btn"]
+content_margin_left = 18.0
+content_margin_top = 8.0
+content_margin_right = 18.0
+content_margin_bottom = 8.0
+bg_color = Color(0.14, 0.07, 0.04, 0.72)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(1, 0.86, 0.46, 0.85)
+corner_radius_top_left = 14
+corner_radius_top_right = 14
+corner_radius_bottom_right = 14
+corner_radius_bottom_left = 14
+
 [node name="EventsScreen" type="Control" unique_id=124321979]
 layout_mode = 3
 anchors_preset = 15
@@ -240,6 +316,156 @@ _rewardItemScene = ExtResource("6_rewarditem")
 
 [node name="Background" parent="." unique_id=902417929 instance=ExtResource("1_bg")]
 layout_mode = 1
+
+[node name="GachaCourtyardStage" type="Control" parent="."]
+visible = false
+clip_contents = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="StageCamera" type="Control" parent="GachaCourtyardStage"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 336.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="CourtyardBg" type="TextureRect" parent="GachaCourtyardStage/StageCamera"]
+texture_filter = 2
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -180.0
+offset_right = 180.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("24_bg_vn01")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="ChestRig" type="Control" parent="GachaCourtyardStage/StageCamera"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_top = -24.0
+offset_bottom = -24.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="GlowRing" type="TextureRect" parent="GachaCourtyardStage/StageCamera/ChestRig"]
+material = SubResource("CanvasItemMaterial_add")
+layout_mode = 0
+offset_left = -260.0
+offset_top = -300.0
+offset_right = 260.0
+offset_bottom = 220.0
+pivot_offset = Vector2(260, 260)
+mouse_filter = 2
+texture = SubResource("GradientTexture2D_glow")
+expand_mode = 1
+
+[node name="PedestalRect" type="TextureRect" parent="GachaCourtyardStage/StageCamera/ChestRig"]
+texture_filter = 2
+layout_mode = 0
+offset_left = -225.0
+offset_top = -90.0
+offset_right = 225.0
+offset_bottom = 150.0
+pivot_offset = Vector2(225, 120)
+mouse_filter = 2
+texture = ExtResource("27_pedestal")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="ChestRect" type="TextureRect" parent="GachaCourtyardStage/StageCamera/ChestRig"]
+texture_filter = 2
+layout_mode = 0
+offset_left = -180.0
+offset_top = -283.0
+offset_right = 180.0
+offset_bottom = 77.0
+pivot_offset = Vector2(180, 290)
+mouse_filter = 2
+texture = SubResource("AtlasTexture_chest_frame")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="BeamWhiteRect" type="TextureRect" parent="GachaCourtyardStage/StageCamera/ChestRig"]
+visible = false
+material = SubResource("CanvasItemMaterial_add")
+texture_filter = 2
+layout_mode = 0
+offset_left = -230.0
+offset_top = -916.0
+offset_right = 230.0
+offset_bottom = 4.0
+pivot_offset = Vector2(230, 841)
+mouse_filter = 2
+texture = SubResource("AtlasTexture_beam_white")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="BeamRarityRect" type="TextureRect" parent="GachaCourtyardStage/StageCamera/ChestRig"]
+visible = false
+material = SubResource("CanvasItemMaterial_add")
+texture_filter = 2
+layout_mode = 0
+offset_left = -230.0
+offset_top = -916.0
+offset_right = 230.0
+offset_bottom = 4.0
+pivot_offset = Vector2(230, 841)
+mouse_filter = 2
+texture = SubResource("AtlasTexture_beam_rarity")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="TopScrim" type="TextureRect" parent="GachaCourtyardStage"]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 220.0
+grow_horizontal = 2
+mouse_filter = 2
+texture = SubResource("GradientTexture2D_top_scrim")
+expand_mode = 1
+
+[node name="BottomScrim" type="TextureRect" parent="GachaCourtyardStage"]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -410.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+texture = SubResource("GradientTexture2D_bottom_scrim")
+expand_mode = 1
+
+[node name="ScreenFlash" type="ColorRect" parent="GachaCourtyardStage"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(1, 0.96, 0.85, 0)
 
 [node name="CurrenciesHBox" type="HBoxContainer" parent="." unique_id=395031196]
 visible = false
@@ -339,7 +565,9 @@ theme_override_constants/separation = 14
 
 [node name="EventTitle" type="Label" parent="ContentArea/GachaDetailView/TopBar/TitleBlock/TitleHBox" unique_id=1133224935]
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.86, 0.24, 1)
+theme_override_colors/font_color = Color(1, 0.88, 0.3, 1)
+theme_override_colors/font_outline_color = Color(0.16, 0.06, 0.02, 0.94)
+theme_override_constants/outline_size = 7
 theme_override_font_sizes/font_size = 50
 text = "Rương May Mắn"
 
@@ -369,7 +597,9 @@ text = "Thể lệ"
 
 [node name="EventDateLabel" type="Label" parent="ContentArea/GachaDetailView/TopBar/TitleBlock" unique_id=1225430332]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.88, 0.84, 1, 0.92)
+theme_override_colors/font_color = Color(1, 0.95, 0.84, 0.96)
+theme_override_colors/font_outline_color = Color(0.16, 0.06, 0.02, 0.92)
+theme_override_constants/outline_size = 5
 theme_override_font_sizes/font_size = 22
 text = "Thời gian: 26/11/2026 - 31/12/2026"
 
@@ -388,43 +618,7 @@ alignment = 1
 custom_minimum_size = Vector2(0, 340)
 layout_mode = 2
 size_flags_vertical = 3
-
-[node name="GlowRing" type="TextureRect" parent="ContentArea/GachaDetailView/BodySplit/StageCol/ChestStage" unique_id=547928813]
-layout_mode = 1
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -220.0
-offset_top = -192.0
-offset_right = 220.0
-offset_bottom = 248.0
-grow_horizontal = 2
-grow_vertical = 2
-pivot_offset = Vector2(220, 220)
 mouse_filter = 2
-texture = SubResource("GradientTexture2D_glow")
-expand_mode = 1
-
-[node name="ChestImage" type="TextureRect" parent="ContentArea/GachaDetailView/BodySplit/StageCol/ChestStage" unique_id=510851677]
-layout_mode = 1
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -210.0
-offset_top = -180.0
-offset_right = 210.0
-offset_bottom = 240.0
-grow_horizontal = 2
-grow_vertical = 2
-pivot_offset = Vector2(210, 210)
-mouse_filter = 2
-texture = ExtResource("10_chest")
-expand_mode = 1
-stretch_mode = 5
 
 [node name="MilestoneArea" type="VBoxContainer" parent="ContentArea/GachaDetailView/BodySplit/StageCol" unique_id=589645830]
 custom_minimum_size = Vector2(760, 0)
@@ -439,7 +633,9 @@ alignment = 1
 
 [node name="MilestoneLabel" type="Label" parent="ContentArea/GachaDetailView/BodySplit/StageCol/MilestoneArea/MilestoneHeaderHBox" unique_id=870166640]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.98039216, 0.6431373, 0.24705882, 1)
+theme_override_colors/font_color = Color(1, 0.86, 0.42, 1)
+theme_override_colors/font_outline_color = Color(0.16, 0.06, 0.02, 0.94)
+theme_override_constants/outline_size = 5
 theme_override_font_sizes/font_size = 25
 text = "Còn 1 vé nữa sẽ nhận 150 Vàng"
 horizontal_alignment = 1
@@ -940,6 +1136,206 @@ text = "10"
 [node name="LeftSidebar" parent="." unique_id=1732724915 instance=ExtResource("2_sidebar")]
 layout_mode = 1
 ActiveTabIndex = 2
+
+[node name="GachaHallRewardLayer" type="Control" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="HallVignette" type="TextureRect" parent="GachaHallRewardLayer"]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = SubResource("GradientTexture2D_hall_vignette")
+expand_mode = 1
+
+[node name="SkipBtn" type="Button" parent="GachaHallRewardLayer"]
+visible = false
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -214.0
+offset_top = 34.0
+offset_right = -42.0
+offset_bottom = 88.0
+grow_horizontal = 0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(1, 0.94, 0.72, 1)
+theme_override_colors/font_outline_color = Color(0.14, 0.05, 0.02, 0.92)
+theme_override_constants/outline_size = 4
+theme_override_fonts/font = ExtResource("31_font_orcish")
+theme_override_font_sizes/font_size = 28
+theme_override_styles/normal = SubResource("StyleBoxFlat_skip_btn")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_skip_btn")
+theme_override_styles/hover = SubResource("StyleBoxFlat_skip_btn")
+text = "Bỏ qua >>"
+
+[node name="HallContentVBox" type="VBoxContainer" parent="GachaHallRewardLayer"]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 72.0
+offset_top = 42.0
+offset_right = -72.0
+offset_bottom = -42.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 18
+
+[node name="HallHeader" type="VBoxContainer" parent="GachaHallRewardLayer/HallContentVBox"]
+layout_mode = 2
+theme_override_constants/separation = 4
+alignment = 1
+
+[node name="HallTitleLabel" type="Label" parent="GachaHallRewardLayer/HallContentVBox/HallHeader"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.9, 0.4, 1)
+theme_override_colors/font_outline_color = Color(0.2, 0.06, 0.02, 0.96)
+theme_override_constants/outline_size = 8
+theme_override_fonts/font = ExtResource("31_font_orcish")
+theme_override_font_sizes/font_size = 56
+text = "Phần Quà Mở Rương"
+horizontal_alignment = 1
+
+[node name="HallHintLabel" type="Label" parent="GachaHallRewardLayer/HallContentVBox/HallHeader"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.96, 0.84, 0.94)
+theme_override_colors/font_outline_color = Color(0.16, 0.05, 0.02, 0.9)
+theme_override_constants/outline_size = 5
+theme_override_fonts/font = ExtResource("31_font_orcish")
+theme_override_font_sizes/font_size = 24
+text = "Bấm vào thẻ phát sáng để lật mở quà hiếm!"
+horizontal_alignment = 1
+
+[node name="CardsCenter" type="CenterContainer" parent="GachaHallRewardLayer/HallContentVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="HallRewardsGrid" type="GridContainer" parent="GachaHallRewardLayer/HallContentVBox/CardsCenter"]
+layout_mode = 2
+theme_override_constants/h_separation = 28
+theme_override_constants/v_separation = 24
+columns = 5
+
+[node name="HallActionsRow" type="HBoxContainer" parent="GachaHallRewardLayer/HallContentVBox"]
+layout_mode = 2
+theme_override_constants/separation = 26
+alignment = 1
+
+[node name="HallOkBtn" type="Button" parent="GachaHallRewardLayer/HallContentVBox/HallActionsRow"]
+custom_minimum_size = Vector2(246, 74)
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0.04, 0.24, 0.1, 0.88)
+theme_override_constants/outline_size = 4
+theme_override_fonts/font = ExtResource("31_font_orcish")
+theme_override_font_sizes/font_size = 32
+theme_override_styles/normal = SubResource("StyleBoxTexture_btn_confirm")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_btn_confirm")
+theme_override_styles/hover = SubResource("StyleBoxTexture_btn_confirm")
+theme_override_styles/focus = SubResource("StyleBoxTexture_btn_confirm")
+text = "Nhận Quà"
+
+[node name="HallRoll1Btn" type="Button" parent="GachaHallRewardLayer/HallContentVBox/HallActionsRow"]
+custom_minimum_size = Vector2(204, 74)
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_styles/normal = SubResource("StyleBoxFlat_btn_roll1")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_roll1")
+theme_override_styles/hover = SubResource("StyleBoxFlat_btn_roll1")
+
+[node name="HBox" type="HBoxContainer" parent="GachaHallRewardLayer/HallContentVBox/HallActionsRow/HallRoll1Btn"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="Label" type="Label" parent="GachaHallRewardLayer/HallContentVBox/HallActionsRow/HallRoll1Btn/HBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_fonts/font = ExtResource("31_font_orcish")
+theme_override_font_sizes/font_size = 28
+text = "Mở 1"
+
+[node name="TicketIcon" type="TextureRect" parent="GachaHallRewardLayer/HallContentVBox/HallActionsRow/HallRoll1Btn/HBox"]
+custom_minimum_size = Vector2(40, 32)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+texture = ExtResource("7_ticket")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="CostLabel" type="Label" parent="GachaHallRewardLayer/HallContentVBox/HallActionsRow/HallRoll1Btn/HBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.92, 0.5, 1)
+theme_override_fonts/font = ExtResource("31_font_orcish")
+theme_override_font_sizes/font_size = 26
+text = "1"
+
+[node name="HallRoll10Btn" type="Button" parent="GachaHallRewardLayer/HallContentVBox/HallActionsRow"]
+custom_minimum_size = Vector2(226, 74)
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_styles/normal = SubResource("StyleBoxFlat_btn_roll10")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_roll10")
+theme_override_styles/hover = SubResource("StyleBoxFlat_btn_roll10")
+
+[node name="HBox" type="HBoxContainer" parent="GachaHallRewardLayer/HallContentVBox/HallActionsRow/HallRoll10Btn"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="Label" type="Label" parent="GachaHallRewardLayer/HallContentVBox/HallActionsRow/HallRoll10Btn/HBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_fonts/font = ExtResource("31_font_orcish")
+theme_override_font_sizes/font_size = 28
+text = "Mở 10"
+
+[node name="TicketIcon" type="TextureRect" parent="GachaHallRewardLayer/HallContentVBox/HallActionsRow/HallRoll10Btn/HBox"]
+custom_minimum_size = Vector2(40, 32)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+texture = ExtResource("7_ticket")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="CostLabel" type="Label" parent="GachaHallRewardLayer/HallContentVBox/HallActionsRow/HallRoll10Btn/HBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.96, 0.72, 1)
+theme_override_fonts/font = ExtResource("31_font_orcish")
+theme_override_font_sizes/font_size = 26
+text = "10"
 
 [node name="DropRateModal" type="Control" parent="." unique_id=1982340301]
 visible = false
@@ -1514,15 +1910,15 @@ text = "• Mỗi lượt mở rương tiêu hao 1 Vé Rương May Mắn.
 autowrap_mode = 2
 
 [node name="OkBtn" type="Button" parent="RulesModal/Center/DialogBox/DialogVBox" unique_id=134258077]
-custom_minimum_size = Vector2(220, 62)
+custom_minimum_size = Vector2(220, 66)
 layout_mode = 2
 size_flags_horizontal = 4
 mouse_default_cursor_shape = 2
 theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_font_sizes/font_size = 28
-theme_override_styles/normal = SubResource("StyleBoxFlat_btn_cancel")
-theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_cancel")
-theme_override_styles/hover = SubResource("StyleBoxFlat_btn_cancel")
+theme_override_styles/normal = SubResource("StyleBoxTexture_btn_confirm")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_btn_confirm")
+theme_override_styles/hover = SubResource("StyleBoxTexture_btn_confirm")
 text = "Đã hiểu"
 
 [node name="RewardResultModal" type="Control" parent="." unique_id=1433001225]

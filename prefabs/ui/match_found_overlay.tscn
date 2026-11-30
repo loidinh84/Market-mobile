@@ -2,6 +2,50 @@
 
 [ext_resource type="FontFile" uid="uid://cjd25dmr5o11b" path="res://assets/fonts/FZ-Orcish.ttf" id="1_font"]
 [ext_resource type="Script" path="res://scripts/UI/MatchFoundOverlay.cs" id="2_script"]
+[ext_resource type="Shader" path="res://assets/shaders/match_found_wind_rays.gdshader" id="3_shd_wind_rays"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/effects/vfx_match_found_bamboo_sheet_4x8.png" id="4_bamboo_sheet"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/effects/fx_rank_ember_soft.png" id="6_fx_ember_soft"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/effects/fx_rank_ember_spark.png" id="7_fx_ember_spark"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_confirm_active.png" id="8_confirm_active"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_confirm_disabled.png" id="9_confirm_disabled"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_wind_rays"]
+shader = ExtResource("3_shd_wind_rays")
+shader_parameter/aspect_ratio = 1.7777
+shader_parameter/rays_intensity = 0.44
+shader_parameter/wind_intensity = 0.46
+shader_parameter/wind_speed = 0.9
+shader_parameter/sun_color = Color(1, 0.84, 0.44, 1)
+shader_parameter/wind_color = Color(0.9, 0.95, 0.82, 1)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_bamboo_frame"]
+atlas = ExtResource("4_bamboo_sheet")
+region = Rect2(0, 0, 640, 360)
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_add"]
+blend_mode = 1
+
+[sub_resource type="Gradient" id="Gradient_ember_soft"]
+offsets = PackedFloat32Array(0, 0.2, 0.68, 1)
+colors = PackedColorArray(1, 0.9, 0.54, 0, 1, 0.76, 0.3, 0.72, 0.98, 0.44, 0.14, 0.5, 0.82, 0.2, 0.1, 0)
+
+[sub_resource type="Gradient" id="Gradient_ember_spark"]
+offsets = PackedFloat32Array(0, 0.22, 0.64, 1)
+colors = PackedColorArray(1, 0.96, 0.8, 0, 1, 0.88, 0.48, 0.78, 1, 0.62, 0.22, 0.48, 1, 0.34, 0.12, 0)
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_ready_active"]
+content_margin_left = 28.0
+content_margin_top = 14.0
+content_margin_right = 28.0
+content_margin_bottom = 10.0
+texture = ExtResource("8_confirm_active")
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_ready_disabled"]
+content_margin_left = 28.0
+content_margin_top = 14.0
+content_margin_right = 28.0
+content_margin_bottom = 10.0
+texture = ExtResource("9_confirm_disabled")
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_card_bg"]
 bg_color = Color(0.96, 0.93, 0.87, 1)
@@ -91,7 +135,93 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.03, 0.02, 0.08, 0.72)
+color = Color(0.06, 0.03, 0.12, 0.48)
+
+[node name="RankedFlameLayer" type="Control" parent="."]
+visible = false
+clip_contents = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="WindRaysRect" type="ColorRect" parent="RankedFlameLayer"]
+material = SubResource("ShaderMaterial_wind_rays")
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="EmberAnchor" type="Control" parent="RankedFlameLayer"]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_top = -10.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+
+[node name="EmberSoftParticles" type="CPUParticles2D" parent="RankedFlameLayer/EmberAnchor"]
+material = SubResource("CanvasItemMaterial_add")
+emitting = false
+amount = 14
+texture = ExtResource("6_fx_ember_soft")
+lifetime = 5.4
+preprocess = 1.8
+randomness = 0.4
+emission_shape = 3
+emission_rect_extents = Vector2(940, 260)
+direction = Vector2(0.45, -0.89)
+spread = 28.0
+gravity = Vector2(14, -10)
+initial_velocity_min = 48.0
+initial_velocity_max = 122.0
+scale_amount_min = 0.06
+scale_amount_max = 0.17
+color_ramp = SubResource("Gradient_ember_soft")
+
+[node name="EmberSparkParticles" type="CPUParticles2D" parent="RankedFlameLayer/EmberAnchor"]
+material = SubResource("CanvasItemMaterial_add")
+emitting = false
+amount = 9
+texture = ExtResource("7_fx_ember_spark")
+lifetime = 4.6
+preprocess = 1.4
+randomness = 0.45
+emission_shape = 3
+emission_rect_extents = Vector2(900, 280)
+direction = Vector2(0.48, -0.88)
+spread = 32.0
+gravity = Vector2(16, -12)
+initial_velocity_min = 60.0
+initial_velocity_max = 138.0
+angular_velocity_min = -40.0
+angular_velocity_max = 40.0
+scale_amount_min = 0.05
+scale_amount_max = 0.14
+color_ramp = SubResource("Gradient_ember_spark")
+
+[node name="BambooWindRect" type="TextureRect" parent="RankedFlameLayer"]
+texture_filter = 2
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = SubResource("AtlasTexture_bamboo_frame")
+expand_mode = 1
+stretch_mode = 6
 
 [node name="Center" type="CenterContainer" parent="."]
 layout_mode = 1
@@ -191,11 +321,16 @@ layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
 theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_disabled_color = Color(0.86, 0.88, 0.92, 0.9)
+theme_override_colors/font_outline_color = Color(0.04, 0.24, 0.1, 0.85)
+theme_override_constants/outline_size = 4
 theme_override_fonts/font = ExtResource("1_font")
-theme_override_font_sizes/font_size = 42
-theme_override_styles/normal = SubResource("StyleBoxFlat_ready_btn")
-theme_override_styles/pressed = SubResource("StyleBoxFlat_ready_btn")
-theme_override_styles/hover = SubResource("StyleBoxFlat_ready_btn")
+theme_override_font_sizes/font_size = 40
+theme_override_styles/normal = SubResource("StyleBoxTexture_ready_active")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_ready_active")
+theme_override_styles/hover = SubResource("StyleBoxTexture_ready_active")
+theme_override_styles/disabled = SubResource("StyleBoxTexture_ready_disabled")
+theme_override_styles/focus = SubResource("StyleBoxTexture_ready_active")
 text = "Sẵn sàng"
 
 [node name="DoorLayer" type="Control" parent="."]
