@@ -68,7 +68,7 @@ public partial class MatchLoadingScreen : Control
 	private Control _emoteFloatLayer;
 
 	private PlayerDataManager _data;
-	private string _targetScenePath = "res://scenes/gameplay/map_01_street.tscn";
+	private string _targetScenePath = "res://scenes/gameplay/map_01_market_village.tscn";
 	private bool _threadedRequested = false;
 	private bool _sceneTransitioned = false;
 	private float _elapsed = 0f;
@@ -100,7 +100,7 @@ public partial class MatchLoadingScreen : Control
 		var map = GameCatalog.FindMap(_data?.SelectedMapId);
 		_targetScenePath = !string.IsNullOrEmpty(_data?.ActiveMatchScenePath)
 			? _data.ActiveMatchScenePath
-			: (map?.ScenePath ?? "res://scenes/gameplay/map_01_street.tscn");
+			: (map?.ScenePath ?? "res://scenes/gameplay/map_01_market_village.tscn");
 
 		if (_mapTitleLabel != null)
 		{
