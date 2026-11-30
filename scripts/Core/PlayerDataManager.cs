@@ -94,6 +94,9 @@ public partial class PlayerDataManager : Node
     [Signal]
     public delegate void ProfileChangedEventHandler(string playerName, int avatarStyleIndex);
 
+    [Signal]
+    public delegate void SeasonRewardsChangedEventHandler();
+
     private const string SaveFilePath = "user://save_data.json";
     private const string DefaultPlayerName = "Nguyễn Văn A";
     private const string DefaultPlayerId = "123467";
@@ -184,6 +187,7 @@ public partial class PlayerDataManager : Node
     private readonly List<string> _recentItemIds = new();
     private readonly HashSet<string> _unlockedExtraSkins = new();
     private readonly HashSet<int> _claimedGachaMilestones = new();
+    private readonly HashSet<int> _claimedSeasonRankRewards = new();
     private readonly List<MarketTradeListing> _playerMarketListings = new();
     public CharacterProfile[] Characters => _characters;
     public IReadOnlyList<MarketTradeListing> PlayerMarketListings => _playerMarketListings;
@@ -213,6 +217,7 @@ public partial class PlayerDataManager : Node
         public int GachaPityCount { get; set; } = 0;
         public int GachaMilestoneProgress { get; set; } = 0;
         public List<int> ClaimedGachaMilestones { get; set; } = new();
+        public List<int> ClaimedSeasonRankRewards { get; set; } = new();
         public int SelectedCharacterIndex { get; set; } = 0;
         public bool IsHatUnlocked { get; set; } = false;
         public int EquippedSkinIndex { get; set; } = 0;
@@ -307,6 +312,7 @@ public partial class PlayerDataManager : Node
         _recentItemIds.Add("gift_tan_thu");
         _unlockedExtraSkins.Clear();
         _claimedGachaMilestones.Clear();
+        _claimedSeasonRankRewards.Clear();
         _playerMarketListings.Clear();
         _characters = CreateDefaultCharacters();
     }
@@ -1244,6 +1250,106 @@ public partial class PlayerDataManager : Node
         EmitSignal(SignalName.ProfileChanged, PlayerName, AvatarStyleIndex);
     }
 
+    public bool IsSeasonRewardClaimed(int rankIndex) => _claimedSeasonRankRewards.Contains(rankIndex);
+
+    public bool CanClaimSeasonReward(int rankIndex)
+    {
+        return rankIndex >= 0
+            && rankIndex < GameCatalog.RankTiers.Length
+            && rankIndex <= CurrentSeasonRankIndex
+            && !_claimedSeasonRankRewards.Contains(rankIndex);
+    }
+
+    public int GetClaimableSeasonRewardCount()
+    {
+        int count = 0;
+        for (int i = 0; i < GameCatalog.RankTiers.Length; i++)
+        {
+            if (CanClaimSeasonReward(i)) count++;
+        }
+        return count;
+    }
+
+    public bool TryClaimSeasonReward(int rankIndex, out string rewardSummary)
+    {
+        rewardSummary = "";
+        if (!CanClaimSeasonReward(rankIndex)) return false;
+
+        var tier = GameCatalog.GetRankTier(rankIndex);
+        _claimedSeasonRankRewards.Add(rankIndex);
+
+        Coins += tier.RewardGold;
+        Rau += tier.RewardRau;
+        if (tier.RewardTickets > 0)
+        {
+            GachaTickets += tier.RewardTickets;
+            RecordRecentItem("res_gacha_ticket");
+        }
+
+        var parts = new List<string>(3);
+        if (tier.RewardGold > 0) parts.Add($"+{tier.RewardGold:N0} Vàng");
+        if (tier.RewardRau > 0) parts.Add($"+{tier.RewardRau:N0} Rau");
+        if (tier.RewardTickets > 0) parts.Add($"+{tier.RewardTickets} Vé");
+        rewardSummary = string.Join(" · ", parts);
+
+        SaveToDisk();
+        EmitSignal(SignalName.CurrenciesChanged, Coins, Rau);
+        if (tier.RewardTickets > 0)
+        {
+            EmitSignal(SignalName.GachaStateChanged, GachaTickets, GachaPityCount);
+        }
+        EmitSignal(SignalName.SeasonRewardsChanged);
+        return true;
+    }
+
+    public int ClaimAllAvailableSeasonRewards(out string rewardSummary)
+    {
+        int claimedCount = 0;
+        int totalGold = 0;
+        int totalRau = 0;
+        int totalTickets = 0;
+
+        for (int i = 0; i < GameCatalog.RankTiers.Length; i++)
+        {
+            if (!CanClaimSeasonReward(i)) continue;
+            var tier = GameCatalog.GetRankTier(i);
+            _claimedSeasonRankRewards.Add(i);
+            totalGold += tier.RewardGold;
+            totalRau += tier.RewardRau;
+            totalTickets += tier.RewardTickets;
+            claimedCount++;
+        }
+
+        if (claimedCount == 0)
+        {
+            rewardSummary = "";
+            return 0;
+        }
+
+        Coins += totalGold;
+        Rau += totalRau;
+        if (totalTickets > 0)
+        {
+            GachaTickets += totalTickets;
+            RecordRecentItem("res_gacha_ticket");
+        }
+
+        var parts = new List<string>(3);
+        if (totalGold > 0) parts.Add($"+{totalGold:N0} Vàng");
+        if (totalRau > 0) parts.Add($"+{totalRau:N0} Rau");
+        if (totalTickets > 0) parts.Add($"+{totalTickets} Vé");
+        rewardSummary = string.Join(" · ", parts);
+
+        SaveToDisk();
+        EmitSignal(SignalName.CurrenciesChanged, Coins, Rau);
+        if (totalTickets > 0)
+        {
+            EmitSignal(SignalName.GachaStateChanged, GachaTickets, GachaPityCount);
+        }
+        EmitSignal(SignalName.SeasonRewardsChanged);
+        return claimedCount;
+    }
+
     public void SaveToDisk()
     {
         try
@@ -1266,6 +1372,7 @@ public partial class PlayerDataManager : Node
                 GachaPityCount = GachaPityCount,
                 GachaMilestoneProgress = GachaMilestoneProgress,
                 ClaimedGachaMilestones = new List<int>(_claimedGachaMilestones),
+                ClaimedSeasonRankRewards = new List<int>(_claimedSeasonRankRewards),
                 SelectedCharacterIndex = SelectedCharacterIndex,
                 IsHatUnlocked = IsHatUnlocked,
                 EquippedSkinIndex = EquippedSkinIndex,
@@ -1363,6 +1470,15 @@ public partial class PlayerDataManager : Node
                 {
                     if (Array.IndexOf(GachaMilestoneTargets, m) >= 0)
                         _claimedGachaMilestones.Add(m);
+                }
+            }
+            _claimedSeasonRankRewards.Clear();
+            if (dto.ClaimedSeasonRankRewards != null)
+            {
+                foreach (int r in dto.ClaimedSeasonRankRewards)
+                {
+                    if (r >= 0 && r < GameCatalog.RankTiers.Length)
+                        _claimedSeasonRankRewards.Add(r);
                 }
             }
             IsHatUnlocked = dto.IsHatUnlocked;
