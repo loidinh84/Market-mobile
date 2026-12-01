@@ -20,6 +20,7 @@ public partial class BattleCamera : Camera2D
     [ExportGroup("Map Bounds")]
     [Export] public TileMapLayer TargetTileMap { get; set; }
     [Export] public bool AutoBoundsFromTileMap { get; set; } = true;
+    [Export] public bool CombineAllMapTileLayers { get; set; } = true;
     [Export] public Rect2 ManualBounds { get; set; } = new Rect2(0, 0, 1920, 1080);
     [Export] public Vector2 BoundsPadding { get; set; } = Vector2.Zero;
 
@@ -62,7 +63,8 @@ public partial class BattleCamera : Camera2D
             false
         ).AsBool();
 
-        TargetTileMap ??= GetParent()?.GetNodeOrNull<TileMapLayer>("GroundLayer");
+        TargetTileMap ??= GetParent()?.GetNodeOrNull<TileMapLayer>("TileMapLayer_Ground")
+            ?? GetParent()?.GetNodeOrNull<TileMapLayer>("GroundLayer");
 
         RefreshBoundsFromTileMap();
         ApplyFixedZoom();
@@ -152,29 +154,37 @@ public partial class BattleCamera : Camera2D
     }
 
     /// <summary>
-    /// Tính lại biên giới hạn camera từ vùng tile đã vẽ trong TargetTileMap.
+    /// Tính lại biên giới hạn camera từ vùng tile đã vẽ trong TileMapLayer.
+    /// Khi CombineAllMapTileLayers = true sẽ tự động gộp biên của toàn bộ TileMapLayer trong map.
     /// Gọi lại hàm này nếu bạn sửa map trong lúc runtime.
     /// </summary>
     public void RefreshBoundsFromTileMap()
     {
-        if (AutoBoundsFromTileMap && TargetTileMap != null && TargetTileMap.TileSet != null)
+        if (AutoBoundsFromTileMap)
         {
-            Rect2I usedRect = TargetTileMap.GetUsedRect();
-            if (usedRect.Size.X > 0 && usedRect.Size.Y > 0)
+            if (CombineAllMapTileLayers && GetParent() != null)
             {
-                Vector2I tileSize = TargetTileMap.TileSet.TileSize;
-                Vector2 localTopLeft = new Vector2(usedRect.Position.X * tileSize.X, usedRect.Position.Y * tileSize.Y);
-                Vector2 localBottomRight = new Vector2(usedRect.End.X * tileSize.X, usedRect.End.Y * tileSize.Y);
+                bool foundAny = false;
+                Rect2 combined = default;
+                AccumulateTileMapBounds(GetParent(), ref foundAny, ref combined);
 
-                Vector2 globalA = TargetTileMap.ToGlobal(localTopLeft);
-                Vector2 globalB = TargetTileMap.ToGlobal(localBottomRight);
+                if (foundAny && combined.Size.X > 0f && combined.Size.Y > 0f)
+                {
+                    _mapBounds = new Rect2(
+                        combined.Position - BoundsPadding,
+                        combined.Size + BoundsPadding * 2f
+                    );
+                    _hasValidBounds = _mapBounds.Size.X > 0f && _mapBounds.Size.Y > 0f;
+                    return;
+                }
+            }
 
-                float minX = Mathf.Min(globalA.X, globalB.X) - BoundsPadding.X;
-                float minY = Mathf.Min(globalA.Y, globalB.Y) - BoundsPadding.Y;
-                float maxX = Mathf.Max(globalA.X, globalB.X) + BoundsPadding.X;
-                float maxY = Mathf.Max(globalA.Y, globalB.Y) + BoundsPadding.Y;
-
-                _mapBounds = new Rect2(minX, minY, maxX - minX, maxY - minY);
+            if (TryGetTileMapWorldBounds(TargetTileMap, out Rect2 targetBounds))
+            {
+                _mapBounds = new Rect2(
+                    targetBounds.Position - BoundsPadding,
+                    targetBounds.Size + BoundsPadding * 2f
+                );
                 _hasValidBounds = _mapBounds.Size.X > 0f && _mapBounds.Size.Y > 0f;
                 return;
             }
@@ -182,6 +192,51 @@ public partial class BattleCamera : Camera2D
 
         _mapBounds = ManualBounds;
         _hasValidBounds = _mapBounds.Size.X > 0f && _mapBounds.Size.Y > 0f;
+    }
+
+    private static void AccumulateTileMapBounds(Node node, ref bool foundAny, ref Rect2 combined)
+    {
+        if (node is TileMapLayer layer && TryGetTileMapWorldBounds(layer, out Rect2 layerBounds))
+        {
+            combined = foundAny ? combined.Merge(layerBounds) : layerBounds;
+            foundAny = true;
+        }
+
+        int childCount = node.GetChildCount();
+        for (int i = 0; i < childCount; i++)
+        {
+            AccumulateTileMapBounds(node.GetChild(i), ref foundAny, ref combined);
+        }
+    }
+
+    private static bool TryGetTileMapWorldBounds(TileMapLayer layer, out Rect2 worldBounds)
+    {
+        worldBounds = default;
+        if (layer == null || layer.TileSet == null)
+        {
+            return false;
+        }
+
+        Rect2I usedRect = layer.GetUsedRect();
+        if (usedRect.Size.X <= 0 || usedRect.Size.Y <= 0)
+        {
+            return false;
+        }
+
+        Vector2I tileSize = layer.TileSet.TileSize;
+        Vector2 localTopLeft = new Vector2(usedRect.Position.X * tileSize.X, usedRect.Position.Y * tileSize.Y);
+        Vector2 localBottomRight = new Vector2(usedRect.End.X * tileSize.X, usedRect.End.Y * tileSize.Y);
+
+        Vector2 globalA = layer.ToGlobal(localTopLeft);
+        Vector2 globalB = layer.ToGlobal(localBottomRight);
+
+        float minX = Mathf.Min(globalA.X, globalB.X);
+        float minY = Mathf.Min(globalA.Y, globalB.Y);
+        float maxX = Mathf.Max(globalA.X, globalB.X);
+        float maxY = Mathf.Max(globalA.Y, globalB.Y);
+
+        worldBounds = new Rect2(minX, minY, maxX - minX, maxY - minY);
+        return worldBounds.Size.X > 0f && worldBounds.Size.Y > 0f;
     }
 
     /// <summary>

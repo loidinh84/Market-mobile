@@ -1,4 +1,4 @@
-[gd_scene format=4 uid="uid://c133gekasggjn"]
+[gd_scene format=4 uid="uid://bteqqh2y1nfva"]
 
 [ext_resource type="TileSet" uid="uid://b8sgwrai6qqhj" path="res://resources/tilesets/water_47angles_tileset.tres" id="1_water_tileset"]
 [ext_resource type="TileSet" uid="uid://dnhbkhlbe5b5x" path="res://resources/tilesets/map_master_tileset.tres" id="2_master_tileset"]
@@ -14,7 +14,7 @@
 [ext_resource type="PackedScene" path="res://prefabs/environment/rock/rock_07_pebble_group.tscn" id="12_rock7"]
 [ext_resource type="PackedScene" path="res://prefabs/environment/rock/rock_09_single_round.tscn" id="13_rock9"]
 [ext_resource type="TileSet" uid="uid://dbtu2q215wv53" path="res://resources/tilesets/pond_bank_60tiles_tileset.tres" id="14_pond_tileset"]
-[ext_resource type="TileSet" path="res://resources/tilesets/stone_bridge_tileset.tres" id="15_stone_tileset"]
+[ext_resource type="TileSet" uid="uid://57i8rvrl55w4" path="res://resources/tilesets/stone_bridge_tileset.tres" id="15_stone_tileset"]
 
 [node name="Map01MarketVillage" type="Node2D" unique_id=1238125895]
 

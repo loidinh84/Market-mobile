@@ -1,10 +1,10 @@
 [gd_resource type="TileSet" format=3 uid="uid://57i8rvrl55w4"]
 
-[ext_resource type="Texture2D" uid="uid://b3rmq7qullvj7" path="res://assets/sprites/map/atlases/atlas_stone_bridge_128.png" id="1_stone_atlas"]
+[ext_resource type="Texture2D" uid="uid://bs8igs76ejwgs" path="res://assets/sprites/map/atlases/atlas_bridge_25d_128.png" id="1_bridge_atlas"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_stone_bridge"]
-resource_name = "Cau_Va_Nen_Da"
-texture = ExtResource("1_stone_atlas")
+resource_name = "Cau_Da_25D"
+texture = ExtResource("1_bridge_atlas")
 texture_region_size = Vector2i(128, 128)
 0:0/0 = 0
 0:0/0/terrain_set = 0
@@ -364,6 +364,6 @@ texture_region_size = Vector2i(128, 128)
 [resource]
 tile_size = Vector2i(128, 128)
 terrain_set_0/mode = 0
-terrain_set_0/terrain_0/name = "Cầu & Nền Đá"
-terrain_set_0/terrain_0/color = Color(0.76, 0.72, 0.62, 1)
+terrain_set_0/terrain_0/name = "Cầu Đá 2.5D"
+terrain_set_0/terrain_0/color = Color(0.78, 0.68, 0.5, 1)
 sources/0 = SubResource("TileSetAtlasSource_stone_bridge")

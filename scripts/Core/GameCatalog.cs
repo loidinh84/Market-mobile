@@ -30,7 +30,7 @@ public sealed class MapMeta
 	public string Name { get; init; }
 	public string Subtitle { get; init; }
 	public string TexturePath { get; init; }
-	public string ScenePath { get; init; } = "res://scenes/gameplay/map_01_market_village.tscn";
+	public string ScenePath { get; init; } = "res://scenes/gameplay/map_1.tscn";
 	public Color BannerTint { get; init; } = Colors.White;
 	public Color TitleColor { get; init; } = Colors.White;
 	public bool AllowInRanked { get; init; } = true;
@@ -308,6 +308,7 @@ public static class GameCatalog
 			Name = "Chợ Đầu Mối",
 			Subtitle = "Bản đồ chuẩn · Nhịp độ cân bằng",
 			TexturePath = "res://assets/sprites/ui/maps/map_cho_dau_moi.png",
+			ScenePath = "res://scenes/gameplay/map_1.tscn",
 			BannerTint = Colors.White,
 			TitleColor = new Color(1.0f, 0.94f, 0.60f, 1f),
 			AllowInRanked = true
@@ -318,7 +319,7 @@ public static class GameCatalog
 			Name = "Ngã Tư Thủ Đức",
 			Subtitle = "Chỉ mở Đấu Thường / Máy / Custom",
 			TexturePath = "res://assets/sprites/ui/maps/map_nga_tu_thu_duc.png",
-			ScenePath = "res://scenes/gameplay/map_01_market_village.tscn",
+			ScenePath = "res://scenes/gameplay/map_2.tscn",
 			BannerTint = Colors.White,
 			TitleColor = new Color(1.0f, 0.86f, 0.56f, 1f),
 			AllowInRanked = false
@@ -329,6 +330,7 @@ public static class GameCatalog
 			Name = "Chợ Bến Thành",
 			Subtitle = "Bản đồ chuẩn · Giao tranh dồn dập",
 			TexturePath = "res://assets/sprites/ui/maps/map_cho_ben_thanh.png",
+			ScenePath = "res://scenes/gameplay/map_3.tscn",
 			BannerTint = Colors.White,
 			TitleColor = new Color(1.0f, 0.88f, 0.68f, 1f),
 			AllowInRanked = true
@@ -339,6 +341,7 @@ public static class GameCatalog
 			Name = "Chợ Nổi Cái Răng",
 			Subtitle = "Bản đồ chuẩn · Giao tranh sông nước",
 			TexturePath = "res://assets/sprites/ui/maps/map_cho_dau_moi.png",
+			ScenePath = "res://scenes/gameplay/map_4.tscn",
 			BannerTint = Colors.White,
 			TitleColor = new Color(0.82f, 0.96f, 1.0f, 1f),
 			AllowInRanked = true
@@ -349,6 +352,7 @@ public static class GameCatalog
 			Name = "Phố Cổ Hội An",
 			Subtitle = "Bản đồ chuẩn · Đèn lồng rực rỡ",
 			TexturePath = "res://assets/sprites/ui/maps/map_cho_ben_thanh.png",
+			ScenePath = "res://scenes/gameplay/map_5.tscn",
 			BannerTint = Colors.White,
 			TitleColor = new Color(1.0f, 0.90f, 0.52f, 1f),
 			AllowInRanked = true
@@ -359,7 +363,7 @@ public static class GameCatalog
 			Name = "Chợ Đồng Xuân",
 			Subtitle = "Bản đồ chuẩn · Nhịp độ cao",
 			TexturePath = "res://assets/sprites/ui/maps/map_nga_tu_thu_duc.png",
-			ScenePath = "res://scenes/gameplay/map_01_market_village.tscn",
+			ScenePath = "res://scenes/gameplay/map_2.tscn",
 			BannerTint = Colors.White,
 			TitleColor = new Color(1.0f, 0.84f, 0.56f, 1f),
 			AllowInRanked = true
@@ -370,6 +374,7 @@ public static class GameCatalog
 			Name = "Chợ Đêm Đà Lạt",
 			Subtitle = "Chỉ mở Đấu Thường / Máy / Custom",
 			TexturePath = "res://assets/sprites/ui/maps/map_cho_dau_moi.png",
+			ScenePath = "res://scenes/gameplay/map_3.tscn",
 			BannerTint = Colors.White,
 			TitleColor = new Color(0.95f, 0.86f, 1.0f, 1f),
 			AllowInRanked = false

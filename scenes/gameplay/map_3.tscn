@@ -1,0 +1,42 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="TileSet" path="res://resources/tilesets/water_47angles_tileset.tres" id="1_water_tileset"]
+[ext_resource type="TileSet" path="res://resources/tilesets/map_master_tileset.tres" id="2_master_tileset"]
+[ext_resource type="TileSet" path="res://resources/tilesets/pond_bank_60tiles_tileset.tres" id="3_pond_tileset"]
+[ext_resource type="TileSet" path="res://resources/tilesets/stone_bridge_tileset.tres" id="4_stone_tileset"]
+[ext_resource type="Script" path="res://scripts/Gameplay/BattleCamera.cs" id="5_cam"]
+
+[node name="Map3" type="Node2D"]
+
+[node name="TileMapLayer_Water" type="TileMapLayer" parent="."]
+z_index = 0
+scale = Vector2(2, 2)
+tile_set = ExtResource("1_water_tileset")
+
+[node name="TileMapLayer_Ground" type="TileMapLayer" parent="."]
+z_index = 1
+tile_set = ExtResource("2_master_tileset")
+
+[node name="TileMapLayer_PondBank" type="TileMapLayer" parent="."]
+z_index = 2
+tile_set = ExtResource("3_pond_tileset")
+
+[node name="Node2D_Bridges" type="Node2D" parent="."]
+z_index = 3
+
+[node name="TileMapLayer_StoneBridge" type="TileMapLayer" parent="Node2D_Bridges"]
+tile_set = ExtResource("4_stone_tileset")
+
+[node name="Node2D_Entities" type="Node2D" parent="."]
+z_index = 4
+y_sort_enabled = true
+
+[node name="PropsLayer" type="TileMapLayer" parent="Node2D_Entities"]
+y_sort_enabled = true
+tile_set = ExtResource("2_master_tileset")
+
+[node name="BattleCamera" type="Camera2D" parent="." node_paths=PackedStringArray("TargetTileMap")]
+script = ExtResource("5_cam")
+TargetTileMap = NodePath("../TileMapLayer_Ground")
+FixedZoom = 1.0
+StartFocus = 1
