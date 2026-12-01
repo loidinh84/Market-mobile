@@ -2,7 +2,8 @@
 
 [ext_resource type="PackedScene" uid="uid://cqikuvhbt1mqq" path="res://prefabs/ui/game_background.tscn" id="1_bg"]
 [ext_resource type="FontFile" uid="uid://cjd25dmr5o11b" path="res://assets/fonts/FZ-Orcish.ttf" id="2_font"]
-[ext_resource type="Texture2D" uid="uid://bbq64ldrfdvte" path="res://assets/sprites/icons/back.png" id="3_back"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_back_normal.png" id="3_back"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_back_disabled.png" id="9_back_disabled"]
 [ext_resource type="PackedScene" path="res://prefabs/ui/friend_item.tscn" id="5_friend_item"]
 [ext_resource type="Script" path="res://scripts/UI/FriendsScreen.cs" id="6_script"]
 [ext_resource type="Texture2D" uid="uid://cvlo6rthho87x" path="res://assets/sprites/icons/social/emotion.png" id="7_emotion"]
@@ -12,6 +13,8 @@
 [ext_resource type="PackedScene" path="res://prefabs/ui/chat_friend_item.tscn" id="11_chat_friend_item"]
 [ext_resource type="PackedScene" path="res://prefabs/ui/friend_request_item.tscn" id="12_friend_request_item"]
 [ext_resource type="Texture2D" path="res://assets/sprites/icons/chevron_left.svg" id="13_chevron_left"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_cancel_active.png" id="14_cancel_active"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_cancel_disabled.png" id="15_cancel_disabled"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_tab_highlight"]
 shader = ExtResource("8_tab_shader")
@@ -73,27 +76,19 @@ corner_radius_top_right = 16
 corner_radius_bottom_right = 16
 corner_radius_bottom_left = 16
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_cancel_btn"]
-content_margin_left = 28.0
+[sub_resource type="StyleBoxTexture" id="StyleBoxFlat_cancel_btn"]
+content_margin_left = 26.0
 content_margin_top = 10.0
-content_margin_right = 28.0
-content_margin_bottom = 10.0
-bg_color = Color(0.42, 0.4, 0.52, 1)
-corner_radius_top_left = 10
-corner_radius_top_right = 10
-corner_radius_bottom_right = 10
-corner_radius_bottom_left = 10
+content_margin_right = 26.0
+content_margin_bottom = 8.0
+texture = ExtResource("15_cancel_disabled")
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_danger_btn"]
-content_margin_left = 28.0
+[sub_resource type="StyleBoxTexture" id="StyleBoxFlat_danger_btn"]
+content_margin_left = 26.0
 content_margin_top = 10.0
-content_margin_right = 28.0
-content_margin_bottom = 10.0
-bg_color = Color(0.68, 0.18, 0.16, 1)
-corner_radius_top_left = 10
-corner_radius_top_right = 10
-corner_radius_bottom_right = 10
-corner_radius_bottom_left = 10
+content_margin_right = 26.0
+content_margin_bottom = 8.0
+texture = ExtResource("14_cancel_active")
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_chat_drawer"]
 bg_color = Color(0.173, 0.122, 0.361, 1)
@@ -178,6 +173,7 @@ size_flags_vertical = 4
 focus_mode = 0
 mouse_default_cursor_shape = 2
 texture_normal = ExtResource("3_back")
+texture_disabled = ExtResource("9_back_disabled")
 ignore_texture_size = true
 stretch_mode = 5
 

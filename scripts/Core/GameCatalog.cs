@@ -1,3 +1,4 @@
+using System;
 using Godot;
 
 namespace MarketMobile.Core;
@@ -29,7 +30,7 @@ public sealed class MapMeta
 	public string Name { get; init; }
 	public string Subtitle { get; init; }
 	public string TexturePath { get; init; }
-	public string ScenePath { get; init; } = "res://scenes/gameplay/map_01_street.tscn";
+	public string ScenePath { get; init; } = "res://scenes/gameplay/map_01_market_village.tscn";
 	public Color BannerTint { get; init; } = Colors.White;
 	public Color TitleColor { get; init; } = Colors.White;
 	public bool AllowInRanked { get; init; } = true;
@@ -96,6 +97,18 @@ public sealed class StickerPackMeta
 	public string Name { get; init; }
 	public string CoverPath { get; init; }
 	public StickerMeta[] Items { get; init; }
+}
+
+public sealed class RankTierMeta
+{
+	public int Index { get; init; }
+	public string Name { get; init; }
+	public int MinRp { get; init; }
+	public string IconPath { get; init; }
+	public Color AccentColor { get; init; }
+	public int RewardGold { get; init; }
+	public int RewardRau { get; init; }
+	public int RewardTickets { get; init; }
 }
 
 /// <summary>
@@ -294,9 +307,9 @@ public static class GameCatalog
 			Id = "map_cho_dau_moi",
 			Name = "Chợ Đầu Mối",
 			Subtitle = "Bản đồ chuẩn · Nhịp độ cân bằng",
-			TexturePath = "res://assets/sprites/ui/frames/map_demo.png",
+			TexturePath = "res://assets/sprites/ui/maps/map_cho_dau_moi.png",
 			BannerTint = Colors.White,
-			TitleColor = new Color(1.0f, 0.90f, 0.25f, 1f),
+			TitleColor = new Color(1.0f, 0.94f, 0.60f, 1f),
 			AllowInRanked = true
 		},
 		new()
@@ -304,10 +317,10 @@ public static class GameCatalog
 			Id = "map_nga_tu_thu_duc",
 			Name = "Ngã Tư Thủ Đức",
 			Subtitle = "Chỉ mở Đấu Thường / Máy / Custom",
-			TexturePath = "res://assets/sprites/ui/frames/map_demo.png",
-			ScenePath = "res://scenes/gameplay/map_02_village.tscn",
-			BannerTint = new Color(0.95f, 0.92f, 1.0f, 1f),
-			TitleColor = new Color(1.0f, 0.62f, 0.22f, 1f),
+			TexturePath = "res://assets/sprites/ui/maps/map_nga_tu_thu_duc.png",
+			ScenePath = "res://scenes/gameplay/map_01_market_village.tscn",
+			BannerTint = Colors.White,
+			TitleColor = new Color(1.0f, 0.86f, 0.56f, 1f),
 			AllowInRanked = false
 		},
 		new()
@@ -315,19 +328,60 @@ public static class GameCatalog
 			Id = "map_cho_ben_thanh",
 			Name = "Chợ Bến Thành",
 			Subtitle = "Bản đồ chuẩn · Giao tranh dồn dập",
-			TexturePath = "res://assets/sprites/ui/frames/map_demo.png",
-			BannerTint = new Color(1.0f, 0.93f, 0.90f, 1f),
-			TitleColor = new Color(1.0f, 0.36f, 0.32f, 1f),
+			TexturePath = "res://assets/sprites/ui/maps/map_cho_ben_thanh.png",
+			BannerTint = Colors.White,
+			TitleColor = new Color(1.0f, 0.88f, 0.68f, 1f),
 			AllowInRanked = true
+		},
+		new()
+		{
+			Id = "map_cho_noi_cai_rang",
+			Name = "Chợ Nổi Cái Răng",
+			Subtitle = "Bản đồ chuẩn · Giao tranh sông nước",
+			TexturePath = "res://assets/sprites/ui/maps/map_cho_dau_moi.png",
+			BannerTint = Colors.White,
+			TitleColor = new Color(0.82f, 0.96f, 1.0f, 1f),
+			AllowInRanked = true
+		},
+		new()
+		{
+			Id = "map_pho_co_hoi_an",
+			Name = "Phố Cổ Hội An",
+			Subtitle = "Bản đồ chuẩn · Đèn lồng rực rỡ",
+			TexturePath = "res://assets/sprites/ui/maps/map_cho_ben_thanh.png",
+			BannerTint = Colors.White,
+			TitleColor = new Color(1.0f, 0.90f, 0.52f, 1f),
+			AllowInRanked = true
+		},
+		new()
+		{
+			Id = "map_cho_dong_xuan",
+			Name = "Chợ Đồng Xuân",
+			Subtitle = "Bản đồ chuẩn · Nhịp độ cao",
+			TexturePath = "res://assets/sprites/ui/maps/map_nga_tu_thu_duc.png",
+			ScenePath = "res://scenes/gameplay/map_01_market_village.tscn",
+			BannerTint = Colors.White,
+			TitleColor = new Color(1.0f, 0.84f, 0.56f, 1f),
+			AllowInRanked = true
+		},
+		new()
+		{
+			Id = "map_cho_dem_da_lat",
+			Name = "Chợ Đêm Đà Lạt",
+			Subtitle = "Chỉ mở Đấu Thường / Máy / Custom",
+			TexturePath = "res://assets/sprites/ui/maps/map_cho_dau_moi.png",
+			BannerTint = Colors.White,
+			TitleColor = new Color(0.95f, 0.86f, 1.0f, 1f),
+			AllowInRanked = false
 		},
 		new()
 		{
 			Id = "map_sap_ra_mat",
 			Name = "Sắp Ra Mắt",
 			Subtitle = "Đang xây dựng thêm khu chợ mới",
-			TexturePath = "res://assets/sprites/ui/frames/map_demo.png",
-			BannerTint = new Color(0.75f, 0.75f, 0.82f, 1f),
-			TitleColor = new Color(0.95f, 0.95f, 1.0f, 1f),
+			TexturePath = "res://assets/sprites/ui/maps/map_sap_ra_mat.png",
+			BannerTint = Colors.White,
+			TitleColor = new Color(0.92f, 0.93f, 0.98f, 0.96f),
 			AllowInRanked = false,
 			IsComingSoon = true
 		}
@@ -466,5 +520,124 @@ public static class GameCatalog
 			}
 		}
 		return null;
+	}
+
+	public const int CurrentSeasonNumber = 1;
+	public const string CurrentSeasonName = "Mùa 1";
+	public static readonly DateTime Season1EndDateUtc = new(2026, 12, 24, 23, 59, 59, DateTimeKind.Utc);
+
+	public static int GetSeasonDaysRemaining()
+	{
+		TimeSpan remaining = Season1EndDateUtc - DateTime.UtcNow;
+		if (remaining.TotalDays >= 1.0)
+		{
+			return Mathf.CeilToInt((float)remaining.TotalDays);
+		}
+		return 1;
+	}
+
+	public static readonly RankTierMeta[] RankTiers =
+	{
+		new()
+		{
+			Index = 0,
+			Name = "Đồng",
+			MinRp = 0,
+			IconPath = "res://assets/sprites/ui/ranks_128x128/rank_01_dong.png",
+			AccentColor = new Color(0.90f, 0.64f, 0.44f, 1f),
+			RewardGold = 500,
+			RewardRau = 50,
+			RewardTickets = 0
+		},
+		new()
+		{
+			Index = 1,
+			Name = "Bạc",
+			MinRp = 500,
+			IconPath = "res://assets/sprites/ui/ranks_128x128/rank_02_bac.png",
+			AccentColor = new Color(0.86f, 0.92f, 0.98f, 1f),
+			RewardGold = 1000,
+			RewardRau = 100,
+			RewardTickets = 1
+		},
+		new()
+		{
+			Index = 2,
+			Name = "Vàng",
+			MinRp = 1000,
+			IconPath = "res://assets/sprites/ui/ranks_128x128/rank_03_vang.png",
+			AccentColor = new Color(1.00f, 0.85f, 0.36f, 1f),
+			RewardGold = 1800,
+			RewardRau = 150,
+			RewardTickets = 1
+		},
+		new()
+		{
+			Index = 3,
+			Name = "Ngọc Bích",
+			MinRp = 1500,
+			IconPath = "res://assets/sprites/ui/ranks_128x128/rank_04_ngoc_bich.png",
+			AccentColor = new Color(0.45f, 0.96f, 0.72f, 1f),
+			RewardGold = 2500,
+			RewardRau = 220,
+			RewardTickets = 2
+		},
+		new()
+		{
+			Index = 4,
+			Name = "Kim Cương",
+			MinRp = 2000,
+			IconPath = "res://assets/sprites/ui/ranks_128x128/rank_05_kim_cuong.png",
+			AccentColor = new Color(0.50f, 0.91f, 1.00f, 1f),
+			RewardGold = 4000,
+			RewardRau = 320,
+			RewardTickets = 3
+		},
+		new()
+		{
+			Index = 5,
+			Name = "Đại Cao Thủ",
+			MinRp = 2600,
+			IconPath = "res://assets/sprites/ui/ranks_128x128/rank_06_dai_cao_thu.png",
+			AccentColor = new Color(0.84f, 0.62f, 1.00f, 1f),
+			RewardGold = 6000,
+			RewardRau = 450,
+			RewardTickets = 5
+		},
+		new()
+		{
+			Index = 6,
+			Name = "Thách Đấu",
+			MinRp = 3300,
+			IconPath = "res://assets/sprites/ui/ranks_128x128/rank_07_thach_dau.png",
+			AccentColor = new Color(1.00f, 0.64f, 0.32f, 1f),
+			RewardGold = 10000,
+			RewardRau = 700,
+			RewardTickets = 8
+		}
+	};
+
+	public static RankTierMeta GetRankTier(int index)
+	{
+		return RankTiers[Mathf.Clamp(index, 0, RankTiers.Length - 1)];
+	}
+
+	public static RankTierMeta GetNextRankTier(int currentIndex)
+	{
+		int next = currentIndex + 1;
+		return next >= 0 && next < RankTiers.Length ? RankTiers[next] : null;
+	}
+
+	public static int GetRankIndexForRp(int rp)
+	{
+		int matched = 0;
+		for (int i = 0; i < RankTiers.Length; i++)
+		{
+			if (rp >= RankTiers[i].MinRp)
+			{
+				matched = i;
+			}
+		}
+		return matched;
 	}
 }

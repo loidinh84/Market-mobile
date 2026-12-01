@@ -17,26 +17,38 @@ public partial class ModeSelectScreen : Control
 	[Signal]
 	public delegate void ClosedEventHandler();
 
-	private const float ActiveTabWidth = 380f;
+	private const float ActiveTabWidth = 358f;
 	private const float InactiveTabWidth = 345f;
 	private const double InviteCooldownSeconds = 5.0;
 
 	private static readonly Font OrcishFont = GD.Load<Font>("res://assets/fonts/FZ-Orcish.ttf");
 	private static readonly Texture2D TexTabNormal = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/tab_normal.png");
-	private static readonly Texture2D TexTabRank = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/tab_rank.png");
-	private static readonly Texture2D TexTabBot = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/tab_bot.png");
+	private static readonly Texture2D TexTabRank = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/tab_ranked.png");
+	private static readonly Texture2D TexTabBot = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/tab_ai.png");
 	private static readonly Texture2D TexTabCustom = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/tab_custom.png");
 	private static readonly Texture2D TexTabLocked = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/tab_locked.png");
-	private static readonly Texture2D TexModeInactive = GD.Load<Texture2D>("res://assets/sprites/icons/1vs1.png");
-	private static readonly Texture2D TexModeActive = GD.Load<Texture2D>("res://assets/sprites/icons/2vs2.png");
+	private static readonly Texture2D TexMode1v1Active = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/btn_1v1.png");
+	private static readonly Texture2D TexMode2v2Active = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/btn_2v2.png");
+	private static readonly Texture2D TexModeInactive = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/btn_inactive.png");
 	private static readonly Texture2D TexLockedIcon = GD.Load<Texture2D>("res://assets/sprites/icons/locked.png");
 	private static readonly Texture2D TexFriendAvatar = GD.Load<Texture2D>("res://assets/sprites/icons/avatar_character.png");
+	private static readonly Texture2D TexModalTabActive = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/btn_modal_tab_active.png");
+	private static readonly Texture2D TexModalTabInactive = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/btn_modal_tab_inactive.png");
+	private static readonly Texture2D TexMapFrameNormal = GD.Load<Texture2D>("res://assets/sprites/ui/frames/frame_map_normal_9patch.png");
+	private static readonly Texture2D TexMapFrameSelected = GD.Load<Texture2D>("res://assets/sprites/ui/frames/frame_map_selected_9patch.png");
+	private static readonly Texture2D TexIconCoin = GD.Load<Texture2D>("res://assets/sprites/icons/coin.png");
+	private static readonly Texture2D TexIconRau = GD.Load<Texture2D>("res://assets/sprites/icons/rau.png");
+	private static readonly Texture2D TexIconTicket = GD.Load<Texture2D>("res://assets/sprites/icons/ticket.png");
+	private static readonly Shader ShaderShineSweep = GD.Load<Shader>("res://assets/shaders/ui_shine_sweep.gdshader");
 
 	private PlayerDataManager _data;
 
-	private Control _rankAtmosphere;
-	private Control _rankPulseAura;
-	private Button _backBtn;
+	private ColorRect _bgBaseColorRect;
+	private ShaderMaterial _bgWallpaperMat;
+	private ShaderMaterial _tabRankedShineMat;
+	private ShaderMaterial _rankCardShineMat;
+	private ShaderMaterial _rewardBtnShineMat;
+	private BaseButton _backBtn;
 	private Button _rulesBtn;
 
 	// Left PlayType ribbon tabs
@@ -47,12 +59,30 @@ public partial class ModeSelectScreen : Control
 	private TextureButton _tabBot;
 	private TextureButton _tabCustom;
 
-	// Right Section: Team size
+	// Right Section: Team size & Rank Info Card
 	private Control _teamSection;
 	private TextureButton _btn1vs1;
 	private TextureButton _btn2vs2;
-	private Control _marker1vs1;
-	private Control _marker2vs2;
+	private Control _rankInfoCard;
+	private NinePatchRect _rankCardFrameBg;
+	private Control _rankEmblemWrap;
+	private TextureRect _rankHalo;
+	private TextureRect _rankEmblemIcon;
+	private Control _rankTopLine;
+	private Label _rankNameLabel;
+	private Label _rankSeasonLabel;
+	private Control _rankRpBlock;
+	private Label _rankRpValueLabel;
+	private Label _rankRpNextLabel;
+	private ProgressBar _rankRpBar;
+	private Control _rankStatsLine;
+	private TextureRect _rankHighestIcon;
+	private Label _rankHighestLabel;
+	private Label _rankWinRateLabel;
+	private Control _rankRewardCol;
+	private TextureButton _seasonRewardBtn;
+	private Control _seasonRewardBadge;
+	private Label _seasonRewardBadgeLabel;
 
 	// Right Section: Maps
 	private Control _mapSection;
@@ -105,6 +135,19 @@ public partial class ModeSelectScreen : Control
 	private ScrollContainer _inviteScroll;
 	private VBoxContainer _inviteListVBox;
 
+	// Season Rewards Modal (trong Xếp hạng)
+	private Control _seasonRewardModal;
+	private Control _seasonRewardBackdrop;
+	private Control _seasonRewardDialogBox;
+	private Button _seasonRewardCloseBtn;
+	private TextureRect _seasonRewardSummaryIcon;
+	private Label _seasonRewardSummaryLabel;
+	private Label _seasonRewardCountdownLabel;
+	private ScrollContainer _seasonRewardScroll;
+	private VBoxContainer _seasonRewardListVBox;
+	private Button _seasonRewardClaimAllBtn;
+	private Button _seasonRewardOkBtn;
+
 	// Right-edge Toast Notification
 	private PanelContainer _toastBanner;
 	private Label _toastLabel;
@@ -134,16 +177,33 @@ public partial class ModeSelectScreen : Control
 	}
 
 	private readonly Dictionary<string, Texture2D> _mapTexCache = new();
+	private readonly Dictionary<string, Texture2D> _rankTexCache = new();
 	private readonly HashSet<string> _invitedFriendIds = new();
 	private readonly Dictionary<string, double> _inviteCooldownEndSec = new();
 	private readonly Dictionary<string, InviteRowUi> _inviteRowMap = new();
-	private Tween _rankAuraTween;
-	private Tween _rankPulseLoopTween;
+	private Tween _rankCardTween;
+	private Tween _bgTransitionTween;
+	private Tween _rewardBadgePulseTween;
 	private Tween _modalTween;
 	private Tween _rulesTween;
 	private Tween _inviteTween;
+	private Tween _seasonRewardTween;
 	private Tween _toastTween;
 	private bool _isOverlayMode = false;
+	private PlayMatchType _lastBgPlayType = PlayMatchType.Normal;
+	private Vector2 _bgManualOffset = Vector2.Zero;
+	private double _haloAnimTime = 0.0;
+	private Color _currentRankAccent = new(0.45f, 0.96f, 0.72f, 1f);
+
+	private StyleBoxFlat _rewardRowNormalStyle;
+	private StyleBoxFlat _rewardRowCurrentStyle;
+	private StyleBoxFlat _rewardRowClaimedStyle;
+	private StyleBoxFlat _rewardRowLockedStyle;
+	private StyleBoxFlat _rewardChipStyle;
+	private StyleBoxFlat _rewardBtnClaimStyle;
+	private StyleBoxFlat _rewardBtnDoneStyle;
+	private StyleBoxFlat _rewardBtnLockedStyle;
+	private StyleBoxFlat _rpBarFillStyle;
 
 	private StyleBoxFlat _pillActive;
 	private StyleBoxFlat _pillInactive;
@@ -154,11 +214,8 @@ public partial class ModeSelectScreen : Control
 	private StyleBoxFlat _inviteResendStyle;
 	private StyleBoxFlat _avatarFrameStyle;
 	private StyleBoxFlat _friendCardStyle;
-	private StyleBoxFlat _cardBorderNormal;
-	private StyleBoxFlat _cardBorderSelected;
-	private StyleBoxFlat _confirmStyleGreen;
-	private StyleBoxFlat _rulesTabActive;
-	private StyleBoxFlat _rulesTabInactive;
+	private StyleBox _rulesTabActive;
+	private StyleBox _rulesTabInactive;
 	private StyleBoxFlat _inputActiveStyle;
 	private StyleBoxFlat _inputInactiveStyle;
 
@@ -166,9 +223,15 @@ public partial class ModeSelectScreen : Control
 	{
 		_data = PlayerDataManager.Instance ?? GetNodeOrNull<PlayerDataManager>("/root/PlayerDataManager");
 
-		_rankAtmosphere = GetNodeOrNull<Control>("RankAtmosphere");
-		_rankPulseAura = GetNodeOrNull<Control>("RankAtmosphere/PulseAura");
-		_backBtn = GetNodeOrNull<Button>("SafeMargin/RootVBox/HeaderRow/BackBtn");
+		_bgBaseColorRect = GetNodeOrNull<ColorRect>("Background");
+		var bgWallpaper = GetNodeOrNull<TextureRect>("Background/Wallpaper");
+		if (bgWallpaper?.Material is ShaderMaterial origBgMat)
+		{
+			_bgWallpaperMat = (ShaderMaterial)origBgMat.Duplicate();
+			bgWallpaper.Material = _bgWallpaperMat;
+		}
+
+		_backBtn = GetNodeOrNull<BaseButton>("SafeMargin/RootVBox/HeaderRow/BackBtn");
 		_rulesBtn = GetNodeOrNull<Button>("SafeMargin/RootVBox/HeaderRow/RulesBtn");
 
 		_tabNormal = GetNodeOrNull<TextureButton>("SafeMargin/RootVBox/MainSplit/LeftCol/TabNormal");
@@ -179,14 +242,34 @@ public partial class ModeSelectScreen : Control
 		_tabCustom = GetNodeOrNull<TextureButton>("SafeMargin/RootVBox/MainSplit/LeftCol/TabCustom");
 
 		_teamSection = GetNodeOrNull<Control>("SafeMargin/RootVBox/MainSplit/RightCol/TeamSection");
-		_btn1vs1 = GetNodeOrNull<TextureButton>("SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/TeamRow/Btn1vs1");
-		_btn2vs2 = GetNodeOrNull<TextureButton>("SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/TeamRow/Btn2vs2");
-		_marker1vs1 = GetNodeOrNull<Control>("SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/TeamRow/Btn1vs1/ActiveMarker");
-		_marker2vs2 = GetNodeOrNull<Control>("SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/TeamRow/Btn2vs2/ActiveMarker");
+		_btn1vs1 = GetNodeOrNull<TextureButton>("SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/LeftModeBox/TeamRow/Btn1vs1");
+		_btn2vs2 = GetNodeOrNull<TextureButton>("SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/LeftModeBox/TeamRow/Btn2vs2");
+
+		const string rankCardRoot = "SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/RankInfoCard";
+		_rankInfoCard = GetNodeOrNull<Control>(rankCardRoot);
+		_rankCardFrameBg = GetNodeOrNull<NinePatchRect>($"{rankCardRoot}/FrameBg");
+		_rankEmblemWrap = GetNodeOrNull<Control>($"{rankCardRoot}/ContentMargin/Row/EmblemWrap");
+		_rankHalo = GetNodeOrNull<TextureRect>($"{rankCardRoot}/ContentMargin/Row/EmblemWrap/RankHalo");
+		_rankEmblemIcon = GetNodeOrNull<TextureRect>($"{rankCardRoot}/ContentMargin/Row/EmblemWrap/RankIcon");
+		_rankTopLine = GetNodeOrNull<Control>($"{rankCardRoot}/ContentMargin/Row/InfoVBox/TopLine");
+		_rankNameLabel = GetNodeOrNull<Label>($"{rankCardRoot}/ContentMargin/Row/InfoVBox/TopLine/RankNameLabel");
+		_rankSeasonLabel = GetNodeOrNull<Label>($"{rankCardRoot}/ContentMargin/Row/InfoVBox/TopLine/SeasonLabel");
+		_rankRpBlock = GetNodeOrNull<Control>($"{rankCardRoot}/ContentMargin/Row/InfoVBox/RpBlock");
+		_rankRpValueLabel = GetNodeOrNull<Label>($"{rankCardRoot}/ContentMargin/Row/InfoVBox/RpBlock/RpTextRow/RpValueLabel");
+		_rankRpNextLabel = GetNodeOrNull<Label>($"{rankCardRoot}/ContentMargin/Row/InfoVBox/RpBlock/RpTextRow/RpNextLabel");
+		_rankRpBar = GetNodeOrNull<ProgressBar>($"{rankCardRoot}/ContentMargin/Row/InfoVBox/RpBlock/RpBar");
+		_rankStatsLine = GetNodeOrNull<Control>($"{rankCardRoot}/ContentMargin/Row/InfoVBox/StatsLine");
+		_rankHighestIcon = GetNodeOrNull<TextureRect>($"{rankCardRoot}/ContentMargin/Row/InfoVBox/StatsLine/HighestWrap/HighestIcon");
+		_rankHighestLabel = GetNodeOrNull<Label>($"{rankCardRoot}/ContentMargin/Row/InfoVBox/StatsLine/HighestWrap/HighestLabel");
+		_rankWinRateLabel = GetNodeOrNull<Label>($"{rankCardRoot}/ContentMargin/Row/InfoVBox/StatsLine/WinRateWrap/WinRateLabel");
+		_rankRewardCol = GetNodeOrNull<Control>($"{rankCardRoot}/ContentMargin/Row/RewardCol");
+		_seasonRewardBtn = GetNodeOrNull<TextureButton>($"{rankCardRoot}/ContentMargin/Row/RewardCol/SeasonRewardBtn");
+		_seasonRewardBadge = GetNodeOrNull<Control>($"{rankCardRoot}/ContentMargin/Row/RewardCol/SeasonRewardBtn/NotifBadge");
+		_seasonRewardBadgeLabel = GetNodeOrNull<Label>($"{rankCardRoot}/ContentMargin/Row/RewardCol/SeasonRewardBtn/NotifBadge/CountLabel");
 
 		_mapSection = GetNodeOrNull<Control>("SafeMargin/RootVBox/MainSplit/RightCol/MapSection");
 		_mapsScroll = GetNodeOrNull<ScrollContainer>("SafeMargin/RootVBox/MainSplit/RightCol/MapSection/MapsPanel/Margin/MapsScroll");
-		_mapsGrid = GetNodeOrNull<GridContainer>("SafeMargin/RootVBox/MainSplit/RightCol/MapSection/MapsPanel/Margin/MapsScroll/MapsGrid");
+		_mapsGrid = GetNodeOrNull<GridContainer>("SafeMargin/RootVBox/MainSplit/RightCol/MapSection/MapsPanel/Margin/MapsScroll/ContentMargin/MapsGrid");
 
 		_botOptionsRow = GetNodeOrNull<Control>("SafeMargin/RootVBox/MainSplit/RightCol/DynamicArea/BotOptionsRow");
 		_botDiffBtns = new[]
@@ -241,7 +324,7 @@ public partial class ModeSelectScreen : Control
 		_rulesModal = GetNodeOrNull<Control>("RulesModal");
 		_rulesBackdrop = GetNodeOrNull<Control>("RulesModal/Backdrop");
 		_rulesDialogBox = GetNodeOrNull<Control>("RulesModal/Center/DialogBox");
-		_rulesCloseBtn = GetNodeOrNull<Button>("RulesModal/Center/DialogBox/Margin/VBox/Header/CloseBtn");
+		_rulesCloseBtn = GetNodeOrNull<Button>("RulesModal/Center/DialogBox/CloseBtn");
 		_rulesOkBtn = GetNodeOrNull<Button>("RulesModal/Center/DialogBox/Margin/VBox/Footer/OkBtn");
 		_rulesTabBtns = new[]
 		{
@@ -262,20 +345,35 @@ public partial class ModeSelectScreen : Control
 		_inviteScroll = GetNodeOrNull<ScrollContainer>("InviteModal/Center/DialogBox/Margin/VBox/FriendsPanel/Margin/FriendsScroll");
 		_inviteListVBox = GetNodeOrNull<VBoxContainer>("InviteModal/Center/DialogBox/Margin/VBox/FriendsPanel/Margin/FriendsScroll/ContentMargin/FriendsListVBox");
 
+		_seasonRewardModal = GetNodeOrNull<Control>("SeasonRewardModal");
+		_seasonRewardBackdrop = GetNodeOrNull<Control>("SeasonRewardModal/Backdrop");
+		_seasonRewardDialogBox = GetNodeOrNull<Control>("SeasonRewardModal/Center/DialogBox");
+		_seasonRewardCloseBtn = GetNodeOrNull<Button>("SeasonRewardModal/Center/DialogBox/CloseBtn");
+		_seasonRewardSummaryIcon = GetNodeOrNull<TextureRect>("SeasonRewardModal/Center/DialogBox/Margin/VBox/SummaryRow/SummaryIcon");
+		_seasonRewardSummaryLabel = GetNodeOrNull<Label>("SeasonRewardModal/Center/DialogBox/Margin/VBox/SummaryRow/SummaryRankLabel");
+		_seasonRewardCountdownLabel = GetNodeOrNull<Label>("SeasonRewardModal/Center/DialogBox/Margin/VBox/SummaryRow/CountdownPill/CountdownLabel");
+		_seasonRewardScroll = GetNodeOrNull<ScrollContainer>("SeasonRewardModal/Center/DialogBox/Margin/VBox/RewardsPanel/Margin/RewardsScroll");
+		_seasonRewardListVBox = GetNodeOrNull<VBoxContainer>("SeasonRewardModal/Center/DialogBox/Margin/VBox/RewardsPanel/Margin/RewardsScroll/ContentMargin/RewardsListVBox");
+		_seasonRewardClaimAllBtn = GetNodeOrNull<Button>("SeasonRewardModal/Center/DialogBox/Margin/VBox/Footer/ClaimAllBtn");
+		_seasonRewardOkBtn = GetNodeOrNull<Button>("SeasonRewardModal/Center/DialogBox/Margin/VBox/Footer/CloseOkBtn");
+
 		_toastBanner = GetNodeOrNull<PanelContainer>("ToastBanner");
 		_toastLabel = GetNodeOrNull<Label>("ToastBanner/ToastLabel");
 
 		InitStyles();
+		InitShineMaterials();
 		StyleScrollbar(_mapsScroll);
 		StyleScrollbar(_inviteScroll);
+		StyleScrollbar(_seasonRewardScroll);
 		WireSignals();
 
 		if (_toastBanner != null) _toastBanner.Visible = false;
 		if (_rulesModal != null) _rulesModal.Visible = false;
 		if (_inviteModal != null) _inviteModal.Visible = false;
-		if (_rankAtmosphere != null) _rankAtmosphere.Modulate = new Color(1, 1, 1, 0);
+		if (_seasonRewardModal != null) _seasonRewardModal.Visible = false;
+		if (_rankInfoCard != null) _rankInfoCard.Visible = false;
 
-		UIButtonHelper.AttachToAllButtons(this);
+		UIButtonHelper.AttachToAllButtons(this, pressedScale: 0.968f);
 
 		if (GetTree().CurrentScene == this)
 		{
@@ -291,16 +389,32 @@ public partial class ModeSelectScreen : Control
 
 	public override void _ExitTree()
 	{
-		_rankAuraTween?.Kill();
-		_rankPulseLoopTween?.Kill();
+		if (_data != null)
+		{
+			_data.SeasonRewardsChanged -= OnSeasonRewardsChanged;
+		}
+		_rankCardTween?.Kill();
+		_bgTransitionTween?.Kill();
+		_rewardBadgePulseTween?.Kill();
 		_modalTween?.Kill();
 		_rulesTween?.Kill();
 		_inviteTween?.Kill();
+		_seasonRewardTween?.Kill();
 		_toastTween?.Kill();
 	}
 
 	public override void _Process(double delta)
 	{
+		if (_rankHalo != null && _rankInfoCard != null && _rankInfoCard.Visible)
+		{
+			float dt = (float)delta;
+			_haloAnimTime += delta;
+			_rankHalo.PivotOffset = _rankHalo.Size * 0.5f;
+			_rankHalo.Rotation += dt * 0.28f;
+			float glowAlpha = 0.36f + 0.10f * Mathf.Sin((float)_haloAnimTime * 1.8f);
+			_rankHalo.Modulate = new Color(_currentRankAccent.R, _currentRankAccent.G, _currentRankAccent.B, glowAlpha);
+		}
+
 		if (_inviteModal == null || !_inviteModal.Visible || _inviteCooldownEndSec.Count == 0)
 			return;
 
@@ -345,17 +459,67 @@ public partial class ModeSelectScreen : Control
 		_avatarFrameStyle = MakeSharpStyle(new Color(0.84f, 0.87f, 0.90f, 1f), new Color(1.0f, 0.88f, 0.45f, 0.85f), 2, 6, 4, 4, 4);
 		_friendCardStyle = MakeSharpStyle(new Color(0.20f, 0.12f, 0.36f, 0.96f), new Color(0.46f, 0.36f, 0.68f, 0.60f), 2, 6, 14, 10, 10);
 
-		_cardBorderNormal = MakeSharpStyle(new Color(0, 0, 0, 0), new Color(0.55f, 0.45f, 0.80f, 0.70f), 2, 6, 0, 0, 0);
-		_cardBorderSelected = MakeSharpStyle(new Color(0, 0, 0, 0), new Color(1.0f, 0.84f, 0.25f, 1f), 4, 6, 0, 0, 0);
-
-		_confirmStyleGreen = MakeSharpStyle(new Color(0.16f, 0.72f, 0.38f, 1f), new Color(0.50f, 0.98f, 0.68f, 0.95f), 2, 6, 26, 15, 6);
-
-		_rulesTabActive = MakeSharpStyle(new Color(0.95f, 0.72f, 0.16f, 1f), new Color(1.0f, 0.90f, 0.45f, 1f), 2, 6, 16, 12, 6);
-		_rulesTabInactive = MakeSharpStyle(new Color(0.22f, 0.14f, 0.38f, 0.95f), new Color(0.48f, 0.38f, 0.72f, 0.65f), 2, 6, 16, 12, 6);
+		_rulesTabActive = MakeModalTabStyle(TexModalTabActive);
+		_rulesTabInactive = MakeModalTabStyle(TexModalTabInactive);
 
 		_inputActiveStyle = MakeSharpStyle(new Color(0.10f, 0.05f, 0.22f, 0.98f), new Color(1.0f, 0.86f, 0.28f, 1f), 2, 6, 10, 10, 5);
 		_inputInactiveStyle = MakeSharpStyle(new Color(0.18f, 0.11f, 0.34f, 0.96f), new Color(0.52f, 0.42f, 0.76f, 0.65f), 2, 6, 10, 10, 5);
+
+		_rewardRowNormalStyle = MakeSharpStyle(new Color(0.99f, 0.95f, 0.86f, 0.96f), new Color(0.76f, 0.56f, 0.30f, 0.72f), 2, 10, 16, 10, 10);
+		_rewardRowCurrentStyle = MakeSharpStyle(new Color(1.00f, 0.94f, 0.78f, 1.00f), new Color(0.84f, 0.24f, 0.16f, 0.95f), 3, 10, 16, 10, 10);
+		_rewardRowClaimedStyle = MakeSharpStyle(new Color(0.92f, 0.87f, 0.77f, 0.88f), new Color(0.64f, 0.52f, 0.36f, 0.55f), 2, 10, 16, 10, 10);
+		_rewardRowLockedStyle = MakeSharpStyle(new Color(0.88f, 0.83f, 0.74f, 0.74f), new Color(0.60f, 0.50f, 0.38f, 0.48f), 2, 10, 16, 10, 10);
+		_rewardChipStyle = MakeSharpStyle(new Color(0.24f, 0.12f, 0.08f, 0.86f), new Color(0.85f, 0.66f, 0.32f, 0.72f), 1, 8, 10, 5, 4);
+		_rewardBtnClaimStyle = MakeSharpStyle(new Color(0.13f, 0.62f, 0.31f, 1.0f), new Color(0.54f, 0.95f, 0.64f, 0.95f), 2, 8, 14, 8, 6);
+		_rewardBtnDoneStyle = MakeSharpStyle(new Color(0.78f, 0.73f, 0.62f, 0.90f), new Color(0.56f, 0.48f, 0.36f, 0.65f), 2, 8, 12, 8, 6);
+		_rewardBtnLockedStyle = MakeSharpStyle(new Color(0.64f, 0.58f, 0.50f, 0.85f), new Color(0.48f, 0.42f, 0.35f, 0.65f), 2, 8, 12, 8, 6);
+		_rpBarFillStyle = MakeSharpStyle(new Color(0.45f, 0.96f, 0.72f, 1f), new Color(1f, 1f, 1f, 0.25f), 1, 7, 0, 0, 0);
 	}
+
+	private void InitShineMaterials()
+	{
+		if (ShaderShineSweep == null) return;
+
+		if (_tabRanked != null)
+		{
+			_tabRankedShineMat = new ShaderMaterial { Shader = ShaderShineSweep };
+			_tabRankedShineMat.SetShaderParameter("shine_strength", 0.0f);
+			_tabRankedShineMat.SetShaderParameter("cycle_seconds", 3.2f);
+			_tabRankedShineMat.SetShaderParameter("sweep_seconds", 0.60f);
+			_tabRanked.Material = _tabRankedShineMat;
+		}
+
+		if (_rankCardFrameBg != null)
+		{
+			_rankCardShineMat = new ShaderMaterial { Shader = ShaderShineSweep };
+			_rankCardShineMat.SetShaderParameter("shine_strength", 0.0f);
+			_rankCardShineMat.SetShaderParameter("cycle_seconds", 4.4f);
+			_rankCardShineMat.SetShaderParameter("sweep_seconds", 0.70f);
+			_rankCardFrameBg.Material = _rankCardShineMat;
+		}
+
+		if (_seasonRewardBtn != null)
+		{
+			_rewardBtnShineMat = new ShaderMaterial { Shader = ShaderShineSweep };
+			_rewardBtnShineMat.SetShaderParameter("shine_strength", 0.0f);
+			_rewardBtnShineMat.SetShaderParameter("cycle_seconds", 2.8f);
+			_rewardBtnShineMat.SetShaderParameter("sweep_seconds", 0.55f);
+			_seasonRewardBtn.Material = _rewardBtnShineMat;
+		}
+	}
+
+	private static StyleBoxTexture MakeModalTabStyle(Texture2D tex) => new()
+	{
+		Texture = tex,
+		TextureMarginLeft = 30f,
+		TextureMarginTop = 14f,
+		TextureMarginRight = 30f,
+		TextureMarginBottom = 14f,
+		ContentMarginLeft = 14f,
+		ContentMarginTop = 12f,
+		ContentMarginRight = 14f,
+		ContentMarginBottom = 8f
+	};
 
 	private static StyleBoxFlat MakeSharpStyle(Color bg, Color border, int borderWidth, int radius, int padX, int padTop, int padBottom) => new()
 	{
@@ -515,6 +679,17 @@ public partial class ModeSelectScreen : Control
 		if (_inviteCloseBtn != null) _inviteCloseBtn.Pressed += CloseInviteModal;
 		if (_inviteDoneBtn != null) _inviteDoneBtn.Pressed += CloseInviteModal;
 		WireBackdropClick(_inviteBackdrop, CloseInviteModal);
+
+		if (_seasonRewardBtn != null) _seasonRewardBtn.Pressed += OpenSeasonRewardModal;
+		if (_seasonRewardCloseBtn != null) _seasonRewardCloseBtn.Pressed += CloseSeasonRewardModal;
+		if (_seasonRewardOkBtn != null) _seasonRewardOkBtn.Pressed += CloseSeasonRewardModal;
+		if (_seasonRewardClaimAllBtn != null) _seasonRewardClaimAllBtn.Pressed += OnClaimAllSeasonRewards;
+		WireBackdropClick(_seasonRewardBackdrop, CloseSeasonRewardModal);
+
+		if (_data != null)
+		{
+			_data.SeasonRewardsChanged += OnSeasonRewardsChanged;
+		}
 	}
 
 	private void WireNumericInput(LineEdit input, int minVal, int maxVal, Action<int> applyValue, Action<bool> setCustomActive)
@@ -639,6 +814,7 @@ public partial class ModeSelectScreen : Control
 		if (playType == PlayMatchType.Ranked && (_data == null || !_data.IsRankedUnlocked))
 		{
 			ShakeControl(_tabRanked);
+			RattleLockIcon(_rankLockIcon);
 			ShowToast($"Chỉ mở khi bạn đạt Level {PlayerDataManager.RankRequiredLevel}!");
 			return;
 		}
@@ -685,10 +861,12 @@ public partial class ModeSelectScreen : Control
 		if (_rankLockIcon != null) _rankLockIcon.Visible = !rankUnlocked;
 		if (_rankReqLabel != null) _rankReqLabel.Visible = !rankUnlocked;
 
-		UpdateRankAtmosphere(_draftPlayType == PlayMatchType.Ranked);
+		bool isRanked = _draftPlayType == PlayMatchType.Ranked;
+		UpdateRankAtmosphere(isRanked, animateTabs);
+		UpdateRankInfoCardVisuals(isRanked, animateTabs);
 
-		UpdateTeamBtnVisual(_btn1vs1, TexModeInactive, _marker1vs1, _draftTeamMode == TeamMode.Solo1v1);
-		UpdateTeamBtnVisual(_btn2vs2, TexModeActive, _marker2vs2, _draftTeamMode == TeamMode.Duo2v2);
+		UpdateTeamBtnVisual(_btn1vs1, TexMode1v1Active, _draftTeamMode == TeamMode.Solo1v1);
+		UpdateTeamBtnVisual(_btn2vs2, TexMode2v2Active, _draftTeamMode == TeamMode.Duo2v2);
 
 		RebuildMapsGrid();
 
@@ -706,9 +884,8 @@ public partial class ModeSelectScreen : Control
 
 		if (_confirmBtn != null)
 		{
-			_confirmBtn.AddThemeStyleboxOverride("normal", _confirmStyleGreen);
-			_confirmBtn.AddThemeStyleboxOverride("hover", _confirmStyleGreen);
-			_confirmBtn.AddThemeStyleboxOverride("pressed", _confirmStyleGreen);
+			bool canConfirm = !(_draftPlayType == PlayMatchType.Ranked && !rankUnlocked);
+			_confirmBtn.Disabled = !canConfirm;
 		}
 	}
 
@@ -735,50 +912,622 @@ public partial class ModeSelectScreen : Control
 		btn.Modulate = active ? Colors.White : new Color(0.84f, 0.84f, 0.90f, 0.94f);
 	}
 
-	private static void UpdateTeamBtnVisual(TextureButton btn, Texture2D dedicatedTex, Control activeMarker, bool active)
+	private static void UpdateTeamBtnVisual(TextureButton btn, Texture2D activeTex, bool active)
 	{
 		if (btn == null) return;
-		if (dedicatedTex != null) btn.TextureNormal = dedicatedTex;
-		btn.SelfModulate = active ? Colors.White : new Color(0.68f, 0.68f, 0.74f, 0.85f);
-		if (activeMarker != null) activeMarker.Visible = active;
+		var targetTex = active ? activeTex : TexModeInactive;
+		if (targetTex != null) btn.TextureNormal = targetTex;
+		btn.SelfModulate = Colors.White;
 
 		var lbl = btn.GetNodeOrNull<Label>("Label");
 		if (lbl != null)
 		{
-			lbl.AddThemeColorOverride("font_color", active ? new Color(1.0f, 0.94f, 0.45f, 1f) : new Color(0.92f, 0.92f, 0.96f, 0.85f));
+			lbl.AddThemeColorOverride("font_color", active ? Colors.White : new Color(0.88f, 0.90f, 0.94f, 0.90f));
 		}
 	}
 
-	private void UpdateRankAtmosphere(bool isRanked)
+	private void UpdateRankAtmosphere(bool isRanked, bool animate)
 	{
-		if (_rankAtmosphere == null) return;
+		_tabRankedShineMat?.SetShaderParameter("shine_strength", isRanked ? 0.20f : 0.0f);
+		_rankCardShineMat?.SetShaderParameter("shine_strength", isRanked ? 0.10f : 0.0f);
+		UpdateModeBackgroundTransition(_draftPlayType, animate);
+	}
 
-		_rankAuraTween?.Kill();
-		_rankPulseLoopTween?.Kill();
-		_rankAuraTween = CreateTween();
+	private void UpdateModeBackgroundTransition(PlayMatchType targetType, bool animate)
+	{
+		bool tabChanged = targetType != _lastBgPlayType;
+		int prevIdx = (int)_lastBgPlayType;
+		int nextIdx = (int)targetType;
+		_lastBgPlayType = targetType;
+
+		// Giữ nguyên tone màu nền gốc (#53349F) của game, chỉ chuyển sắc nhẹ cùng họ màu theo từng tab
+		Color targetBgColor = targetType switch
+		{
+			PlayMatchType.Ranked => new Color(0.278f, 0.165f, 0.555f, 1f), // Cùng tone đậm sâu nhẹ hơn
+			PlayMatchType.Bot => new Color(0.265f, 0.212f, 0.618f, 1f),    // Cùng tone ngả xanh dịu nhẹ
+			PlayMatchType.Custom => new Color(0.362f, 0.242f, 0.665f, 1f), // Cùng tone sáng thoáng nhẹ hơn
+			_ => new Color(0.32549f, 0.203922f, 0.623529f, 1f)             // Tone gốc chuẩn game_background
+		};
+
+		Color targetPatternTint = targetType switch
+		{
+			PlayMatchType.Ranked => new Color(0.96f, 0.91f, 1.00f, 1f),
+			PlayMatchType.Bot => new Color(0.91f, 0.94f, 1.00f, 1f),
+			PlayMatchType.Custom => new Color(0.98f, 0.95f, 1.00f, 1f),
+			_ => new Color(0.96f, 0.92f, 1.00f, 1f)
+		};
+
+		if (!animate)
+		{
+			_bgTransitionTween?.Kill();
+			if (_bgBaseColorRect != null) _bgBaseColorRect.Color = targetBgColor;
+			if (_bgWallpaperMat != null)
+			{
+				_bgWallpaperMat.SetShaderParameter("tint_color", targetPatternTint);
+				_bgWallpaperMat.SetShaderParameter("manual_offset", _bgManualOffset);
+			}
+			return;
+		}
+
+		if (!tabChanged) return;
+
+		// Đổi xuống tab dưới: họa tiết trượt lướt ngược êm (góc trên-phải -> dưới-trái);
+		// Đổi lên tab trên: họa tiết trượt lướt thuận đà (dưới-trái -> trên-phải).
+		float dir = nextIdx > prevIdx ? -1f : 1f;
+		Vector2 startOffset = _bgManualOffset;
+		Vector2 targetOffset = startOffset + new Vector2(0.30f * dir, -0.30f * dir);
+
+		_bgTransitionTween?.Kill();
+		_bgTransitionTween = CreateTween().SetParallel(true);
+
+		if (_bgBaseColorRect != null)
+		{
+			_bgTransitionTween.TweenProperty(_bgBaseColorRect, "color", targetBgColor, 0.42f)
+				.SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+		}
+		if (_bgWallpaperMat != null)
+		{
+			_bgTransitionTween.TweenProperty(_bgWallpaperMat, "shader_parameter/tint_color", targetPatternTint, 0.42f)
+				.SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+			_bgTransitionTween.TweenMethod(
+					Callable.From<Vector2>(SetBackgroundManualOffset),
+					startOffset,
+					targetOffset,
+					0.56f)
+				.SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+		}
+	}
+
+	private void SetBackgroundManualOffset(Vector2 offset)
+	{
+		_bgManualOffset = offset;
+		_bgWallpaperMat?.SetShaderParameter("manual_offset", offset);
+	}
+
+	private void UpdateRankInfoCardVisuals(bool isRanked, bool animate)
+	{
+		if (_rankInfoCard == null) return;
 
 		if (isRanked)
 		{
-			_rankAuraTween.TweenProperty(_rankAtmosphere, "modulate:a", 1f, 0.28f)
-				.SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+			int curRankIdx = _data != null ? _data.CurrentSeasonRankIndex : 3;
+			int rp = _data != null ? _data.CurrentRankPoints : 1850;
+			int highestIdx = _data != null ? _data.HighestRankIndex : curRankIdx;
+			int matches = _data != null ? _data.TotalMatches : 0;
+			int winRate = _data != null ? Mathf.RoundToInt(_data.WinRatePercent) : 0;
+			int daysLeft = GameCatalog.GetSeasonDaysRemaining();
 
-			if (_rankPulseAura != null)
+			var tier = GameCatalog.GetRankTier(curRankIdx);
+			var nextTier = GameCatalog.GetNextRankTier(curRankIdx);
+			var highestTier = GameCatalog.GetRankTier(highestIdx);
+			_currentRankAccent = tier.AccentColor;
+
+			if (_rankEmblemIcon != null) _rankEmblemIcon.Texture = LoadRankTexture(tier.IconPath);
+			if (_rankHalo != null)
 			{
-				_rankPulseLoopTween = CreateTween().SetLoops();
-				_rankPulseLoopTween.TweenProperty(_rankPulseAura, "modulate:a", 0.92f, 0.9f);
-				_rankPulseLoopTween.TweenProperty(_rankPulseAura, "modulate:a", 0.32f, 0.9f);
+				_rankHalo.Modulate = new Color(tier.AccentColor.R, tier.AccentColor.G, tier.AccentColor.B, 0.36f);
+			}
+			if (_rankNameLabel != null)
+			{
+				_rankNameLabel.Text = tier.Name;
+				_rankNameLabel.AddThemeColorOverride("font_color", tier.AccentColor);
+			}
+			if (_rankSeasonLabel != null)
+			{
+				_rankSeasonLabel.Text = $"{GameCatalog.CurrentSeasonName} · Còn {daysLeft} ngày";
+			}
+
+			float targetRpPercent;
+			if (nextTier != null)
+			{
+				int span = Mathf.Max(1, nextTier.MinRp - tier.MinRp);
+				int gained = Mathf.Clamp(rp - tier.MinRp, 0, span);
+				int remain = Mathf.Max(0, nextTier.MinRp - rp);
+				targetRpPercent = (gained * 100f) / span;
+
+				if (_rankRpValueLabel != null) _rankRpValueLabel.Text = $"{rp:N0} / {nextTier.MinRp:N0} RP";
+				if (_rankRpNextLabel != null)
+				{
+					_rankRpNextLabel.Text = remain > 0
+						? $"Còn {remain:N0} RP lên {nextTier.Name}"
+						: $"Đủ điểm lên {nextTier.Name}!";
+				}
+			}
+			else
+			{
+				targetRpPercent = 100f;
+				if (_rankRpValueLabel != null) _rankRpValueLabel.Text = $"{rp:N0} RP";
+				if (_rankRpNextLabel != null) _rankRpNextLabel.Text = "Đã đạt bậc cao nhất mùa!";
+			}
+
+			if (_rankRpBar != null && _rpBarFillStyle != null)
+			{
+				_rpBarFillStyle.BgColor = tier.AccentColor;
+				_rankRpBar.AddThemeStyleboxOverride("fill", _rpBarFillStyle);
+			}
+
+			if (_rankHighestIcon != null) _rankHighestIcon.Texture = LoadRankTexture(highestTier.IconPath);
+			if (_rankHighestLabel != null) _rankHighestLabel.Text = $"Cao nhất: {highestTier.Name}";
+			if (_rankWinRateLabel != null) _rankWinRateLabel.Text = $"Thắng: {winRate}% ({matches} trận)";
+
+			UpdateSeasonRewardBadge(delayPulse: animate && !_rankInfoCard.Visible);
+
+			bool wasVisible = _rankInfoCard.Visible;
+			_rankInfoCard.Visible = true;
+			_rankCardTween?.Kill();
+
+			if (animate && !wasVisible)
+			{
+				PlayRankCardStaggeredEntrance(targetRpPercent);
+			}
+			else
+			{
+				ResetRankCardPartsVisible(targetRpPercent);
 			}
 		}
 		else
 		{
-			_rankAuraTween.TweenProperty(_rankAtmosphere, "modulate:a", 0f, 0.20f)
+			_rewardBadgePulseTween?.Kill();
+			_rewardBtnShineMat?.SetShaderParameter("shine_strength", 0.0f);
+			if (!_rankInfoCard.Visible) return;
+
+			_rankCardTween?.Kill();
+			if (animate)
+			{
+				_rankCardTween = CreateTween();
+				_rankCardTween.TweenProperty(_rankInfoCard, "modulate:a", 0f, 0.14f)
+					.SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
+				_rankCardTween.TweenCallback(Callable.From(() => _rankInfoCard.Visible = false));
+			}
+			else
+			{
+				_rankInfoCard.Modulate = new Color(1f, 1f, 1f, 0f);
+				_rankInfoCard.Visible = false;
+			}
+		}
+	}
+
+	private void ResetRankCardPartsVisible(float targetRpPercent)
+	{
+		if (_rankInfoCard != null)
+		{
+			_rankInfoCard.Scale = Vector2.One;
+			_rankInfoCard.Modulate = Colors.White;
+		}
+		if (_rankCardFrameBg != null) _rankCardFrameBg.Modulate = Colors.White;
+		ResetPartState(_rankEmblemWrap);
+		ResetPartState(_rankTopLine);
+		ResetPartState(_rankRpBlock);
+		ResetPartState(_rankStatsLine);
+		ResetPartState(_rankRewardCol);
+		if (_rankRpBar != null) _rankRpBar.Value = targetRpPercent;
+	}
+
+	private static void ResetPartState(Control ctrl)
+	{
+		if (ctrl == null) return;
+		ctrl.Scale = Vector2.One;
+		ctrl.Modulate = Colors.White;
+	}
+
+	private void PlayRankCardStaggeredEntrance(float targetRpPercent)
+	{
+		_rankInfoCard.PivotOffset = _rankInfoCard.CustomMinimumSize * 0.5f;
+		_rankInfoCard.Scale = new Vector2(0.95f, 0.95f);
+		_rankInfoCard.Modulate = Colors.White;
+
+		if (_rankCardFrameBg != null) _rankCardFrameBg.Modulate = new Color(1f, 1f, 1f, 0f);
+		PreparePartForEntrance(_rankEmblemWrap, 0.68f, centerPivot: true);
+		PreparePartForEntrance(_rankTopLine, 0.94f, centerPivot: false);
+		PreparePartForEntrance(_rankRpBlock, 0.94f, centerPivot: false);
+		PreparePartForEntrance(_rankStatsLine, 0.95f, centerPivot: false);
+		PreparePartForEntrance(_rankRewardCol, 0.72f, centerPivot: true);
+		if (_rankRpBar != null) _rankRpBar.Value = 0.0;
+
+		bool hasBadge = _seasonRewardBadge != null && _seasonRewardBadge.Visible;
+		if (hasBadge)
+		{
+			_seasonRewardBadge.PivotOffset = _seasonRewardBadge.CustomMinimumSize * 0.5f;
+			_seasonRewardBadge.Scale = Vector2.Zero;
+		}
+
+		_rankCardTween = CreateTween().SetParallel(true);
+
+		// 1. Khung thẻ trượt mượt vào vị trí
+		_rankCardTween.TweenProperty(_rankInfoCard, "scale", Vector2.One, 0.24f)
+			.SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+		if (_rankCardFrameBg != null)
+		{
+			_rankCardTween.TweenProperty(_rankCardFrameBg, "modulate:a", 1f, 0.22f)
 				.SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
 		}
+
+		// 2. Huy hiệu Rank + hào quang bật pop (delay 0.06s)
+		TweenPartEntrance(_rankCardTween, _rankEmblemWrap, 0.06f, 0.28f, Tween.TransitionType.Back);
+
+		// 3. Tên bậc Rank + Mùa giải (delay 0.12s)
+		TweenPartEntrance(_rankCardTween, _rankTopLine, 0.12f, 0.22f, Tween.TransitionType.Cubic);
+
+		// 4. Thanh tiến độ RP xuất hiện + chạy mượt từ 0 -> giá trị thực (delay 0.17s)
+		TweenPartEntrance(_rankCardTween, _rankRpBlock, 0.17f, 0.22f, Tween.TransitionType.Cubic);
+		if (_rankRpBar != null)
+		{
+			_rankCardTween.TweenProperty(_rankRpBar, "value", (double)targetRpPercent, 0.46f)
+				.SetDelay(0.20f)
+				.SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+		}
+
+		// 5. Dòng thông số Cao nhất & Tỷ lệ thắng (delay 0.24s)
+		TweenPartEntrance(_rankCardTween, _rankStatsLine, 0.24f, 0.22f, Tween.TransitionType.Cubic);
+
+		// 6. Nút Cúp vàng Thưởng mùa bật pop (delay 0.29s)
+		TweenPartEntrance(_rankCardTween, _rankRewardCol, 0.29f, 0.28f, Tween.TransitionType.Back);
+
+		// 7. Chấm đỏ số mốc thưởng nảy nhẹ sau cùng rồi vào nhịp thở (delay 0.42s)
+		if (hasBadge)
+		{
+			_rankCardTween.TweenProperty(_seasonRewardBadge, "scale", Vector2.One, 0.24f)
+				.SetDelay(0.42f)
+				.SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+			_rankCardTween.Chain().TweenCallback(Callable.From(StartRewardBadgePulseLoop));
+		}
+	}
+
+	private static void PreparePartForEntrance(Control ctrl, float startScale, bool centerPivot)
+	{
+		if (ctrl == null) return;
+		Vector2 sz = ctrl.Size.LengthSquared() > 1f ? ctrl.Size : ctrl.CustomMinimumSize;
+		ctrl.PivotOffset = centerPivot ? sz * 0.5f : new Vector2(0f, sz.Y * 0.5f);
+		ctrl.Scale = new Vector2(startScale, startScale);
+		ctrl.Modulate = new Color(1f, 1f, 1f, 0f);
+	}
+
+	private static void TweenPartEntrance(Tween tw, Control ctrl, float delay, float duration, Tween.TransitionType scaleTrans)
+	{
+		if (tw == null || ctrl == null) return;
+		tw.TweenProperty(ctrl, "modulate:a", 1f, duration * 0.85f)
+			.SetDelay(delay)
+			.SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+		tw.TweenProperty(ctrl, "scale", Vector2.One, duration)
+			.SetDelay(delay)
+			.SetTrans(scaleTrans).SetEase(Tween.EaseType.Out);
+	}
+
+	private void UpdateSeasonRewardBadge(bool delayPulse = false)
+	{
+		int claimable = _data != null ? _data.GetClaimableSeasonRewardCount() : 0;
+		bool hasClaimable = claimable > 0;
+
+		_rewardBtnShineMat?.SetShaderParameter("shine_strength", hasClaimable ? 0.18f : 0.0f);
+
+		if (_seasonRewardBadge == null) return;
+		_seasonRewardBadge.Visible = hasClaimable;
+		if (_seasonRewardBadgeLabel != null)
+		{
+			_seasonRewardBadgeLabel.Text = claimable.ToString();
+		}
+
+		_rewardBadgePulseTween?.Kill();
+		if (hasClaimable && !delayPulse)
+		{
+			StartRewardBadgePulseLoop();
+		}
+	}
+
+	private void StartRewardBadgePulseLoop()
+	{
+		if (_seasonRewardBadge == null || !_seasonRewardBadge.Visible) return;
+		_rewardBadgePulseTween?.Kill();
+		_seasonRewardBadge.PivotOffset = _seasonRewardBadge.CustomMinimumSize * 0.5f;
+		_seasonRewardBadge.Scale = Vector2.One;
+		_rewardBadgePulseTween = CreateTween().SetLoops();
+		_rewardBadgePulseTween.TweenProperty(_seasonRewardBadge, "scale", new Vector2(1.13f, 1.13f), 0.55f)
+			.SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
+		_rewardBadgePulseTween.TweenProperty(_seasonRewardBadge, "scale", Vector2.One, 0.55f)
+			.SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
+	}
+
+	private void OpenSeasonRewardModal()
+	{
+		RebuildSeasonRewardRows();
+		OpenModalAnimated(_seasonRewardModal, _seasonRewardBackdrop, _seasonRewardDialogBox, ref _seasonRewardTween);
+	}
+
+	private void CloseSeasonRewardModal()
+	{
+		CloseModalAnimated(_seasonRewardModal, _seasonRewardBackdrop, _seasonRewardDialogBox, ref _seasonRewardTween);
+	}
+
+	private void OnSeasonRewardsChanged()
+	{
+		if (_draftPlayType == PlayMatchType.Ranked)
+		{
+			UpdateSeasonRewardBadge();
+		}
+		if (_seasonRewardModal != null && _seasonRewardModal.Visible)
+		{
+			RebuildSeasonRewardRows();
+		}
+	}
+
+	private void RebuildSeasonRewardRows()
+	{
+		int curRankIdx = _data != null ? _data.CurrentSeasonRankIndex : 3;
+		int rp = _data != null ? _data.CurrentRankPoints : 1850;
+		int daysLeft = GameCatalog.GetSeasonDaysRemaining();
+		var curTier = GameCatalog.GetRankTier(curRankIdx);
+
+		if (_seasonRewardSummaryIcon != null) _seasonRewardSummaryIcon.Texture = LoadRankTexture(curTier.IconPath);
+		if (_seasonRewardSummaryLabel != null)
+		{
+			_seasonRewardSummaryLabel.Text = $"Bậc hiện tại: {curTier.Name} · {rp:N0} RP";
+		}
+		if (_seasonRewardCountdownLabel != null)
+		{
+			_seasonRewardCountdownLabel.Text = $"Còn {daysLeft} ngày kết thúc mùa";
+		}
+
+		int claimableCount = _data != null ? _data.GetClaimableSeasonRewardCount() : 0;
+		if (_seasonRewardClaimAllBtn != null)
+		{
+			_seasonRewardClaimAllBtn.Disabled = claimableCount == 0;
+			_seasonRewardClaimAllBtn.Text = claimableCount > 0 ? $"Nhận tất cả ({claimableCount})" : "Đã nhận hết";
+		}
+
+		if (_seasonRewardListVBox == null) return;
+		int savedScroll = _seasonRewardScroll?.ScrollVertical ?? 0;
+
+		foreach (Node child in _seasonRewardListVBox.GetChildren())
+		{
+			child.QueueFree();
+		}
+
+		foreach (var tier in GameCatalog.RankTiers)
+		{
+			bool isCurrent = tier.Index == curRankIdx;
+			bool isReached = tier.Index <= curRankIdx;
+			bool isClaimed = _data != null && _data.IsSeasonRewardClaimed(tier.Index);
+			bool canClaim = _data != null && _data.CanClaimSeasonReward(tier.Index);
+
+			var card = new PanelContainer
+			{
+				SizeFlagsHorizontal = SizeFlags.ExpandFill
+			};
+			StyleBoxFlat rowStyle = isCurrent
+				? _rewardRowCurrentStyle
+				: isClaimed
+					? _rewardRowClaimedStyle
+					: isReached
+						? _rewardRowNormalStyle
+						: _rewardRowLockedStyle;
+			card.AddThemeStyleboxOverride("panel", rowStyle);
+
+			var row = new HBoxContainer();
+			row.AddThemeConstantOverride("separation", 14);
+			card.AddChild(row);
+
+			var iconRect = new TextureRect
+			{
+				Texture = LoadRankTexture(tier.IconPath),
+				CustomMinimumSize = new Vector2(58, 58),
+				SizeFlagsVertical = SizeFlags.ShrinkCenter,
+				ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+				StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+				Modulate = isReached ? Colors.White : new Color(0.62f, 0.60f, 0.58f, 0.85f),
+				MouseFilter = MouseFilterEnum.Ignore
+			};
+			row.AddChild(iconRect);
+
+			var titleCol = new VBoxContainer
+			{
+				CustomMinimumSize = new Vector2(188, 0),
+				SizeFlagsVertical = SizeFlags.ShrinkCenter
+			};
+			titleCol.AddThemeConstantOverride("separation", 2);
+			row.AddChild(titleCol);
+
+			var nameRow = new HBoxContainer();
+			nameRow.AddThemeConstantOverride("separation", 8);
+			titleCol.AddChild(nameRow);
+
+			var nameLbl = new Label
+			{
+				Text = tier.Name,
+				MouseFilter = MouseFilterEnum.Ignore
+			};
+			nameLbl.AddThemeFontOverride("font", OrcishFont);
+			nameLbl.AddThemeFontSizeOverride("font_size", 26);
+			nameLbl.AddThemeColorOverride("font_color", isReached ? new Color(0.32f, 0.13f, 0.04f, 1f) : new Color(0.42f, 0.34f, 0.28f, 0.9f));
+			nameRow.AddChild(nameLbl);
+
+			if (isCurrent)
+			{
+				var curTag = new Label
+				{
+					Text = "★ Hiện tại",
+					SizeFlagsVertical = SizeFlags.ShrinkCenter,
+					MouseFilter = MouseFilterEnum.Ignore
+				};
+				curTag.AddThemeFontOverride("font", OrcishFont);
+				curTag.AddThemeFontSizeOverride("font_size", 18);
+				curTag.AddThemeColorOverride("font_color", new Color(0.76f, 0.14f, 0.08f, 1f));
+				nameRow.AddChild(curTag);
+			}
+
+			var rpReqLbl = new Label
+			{
+				Text = tier.MinRp == 0 ? "Mốc khởi đầu · 0 RP" : $"Yêu cầu: {tier.MinRp:N0} RP",
+				MouseFilter = MouseFilterEnum.Ignore
+			};
+			rpReqLbl.AddThemeFontOverride("font", OrcishFont);
+			rpReqLbl.AddThemeFontSizeOverride("font_size", 19);
+			rpReqLbl.AddThemeColorOverride("font_color", new Color(0.46f, 0.28f, 0.14f, 0.92f));
+			titleCol.AddChild(rpReqLbl);
+
+			var rewardsRow = new HBoxContainer
+			{
+				SizeFlagsHorizontal = SizeFlags.ExpandFill,
+				SizeFlagsVertical = SizeFlags.ShrinkCenter
+			};
+			rewardsRow.AddThemeConstantOverride("separation", 10);
+			row.AddChild(rewardsRow);
+
+			if (tier.RewardGold > 0)
+			{
+				rewardsRow.AddChild(BuildRewardChip(TexIconCoin, $"+{tier.RewardGold:N0}", new Color(1.0f, 0.88f, 0.38f, 1f)));
+			}
+			if (tier.RewardRau > 0)
+			{
+				rewardsRow.AddChild(BuildRewardChip(TexIconRau, $"+{tier.RewardRau:N0}", new Color(0.56f, 0.96f, 0.66f, 1f)));
+			}
+			if (tier.RewardTickets > 0)
+			{
+				rewardsRow.AddChild(BuildRewardChip(TexIconTicket, $"x{tier.RewardTickets}", new Color(1.0f, 0.80f, 0.95f, 1f)));
+			}
+
+			var actionBtn = new Button
+			{
+				CustomMinimumSize = new Vector2(154, 48),
+				SizeFlagsVertical = SizeFlags.ShrinkCenter,
+				FocusMode = FocusModeEnum.None
+			};
+			actionBtn.AddThemeFontOverride("font", OrcishFont);
+			actionBtn.AddThemeFontSizeOverride("font_size", 22);
+
+			if (canClaim)
+			{
+				actionBtn.Text = "Nhận";
+				actionBtn.Disabled = false;
+				actionBtn.MouseDefaultCursorShape = CursorShape.PointingHand;
+				ApplyButtonStyle(actionBtn, _rewardBtnClaimStyle, Colors.White);
+				actionBtn.AddThemeColorOverride("font_outline_color", new Color(0.04f, 0.22f, 0.08f, 0.85f));
+				actionBtn.AddThemeConstantOverride("outline_size", 3);
+				int capturedIndex = tier.Index;
+				actionBtn.Pressed += () => OnClaimSingleSeasonReward(capturedIndex);
+				UIButtonHelper.AttachBounceEffect(actionBtn, pressedScale: 0.96f);
+			}
+			else if (isClaimed)
+			{
+				actionBtn.Text = "✓ Đã nhận";
+				actionBtn.Disabled = true;
+				actionBtn.MouseDefaultCursorShape = CursorShape.Arrow;
+				ApplyButtonStyle(actionBtn, _rewardBtnDoneStyle, new Color(0.32f, 0.26f, 0.18f, 0.95f));
+			}
+			else
+			{
+				actionBtn.Text = "Chưa đạt";
+				actionBtn.Disabled = true;
+				actionBtn.MouseDefaultCursorShape = CursorShape.Arrow;
+				ApplyButtonStyle(actionBtn, _rewardBtnLockedStyle, new Color(0.92f, 0.88f, 0.82f, 0.88f));
+			}
+
+			row.AddChild(actionBtn);
+			_seasonRewardListVBox.AddChild(card);
+		}
+
+		if (_seasonRewardScroll != null && savedScroll > 0)
+		{
+			_seasonRewardScroll.CallDeferred(Control.MethodName.Set, ScrollContainer.PropertyName.ScrollVertical, savedScroll);
+		}
+	}
+
+	private PanelContainer BuildRewardChip(Texture2D icon, string amountText, Color textColor)
+	{
+		var chip = new PanelContainer
+		{
+			MouseFilter = MouseFilterEnum.Ignore
+		};
+		chip.AddThemeStyleboxOverride("panel", _rewardChipStyle);
+
+		var hbox = new HBoxContainer
+		{
+			MouseFilter = MouseFilterEnum.Ignore
+		};
+		hbox.AddThemeConstantOverride("separation", 6);
+		chip.AddChild(hbox);
+
+		if (icon != null)
+		{
+			var iconRect = new TextureRect
+			{
+				Texture = icon,
+				CustomMinimumSize = new Vector2(24, 24),
+				SizeFlagsVertical = SizeFlags.ShrinkCenter,
+				ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+				StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+				MouseFilter = MouseFilterEnum.Ignore
+			};
+			hbox.AddChild(iconRect);
+		}
+
+		var lbl = new Label
+		{
+			Text = amountText,
+			VerticalAlignment = VerticalAlignment.Center,
+			MouseFilter = MouseFilterEnum.Ignore
+		};
+		lbl.AddThemeFontOverride("font", OrcishFont);
+		lbl.AddThemeFontSizeOverride("font_size", 21);
+		lbl.AddThemeColorOverride("font_color", textColor);
+		hbox.AddChild(lbl);
+
+		return chip;
+	}
+
+	private void OnClaimSingleSeasonReward(int rankIndex)
+	{
+		if (_data == null) return;
+		if (_data.TryClaimSeasonReward(rankIndex, out string summary))
+		{
+			var tier = GameCatalog.GetRankTier(rankIndex);
+			ShowToast($"Đã nhận thưởng bậc {tier.Name}: {summary}!");
+		}
+	}
+
+	private void OnClaimAllSeasonRewards()
+	{
+		if (_data == null) return;
+		int count = _data.ClaimAllAvailableSeasonRewards(out string summary);
+		if (count > 0)
+		{
+			ShowToast($"Đã nhận {count} mốc thưởng mùa: {summary}!");
+		}
+	}
+
+	private Texture2D LoadRankTexture(string path)
+	{
+		if (string.IsNullOrEmpty(path)) return null;
+		if (_rankTexCache.TryGetValue(path, out var tex)) return tex;
+		var loaded = ResourceLoader.Load<Texture2D>(path);
+		if (loaded != null) _rankTexCache[path] = loaded;
+		return loaded;
 	}
 
 	private void RebuildMapsGrid()
 	{
 		if (_mapsGrid == null) return;
+
+		int savedScroll = _mapsScroll?.ScrollVertical ?? 0;
 
 		foreach (Node child in _mapsGrid.GetChildren())
 		{
@@ -794,106 +1543,126 @@ public partial class ModeSelectScreen : Control
 			bool isSelected = map.Id == _draftMapId && !map.IsComingSoon;
 			_mapsGrid.AddChild(BuildMapCard(map, isSelected));
 		}
+
+		if (_mapsScroll != null && savedScroll > 0)
+		{
+			_mapsScroll.CallDeferred(Control.MethodName.Set, ScrollContainer.PropertyName.ScrollVertical, savedScroll);
+		}
 	}
 
 	private Control BuildMapCard(MapMeta map, bool isSelected)
 	{
 		var wrapper = new Control
 		{
-			CustomMinimumSize = new Vector2(0, 154),
+			CustomMinimumSize = new Vector2(0, 196),
 			SizeFlagsHorizontal = SizeFlags.ExpandFill,
 			MouseFilter = MouseFilterEnum.Pass
 		};
 
+		// Layer 1: Ảnh bản đồ cắt bo góc nằm gọn bên trong lòng khung 9-slice
 		var cardBody = new Panel
 		{
-			ClipChildren = ClipChildrenMode.AndDraw
+			ClipChildren = ClipChildrenMode.AndDraw,
+			MouseFilter = MouseFilterEnum.Ignore
 		};
 		cardBody.SetAnchorsPreset(LayoutPreset.FullRect);
+		cardBody.OffsetLeft = 5f;
+		cardBody.OffsetTop = 5f;
+		cardBody.OffsetRight = -5f;
+		cardBody.OffsetBottom = -5f;
 		cardBody.AddThemeStyleboxOverride("panel", MakeSharpStyle(
-			new Color(0.16f, 0.12f, 0.28f, 1f),
+			new Color(0.14f, 0.10f, 0.24f, 1f),
 			Colors.Transparent,
-			0, 6, 0, 0, 0));
+			0, 10, 0, 0, 0));
 		wrapper.AddChild(cardBody);
 
 		var art = new TextureRect
 		{
 			Texture = LoadMapTexture(map.TexturePath),
-			Modulate = map.IsComingSoon
-				? new Color(1.0f, 1.0f, 1.0f, 0.48f)
-				: map.BannerTint,
+			Modulate = map.BannerTint,
 			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-			StretchMode = TextureRect.StretchModeEnum.Scale,
+			StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
 			MouseFilter = MouseFilterEnum.Ignore
 		};
 		art.SetAnchorsPreset(LayoutPreset.FullRect);
 		cardBody.AddChild(art);
 
-		var scrim = new ColorRect
+		// Layer 2: Khung viền 9-slice (gỗ mỏng khi thường, vàng sáng khi đang chọn)
+		var frameTex = isSelected ? TexMapFrameSelected : TexMapFrameNormal;
+		if (frameTex != null)
 		{
-			Color = map.IsComingSoon
-				? new Color(0.95f, 0.95f, 1.0f, 0.14f)
-				: new Color(0.03f, 0.02f, 0.08f, 0.24f),
-			MouseFilter = MouseFilterEnum.Ignore
-		};
-		scrim.SetAnchorsPreset(LayoutPreset.FullRect);
-		cardBody.AddChild(scrim);
+			var frameOverlay = new NinePatchRect
+			{
+				Texture = frameTex,
+				PatchMarginLeft = 22,
+				PatchMarginTop = 22,
+				PatchMarginRight = 22,
+				PatchMarginBottom = 22,
+				DrawCenter = false,
+				MouseFilter = MouseFilterEnum.Ignore
+			};
+			frameOverlay.SetAnchorsPreset(LayoutPreset.FullRect);
+			wrapper.AddChild(frameOverlay);
+		}
 
-		var borderOverlay = new Panel
-		{
-			MouseFilter = MouseFilterEnum.Ignore
-		};
-		borderOverlay.SetAnchorsPreset(LayoutPreset.FullRect);
-		borderOverlay.AddThemeStyleboxOverride("panel", isSelected ? _cardBorderSelected : _cardBorderNormal);
-		cardBody.AddChild(borderOverlay);
-
-		var textVBox = new VBoxContainer
+		// Layer 3: Tên bản đồ & nhãn "Đang chọn" đặt gọn vào dải tối dưới đáy thẻ
+		var bottomBar = new HBoxContainer
 		{
 			Alignment = BoxContainer.AlignmentMode.Center,
 			MouseFilter = MouseFilterEnum.Ignore
 		};
-		textVBox.AddThemeConstantOverride("separation", 2);
-		textVBox.SetAnchorsPreset(LayoutPreset.FullRect);
-		cardBody.AddChild(textVBox);
+		bottomBar.AddThemeConstantOverride("separation", 12);
+		bottomBar.AnchorLeft = 0f;
+		bottomBar.AnchorRight = 1f;
+		bottomBar.AnchorTop = 0.70f;
+		bottomBar.AnchorBottom = 1f;
+		bottomBar.OffsetLeft = 24f;
+		bottomBar.OffsetRight = -24f;
+		bottomBar.OffsetBottom = -6f;
+		wrapper.AddChild(bottomBar);
 
 		var nameLabel = new Label
 		{
 			Text = map.Name,
-			HorizontalAlignment = HorizontalAlignment.Center,
+			SizeFlagsHorizontal = isSelected ? SizeFlags.ExpandFill : SizeFlags.ShrinkCenter,
+			HorizontalAlignment = isSelected ? HorizontalAlignment.Left : HorizontalAlignment.Center,
+			VerticalAlignment = VerticalAlignment.Center,
 			MouseFilter = MouseFilterEnum.Ignore
 		};
 		nameLabel.AddThemeFontOverride("font", OrcishFont);
-		nameLabel.AddThemeFontSizeOverride("font_size", 46);
-		nameLabel.AddThemeColorOverride("font_color", map.IsComingSoon ? new Color(0.98f, 0.98f, 1f, 0.96f) : map.TitleColor);
-		nameLabel.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0, 0.95f));
-		nameLabel.AddThemeConstantOverride("outline_size", 6);
-		textVBox.AddChild(nameLabel);
+		nameLabel.AddThemeFontSizeOverride("font_size", 34);
+		nameLabel.AddThemeColorOverride("font_color", map.IsComingSoon ? new Color(0.94f, 0.95f, 0.98f, 0.96f) : map.TitleColor);
+		nameLabel.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0, 0.92f));
+		nameLabel.AddThemeConstantOverride("outline_size", 5);
+		bottomBar.AddChild(nameLabel);
 
 		if (isSelected)
 		{
 			var selectedLabel = new Label
 			{
 				Text = "Đang chọn",
-				HorizontalAlignment = HorizontalAlignment.Center,
+				HorizontalAlignment = HorizontalAlignment.Right,
+				VerticalAlignment = VerticalAlignment.Center,
 				MouseFilter = MouseFilterEnum.Ignore
 			};
 			selectedLabel.AddThemeFontOverride("font", OrcishFont);
-			selectedLabel.AddThemeFontSizeOverride("font_size", 26);
-			selectedLabel.AddThemeColorOverride("font_color", new Color(1.0f, 0.90f, 0.30f, 1f));
-			selectedLabel.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0, 0.95f));
+			selectedLabel.AddThemeFontSizeOverride("font_size", 24);
+			selectedLabel.AddThemeColorOverride("font_color", new Color(1.0f, 0.92f, 0.36f, 1f));
+			selectedLabel.AddThemeColorOverride("font_outline_color", new Color(0.12f, 0.06f, 0f, 0.95f));
 			selectedLabel.AddThemeConstantOverride("outline_size", 4);
-			textVBox.AddChild(selectedLabel);
+			bottomBar.AddChild(selectedLabel);
 		}
 
-		if (map.IsComingSoon && TexLockedIcon != null)
+		// Chỉ thêm ổ khóa overlay bằng code cho các map khóa mới chưa vẽ sẵn ổ khóa trong ảnh
+		if (map.IsComingSoon && map.Id != "map_sap_ra_mat" && TexLockedIcon != null)
 		{
 			var lockBadge = new TextureRect
 			{
 				Texture = TexLockedIcon,
 				ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
 				StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-				Position = new Vector2(-10, -10),
-				Size = new Vector2(36, 44),
+				Position = new Vector2(18, 16),
+				Size = new Vector2(38, 46),
 				MouseFilter = MouseFilterEnum.Ignore
 			};
 			wrapper.AddChild(lockBadge);
@@ -903,6 +1672,7 @@ public partial class ModeSelectScreen : Control
 		{
 			Flat = true,
 			FocusMode = FocusModeEnum.None,
+			MouseFilter = MouseFilterEnum.Pass,
 			MouseDefaultCursorShape = CursorShape.PointingHand
 		};
 		clickBtn.SetAnchorsPreset(LayoutPreset.FullRect);
@@ -910,10 +1680,11 @@ public partial class ModeSelectScreen : Control
 		clickBtn.AddThemeStyleboxOverride("normal", empty);
 		clickBtn.AddThemeStyleboxOverride("hover", empty);
 		clickBtn.AddThemeStyleboxOverride("pressed", empty);
+		clickBtn.AddThemeStyleboxOverride("focus", empty);
 		clickBtn.Pressed += () => OnMapClicked(map, wrapper);
-		cardBody.AddChild(clickBtn);
+		wrapper.AddChild(clickBtn);
 
-		UIButtonHelper.AttachBounceEffect(clickBtn, targetControl: wrapper);
+		UIButtonHelper.AttachBounceEffect(clickBtn, pressedScale: 0.978f, targetControl: wrapper);
 		return wrapper;
 	}
 
@@ -1022,13 +1793,14 @@ public partial class ModeSelectScreen : Control
 		ApplyButtonStyle(btn, isOn ? _pillToggleOn : _pillToggleOff, Colors.White);
 	}
 
-	private static void ApplyButtonStyle(Button btn, StyleBoxFlat style, Color fontColor)
+	private static void ApplyButtonStyle(Button btn, StyleBox style, Color fontColor)
 	{
 		if (btn == null || style == null) return;
 		btn.AddThemeStyleboxOverride("normal", style);
 		btn.AddThemeStyleboxOverride("hover", style);
 		btn.AddThemeStyleboxOverride("pressed", style);
 		btn.AddThemeStyleboxOverride("disabled", style);
+		btn.AddThemeStyleboxOverride("focus", style);
 		btn.AddThemeColorOverride("font_color", fontColor);
 		btn.AddThemeColorOverride("font_hover_color", fontColor);
 		btn.AddThemeColorOverride("font_pressed_color", fontColor);
@@ -1335,18 +2107,19 @@ public partial class ModeSelectScreen : Control
 			var btn = _rulesTabBtns[i];
 			if (btn == null) continue;
 			bool active = i == (int)tab;
-			Color c = active ? new Color(0.20f, 0.10f, 0.04f, 1f) : new Color(0.92f, 0.90f, 0.98f, 1f);
+			Color c = active ? Colors.White : new Color(0.96f, 0.91f, 0.82f, 0.94f);
 			ApplyButtonStyle(btn, active ? _rulesTabActive : _rulesTabInactive, c);
+			btn.AddThemeColorOverride("font_outline_color", active ? new Color(0.28f, 0.10f, 0.02f, 0.88f) : new Color(0.22f, 0.12f, 0.05f, 0.78f));
 		}
 
 		if (_rulesBodyTitle == null || _rulesBodyLabel == null) return;
 		switch (tab)
 		{
 			case PlayMatchType.Ranked:
-				_rulesBodyTitle.Text = "Thể lệ Đấu Xếp hạng";
+				_rulesBodyTitle.Text = $"Thể lệ Đấu Xếp hạng · {GameCatalog.CurrentSeasonName}";
 				_rulesBodyLabel.Text =
 					$"• Mở khóa khi tài khoản đạt từ Level {PlayerDataManager.RankRequiredLevel} trở lên.\n" +
-					"• Tính điểm Rank sau mỗi trận và nhận thưởng cuối mùa.\n" +
+					"• Tính điểm RP sau mỗi trận qua 7 bậc (Đồng → Thách Đấu) và nhận thưởng từng mốc trong Mùa 1.\n" +
 					"• Chỉ áp dụng bản đồ chuẩn thi đấu · Củ cải Đỏ (3s) & Trắng (5s) hồi theo chuẩn.";
 				break;
 			case PlayMatchType.Bot:
@@ -1464,6 +2237,18 @@ public partial class ModeSelectScreen : Control
 		tw.TweenProperty(target, "position:x", startX + 8f, 0.04f);
 		tw.TweenProperty(target, "position:x", startX - 5f, 0.04f);
 		tw.TweenProperty(target, "position:x", startX, 0.04f);
+	}
+
+	private void RattleLockIcon(Control lockIcon)
+	{
+		if (lockIcon == null || !lockIcon.Visible) return;
+		lockIcon.PivotOffset = lockIcon.Size * 0.5f;
+		float baseRot = -0.45f;
+		var tw = CreateTween();
+		tw.TweenProperty(lockIcon, "rotation", baseRot - 0.18f, 0.045f);
+		tw.TweenProperty(lockIcon, "rotation", baseRot + 0.20f, 0.055f);
+		tw.TweenProperty(lockIcon, "rotation", baseRot - 0.10f, 0.045f);
+		tw.TweenProperty(lockIcon, "rotation", baseRot, 0.05f);
 	}
 
 	private Texture2D LoadMapTexture(string path)

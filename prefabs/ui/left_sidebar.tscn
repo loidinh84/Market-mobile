@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://bo1iw1air8xno"]
 
-[ext_resource type="Script" path="res://scripts/UI/LeftSidebar.cs" id="1_sidebar_script"]
-[ext_resource type="Texture2D" path="res://assets/sprites/ui/backgrounds/sidebar_bg.png" id="1_bw1qk"]
+[ext_resource type="Texture2D" uid="uid://xvkcapirgmtb" path="res://assets/sprites/ui/backgrounds/sidebar_bg.png" id="1_bw1qk"]
+[ext_resource type="Script" uid="uid://b57hl8518ahw6" path="res://scripts/UI/LeftSidebar.cs" id="1_sidebar_script"]
 [ext_resource type="Script" uid="uid://q8sf68eptkfl" path="res://scripts/UI/SidebarTab.cs" id="2_7oy6l"]
 [ext_resource type="Texture2D" uid="uid://dc1gqy3e2o4vg" path="res://assets/sprites/ui/buttons/btn_sidebar.png" id="3_hnh47"]
 [ext_resource type="Texture2D" uid="uid://4beyi1ue0wtk" path="res://assets/sprites/ui/buttons/icon_01_sanh_chua_mot_cot.png" id="4_qx0kb"]
@@ -10,7 +10,6 @@
 [ext_resource type="Texture2D" uid="uid://0q274cvkgepu" path="res://assets/sprites/ui/buttons/icon_03_su_kien_dau_lan.png" id="8_paoah"]
 [ext_resource type="Texture2D" uid="uid://7aj47ost680j" path="res://assets/sprites/ui/buttons/icon_04_cua_hang_ghe_cho_noi.png" id="9_r2148"]
 [ext_resource type="Texture2D" uid="uid://oidnwue2t2oo" path="res://assets/sprites/ui/buttons/icon_05_tui_do_gom_bat_trang.png" id="10_backpack"]
-[ext_resource type="Texture2D" path="res://assets/sprites/icons/icon_setting.png" id="11_setting"]
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_tabbtn"]
 
@@ -32,18 +31,6 @@ grow_vertical = 2
 mouse_filter = 2
 texture = ExtResource("1_bw1qk")
 expand_mode = 1
-
-[node name="SettingBtn" type="TextureButton" parent="."]
-layout_mode = 0
-offset_left = 84.0
-offset_top = 38.0
-offset_right = 142.0
-offset_bottom = 96.0
-focus_mode = 0
-mouse_default_cursor_shape = 2
-texture_normal = ExtResource("11_setting")
-ignore_texture_size = true
-stretch_mode = 5
 
 [node name="TabsVBox" type="VBoxContainer" parent="." unique_id=566464429]
 layout_mode = 1

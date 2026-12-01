@@ -13,6 +13,8 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_close_normal.png" id="12_close_normal"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_close_pressed.png" id="13_close_pressed"]
 [ext_resource type="Texture2D" uid="uid://de35823ipppck" path="res://assets/sprites/icons/social/chat_panel.png" id="14_chat_panel"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_cancel_active.png" id="15_cancel_active"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_cancel_disabled.png" id="16_cancel_disabled"]
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_modal_close_normal"]
 texture = ExtResource("12_close_normal")
@@ -172,16 +174,19 @@ corner_radius_top_right = 14
 corner_radius_bottom_right = 14
 corner_radius_bottom_left = 14
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_danger_btn"]
+[sub_resource type="StyleBoxTexture" id="StyleBoxFlat_danger_btn"]
 content_margin_left = 20.0
-content_margin_top = 12.0
+content_margin_top = 10.0
 content_margin_right = 20.0
 content_margin_bottom = 8.0
-bg_color = Color(0.82, 0.24, 0.24, 1)
-corner_radius_top_left = 10
-corner_radius_top_right = 10
-corner_radius_bottom_right = 10
-corner_radius_bottom_left = 10
+texture = ExtResource("15_cancel_active")
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_cancel_neutral"]
+content_margin_left = 20.0
+content_margin_top = 10.0
+content_margin_right = 20.0
+content_margin_bottom = 8.0
+texture = ExtResource("16_cancel_disabled")
 
 [node name="LobbySocialDrawer" type="Control"]
 visible = false
@@ -871,9 +876,9 @@ mouse_default_cursor_shape = 2
 theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_fonts/font = ExtResource("1_font")
 theme_override_font_sizes/font_size = 34
-theme_override_styles/normal = SubResource("StyleBoxFlat_header_icon_btn")
-theme_override_styles/pressed = SubResource("StyleBoxFlat_header_icon_btn")
-theme_override_styles/hover = SubResource("StyleBoxFlat_header_icon_btn")
+theme_override_styles/normal = SubResource("StyleBoxTexture_cancel_neutral")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_cancel_neutral")
+theme_override_styles/hover = SubResource("StyleBoxTexture_cancel_neutral")
 text = "Hủy"
 
 [node name="ConfirmBtn" type="Button" parent="ConfirmDeleteOverlay/Center/ConfirmBox/Margin/VBox/BtnsHBox"]

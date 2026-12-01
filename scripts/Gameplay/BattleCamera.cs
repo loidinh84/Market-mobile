@@ -24,7 +24,7 @@ public partial class BattleCamera : Camera2D
     [Export] public Vector2 BoundsPadding { get; set; } = Vector2.Zero;
 
     [ExportGroup("Camera Size")]
-    [Export(PropertyHint.Range, "0.25,3.0,0.05")] public float FixedZoom { get; set; } = 1.0f;
+    [Export(PropertyHint.Range, "0.25,3.0,0.05")] public float FixedZoom { get; set; } = 0.75f;
 
     [ExportGroup("Initial Position")]
     [Export] public InitialFocusMode StartFocus { get; set; } = InitialFocusMode.LeftCenter;

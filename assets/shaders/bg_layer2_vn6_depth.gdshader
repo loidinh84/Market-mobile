@@ -15,10 +15,13 @@ uniform float edge_vignette : hint_range(0.0, 1.0) = 0.28;
 // Tỷ lệ phóng to/thu nhỏ họa tiết (lớn hơn = icon nhỏ hơn, lặp nhiều hơn)
 uniform float tile_scale : hint_range(0.5, 3.0) = 1.65;
 
+// Độ lệch cộng thêm để tạo hiệu ứng trượt/chuyển động ngược mượt khi đổi tab
+uniform vec2 manual_offset = vec2(0.0, 0.0);
+
 void fragment() {
     // Tách fract() ra khỏi UV để giữ derivative liên tục (tránh đường seam khi wrap),
     // kết hợp với texture_repeat = Enabled trên TextureRect để cuộn vô tận mượt mà
-    vec2 scroll_offset = fract(scroll_speed * TIME);
+    vec2 scroll_offset = fract(scroll_speed * TIME + manual_offset);
     vec2 scrolled_uv = UV * tile_scale - scroll_offset;
     vec4 tex = texture(TEXTURE, scrolled_uv);
 

@@ -1,23 +1,23 @@
 [gd_scene format=3 uid="uid://c4xtt2ahtfjnt"]
 
 [ext_resource type="PackedScene" uid="uid://cqikuvhbt1mqq" path="res://prefabs/ui/game_background.tscn" id="1_770pb"]
-[ext_resource type="PackedScene" uid="uid://doo0fbyyhpvuf" path="res://scenes/ui/settings_panel.tscn" id="99_settings"]
 [ext_resource type="Script" uid="uid://ekahc0usb1g3" path="res://scripts/UI/LobbyScreen.cs" id="1_script"]
-[ext_resource type="PackedScene" path="res://prefabs/ui/coin_bar.tscn" id="200_coinbar"]
 [ext_resource type="PackedScene" uid="uid://bo1iw1air8xno" path="res://prefabs/ui/left_sidebar.tscn" id="4_b515e"]
 [ext_resource type="Texture2D" uid="uid://py6k86kkpec5" path="res://assets/sprites/icons/rau.png" id="4_rau"]
 [ext_resource type="FontFile" uid="uid://cjd25dmr5o11b" path="res://assets/fonts/FZ-Orcish.ttf" id="5_font"]
 [ext_resource type="Texture2D" uid="uid://cwr0mhh6ssmoj" path="res://assets/sprites/ui/banner_avatar_01.png" id="6_banner"]
 [ext_resource type="Texture2D" uid="uid://dai6lrwkwrs2w" path="res://assets/sprites/icons/social/chat.png" id="16_chat"]
-[ext_resource type="Texture2D" uid="uid://drq0me00hinxl" path="res://assets/sprites/ui/pen.png" id="23_pen"]
-[ext_resource type="Texture2D" uid="uid://cy8gr4eifo602" path="res://assets/sprites/icons/avatar_character.png" id="24_avatar"]
 [ext_resource type="Texture2D" uid="uid://uclx23ccin4k" path="res://assets/sprites/ui/frames/mode_frame.png" id="17_mode_frame"]
 [ext_resource type="Texture2D" uid="uid://dwelvoakfja5o" path="res://assets/sprites/ui/frames/mode_map1.png" id="18_mode_map1"]
 [ext_resource type="SpriteFrames" uid="uid://eme5isxr5x2a" path="res://resources/sprite_frames/mrs_7_frames.tres" id="19_b8k5i"]
 [ext_resource type="Texture2D" uid="uid://cajiq13wffdbu" path="res://assets/sprites/ui/buttons/mode_1vs1.png" id="19_mode_1vs1"]
 [ext_resource type="Texture2D" uid="uid://cy0tpb827u41e" path="res://assets/sprites/ui/buttons/mode_style_play.png" id="20_mode_style_play"]
 [ext_resource type="Texture2D" uid="uid://b7b1fnuqrc3uk" path="res://assets/sprites/ui/buttons/btn_start.png" id="21_start_normal"]
-[ext_resource type="Texture2D" path="res://assets/sprites/icons/icon_setting.png" id="25_setting"]
+[ext_resource type="Texture2D" uid="uid://drq0me00hinxl" path="res://assets/sprites/ui/pen.png" id="23_pen"]
+[ext_resource type="Texture2D" uid="uid://cy8gr4eifo602" path="res://assets/sprites/icons/avatar_character.png" id="24_avatar"]
+[ext_resource type="Texture2D" uid="uid://c511besfwrxi3" path="res://assets/sprites/icons/icon_setting.png" id="25_setting"]
+[ext_resource type="PackedScene" uid="uid://doo0fbyyhpvuf" path="res://scenes/ui/settings_panel.tscn" id="99_settings"]
+[ext_resource type="PackedScene" path="res://prefabs/ui/coin_bar.tscn" id="200_coinbar"]
 
 [sub_resource type="Gradient" id="Gradient_hero_shadow"]
 offsets = PackedFloat32Array(0, 0.52, 1)
@@ -26,7 +26,6 @@ colors = PackedColorArray(0.02, 0.05, 0.08, 0.56, 0.02, 0.05, 0.08, 0.24, 0.02, 
 [sub_resource type="GradientTexture2D" id="GradientTexture2D_hero_shadow"]
 gradient = SubResource("Gradient_hero_shadow")
 width = 256
-height = 64
 fill = 1
 fill_from = Vector2(0.5, 0.5)
 fill_to = Vector2(0.98, 0.5)
@@ -49,6 +48,8 @@ corner_radius_bottom_left = 18
 shadow_color = Color(0, 0, 0, 0.28)
 shadow_size = 5
 shadow_offset = Vector2(0, 2)
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_mapbtn"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_chat_preview"]
 content_margin_left = 16.0
@@ -97,8 +98,6 @@ shadow_color = Color(0, 0, 0, 0.32)
 shadow_size = 4
 shadow_offset = Vector2(0, 2)
 
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_mapbtn"]
-
 [node name="LobbyScreen" type="Control" unique_id=1218370626 node_paths=PackedStringArray("_sidebarTabs")]
 layout_mode = 3
 anchors_preset = 15
@@ -112,15 +111,15 @@ _sidebarTabs = []
 [node name="Background" parent="." unique_id=215031108 instance=ExtResource("1_770pb")]
 layout_mode = 1
 
-[node name="HeroStageAnchor" type="Control" parent="."]
-layout_mode = 0
+[node name="HeroStageAnchor" type="Control" parent="." unique_id=992542557]
+anchors_preset = 0
 offset_left = 926.0
 offset_top = 770.0
 offset_right = 926.0
 offset_bottom = 770.0
 mouse_filter = 2
 
-[node name="HeroShadow" type="TextureRect" parent="HeroStageAnchor"]
+[node name="HeroShadow" type="TextureRect" parent="HeroStageAnchor" unique_id=1144182664]
 layout_mode = 0
 offset_left = -195.0
 offset_top = -36.0
@@ -130,7 +129,7 @@ mouse_filter = 2
 texture = SubResource("GradientTexture2D_hero_shadow")
 expand_mode = 1
 
-[node name="HeroNameTag" type="PanelContainer" parent="HeroStageAnchor"]
+[node name="HeroNameTag" type="PanelContainer" parent="HeroStageAnchor" unique_id=940541064]
 layout_mode = 0
 offset_left = -150.0
 offset_top = 34.0
@@ -139,7 +138,7 @@ offset_bottom = 80.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_hero_tag")
 
-[node name="NameLabel" type="Label" parent="HeroStageAnchor/HeroNameTag"]
+[node name="NameLabel" type="Label" parent="HeroStageAnchor/HeroNameTag" unique_id=308673166]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.96, 0.84, 1)
 theme_override_colors/font_outline_color = Color(0.02, 0.08, 0.1, 0.85)
@@ -157,14 +156,9 @@ sprite_frames = ExtResource("19_b8k5i")
 animation = &"walk"
 autoplay = "walk"
 
-[node name="SettingsPanel" parent="." instance=ExtResource("99_settings")]
+[node name="SettingsPanel" parent="." unique_id=1331120891 instance=ExtResource("99_settings")]
 visible = false
 layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
 
 [node name="LeftSidebar" parent="." unique_id=426392741 instance=ExtResource("4_b515e")]
 layout_mode = 1
@@ -201,7 +195,7 @@ layout_mode = 2
 CurrencyIcon = ExtResource("4_rau")
 IconSize = Vector2(40, 40)
 
-[node name="LobbySettingBtn" type="TextureButton" parent="TopBar/TopHBox"]
+[node name="LobbySettingBtn" type="TextureButton" parent="TopBar/TopHBox" unique_id=2113029991]
 custom_minimum_size = Vector2(56, 56)
 layout_mode = 2
 size_flags_vertical = 4
@@ -253,7 +247,7 @@ texture = ExtResource("18_mode_map1")
 expand_mode = 1
 stretch_mode = 6
 
-[node name="MapBtn" type="Button" parent="RightColumn/ModeCard"]
+[node name="MapBtn" type="Button" parent="RightColumn/ModeCard" unique_id=667344689]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -402,18 +396,18 @@ offset_bottom = -36.0
 grow_vertical = 0
 theme_override_styles/panel = SubResource("StyleBoxFlat_chat_preview")
 
-[node name="HBox" type="HBoxContainer" parent="ChatPreviewBar"]
+[node name="HBox" type="HBoxContainer" parent="ChatPreviewBar" unique_id=1440546075]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 14
 
-[node name="IconWrap" type="Control" parent="ChatPreviewBar/HBox"]
+[node name="IconWrap" type="Control" parent="ChatPreviewBar/HBox" unique_id=1405867675]
 custom_minimum_size = Vector2(46, 46)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
 
-[node name="ChatIcon" type="TextureRect" parent="ChatPreviewBar/HBox/IconWrap"]
+[node name="ChatIcon" type="TextureRect" parent="ChatPreviewBar/HBox/IconWrap" unique_id=1026263252]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -429,7 +423,7 @@ texture = ExtResource("16_chat")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="UnreadBadge" type="PanelContainer" parent="ChatPreviewBar/HBox/IconWrap"]
+[node name="UnreadBadge" type="PanelContainer" parent="ChatPreviewBar/HBox/IconWrap" unique_id=18400732]
 layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
@@ -442,7 +436,7 @@ grow_horizontal = 0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_chat_badge")
 
-[node name="CountLabel" type="Label" parent="ChatPreviewBar/HBox/IconWrap/UnreadBadge"]
+[node name="CountLabel" type="Label" parent="ChatPreviewBar/HBox/IconWrap/UnreadBadge" unique_id=1212209458]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_fonts/font = ExtResource("5_font")
@@ -451,16 +445,15 @@ text = "13"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="LinesVBox" type="VBoxContainer" parent="ChatPreviewBar/HBox"]
+[node name="LinesVBox" type="VBoxContainer" parent="ChatPreviewBar/HBox" unique_id=448466496]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 4
 mouse_filter = 2
 theme_override_constants/separation = 2
 
-[node name="Line1" type="Label" parent="ChatPreviewBar/HBox/LinesVBox"]
+[node name="Line1" type="Label" parent="ChatPreviewBar/HBox/LinesVBox" unique_id=1463798753]
 layout_mode = 2
-mouse_filter = 2
 theme_override_colors/font_color = Color(0.92, 0.96, 0.95, 0.96)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.65)
 theme_override_constants/outline_size = 3
@@ -469,9 +462,8 @@ theme_override_font_sizes/font_size = 19
 text = "[Bạn bè] Trần Minh Khoa: Mình đang đợi bạn ở sảnh nè!"
 clip_text = true
 
-[node name="Line2" type="Label" parent="ChatPreviewBar/HBox/LinesVBox"]
+[node name="Line2" type="Label" parent="ChatPreviewBar/HBox/LinesVBox" unique_id=1688224711]
 layout_mode = 2
-mouse_filter = 2
 theme_override_colors/font_color = Color(1, 0.9, 0.56, 0.98)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.65)
 theme_override_constants/outline_size = 3
@@ -480,7 +472,7 @@ theme_override_font_sizes/font_size = 19
 text = "[Thế giới] Hai Lúa Miền Tây: Hello mọi người, tối nay làm vài ván chợ đêm!"
 clip_text = true
 
-[node name="ClickBtn" type="Button" parent="ChatPreviewBar"]
+[node name="ClickBtn" type="Button" parent="ChatPreviewBar" unique_id=516545927]
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
@@ -527,13 +519,13 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="AvatarFrame" type="Panel" parent="NameBanner/HeaderContent"]
+[node name="AvatarFrame" type="Panel" parent="NameBanner/HeaderContent" unique_id=1572352217]
 custom_minimum_size = Vector2(104, 104)
 layout_mode = 2
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_avatar_frame")
 
-[node name="AvatarTexture" type="TextureRect" parent="NameBanner/HeaderContent/AvatarFrame"]
+[node name="AvatarTexture" type="TextureRect" parent="NameBanner/HeaderContent/AvatarFrame" unique_id=1951595046]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -549,7 +541,7 @@ texture = ExtResource("24_avatar")
 expand_mode = 1
 stretch_mode = 6
 
-[node name="PenIcon" type="TextureRect" parent="NameBanner/HeaderContent/AvatarFrame"]
+[node name="PenIcon" type="TextureRect" parent="NameBanner/HeaderContent/AvatarFrame" unique_id=844128304]
 layout_mode = 1
 anchors_preset = 3
 anchor_left = 1.0
@@ -567,7 +559,7 @@ texture = ExtResource("23_pen")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="ProfileBtn" type="Button" parent="NameBanner"]
+[node name="ProfileBtn" type="Button" parent="NameBanner" unique_id=1918339169]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0

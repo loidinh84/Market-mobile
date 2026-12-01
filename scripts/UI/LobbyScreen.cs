@@ -422,7 +422,16 @@ public partial class LobbyScreen : Control
 		if (_modeMapTexture != null && map != null && !string.IsNullOrEmpty(map.TexturePath))
 		{
 			var tex = ResourceLoader.Load<Texture2D>(map.TexturePath);
-			if (tex != null) _modeMapTexture.Texture = tex;
+			if (tex != null)
+			{
+				// Chỉ lấy phần tranh sạch 68% phía trên, cắt bỏ dải xanh mờ dưới đáy (chỉ dùng cho chữ ở màn Chọn Bản Đồ)
+				var cleanAtlas = new AtlasTexture
+				{
+					Atlas = tex,
+					Region = new Rect2(0, 0, tex.GetWidth(), Mathf.Floor(tex.GetHeight() * 0.68f))
+				};
+				_modeMapTexture.Texture = cleanAtlas;
+			}
 			_modeMapTexture.Modulate = map.BannerTint;
 		}
 	}

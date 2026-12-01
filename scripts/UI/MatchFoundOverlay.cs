@@ -28,12 +28,26 @@ public partial class MatchFoundOverlay : Control
 	}
 
 	private const float AcceptDurationSeconds = 10f;
+	private const float BambooAnimFps = 16.0f;
+	private const int BambooFrameCount = 32;
+	private const int BambooCols = 4;
+	private const int BambooFrameW = 640;
+	private const int BambooFrameH = 360;
 
 	private static readonly Font OrcishFont = GD.Load<Font>("res://assets/fonts/FZ-Orcish.ttf");
 	private static readonly Texture2D TexAvatar = GD.Load<Texture2D>("res://assets/sprites/icons/avatar_character.png");
 
 	private ColorRect _dimBackdrop;
+	private Control _rankedFlameLayer;
+	private ColorRect _windRaysRect;
+	private ShaderMaterial _windRaysMat;
+	private TextureRect _bambooWindRect;
+	private AtlasTexture _bambooAtlas;
+	private CpuParticles2D _emberSoftParticles;
+	private CpuParticles2D _emberSparkParticles;
 	private PanelContainer _centerCard;
+	private PanelContainer _headerPanel;
+	private Label _titleLabel;
 	private Label _subLabel;
 	private HBoxContainer _playersHBox;
 	private ProgressBar _timerProgress;
@@ -42,6 +56,14 @@ public partial class MatchFoundOverlay : Control
 	private Control _doorLayer;
 	private Panel _leftDoor;
 	private Panel _rightDoor;
+	private StyleBoxFlat _cardStyleNormal;
+	private StyleBoxFlat _cardStyleRanked;
+	private StyleBoxFlat _headerStyleNormal;
+	private StyleBoxFlat _headerStyleRanked;
+	private StyleBoxFlat _progressBgNormal;
+	private StyleBoxFlat _progressBgRanked;
+	private StyleBoxFlat _progressFillNormal;
+	private StyleBoxFlat _progressFillRanked;
 
 	private readonly List<PlayerSlotWidget> _slots = new();
 	private PlayMatchType _playType;
@@ -51,12 +73,31 @@ public partial class MatchFoundOverlay : Control
 	private bool _selfReady = false;
 	private float _remainingSeconds = AcceptDurationSeconds;
 	private float _elapsed = 0f;
+	private float _bambooAnimElapsed = 0f;
+	private int _lastBambooFrame = -1;
 	private Tween _doorTween;
 
 	public override void _Ready()
 	{
 		_dimBackdrop = GetNodeOrNull<ColorRect>("DimBackdrop");
+		_rankedFlameLayer = GetNodeOrNull<Control>("RankedFlameLayer");
+		_windRaysRect = GetNodeOrNull<ColorRect>("RankedFlameLayer/WindRaysRect");
+		if (_windRaysRect?.Material is ShaderMaterial origRaysMat)
+		{
+			_windRaysMat = (ShaderMaterial)origRaysMat.Duplicate();
+			_windRaysRect.Material = _windRaysMat;
+		}
+		_bambooWindRect = GetNodeOrNull<TextureRect>("RankedFlameLayer/BambooWindRect");
+		if (_bambooWindRect?.Texture is AtlasTexture origAtlas)
+		{
+			_bambooAtlas = (AtlasTexture)origAtlas.Duplicate();
+			_bambooWindRect.Texture = _bambooAtlas;
+		}
+		_emberSoftParticles = GetNodeOrNull<CpuParticles2D>("RankedFlameLayer/EmberAnchor/EmberSoftParticles");
+		_emberSparkParticles = GetNodeOrNull<CpuParticles2D>("RankedFlameLayer/EmberAnchor/EmberSparkParticles");
 		_centerCard = GetNodeOrNull<PanelContainer>("Center/CenterCard");
+		_headerPanel = GetNodeOrNull<PanelContainer>("Center/CenterCard/VBox/HeaderPanel");
+		_titleLabel = GetNodeOrNull<Label>("Center/CenterCard/VBox/HeaderPanel/VBox/TitleLabel");
 		_subLabel = GetNodeOrNull<Label>("Center/CenterCard/VBox/HeaderPanel/VBox/SubLabel");
 		_playersHBox = GetNodeOrNull<HBoxContainer>("Center/CenterCard/VBox/BodyMargin/BodyVBox/PlayersHBox");
 		_timerProgress = GetNodeOrNull<ProgressBar>("Center/CenterCard/VBox/BodyMargin/BodyVBox/TimerRow/TimerProgress");
@@ -66,10 +107,42 @@ public partial class MatchFoundOverlay : Control
 		_leftDoor = GetNodeOrNull<Panel>("DoorLayer/LeftDoor");
 		_rightDoor = GetNodeOrNull<Panel>("DoorLayer/RightDoor");
 
+		InitThemeStyles();
 		if (_readyBtn != null) _readyBtn.Pressed += OnReadyPressed;
 
 		UIButtonHelper.AttachToAllButtons(this);
 		Visible = false;
+	}
+
+	private void InitThemeStyles()
+	{
+		_cardStyleNormal = (_centerCard?.GetThemeStylebox("panel") as StyleBoxFlat)?.Duplicate() as StyleBoxFlat;
+		_headerStyleNormal = (_headerPanel?.GetThemeStylebox("panel") as StyleBoxFlat)?.Duplicate() as StyleBoxFlat;
+		_progressBgNormal = (_timerProgress?.GetThemeStylebox("background") as StyleBoxFlat)?.Duplicate() as StyleBoxFlat;
+		_progressFillNormal = (_timerProgress?.GetThemeStylebox("fill") as StyleBoxFlat)?.Duplicate() as StyleBoxFlat;
+
+		if (_cardStyleNormal != null)
+		{
+			_cardStyleRanked = (StyleBoxFlat)_cardStyleNormal.Duplicate();
+			// Tông gỗ mun - đỏ son - vàng kim hòa nhập tự nhiên với bầu không khí rừng tre ánh nắng
+			_cardStyleRanked.BgColor = new Color(0.20f, 0.11f, 0.10f, 0.96f);
+			_cardStyleRanked.BorderColor = new Color(0.95f, 0.74f, 0.28f, 1f);
+		}
+		if (_headerStyleNormal != null)
+		{
+			_headerStyleRanked = (StyleBoxFlat)_headerStyleNormal.Duplicate();
+			_headerStyleRanked.BgColor = new Color(0.66f, 0.16f, 0.12f, 1f);
+		}
+		if (_progressBgNormal != null)
+		{
+			_progressBgRanked = (StyleBoxFlat)_progressBgNormal.Duplicate();
+			_progressBgRanked.BgColor = new Color(0.10f, 0.04f, 0.12f, 0.92f);
+		}
+		if (_progressFillNormal != null)
+		{
+			_progressFillRanked = (StyleBoxFlat)_progressFillNormal.Duplicate();
+			_progressFillRanked.BgColor = new Color(0.98f, 0.56f, 0.14f, 1f);
+		}
 	}
 
 	public override void _ExitTree()
@@ -79,9 +152,21 @@ public partial class MatchFoundOverlay : Control
 
 	public override void _Process(double delta)
 	{
+		float dt = (float)delta;
+
+		if (Visible && _rankedFlameLayer != null && _rankedFlameLayer.Visible && _bambooAtlas != null)
+		{
+			_bambooAnimElapsed += dt;
+			int frame = Mathf.FloorToInt(_bambooAnimElapsed * BambooAnimFps) % BambooFrameCount;
+			if (frame != _lastBambooFrame)
+			{
+				_lastBambooFrame = frame;
+				SetBambooFrame(frame);
+			}
+		}
+
 		if (!_isActive) return;
 
-		float dt = (float)delta;
 		_elapsed += dt;
 		_remainingSeconds = Mathf.Max(0f, _remainingSeconds - dt);
 
@@ -122,6 +207,9 @@ public partial class MatchFoundOverlay : Control
 		_isActive = true;
 
 		var map = GameCatalog.FindMap(_mapId);
+		bool isRanked = _playType == PlayMatchType.Ranked;
+		ApplyModeVisuals(isRanked);
+
 		if (_subLabel != null)
 		{
 			_subLabel.Text = $"{GameCatalog.GetPlayTypeShortLabel(_playType)} · {GameCatalog.GetTeamModeLabel(_teamMode)} · {map?.Name}";
@@ -148,11 +236,94 @@ public partial class MatchFoundOverlay : Control
 		PlayDoorOpenAnimation();
 	}
 
+	private void ApplyModeVisuals(bool isRanked)
+	{
+		if (_titleLabel != null)
+		{
+			_titleLabel.Text = isRanked ? "Đã tìm thấy trận Xếp Hạng!" : "Đã tìm thấy trận!";
+		}
+		if (_centerCard != null && _cardStyleNormal != null && _cardStyleRanked != null)
+		{
+			_centerCard.AddThemeStyleboxOverride("panel", isRanked ? _cardStyleRanked : _cardStyleNormal);
+		}
+		if (_headerPanel != null && _headerStyleNormal != null && _headerStyleRanked != null)
+		{
+			_headerPanel.AddThemeStyleboxOverride("panel", isRanked ? _headerStyleRanked : _headerStyleNormal);
+		}
+		if (_timerProgress != null)
+		{
+			if (_progressBgNormal != null && _progressBgRanked != null)
+			{
+				_timerProgress.AddThemeStyleboxOverride("background", isRanked ? _progressBgRanked : _progressBgNormal);
+			}
+			if (_progressFillNormal != null && _progressFillRanked != null)
+			{
+				_timerProgress.AddThemeStyleboxOverride("fill", isRanked ? _progressFillRanked : _progressFillNormal);
+			}
+		}
+		if (_timerLabel != null)
+		{
+			_timerLabel.AddThemeColorOverride("font_color", isRanked
+				? new Color(1.0f, 0.88f, 0.44f, 1f)
+				: new Color(0.24f, 0.18f, 0.14f, 1f));
+		}
+
+		if (_dimBackdrop != null)
+		{
+			// Chế độ Xếp Hạng phủ lớp xanh rêu rừng tre trầm (đúng tông ảnh mẫu) để tre xanh & nắng vàng hòa quyện
+			_dimBackdrop.Color = isRanked
+				? new Color(0.05f, 0.14f, 0.09f, 0.72f)
+				: new Color(0.06f, 0.03f, 0.12f, 0.48f);
+		}
+
+		if (_windRaysMat != null)
+		{
+			Vector2 vpSize = GetViewportRect().Size;
+			if (vpSize.Y > 1f)
+			{
+				_windRaysMat.SetShaderParameter("aspect_ratio", vpSize.X / vpSize.Y);
+			}
+		}
+
+		if (_bambooAtlas != null)
+		{
+			_bambooAnimElapsed = 0f;
+			_lastBambooFrame = 0;
+			SetBambooFrame(0);
+		}
+
+		if (_rankedFlameLayer != null)
+		{
+			_rankedFlameLayer.Visible = isRanked;
+			_rankedFlameLayer.Modulate = new Color(1f, 1f, 1f, 0f);
+		}
+		if (_emberSoftParticles != null) _emberSoftParticles.Emitting = isRanked;
+		if (_emberSparkParticles != null) _emberSparkParticles.Emitting = isRanked;
+	}
+
+	private void SetBambooFrame(int frameIndex)
+	{
+		if (_bambooAtlas == null) return;
+		int idx = Mathf.Clamp(frameIndex, 0, BambooFrameCount - 1);
+		int col = idx % BambooCols;
+		int row = idx / BambooCols;
+		_bambooAtlas.Region = new Rect2(col * BambooFrameW, row * BambooFrameH, BambooFrameW, BambooFrameH);
+	}
+
 	private void PlayDoorOpenAnimation()
 	{
 		_doorTween?.Kill();
 
 		if (_dimBackdrop != null) _dimBackdrop.Modulate = new Color(1, 1, 1, 0);
+		if (_rankedFlameLayer != null && _rankedFlameLayer.Visible)
+		{
+			_rankedFlameLayer.Modulate = new Color(1, 1, 1, 0);
+			if (_bambooWindRect != null)
+			{
+				_bambooWindRect.PivotOffset = GetViewportRect().Size * 0.5f;
+				_bambooWindRect.Scale = new Vector2(1.05f, 1.05f);
+			}
+		}
 		if (_centerCard != null)
 		{
 			_centerCard.PivotOffset = _centerCard.CustomMinimumSize * 0.5f;
@@ -175,6 +346,18 @@ public partial class MatchFoundOverlay : Control
 		if (_dimBackdrop != null)
 		{
 			_doorTween.TweenProperty(_dimBackdrop, "modulate:a", 1f, 0.36f);
+		}
+		if (_rankedFlameLayer != null && _rankedFlameLayer.Visible)
+		{
+			_doorTween.TweenProperty(_rankedFlameLayer, "modulate:a", 1f, 0.48f)
+				.SetDelay(0.16f)
+				.SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+			if (_bambooWindRect != null)
+			{
+				_doorTween.TweenProperty(_bambooWindRect, "scale", Vector2.One, 0.62f)
+					.SetDelay(0.16f)
+					.SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+			}
 		}
 		if (_leftDoor != null)
 		{
@@ -208,6 +391,7 @@ public partial class MatchFoundOverlay : Control
 		}
 
 		int totalPlayers = _teamMode == TeamMode.Duo2v2 ? 4 : 2;
+		bool isRanked = _playType == PlayMatchType.Ranked;
 		string[] demoNames = _playType == PlayMatchType.Bot
 			? new[] { "Bạn", "Bot #1", "Bot #2", "Bot #3" }
 			: new[] { "Bạn", "Đối thủ 1", "Đồng đội", "Đối thủ 2" };
@@ -219,7 +403,7 @@ public partial class MatchFoundOverlay : Control
 				CustomMinimumSize = new Vector2(totalPlayers == 4 ? 168 : 230, 175),
 				SizeFlagsVertical = SizeFlags.ShrinkCenter
 			};
-			card.AddThemeStyleboxOverride("panel", MakeSlotStyle(false));
+			card.AddThemeStyleboxOverride("panel", MakeSlotStyle(false, isRanked));
 
 			var margin = new MarginContainer();
 			margin.AddThemeConstantOverride("margin_left", 12);
@@ -253,7 +437,9 @@ public partial class MatchFoundOverlay : Control
 			};
 			if (OrcishFont != null) nameLbl.AddThemeFontOverride("font", OrcishFont);
 			nameLbl.AddThemeFontSizeOverride("font_size", 24);
-			nameLbl.AddThemeColorOverride("font_color", new Color(0.22f, 0.16f, 0.12f, 1f));
+			nameLbl.AddThemeColorOverride("font_color", isRanked
+				? new Color(1.0f, 0.96f, 0.88f, 1f)
+				: new Color(0.22f, 0.16f, 0.12f, 1f));
 			vbox.AddChild(nameLbl);
 
 			var statusLbl = new Label
@@ -263,7 +449,9 @@ public partial class MatchFoundOverlay : Control
 			};
 			if (OrcishFont != null) statusLbl.AddThemeFontOverride("font", OrcishFont);
 			statusLbl.AddThemeFontSizeOverride("font_size", 22);
-			statusLbl.AddThemeColorOverride("font_color", new Color(0.56f, 0.48f, 0.40f, 1f));
+			statusLbl.AddThemeColorOverride("font_color", isRanked
+				? new Color(0.95f, 0.80f, 0.56f, 0.92f)
+				: new Color(0.56f, 0.48f, 0.40f, 1f));
 			vbox.AddChild(statusLbl);
 
 			_playersHBox.AddChild(card);
@@ -310,9 +498,16 @@ public partial class MatchFoundOverlay : Control
 
 	private void CloseAnimated(System.Action onClosed)
 	{
+		if (_emberSoftParticles != null) _emberSoftParticles.Emitting = false;
+		if (_emberSparkParticles != null) _emberSparkParticles.Emitting = false;
+
 		_doorTween?.Kill();
 		_doorTween = CreateTween().SetParallel(true);
 		if (_dimBackdrop != null) _doorTween.TweenProperty(_dimBackdrop, "modulate:a", 0f, 0.18f);
+		if (_rankedFlameLayer != null && _rankedFlameLayer.Visible)
+		{
+			_doorTween.TweenProperty(_rankedFlameLayer, "modulate:a", 0f, 0.18f);
+		}
 		if (_centerCard != null)
 		{
 			_doorTween.TweenProperty(_centerCard, "modulate:a", 0f, 0.16f);
@@ -320,26 +515,46 @@ public partial class MatchFoundOverlay : Control
 		}
 		_doorTween.Chain().TweenCallback(Callable.From(() =>
 		{
+			if (_rankedFlameLayer != null) _rankedFlameLayer.Visible = false;
 			Visible = false;
 			onClosed?.Invoke();
 		}));
 	}
 
-	private static void SetSlotReady(PlayerSlotWidget slot, bool ready)
+	private void SetSlotReady(PlayerSlotWidget slot, bool ready)
 	{
+		bool isRanked = _playType == PlayMatchType.Ranked;
 		slot.IsReady = ready;
-		if (slot.Card != null) slot.Card.AddThemeStyleboxOverride("panel", MakeSlotStyle(ready));
+		if (slot.Card != null) slot.Card.AddThemeStyleboxOverride("panel", MakeSlotStyle(ready, isRanked));
 		if (slot.StatusLabel != null)
 		{
 			slot.StatusLabel.Text = ready ? "Sẵn sàng!" : "Đang chờ...";
-			slot.StatusLabel.AddThemeColorOverride("font_color", ready
-				? new Color(0.12f, 0.56f, 0.34f, 1f)
-				: new Color(0.56f, 0.48f, 0.40f, 1f));
+			Color col = isRanked
+				? (ready ? new Color(0.42f, 0.96f, 0.64f, 1f) : new Color(0.95f, 0.80f, 0.56f, 0.92f))
+				: (ready ? new Color(0.12f, 0.56f, 0.34f, 1f) : new Color(0.56f, 0.48f, 0.40f, 1f));
+			slot.StatusLabel.AddThemeColorOverride("font_color", col);
 		}
 	}
 
-	private static StyleBoxFlat MakeSlotStyle(bool ready)
+	private static StyleBoxFlat MakeSlotStyle(bool ready, bool isRanked)
 	{
+		if (isRanked)
+		{
+			return new StyleBoxFlat
+			{
+				BgColor = ready ? new Color(0.12f, 0.34f, 0.24f, 0.96f) : new Color(0.28f, 0.11f, 0.24f, 0.95f),
+				BorderWidthLeft = 3,
+				BorderWidthTop = 3,
+				BorderWidthRight = 3,
+				BorderWidthBottom = 3,
+				BorderColor = ready ? new Color(0.42f, 0.96f, 0.64f, 1f) : new Color(0.86f, 0.58f, 0.28f, 0.82f),
+				CornerRadiusTopLeft = 14,
+				CornerRadiusTopRight = 14,
+				CornerRadiusBottomRight = 14,
+				CornerRadiusBottomLeft = 14
+			};
+		}
+
 		return new StyleBoxFlat
 		{
 			BgColor = ready ? new Color(0.89f, 0.98f, 0.92f, 1f) : new Color(0.99f, 0.97f, 0.93f, 1f),

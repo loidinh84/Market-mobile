@@ -14,6 +14,8 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_close_normal.png" id="12_close"]
 [ext_resource type="PackedScene" path="res://prefabs/ui/coin_bar.tscn" id="13_coinbar"]
 [ext_resource type="Texture2D" uid="uid://py6k86kkpec5" path="res://assets/sprites/icons/rau.png" id="14_rau"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_confirm_active.png" id="15_confirm_active"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_cancel_active.png" id="16_cancel_active"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_avatar_active"]
 content_margin_left = 6.0
@@ -259,36 +261,19 @@ corner_radius_top_right = 10
 corner_radius_bottom_right = 10
 corner_radius_bottom_left = 10
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_buy"]
-content_margin_left = 28.0
+[sub_resource type="StyleBoxTexture" id="StyleBoxFlat_btn_buy"]
+content_margin_left = 24.0
 content_margin_top = 10.0
-content_margin_right = 28.0
-content_margin_bottom = 10.0
-bg_color = Color(0.15, 0.68, 0.35, 1)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(1, 1, 1, 1)
-corner_radius_top_left = 10
-corner_radius_top_right = 10
-corner_radius_bottom_right = 10
-corner_radius_bottom_left = 10
+content_margin_right = 24.0
+content_margin_bottom = 8.0
+texture = ExtResource("15_confirm_active")
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_buy_pressed"]
-content_margin_left = 28.0
+[sub_resource type="StyleBoxTexture" id="StyleBoxFlat_btn_buy_pressed"]
+content_margin_left = 24.0
 content_margin_top = 10.0
-content_margin_right = 28.0
-content_margin_bottom = 10.0
-bg_color = Color(0.1, 0.5, 0.25, 1)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-corner_radius_top_left = 14
-corner_radius_top_right = 14
-corner_radius_bottom_right = 14
-corner_radius_bottom_left = 14
+content_margin_right = 24.0
+content_margin_bottom = 8.0
+texture = ExtResource("15_confirm_active")
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_buy_dialog"]
 content_margin_left = 34.0
@@ -322,21 +307,12 @@ corner_radius_top_right = 18
 corner_radius_bottom_right = 18
 corner_radius_bottom_left = 18
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_cancel"]
+[sub_resource type="StyleBoxTexture" id="StyleBoxFlat_btn_cancel"]
 content_margin_left = 24.0
 content_margin_top = 10.0
 content_margin_right = 24.0
-content_margin_bottom = 10.0
-bg_color = Color(0.28, 0.2, 0.42, 1)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.48, 0.38, 0.68, 0.8)
-corner_radius_top_left = 10
-corner_radius_top_right = 10
-corner_radius_bottom_right = 10
-corner_radius_bottom_left = 10
+content_margin_bottom = 8.0
+texture = ExtResource("16_cancel_active")
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_fail_dialog"]
 content_margin_left = 34.0

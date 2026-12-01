@@ -61,8 +61,13 @@ public static class UIButtonHelper
         }
 
         target.Resized += UpdatePivot;
-        target.CallDeferred(Control.MethodName.Set, Control.PropertyName.PivotOffset,
-            pivotMode == ButtonPivotMode.RightEdge ? new Vector2(target.Size.X, target.Size.Y / 2f) : target.Size / 2f);
+        Vector2 initialPivot = pivotMode switch
+        {
+            ButtonPivotMode.RightEdge => new Vector2(target.Size.X, target.Size.Y / 2f),
+            ButtonPivotMode.LeftEdge => new Vector2(0f, target.Size.Y / 2f),
+            _ => target.Size / 2f
+        };
+        target.CallDeferred(Control.MethodName.Set, Control.PropertyName.PivotOffset, initialPivot);
 
         Tween currentTween = null;
 
@@ -74,19 +79,20 @@ public static class UIButtonHelper
             UpdatePivot();
             currentTween?.Kill();
             currentTween = target.CreateTween();
-            currentTween.TweenProperty(target, "scale", new Vector2(pressedScale, pressedScale), 0.08f)
+            currentTween.TweenProperty(target, "scale", new Vector2(pressedScale, pressedScale), 0.07f)
                 .SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
         };
 
         // 5. KHI NHẢ NÚT (ButtonUp):
-        // Nút nảy bật trở lại kích thước chuẩn (có hiệu ứng lò xo nhẹ) và kích hoạt hành động.
+        // Nút nảy bật trở lại kích thước chuẩn (mượt và nhẹ tay) và kích hoạt hành động.
         button.ButtonUp += () =>
         {
             if (button.Disabled) return;
             currentTween?.Kill();
             currentTween = target.CreateTween();
-            currentTween.TweenProperty(target, "scale", Vector2.One, 0.12f)
-                .SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+            var upTrans = pressedScale >= 0.97f ? Tween.TransitionType.Quad : Tween.TransitionType.Back;
+            currentTween.TweenProperty(target, "scale", Vector2.One, 0.10f)
+                .SetTrans(upTrans).SetEase(Tween.EaseType.Out);
         };
 
         // 6. KHI ĐANG ĐÈ NÚT MÀ TRƯỢT NGÓN TAY RA NGOÀI (Hủy bấm):
@@ -115,10 +121,13 @@ public static class UIButtonHelper
         {
             string btnName = btn.Name.ToString();
             
+            bool isModeTab = btnName == "TabNormal" || btnName == "TabRanked" || btnName == "TabBot" || btnName == "TabCustom";
             ButtonPivotMode mode = (btnName == "StartBtn" || btnName == "FriendsBtn")
                 ? ButtonPivotMode.RightEdge
-                : ButtonPivotMode.Center;
-            float targetScale = btnName == "StartBtn" ? 0.975f : pressedScale;
+                : isModeTab
+                    ? ButtonPivotMode.LeftEdge
+                    : ButtonPivotMode.Center;
+            float targetScale = (btnName == "StartBtn" || isModeTab) ? 0.978f : pressedScale;
 
             
             if (btn.GetParent() is PanelContainer parentCard && parentCard.Name.ToString().StartsWith("Card"))
