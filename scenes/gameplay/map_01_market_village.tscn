@@ -15,6 +15,7 @@
 [ext_resource type="PackedScene" path="res://prefabs/environment/rock/rock_09_single_round.tscn" id="13_rock9"]
 [ext_resource type="TileSet" uid="uid://dbtu2q215wv53" path="res://resources/tilesets/pond_bank_60tiles_tileset.tres" id="14_pond_tileset"]
 [ext_resource type="TileSet" path="res://resources/tilesets/stone_bridge_tileset.tres" id="15_stone_tileset"]
+[ext_resource type="Script" path="res://scripts/Gameplay/BattleMatchController.cs" id="16_controller"]
 
 [node name="Map01MarketVillage" type="Node2D" unique_id=1238125895]
 
@@ -97,4 +98,7 @@ position = Vector2(980, 1660)
 [node name="BattleCamera" type="Camera2D" parent="." unique_id=175144731 node_paths=PackedStringArray("TargetTileMap")]
 script = ExtResource("3_cam")
 TargetTileMap = NodePath("../TileMapLayer_Water")
-StartFocus = 1
+StartFocus = 0
+
+[node name="BattleMatchController" type="Node" parent="."]
+script = ExtResource("16_controller")

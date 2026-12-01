@@ -4,8 +4,8 @@ using Godot;
 namespace MarketMobile.Gameplay;
 
 /// <summary>
-/// Camera 2D khóa kích thước cố định (không cho zoom), chỉ hỗ trợ vuốt lướt (pan)
-/// có quán tính và tự động khóa biên theo kích thước TileMapLayer.
+/// Camera 2D cho màn trận đấu: hỗ trợ vuốt lướt (pan) có quán tính,
+/// zoom nhẹ (chụm 2 ngón trên mobile, cuộn chuột / trackpad trên PC) và tự động khóa biên theo kích thước TileMapLayer.
 /// </summary>
 public partial class BattleCamera : Camera2D
 {
@@ -23,8 +23,14 @@ public partial class BattleCamera : Camera2D
     [Export] public Rect2 ManualBounds { get; set; } = new Rect2(0, 0, 1920, 1080);
     [Export] public Vector2 BoundsPadding { get; set; } = Vector2.Zero;
 
-    [ExportGroup("Camera Size")]
-    [Export(PropertyHint.Range, "0.25,3.0,0.05")] public float FixedZoom { get; set; } = 0.75f;
+    [ExportGroup("Camera Size & Zoom")]
+    [Export(PropertyHint.Range, "0.25,3.0,0.05")] public float FixedZoom { get; set; } = 1.0f;
+    [Export] public bool EnableZoom { get; set; } = true;
+    [Export(PropertyHint.Range, "0.5,1.5,0.05")] public float MinZoom { get; set; } = 0.80f;
+    [Export(PropertyHint.Range, "0.8,2.0,0.05")] public float MaxZoom { get; set; } = 1.28f;
+    [Export] public float WheelZoomStep { get; set; } = 0.08f;
+    [Export] public float PinchZoomSensitivity { get; set; } = 1.0f;
+    [Export] public float ZoomSmoothSpeed { get; set; } = 12.0f;
 
     [ExportGroup("Initial Position")]
     [Export] public InitialFocusMode StartFocus { get; set; } = InitialFocusMode.LeftCenter;
@@ -47,6 +53,9 @@ public partial class BattleCamera : Camera2D
     private Vector2 _touchStartPos;
     private bool _isDragging;
     private bool _isMouseFallbackDragging;
+    private bool _isPinching;
+    private float _pinchPrevDistance;
+    private float _targetZoom = 1.0f;
 
     private Vector2 _frameDragAccum;
     private Vector2 _velocity;
@@ -94,8 +103,28 @@ public partial class BattleCamera : Camera2D
                 HandleScreenDrag(drag);
                 break;
 
-            case InputEventMouseButton mouseButton when !_emulateTouchFromMouse:
-                HandleMouseFallbackButton(mouseButton);
+            case InputEventMagnifyGesture magnify when EnableZoom:
+                if (magnify.Factor > 0.01f)
+                {
+                    SetTargetZoom(_targetZoom * magnify.Factor);
+                    GetViewport().SetInputAsHandled();
+                }
+                break;
+
+            case InputEventMouseButton mouseButton:
+                if (EnableZoom && mouseButton.Pressed &&
+                    (mouseButton.ButtonIndex == MouseButton.WheelUp || mouseButton.ButtonIndex == MouseButton.WheelDown))
+                {
+                    float deltaZoom = mouseButton.ButtonIndex == MouseButton.WheelUp ? WheelZoomStep : -WheelZoomStep;
+                    SetTargetZoom(_targetZoom + deltaZoom);
+                    GetViewport().SetInputAsHandled();
+                    break;
+                }
+
+                if (!_emulateTouchFromMouse)
+                {
+                    HandleMouseFallbackButton(mouseButton);
+                }
                 break;
 
             case InputEventMouseMotion mouseMotion when !_emulateTouchFromMouse:
@@ -109,6 +138,22 @@ public partial class BattleCamera : Camera2D
         float dt = (float)delta;
         if (dt <= 0f) return;
 
+        if (EnableZoom)
+        {
+            float clampedTarget = ClampZoomToAllowedRange(_targetZoom);
+            _targetZoom = clampedTarget;
+            if (!Mathf.IsEqualApprox(Zoom.X, clampedTarget))
+            {
+                float nextZoom = Mathf.Lerp(Zoom.X, clampedTarget, Mathf.Clamp(ZoomSmoothSpeed * dt, 0f, 1f));
+                if (Mathf.Abs(nextZoom - clampedTarget) < 0.001f)
+                {
+                    nextZoom = clampedTarget;
+                }
+                Zoom = new Vector2(nextZoom, nextZoom);
+                GlobalPosition = ClampPositionToBounds(GlobalPosition);
+            }
+        }
+
         if (_isDragging || _isMouseFallbackDragging)
         {
             Vector2 instantVelocity = _frameDragAccum / dt;
@@ -120,7 +165,7 @@ public partial class BattleCamera : Camera2D
             _velocity = _velocity.Lerp(instantVelocity, Mathf.Clamp(dt * 18f, 0f, 1f));
             _frameDragAccum = Vector2.Zero;
         }
-        else if (EnableInertia && _velocity.LengthSquared() > 1f)
+        else if (!_isPinching && EnableInertia && _velocity.LengthSquared() > 1f)
         {
             Vector2 step = _velocity * dt;
             if (LockVerticalAxis)
@@ -185,6 +230,16 @@ public partial class BattleCamera : Camera2D
     }
 
     /// <summary>
+    /// Tính lại biên, zoom và vị trí kẹp sau khi thay đổi TargetTileMap / FixedZoom lúc runtime.
+    /// </summary>
+    public void ReapplyCameraConfiguration()
+    {
+        RefreshBoundsFromTileMap();
+        ApplyFixedZoom();
+        GlobalPosition = ClampPositionToBounds(GlobalPosition);
+    }
+
+    /// <summary>
     /// Trả về khung biên hiện tại của map theo tọa độ World.
     /// </summary>
     public Rect2 GetMapBounds() => _mapBounds;
@@ -226,9 +281,10 @@ public partial class BattleCamera : Camera2D
         GlobalPosition = ClampPositionToBounds(worldPosition);
     }
 
-    private void ApplyFixedZoom()
+    private float ClampZoomToAllowedRange(float requestedZoom)
     {
-        float safeZoom = Mathf.Max(0.1f, FixedZoom);
+        float minAllowed = EnableZoom ? Mathf.Max(0.1f, MinZoom) : Mathf.Max(0.1f, FixedZoom);
+        float maxAllowed = EnableZoom ? Mathf.Max(minAllowed, MaxZoom) : minAllowed;
 
         if (_hasValidBounds)
         {
@@ -239,10 +295,23 @@ public partial class BattleCamera : Camera2D
                     viewSize.X / _mapBounds.Size.X,
                     viewSize.Y / _mapBounds.Size.Y
                 );
-                safeZoom = Mathf.Max(safeZoom, fitBoundsZoom);
+                minAllowed = Mathf.Max(minAllowed, fitBoundsZoom);
+                maxAllowed = Mathf.Max(maxAllowed, minAllowed);
             }
         }
 
+        return Mathf.Clamp(requestedZoom, minAllowed, maxAllowed);
+    }
+
+    private void SetTargetZoom(float nextZoom)
+    {
+        _targetZoom = ClampZoomToAllowedRange(nextZoom);
+    }
+
+    private void ApplyFixedZoom()
+    {
+        float safeZoom = ClampZoomToAllowedRange(FixedZoom);
+        _targetZoom = safeZoom;
         Zoom = new Vector2(safeZoom, safeZoom);
     }
 
@@ -271,6 +340,26 @@ public partial class BattleCamera : Camera2D
         GlobalPosition = ClampPositionToBounds(startPos);
     }
 
+    private float GetCurrentTwoFingerDistance()
+    {
+        if (_activeTouches.Count < 2) return 0f;
+        Vector2 first = Vector2.Zero;
+        bool hasFirst = false;
+        foreach (var kvp in _activeTouches)
+        {
+            if (!hasFirst)
+            {
+                first = kvp.Value;
+                hasFirst = true;
+            }
+            else
+            {
+                return first.DistanceTo(kvp.Value);
+            }
+        }
+        return 0f;
+    }
+
     private void HandleScreenTouch(InputEventScreenTouch touch)
     {
         if (touch.Pressed)
@@ -285,12 +374,23 @@ public partial class BattleCamera : Camera2D
                 _panTouchIndex = touch.Index;
                 _touchStartPos = touch.Position;
                 _isDragging = false;
+                _isPinching = false;
+                _pinchPrevDistance = 0f;
+            }
+            else if (_activeTouches.Count == 2 && EnableZoom)
+            {
+                // Chạm 2 ngón: bật zoom nhẹ bằng thao tác chụm / mở ngón tay
+                _panTouchIndex = -1;
+                _isDragging = false;
+                _isPinching = true;
+                _pinchPrevDistance = GetCurrentTwoFingerDistance();
             }
             else
             {
-                // Chạm >= 2 ngón: không zoom và tạm ngưng pan để tránh giật camera
                 _panTouchIndex = -1;
                 _isDragging = false;
+                _isPinching = false;
+                _pinchPrevDistance = 0f;
             }
         }
         else
@@ -301,6 +401,12 @@ public partial class BattleCamera : Camera2D
             {
                 _panTouchIndex = -1;
                 _isDragging = false;
+            }
+
+            if (_activeTouches.Count < 2)
+            {
+                _isPinching = false;
+                _pinchPrevDistance = 0f;
             }
 
             // Khi nhấc bớt ngón về lại còn 1 ngón, đặt lại mốc kéo để tránh nhảy vị trí
@@ -322,6 +428,28 @@ public partial class BattleCamera : Camera2D
     private void HandleScreenDrag(InputEventScreenDrag drag)
     {
         _activeTouches[drag.Index] = drag.Position;
+
+        if (_activeTouches.Count == 2 && EnableZoom)
+        {
+            float currDist = GetCurrentTwoFingerDistance();
+            if (!_isPinching)
+            {
+                _isPinching = true;
+                _pinchPrevDistance = currDist;
+                return;
+            }
+
+            if (_pinchPrevDistance > 12f && currDist > 12f)
+            {
+                float ratio = currDist / _pinchPrevDistance;
+                float adjusted = Mathf.Lerp(1f, ratio, PinchZoomSensitivity);
+                SetTargetZoom(_targetZoom * adjusted);
+            }
+
+            _pinchPrevDistance = currDist;
+            GetViewport().SetInputAsHandled();
+            return;
+        }
 
         if (_activeTouches.Count != 1 || drag.Index != _panTouchIndex)
         {
@@ -427,7 +555,9 @@ public partial class BattleCamera : Camera2D
 
     private void OnViewportSizeChanged()
     {
-        ApplyFixedZoom();
+        float safeZoom = ClampZoomToAllowedRange(EnableZoom ? _targetZoom : FixedZoom);
+        _targetZoom = safeZoom;
+        Zoom = new Vector2(safeZoom, safeZoom);
         GlobalPosition = ClampPositionToBounds(GlobalPosition);
     }
 

@@ -229,6 +229,33 @@ public static class GameCatalog
 		},
 		new()
 		{
+			Id = "item_boost_ccd", Name = "Tăng tốc CCĐ", Tag = "Tài nguyên",
+			Summary = "+60% tốc sinh Củ cải Đỏ (12s)",
+			Description = "Bón phân hữu cơ siêu tốc cho luống Củ cải Đỏ, tăng 60% tốc độ thu hoạch trong 12 giây.",
+			Price = 180, Currency = CurrencyType.Gold,
+			IconPath = "res://assets/sprites/icons/battle/icon_boost_ccd.png", IconTint = Colors.White,
+			IsConsumable = true
+		},
+		new()
+		{
+			Id = "item_boost_cct", Name = "Tăng tốc CCT", Tag = "Tài nguyên",
+			Summary = "+60% tốc sinh Củ cải Trắng (12s)",
+			Description = "Kích hoạt tưới tiêu tự động cho luống Củ cải Trắng, tăng 60% tốc độ thu hoạch trong 12 giây.",
+			Price = 200, Currency = CurrencyType.Gold,
+			IconPath = "res://assets/sprites/icons/battle/icon_boost_cct.png", IconTint = Colors.White,
+			IsConsumable = true
+		},
+		new()
+		{
+			Id = "item_boost_spawn", Name = "Giảm Spawn", Tag = "Chiến thuật",
+			Summary = "-45% hồi chiêu gọi quân (15s)",
+			Description = "Rút ngắn 45% thời gian chờ triển khai toàn bộ tiểu thương trong 15 giây để dồn đợt tổng công.",
+			Price = 220, Currency = CurrencyType.Gold,
+			IconPath = "res://assets/sprites/icons/battle/icon_boost_spawn.png", IconTint = Colors.White,
+			IsConsumable = true
+		},
+		new()
+		{
 			Id = "item_the_doi_ten", Name = "Thẻ Đổi Tên", Tag = "Hồ sơ",
 			Summary = "Đổi tên tiểu thương 1 lần",
 			Description = "Tấm thẻ giúp bạn đổi tên hiển thị mới trong Hồ Sơ Tiểu Thương (tốn 1 thẻ mỗi lần đổi).",

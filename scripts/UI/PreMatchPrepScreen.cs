@@ -12,7 +12,7 @@ public partial class PreMatchPrepScreen : Control
 	private const int TotalCharSlots = 5;
 	private const int UnlockedCharSlots = 3;
 	private const int TotalItemSlots = 4;
-	private const int UnlockedItemSlots = 2;
+	private const int UnlockedItemSlots = 3;
 	private const int MinWarehouseCharCells = 6;
 
 	private static readonly Font OrcishFont = GD.Load<Font>("res://assets/fonts/FZ-Orcish.ttf");
@@ -871,8 +871,8 @@ public partial class PreMatchPrepScreen : Control
 		}
 
 		// Dòng 3: Các vật phẩm đồng đội mang (Icon + Tên, không bọc hộp chữ nhật quanh chữ)
-		string[] mateItems = { "item_tra_da", "item_bua_x2" };
-		int revealedItems = _teammateStage switch { 2 => 1, >= 3 => 2, _ => 0 };
+		string[] mateItems = { "item_boost_ccd", "item_tra_da", "item_boost_spawn" };
+		int revealedItems = _teammateStage switch { 2 => 1, >= 3 => UnlockedItemSlots, _ => 0 };
 
 		var itemsRow = new HBoxContainer();
 		itemsRow.AddThemeConstantOverride("separation", 18);
