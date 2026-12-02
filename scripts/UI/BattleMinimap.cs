@@ -1,0 +1,192 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+
+namespace MarketMobile.UI;
+
+/// <summary>
+/// Bản đồ thu nhỏ tương tác góc trên bên phải màn hình trận đấu:
+/// - Hiển thị hình khối bản đồ, con đường giữa, Chợ Ta (Xanh), Chợ Địch (Đỏ), Cờ Trung Tâm và toàn bộ tiểu thương 2 bên theo thời gian thực.
+/// - Hiển thị khung chữ nhật vùng nhìn hiện tại của BattleCamera.
+/// - Chạm hoặc kéo tay trực tiếp trên Minimap để lướt camera tới vị trí tương ứng.
+/// </summary>
+public partial class BattleMinimap : Control
+{
+	public event Action<Vector2> WorldPositionRequested;
+
+	private Rect2 _worldBounds = new(0, 0, 3840, 2304);
+	private Vector2 _allyBasePos = new(820, 1152);
+	private Vector2 _enemyBasePos = new(3020, 1152);
+	private Vector2 _midFlagPos = new(1920, 1152);
+	private int _midFlagOwner = 0; // 0 = neutral, 1 = ally, -1 = enemy
+	private Rect2 _cameraViewRect = new(0, 432, 2560, 1440);
+	private readonly List<Vector2> _allyUnits = new();
+	private readonly List<Vector2> _enemyUnits = new();
+	private bool _isDragging = false;
+
+	public override void _Ready()
+	{
+		MouseFilter = MouseFilterEnum.Stop;
+		ClipContents = true;
+	}
+
+	public void ConfigureBounds(Rect2 worldBounds, Vector2 allyBasePos, Vector2 enemyBasePos, Vector2 midFlagPos)
+	{
+		if (worldBounds.Size.X > 1f && worldBounds.Size.Y > 1f)
+		{
+			_worldBounds = worldBounds;
+		}
+		_allyBasePos = allyBasePos;
+		_enemyBasePos = enemyBasePos;
+		_midFlagPos = midFlagPos;
+		QueueRedraw();
+	}
+
+	public void UpdateLiveSnapshot(Rect2 cameraViewRect, IReadOnlyList<Vector2> allyPositions, IReadOnlyList<Vector2> enemyPositions, int midFlagOwner)
+	{
+		_cameraViewRect = cameraViewRect;
+		_midFlagOwner = midFlagOwner;
+
+		_allyUnits.Clear();
+		if (allyPositions != null)
+		{
+			for (int i = 0; i < allyPositions.Count; i++) _allyUnits.Add(allyPositions[i]);
+		}
+
+		_enemyUnits.Clear();
+		if (enemyPositions != null)
+		{
+			for (int i = 0; i < enemyPositions.Count; i++) _enemyUnits.Add(enemyPositions[i]);
+		}
+
+		QueueRedraw();
+	}
+
+	public override void _GuiInput(InputEvent @event)
+	{
+		switch (@event)
+		{
+			case InputEventMouseButton mb when mb.ButtonIndex == MouseButton.Left:
+				_isDragging = mb.Pressed;
+				if (mb.Pressed)
+				{
+					EmitWorldTarget(mb.Position);
+				}
+				AcceptEvent();
+				break;
+
+			case InputEventMouseMotion mm when _isDragging:
+				EmitWorldTarget(mm.Position);
+				AcceptEvent();
+				break;
+
+			case InputEventScreenTouch st:
+				_isDragging = st.Pressed;
+				if (st.Pressed)
+				{
+					EmitWorldTarget(st.Position);
+				}
+				AcceptEvent();
+				break;
+
+			case InputEventScreenDrag sd:
+				EmitWorldTarget(sd.Position);
+				AcceptEvent();
+				break;
+		}
+	}
+
+	private void EmitWorldTarget(Vector2 localPos)
+	{
+		if (Size.X <= 1f || Size.Y <= 1f) return;
+		float u = Mathf.Clamp(localPos.X / Size.X, 0f, 1f);
+		float v = Mathf.Clamp(localPos.Y / Size.Y, 0f, 1f);
+		Vector2 worldPos = new Vector2(
+			_worldBounds.Position.X + u * _worldBounds.Size.X,
+			_worldBounds.Position.Y + v * _worldBounds.Size.Y
+		);
+		WorldPositionRequested?.Invoke(worldPos);
+	}
+
+	private Vector2 WorldToMini(Vector2 worldPos)
+	{
+		float u = (_worldBounds.Size.X > 0.01f) ? (worldPos.X - _worldBounds.Position.X) / _worldBounds.Size.X : 0.5f;
+		float v = (_worldBounds.Size.Y > 0.01f) ? (worldPos.Y - _worldBounds.Position.Y) / _worldBounds.Size.Y : 0.5f;
+		return new Vector2(Mathf.Clamp(u, 0f, 1f) * Size.X, Mathf.Clamp(v, 0f, 1f) * Size.Y);
+	}
+
+	public override void _Draw()
+	{
+		if (Size.X <= 2f || Size.Y <= 2f) return;
+
+		// 1. Nền viền nước bao quanh đảo làng chợ
+		DrawRect(new Rect2(Vector2.Zero, Size), new Color(0.20f, 0.56f, 0.74f, 0.94f), filled: true);
+
+		// 2. Đảo cỏ xanh (khớp TileMapLayer_Ground chiếm gần trọn khung đảo)
+		var islandRect = new Rect2(Size.X * 0.03f, Size.Y * 0.05f, Size.X * 0.94f, Size.Y * 0.90f);
+		DrawRect(islandRect, new Color(0.38f, 0.68f, 0.30f, 1f), filled: true);
+		DrawRect(islandRect, new Color(0.78f, 0.68f, 0.44f, 0.85f), filled: false, width: 2f);
+
+		// 3. Con đường đất giao tranh ngang giữa đảo + ngã tư giữa
+		float roadY = WorldToMini(new Vector2(_midFlagPos.X, _midFlagPos.Y)).Y;
+		float roadH = Mathf.Max(18f, Size.Y * 0.18f);
+		var roadRect = new Rect2(Size.X * 0.06f, roadY - roadH * 0.5f, Size.X * 0.88f, roadH);
+		DrawRect(roadRect, new Color(0.86f, 0.72f, 0.48f, 1f), filled: true);
+		var plazaRect = new Rect2(Size.X * 0.36f, Size.Y * 0.16f, Size.X * 0.28f, Size.Y * 0.68f);
+		DrawRect(plazaRect, new Color(0.86f, 0.72f, 0.48f, 0.92f), filled: true);
+
+		// 4. Điểm Cờ Sạp Trung Tâm ở giữa đường
+		Vector2 midPt = WorldToMini(_midFlagPos);
+		Color flagCol = _midFlagOwner switch
+		{
+			> 0 => new Color(0.28f, 0.76f, 1.0f, 1f),
+			< 0 => new Color(1.0f, 0.36f, 0.34f, 1f),
+			_ => new Color(1.0f, 0.88f, 0.32f, 1f)
+		};
+		DrawCircle(midPt, 5.5f, new Color(0.14f, 0.08f, 0.04f, 0.9f));
+		DrawCircle(midPt, 4.0f, flagCol);
+
+		// 5. Biểu tượng 2 Nhà Chợ (Chợ Ta Xanh bên trái, Chợ Địch Đỏ bên phải — đúng phong cách Figma)
+		DrawBaseHouseIcon(WorldToMini(_allyBasePos), new Color(0.22f, 0.68f, 1.0f, 1f));
+		DrawBaseHouseIcon(WorldToMini(_enemyBasePos), new Color(0.98f, 0.30f, 0.28f, 1f));
+
+		// 6. Chấm tiểu thương 2 đội theo thời gian thực
+		for (int i = 0; i < _allyUnits.Count; i++)
+		{
+			Vector2 p = WorldToMini(_allyUnits[i]);
+			DrawCircle(p, 4.0f, new Color(0.08f, 0.18f, 0.32f, 0.95f));
+			DrawCircle(p, 2.8f, new Color(0.32f, 0.84f, 1.0f, 1f));
+		}
+
+		for (int i = 0; i < _enemyUnits.Count; i++)
+		{
+			Vector2 p = WorldToMini(_enemyUnits[i]);
+			DrawCircle(p, 4.0f, new Color(0.32f, 0.06f, 0.06f, 0.95f));
+			DrawCircle(p, 2.8f, new Color(1.0f, 0.34f, 0.30f, 1f));
+		}
+
+		// 7. Khung chữ nhật vùng nhìn hiện tại của BattleCamera
+		Vector2 camTL = WorldToMini(_cameraViewRect.Position);
+		Vector2 camBR = WorldToMini(_cameraViewRect.End);
+		Rect2 camRect = new Rect2(camTL, (camBR - camTL).Max(new Vector2(12f, 10f)));
+		DrawRect(camRect, new Color(1f, 0.92f, 0.42f, 0.14f), filled: true);
+		DrawRect(camRect, new Color(1f, 0.94f, 0.50f, 0.95f), filled: false, width: 2f);
+	}
+
+	private void DrawBaseHouseIcon(Vector2 center, Color color)
+	{
+		// Vẽ biểu tượng ngôi nhà nhỏ (thân + mái nhọn) dễ nhận diện ngay trên minimap
+		var body = new Rect2(center.X - 7f, center.Y - 3f, 14f, 11f);
+		DrawRect(body, color, filled: true);
+		DrawRect(body, new Color(0.12f, 0.08f, 0.05f, 0.95f), filled: false, width: 1.5f);
+
+		Vector2[] roof =
+		{
+			new(center.X - 10f, center.Y - 2f),
+			new(center.X, center.Y - 11f),
+			new(center.X + 10f, center.Y - 2f)
+		};
+		DrawColoredPolygon(roof, color.Lightened(0.18f));
+		DrawPolyline(new[] { roof[0], roof[1], roof[2], roof[0] }, new Color(0.12f, 0.08f, 0.05f, 0.95f), 1.5f);
+	}
+}

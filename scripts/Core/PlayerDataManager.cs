@@ -138,6 +138,7 @@ public partial class PlayerDataManager : Node
     public bool HasReceivedInventoryStarterGift { get; private set; } = false;
     public bool HasReceivedLuckBagGift { get; private set; } = false;
     public bool HasReceivedRenameCardGift { get; private set; } = false;
+    public bool HasReceivedBattleBoostersGift { get; private set; } = false;
     public int RenameCardCount => GetItemQuantity(RenameCardItemId);
 
     public bool IsRankedUnlocked => PlayerLevel >= RankRequiredLevel;
@@ -231,6 +232,7 @@ public partial class PlayerDataManager : Node
         public bool HasReceivedInventoryStarterGift { get; set; } = false;
         public bool HasReceivedLuckBagGift { get; set; } = false;
         public bool HasReceivedRenameCardGift { get; set; } = false;
+        public bool HasReceivedBattleBoostersGift { get; set; } = false;
         public int SelectedPlayType { get; set; } = 0;
         public int SelectedTeamMode { get; set; } = 0;
         public string SelectedMapId { get; set; } = "map_cho_dau_moi";
@@ -297,6 +299,7 @@ public partial class PlayerDataManager : Node
         HasReceivedInventoryStarterGift = true;
         HasReceivedLuckBagGift = true;
         HasReceivedRenameCardGift = true;
+        HasReceivedBattleBoostersGift = true;
         SelectedPlayType = PlayMatchType.Normal;
         SelectedTeamMode = TeamMode.Solo1v1;
         SelectedMapId = "map_cho_dau_moi";
@@ -311,6 +314,9 @@ public partial class PlayerDataManager : Node
         _itemQuantities["gift_tan_thu"] = 1;
         _itemQuantities["gift_loc_cho"] = 1;
         _itemQuantities[RenameCardItemId] = 1;
+        _itemQuantities["item_boost_ccd"] = 3;
+        _itemQuantities["item_boost_cct"] = 3;
+        _itemQuantities["item_boost_spawn"] = 3;
         _recentItemIds.Clear();
         _recentItemIds.Add(RenameCardItemId);
         _recentItemIds.Add("gift_loc_cho");
@@ -505,6 +511,19 @@ public partial class PlayerDataManager : Node
 
     public int GetItemQuantity(string itemId) =>
         !string.IsNullOrEmpty(itemId) && _itemQuantities.TryGetValue(itemId, out int qty) ? qty : 0;
+
+    public bool TryConsumeItem(string itemId, int quantity = 1)
+    {
+        if (string.IsNullOrEmpty(itemId) || quantity <= 0) return false;
+        int current = GetItemQuantity(itemId);
+        if (current < quantity) return false;
+        int next = current - quantity;
+        if (next <= 0) _itemQuantities.Remove(itemId);
+        else _itemQuantities[itemId] = next;
+        EmitSignal(SignalName.InventoryChanged);
+        SaveToDisk();
+        return true;
+    }
 
     private void RecordRecentItem(string itemId)
     {
@@ -1400,6 +1419,7 @@ public partial class PlayerDataManager : Node
                 HasReceivedInventoryStarterGift = HasReceivedInventoryStarterGift,
                 HasReceivedLuckBagGift = HasReceivedLuckBagGift,
                 HasReceivedRenameCardGift = HasReceivedRenameCardGift,
+                HasReceivedBattleBoostersGift = HasReceivedBattleBoostersGift,
                 SelectedPlayType = (int)SelectedPlayType,
                 SelectedTeamMode = (int)SelectedTeamMode,
                 SelectedMapId = SelectedMapId,
@@ -1506,6 +1526,7 @@ public partial class PlayerDataManager : Node
             HasReceivedInventoryStarterGift = dto.HasReceivedInventoryStarterGift;
             HasReceivedLuckBagGift = dto.HasReceivedLuckBagGift;
             HasReceivedRenameCardGift = dto.HasReceivedRenameCardGift;
+            HasReceivedBattleBoostersGift = dto.HasReceivedBattleBoostersGift;
             SelectedPlayType = Enum.IsDefined(typeof(PlayMatchType), dto.SelectedPlayType)
                 ? (PlayMatchType)dto.SelectedPlayType : PlayMatchType.Normal;
             if (SelectedPlayType == PlayMatchType.Ranked && !IsRankedUnlocked)
@@ -1553,6 +1574,16 @@ public partial class PlayerDataManager : Node
                 HasReceivedRenameCardGift = true;
                 _itemQuantities[RenameCardItemId] = GetItemQuantity(RenameCardItemId) + 1;
                 RecordRecentItem(RenameCardItemId);
+            }
+            if (!HasReceivedBattleBoostersGift)
+            {
+                HasReceivedBattleBoostersGift = true;
+                _itemQuantities["item_boost_ccd"] = GetItemQuantity("item_boost_ccd") + 3;
+                _itemQuantities["item_boost_cct"] = GetItemQuantity("item_boost_cct") + 3;
+                _itemQuantities["item_boost_spawn"] = GetItemQuantity("item_boost_spawn") + 3;
+                RecordRecentItem("item_boost_spawn");
+                RecordRecentItem("item_boost_cct");
+                RecordRecentItem("item_boost_ccd");
             }
 
             _unlockedExtraSkins.Clear();
