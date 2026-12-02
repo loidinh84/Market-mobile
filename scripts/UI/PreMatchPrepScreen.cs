@@ -318,7 +318,8 @@ public partial class PreMatchPrepScreen : Control
 			else if (assignedChar >= 0 && assignedChar < chars.Length)
 			{
 				var ch = chars[assignedChar];
-				BuildCompactSlotContent(slotBtn, TexAvatar, ch.Tint, ch.Name, isCharacter: true);
+				var portraitTex = CharacterVisualCatalog.GetPortraitTexture(ch.Id) ?? TexAvatar;
+				BuildCompactSlotContent(slotBtn, portraitTex, CharacterVisualCatalog.GetEffectiveTint(ch), ch.Name, isCharacter: true);
 
 				slotBtn.Pressed += () =>
 				{
@@ -533,17 +534,19 @@ public partial class PreMatchPrepScreen : Control
 			};
 			ApplyWarehouseCardStyle(card, equipped, !ch.IsUnlocked, isCharacter: true);
 
+			var cardPortrait = CharacterVisualCatalog.GetPortraitTexture(ch.Id) ?? TexAvatar;
+			var cardTint = CharacterVisualCatalog.GetEffectiveTint(ch);
 			card.SetDragForwarding(
 				usable
 					? Callable.From<Vector2, Variant>(_ => BeginCardDrag(
 						card, "char", idx, string.Empty, -1,
-						TexAvatar, ch.Tint, ch.Name, isCharacter: true))
+						cardPortrait, cardTint, ch.Name, isCharacter: true))
 					: Callable.From<Vector2, Variant>(_ => default),
 				Callable.From<Vector2, Variant, bool>((_, data) => CanDropBackToWarehouse(data)),
 				Callable.From<Vector2, Variant>((_, data) => OnDropBackToWarehouse(data))
 			);
 
-			BuildMinimalCardContent(card, TexAvatar, ch.Tint, ch.Name, null, equipped, !ch.IsUnlocked, isCharacter: true);
+			BuildMinimalCardContent(card, cardPortrait, cardTint, ch.Name, null, equipped, !ch.IsUnlocked, isCharacter: true);
 
 			card.Pressed += () =>
 			{
@@ -932,7 +935,8 @@ public partial class PreMatchPrepScreen : Control
 		var chars = _data?.Characters ?? PlayerDataManager.CreateDefaultCharacters();
 		if (charIdx < 0 || charIdx >= chars.Length) return default;
 		var ch = chars[charIdx];
-		return BeginCardDrag(source, "char", charIdx, string.Empty, slotIndex, TexAvatar, ch.Tint, ch.Name, isCharacter: true);
+		var dragPortrait = CharacterVisualCatalog.GetPortraitTexture(ch.Id) ?? TexAvatar;
+		return BeginCardDrag(source, "char", charIdx, string.Empty, slotIndex, dragPortrait, CharacterVisualCatalog.GetEffectiveTint(ch), ch.Name, isCharacter: true);
 	}
 
 	private Variant StartSlotItemDrag(Control source, int slotIndex)

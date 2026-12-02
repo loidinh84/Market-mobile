@@ -67,6 +67,7 @@ public partial class CharacterScreen : Control
 
     // Responsive layout nodes
     private Node2D _characterDisplay;
+    private Vector2 _characterDisplayBaseScale = new(0.55f, 0.55f);
     private Control _avatarList;
     private Control _infoPanel;
 
@@ -95,11 +96,11 @@ public partial class CharacterScreen : Control
     private Label _nameValueLabel;
     private Label _roleValueLabel;
 
-    // Avatar list nodes
-    private readonly PanelContainer[] _avatarCards = new PanelContainer[4];
-    private readonly TextureRect[] _avatarIcons = new TextureRect[4];
-    private readonly TextureRect[] _avatarLocks = new TextureRect[4];
-    private readonly Button[] _avatarButtons = new Button[4];
+    // Avatar list nodes (tự mở rộng theo đúng số nhân vật trong PlayerDataManager, hiện tại 5 nhân vật)
+    private readonly List<PanelContainer> _avatarCards = new();
+    private readonly List<TextureRect> _avatarIcons = new();
+    private readonly List<TextureRect> _avatarLocks = new();
+    private readonly List<Button> _avatarButtons = new();
     private StyleBox _styleAvatarActive;
     private StyleBox _styleAvatarNormal;
 
@@ -327,6 +328,7 @@ public partial class CharacterScreen : Control
 
         // Responsive layout setup
         _characterDisplay = GetNodeOrNull<Node2D>("CharacterDisplay");
+        if (_characterDisplay != null) _characterDisplayBaseScale = _characterDisplay.Scale;
         _avatarList = GetNodeOrNull<Control>("AvatarList");
         _infoPanel = GetNodeOrNull<Control>("InfoPanel");
 
@@ -526,26 +528,63 @@ public partial class CharacterScreen : Control
 
     private void SetupAvatarsAndLockedOverlay()
     {
-        for (int i = 0; i < 4; i++)
+        _avatarCards.Clear();
+        _avatarIcons.Clear();
+        _avatarLocks.Clear();
+        _avatarButtons.Clear();
+
+        int totalChars = _characters?.Length ?? 0;
+        var templateCard = GetNodeOrNull<PanelContainer>("AvatarList/Avatar3")
+            ?? GetNodeOrNull<PanelContainer>("AvatarList/Avatar1");
+        if (_avatarList is HBoxContainer hbox && totalChars >= 5)
+        {
+            hbox.AddThemeConstantOverride("separation", 12);
+        }
+
+        for (int i = 0; i < totalChars; i++)
         {
             int index = i;
             var card = GetNodeOrNull<PanelContainer>($"AvatarList/Avatar{i}");
-            _avatarCards[i] = card;
+            if (card == null && templateCard != null && _avatarList != null)
+            {
+                card = templateCard.Duplicate() as PanelContainer;
+                if (card != null)
+                {
+                    card.Name = $"Avatar{i}";
+                    _avatarList.AddChild(card);
+                }
+            }
+
+            _avatarCards.Add(card);
             if (card != null)
             {
-                _avatarIcons[i] = card.GetNodeOrNull<TextureRect>("AvatarIcon");
-                _avatarLocks[i] = card.GetNodeOrNull<TextureRect>("LockCenter/LockIcon");
-                _avatarButtons[i] = card.GetNodeOrNull<Button>("AvatarBtn");
+                if (totalChars >= 5)
+                {
+                    card.CustomMinimumSize = new Vector2(102, 92);
+                }
+                var icon = card.GetNodeOrNull<TextureRect>("AvatarIcon");
+                var lockIcon = card.GetNodeOrNull<TextureRect>("LockCenter/LockIcon");
+                var btn = card.GetNodeOrNull<Button>("AvatarBtn");
+                _avatarIcons.Add(icon);
+                _avatarLocks.Add(lockIcon);
+                _avatarButtons.Add(btn);
 
                 if (i == 0) _styleAvatarActive = card.GetThemeStylebox("panel");
                 if (i == 1) _styleAvatarNormal = card.GetThemeStylebox("panel");
 
-                if (_avatarButtons[i] != null)
+                if (btn != null)
                 {
-                    _avatarButtons[i].Pressed += () => SelectCharacter(index);
+                    btn.Pressed += () => SelectCharacter(index);
                 }
             }
+            else
+            {
+                _avatarIcons.Add(null);
+                _avatarLocks.Add(null);
+                _avatarButtons.Add(null);
+            }
         }
+        UpdateResponsiveLayout();
 
         _charLockedOverlay = GetNodeOrNull<Control>("InfoPanel/MainVBox/BodyMargin/CharacterLockedOverlay")
             ?? GetNodeOrNull<Control>("InfoPanel/CharacterLockedOverlay");
@@ -603,10 +642,15 @@ public partial class CharacterScreen : Control
         if (_progressDefense != null) _progressDefense.Value = _currentDefense;
         RefreshLabels();
 
-        // Cập nhật màu hiển thị nhân vật ở giữa sân khấu
+        // Cập nhật ngoại hình & màu hiển thị nhân vật ở giữa sân khấu
         if (_characterDisplay != null)
         {
-            var targetColor = character.IsUnlocked ? character.Tint : character.Tint * new Color(0.7f, 0.7f, 0.75f, 0.85f);
+            if (_characterDisplay is AnimatedSprite2D stageAnim)
+            {
+                CharacterVisualCatalog.ApplyToStageSprite(stageAnim, character.Id, _characterDisplayBaseScale);
+            }
+            Color effectiveTint = CharacterVisualCatalog.GetEffectiveTint(character);
+            var targetColor = character.IsUnlocked ? effectiveTint : effectiveTint * new Color(0.7f, 0.7f, 0.75f, 0.85f);
             if (animate)
             {
                 var tween = _characterDisplay.CreateTween();
@@ -669,7 +713,8 @@ public partial class CharacterScreen : Control
 
     private void ApplyAvatarVisuals()
     {
-        for (int i = 0; i < 4; i++)
+        int count = Mathf.Min(_avatarCards.Count, _characters?.Length ?? 0);
+        for (int i = 0; i < count; i++)
         {
             var card = _avatarCards[i];
             if (card != null && _styleAvatarActive != null && _styleAvatarNormal != null)
@@ -686,6 +731,8 @@ public partial class CharacterScreen : Control
             var avatarIcon = _avatarIcons[i];
             if (avatarIcon != null)
             {
+                var portraitTex = CharacterVisualCatalog.GetPortraitTexture(_characters[i].Id);
+                if (portraitTex != null) avatarIcon.Texture = portraitTex;
                 avatarIcon.Modulate = _characters[i].IsUnlocked
                     ? new Color(1, 1, 1, 1)
                     : new Color(0.45f, 0.45f, 0.55f, 0.8f);
@@ -763,7 +810,7 @@ public partial class CharacterScreen : Control
             if (_characterDisplay != null)
             {
                 var displayTween = _characterDisplay.CreateTween();
-                displayTween.TweenProperty(_characterDisplay, "modulate", character.Tint, 0.25f);
+                displayTween.TweenProperty(_characterDisplay, "modulate", CharacterVisualCatalog.GetEffectiveTint(character), 0.25f);
             }
 
             // 5. Bật nút nâng cấp
@@ -1066,7 +1113,7 @@ public partial class CharacterScreen : Control
             _characterDisplay.Position = new Vector2(center.X - 137f, center.Y + 15f);
         }
 
-        // 2. Căn hàng 4 Avatar luôn nằm ngay ngắn dưới chân nhân vật và cách đáy an toàn
+        // 2. Căn hàng Avatar (4 hoặc 5+ nhân vật) luôn nằm ngay ngắn dưới chân nhân vật và cách đáy an toàn
         if (_avatarList != null)
         {
             _avatarList.AnchorLeft = 0.5f;
@@ -1074,10 +1121,14 @@ public partial class CharacterScreen : Control
             _avatarList.AnchorTop = 1.0f;
             _avatarList.AnchorBottom = 1.0f;
 
-            const float halfWidth = 255f; // Chiều rộng 510 / 2
+            int count = Mathf.Max(4, _avatarCards.Count);
+            float cardW = count >= 5 ? 102f : 114f;
+            float sep = count >= 5 ? 12f : 16f;
+            float totalW = count * cardW + (count - 1) * sep;
+            float halfWidth = totalW * 0.5f;
             _avatarList.OffsetLeft = -137f - halfWidth;
             _avatarList.OffsetRight = -137f + halfWidth;
-            _avatarList.OffsetTop = -160f;
+            _avatarList.OffsetTop = -156f;
             _avatarList.OffsetBottom = -60f;
         }
 

@@ -21,6 +21,7 @@ public partial class LobbyScreen : Control
 	private Label _heroNameLabel;
 	private LeftSidebar _leftSidebar;
 	private Node2D _characterDisplay;
+	private Vector2 _characterDisplayBaseScale = new(0.62f, 0.62f);
 	private Control _topBar;
 	private Control _rightColumn;
 	private Control _chatBox;
@@ -130,6 +131,7 @@ public partial class LobbyScreen : Control
 
 		// Setup Lobby content refs, compact ChatPreviewBar & SettingsPanel
 		_characterDisplay = GetNodeOrNull<Node2D>("CharacterDisplay");
+		if (_characterDisplay != null) _characterDisplayBaseScale = _characterDisplay.Scale;
 		_heroStageAnchor = GetNodeOrNull<Control>("HeroStageAnchor");
 		_heroNameLabel = GetNodeOrNull<Label>("HeroStageAnchor/HeroNameTag/NameLabel");
 		_topBar = GetNodeOrNull<Control>("TopBar");
@@ -178,7 +180,11 @@ public partial class LobbyScreen : Control
 			var activeCharacter = _data.ActiveCharacter;
 			if (_characterDisplay != null && activeCharacter != null)
 			{
-				_characterDisplay.Modulate = activeCharacter.Tint;
+				if (_characterDisplay is AnimatedSprite2D stageAnim)
+				{
+					CharacterVisualCatalog.ApplyToStageSprite(stageAnim, activeCharacter.Id, _characterDisplayBaseScale);
+				}
+				_characterDisplay.Modulate = CharacterVisualCatalog.GetEffectiveTint(activeCharacter);
 			}
 			if (_heroNameLabel != null && activeCharacter != null)
 			{
@@ -815,7 +821,11 @@ public partial class LobbyScreen : Control
 		var activeCharacter = _data.ActiveCharacter;
 		if (_characterDisplay != null && activeCharacter != null)
 		{
-			_characterDisplay.Modulate = activeCharacter.Tint;
+			if (_characterDisplay is AnimatedSprite2D stageAnim)
+			{
+				CharacterVisualCatalog.ApplyToStageSprite(stageAnim, activeCharacter.Id, _characterDisplayBaseScale);
+			}
+			_characterDisplay.Modulate = CharacterVisualCatalog.GetEffectiveTint(activeCharacter);
 		}
 		if (_heroNameLabel != null && activeCharacter != null)
 		{
@@ -835,7 +845,7 @@ public partial class LobbyScreen : Control
 
 	private void FadeInLobbyNodes()
 	{
-		var activeColor = _data?.ActiveCharacter?.Tint ?? Colors.White;
+		var activeColor = CharacterVisualCatalog.GetEffectiveTint(_data?.ActiveCharacter);
 		Control[] controls = { _topBar, _nameBanner, _rightColumn, _chatBox, _heroStageAnchor };
 
 		_tabContentTween = CreateTween().SetParallel(true).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);

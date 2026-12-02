@@ -334,6 +334,7 @@ public partial class PlayerDataManager : Node
         new CharacterProfile { Id = 1, Name = "Chú Tư Bán Cá", Role = "Đỡ đòn", Damage = 10, Health = 420, Defense = 40, Price = 2500, Currency = CurrencyType.Gold, AltPrice = 200, AltCurrency = CurrencyType.Rau, IsUnlocked = false, Tint = new Color(0.9f, 0.95f, 1.0f), RedRadishCost = 0, WhiteRadishCost = 2, DeployCooldownSeconds = 3.5f },
         new CharacterProfile { Id = 2, Name = "Bé Ba Bán Hoa", Role = "Xạ thủ", Damage = 35, Health = 180, Defense = 15, Price = 5000, Currency = CurrencyType.Gold, IsUnlocked = false, Tint = new Color(1.0f, 0.9f, 0.95f), RedRadishCost = 3, WhiteRadishCost = 2, DeployCooldownSeconds = 5.0f },
         new CharacterProfile { Id = 3, Name = "Cậu Năm Shipper", Role = "Sát thủ", Damage = 45, Health = 210, Defense = 10, Price = 500, Currency = CurrencyType.Rau, IsUnlocked = false, Tint = new Color(0.95f, 1.0f, 0.9f), RedRadishCost = 4, WhiteRadishCost = 3, DeployCooldownSeconds = 6.0f },
+        new CharacterProfile { Id = 4, Name = "Tý Chuột", Role = "Cướp bóc", Damage = 18, Health = 175, Defense = 10, Price = 3500, Currency = CurrencyType.Gold, AltPrice = 250, AltCurrency = CurrencyType.Rau, IsUnlocked = false, Tint = Colors.White, RedRadishCost = 2, WhiteRadishCost = 2, DeployCooldownSeconds = 7.5f },
     };
 
     public int GetBalance(CurrencyType currency) => currency == CurrencyType.Rau ? Rau : Coins;
