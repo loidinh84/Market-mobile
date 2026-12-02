@@ -19,6 +19,7 @@ public partial class BattleMatchController : Node
 	private static readonly PackedScene MarketBaseWestScene = GD.Load<PackedScene>("res://prefabs/environment/market_base_lv1/market_base_lv1_west.tscn");
 	private static readonly Texture2D TexFlagPoleLantern = GD.Load<Texture2D>("res://assets/sprites/map/props/flag_pole_lantern_8f.png");
 	private static readonly Texture2D TexFlagClothTintable = GD.Load<Texture2D>("res://assets/sprites/map/props/flag_cloth_tintable_8f.png");
+	private static readonly Texture2D TexArrowUpBoost = GD.Load<Texture2D>("res://assets/sprites/icons/battle/icon_arrow_up_boost.png");
 	private static readonly Font OrcishFont = GD.Load<Font>("res://assets/fonts/FZ-Orcish.ttf");
 
 	// Tọa độ chuẩn trên đảo map_01_market_village (World 0..3840 x 0..2304, trục đường giữa Y = 1152)
@@ -29,17 +30,19 @@ public partial class BattleMatchController : Node
 	private const float EnemySpawnX = 2740f;
 	private const float AllyBaseFrontX = 1055f;
 	private const float EnemyBaseFrontX = 2785f;
-	private const float BaseDefenseRange = 360f;
 	private const int MaxUnitsPerTeam = 16;
 	private const int MaxUsesPerItemPerMatch = 2;
 	private const float SharedItemCooldownSeconds = 12f;
 
 	private static readonly float[] LaneYOffsets = { -54f, 0f, 54f };
 	private static readonly int[] GardenCosts = { 50, 120, 230, 380 };
-	private static readonly int[] MarketCosts = { 80, 200 };
 	private static readonly int[] CraftCosts = { 60, 140, 260, 420 };
-	private const int FlashSaleSkillCost = 90;
-	private const float FlashSaleCooldownTotal = 25f;
+	private static readonly int[] MarketHpCosts = { 60, 125, 210, 320 };
+	private static readonly int[] MarketStorageCosts = { 55, 115, 195, 290 };
+	private static readonly int[] CashBoothCosts = { 70, 150, 260 };
+	private const int QuickRepairCost = 65;
+	private const float QuickRepairCooldownSeconds = 20f;
+	private const int QuickRepairHealAmount = 450;
 
 	private PlayerDataManager _data;
 	private BattleCamera _camera;
@@ -51,10 +54,17 @@ public partial class BattleMatchController : Node
 	private Node2D _enemyBaseNode;
 	private ProgressBar _allyWorldHpBar;
 	private Label _allyWorldLvLabel;
+	private BaseAmmoPipsVisual _allyAmmoVisual;
 	private ProgressBar _enemyWorldHpBar;
 	private Label _enemyWorldLvLabel;
+	private BaseAmmoPipsVisual _enemyAmmoVisual;
+	private readonly MarketDefenderActor[] _allyDefenders = new MarketDefenderActor[2];
+	private readonly MarketDefenderActor[] _enemyDefenders = new MarketDefenderActor[2];
+	private int _allyDefenderCursor = 0;
+	private int _enemyDefenderCursor = 0;
 	private MidFlagVisual _midFlagVisual;
 
+	private readonly Dictionary<string, Texture2D> _foodTexCache = new();
 	private readonly List<CharacterProfile> _lineup = new();
 	private readonly List<BattleUnit> _allyUnits = new();
 	private readonly List<BattleUnit> _enemyUnits = new();
@@ -75,6 +85,7 @@ public partial class BattleMatchController : Node
 	// Trạng thái trận đấu & nâng cấp
 	private bool _matchEnded = false;
 	private bool _isPaused = false;
+	private bool _pausedByBranchPicker = false;
 	private float _matchDurationTotal = 300f;
 	private float _matchTimeRemaining = 300f;
 	private bool _suddenDeathAnnounced = false;
@@ -84,11 +95,32 @@ public partial class BattleMatchController : Node
 	private int _enemyMaxHp = 1500;
 	private int _enemyHp = 1500;
 
-	private int _gardenLevel = 0; // 0..4
-	private int _marketLevel = 1; // 1..3
-	private int _craftLevel = 0;  // 0..4
+	private int _gardenLevel = 0;        // 0..4
+	private int _marketLevel = 1;        // 1..3
+	private int _craftLevel = 0;         // 0..4 (hiển thị trực tiếp Lv.1..Lv.5 trên đầu tiểu thương!)
+	private int _marketHpLevel = 0;      // 0..4 (+500 Máu Chợ tối đa & hồi ngay +500 Máu)
+	private int _marketStorageLevel = 0; // 0..4 (+2 sức chứa kho thực phẩm, -12% tốc nạp & +10% Tiền lẻ)
+	private int _cashBoothLevel = 0;     // 0..3 (+15% Tiền lẻ hạ địch & +1 Tiền lẻ mỗi 4s)
+	private float _cashBoothTick = 0f;
+	private float _quickRepairCooldown = 0f;
+	private float _allyBaseDamagedAlertTimer = 0f;
 	private int _enemyMarketLevel = 1;
-	private float _flashSaleCooldown = 0f;
+	private float _defenseBurstCooldown = 0f;
+
+	// Hệ thống Phòng Thủ Chợ 2 chế độ (Rổ Hàng chống thủ rùa + Skill Chủ Động Xả Kho)
+	private MarketDefenseBranchId _allyDefenseBranch = MarketDefenseBranchId.TomatoBase;
+	private int _allyDefenseTier = 0; // 0 = Cà chua gốc Lv1, 1..3 = Bậc nhánh chuyên hóa
+	private int _allyDefenseAmmo = 6;
+	private float _allyDefenseReloadTimer = 0f;
+	private float _allyDefensePassiveRegenTimer = 0f;
+	private float _allyBurstRemaining = 0f;
+	private float _allyBurstVolleyCd = 0f;
+
+	private MarketDefenseBranchId _enemyDefenseBranch = MarketDefenseBranchId.TomatoBase;
+	private int _enemyDefenseTier = 0;
+	private int _enemyDefenseAmmo = 6;
+	private float _enemyDefenseReloadTimer = 0f;
+	private float _enemyDefensePassiveRegenTimer = 0f;
 
 	private int _midFlagOwner = 0; // 0 = neutral, 1 = ally, -1 = enemy
 	private float _midFlagCaptureProgress = 0f; // -1..+1
@@ -110,10 +142,13 @@ public partial class BattleMatchController : Node
 	private int _enemyLaneCursor = 0;
 	private float _hudRefreshAccum = 0f;
 
-	// Thống kê cuối trận
+	// Thống kê cuối trận & KPI cân bằng playtest
 	private int _unitsDeployedCount = 0;
 	private int _enemiesDefeatedCount = 0;
 	private int _totalGoldEarned = 0;
+	private int _totalUnitDamageDealt = 0;
+	private int _totalBaseDefenseDamageDealt = 0;
+	private float _totalEnemyFreezeSeconds = 0f;
 
 	public override void _Ready()
 	{
@@ -196,7 +231,7 @@ public partial class BattleMatchController : Node
 			_allyBaseNode.Position = AllyBasePos;
 			_allyBaseNode.Scale = new Vector2(0.58f, 0.58f);
 			parent.AddChild(_allyBaseNode);
-			(_allyWorldHpBar, _allyWorldLvLabel) = AttachBaseOverheadWidget(_allyBaseNode, "Chợ Ta · Lv1", isAlly: true);
+			(_allyWorldHpBar, _allyWorldLvLabel, _allyAmmoVisual) = AttachBaseOverheadWidget(_allyBaseNode, "Chợ Ta · Lv1", isAlly: true);
 		}
 
 		// 2. Chợ Địch (Phải, cửa quay sang trái — giữ nguyên màu gốc, phân biệt bằng tên & thanh máu Đỏ)
@@ -207,10 +242,14 @@ public partial class BattleMatchController : Node
 			_enemyBaseNode.Position = EnemyBasePos;
 			_enemyBaseNode.Scale = new Vector2(0.58f, 0.58f);
 			parent.AddChild(_enemyBaseNode);
-			(_enemyWorldHpBar, _enemyWorldLvLabel) = AttachBaseOverheadWidget(_enemyBaseNode, "Chợ Địch · Lv1", isAlly: false);
+			(_enemyWorldHpBar, _enemyWorldLvLabel, _enemyAmmoVisual) = AttachBaseOverheadWidget(_enemyBaseNode, "Chợ Địch · Lv1", isAlly: false);
 		}
 
-		// 3. Cờ Sạp Trung Tâm ở giữa đường
+		// 3. Tiểu thương Thủ Chợ dạt ra 2 bên cổng (Chợ Lv1: 1 người bên trên; Chợ Lv2+: 2 người dạt cả 2 bên luân phiên chọi)
+		SpawnMarketDefenders(parent, isAlly: true);
+		SpawnMarketDefenders(parent, isAlly: false);
+
+		// 4. Cờ Sạp Trung Tâm ở giữa đường
 		_midFlagVisual = new MidFlagVisual
 		{
 			Name = "MidCaptureFlag",
@@ -219,7 +258,38 @@ public partial class BattleMatchController : Node
 		parent.AddChild(_midFlagVisual);
 	}
 
-	private static (ProgressBar bar, Label title) AttachBaseOverheadWidget(Node2D baseNode, string labelText, bool isAlly)
+	private void SpawnMarketDefenders(Node parent, bool isAlly)
+	{
+		Vector2 basePos = isAlly ? AllyBasePos : EnemyBasePos;
+		float dir = isAlly ? 1f : -1f;
+		var arr = isAlly ? _allyDefenders : _enemyDefenders;
+		Texture2D initialFoodTex = LoadFoodTex(MarketDefenseCatalog.GetConfig(MarketDefenseBranchId.TomatoBase, 0).IconPath);
+
+		for (int i = 0; i < 2; i++)
+		{
+			float sideSign = i == 0 ? -1f : 1f; // 0 = Cô Thủ Chợ (bãi cỏ trên), 1 = Anh Thủ Chợ (bãi cỏ dưới)
+			// Cửa Chợ ẩn bên trong mái hiên ngang mặt đất của làn lính (feet Mrs.7 = basePos.Y + 96)
+			Vector2 doorPos = new Vector2(basePos.X + dir * 212f, basePos.Y + 90f + sideSign * 22f);
+			// Lùi gọn gần 2 góc Chợ hơn & đứng xéo tự nhiên hướng vào làn địch:
+			// - Cô Thủ Chợ: góc cỏ trên bên phải Chợ (+286, -228), nghiêng nhẹ xuống đường
+			// - Anh Thủ Chợ: góc cỏ dưới sát hàng rào Chợ (+224, +340), nghiêng nhẹ lên đường & tránh tảng đá!
+			float flankOffsetX = i == 0 ? 286f : 224f;
+			float flankFeetY = i == 0 ? (basePos.Y - 228f) : (basePos.Y + 340f);
+			Vector2 flankPos = new Vector2(basePos.X + dir * flankOffsetX, flankFeetY);
+
+			var defender = new MarketDefenderActor
+			{
+				Name = isAlly ? $"AllyMarketDefender_{i}" : $"EnemyMarketDefender_{i}",
+				Position = doorPos,
+				ZIndex = i == 0 ? 2 : 6
+			};
+			defender.Initialize(isAlly, isFemale: i == 0, sideSign, doorPos, flankPos, initialFoodTex);
+			parent.AddChild(defender);
+			arr[i] = defender;
+		}
+	}
+
+	private static (ProgressBar bar, Label title, BaseAmmoPipsVisual ammoVisual) AttachBaseOverheadWidget(Node2D baseNode, string labelText, bool isAlly)
 	{
 		// Bù ngược scale 0.58 của base để thanh máu world-space luôn sắc nét chuẩn tỉ lệ
 		float invScale = 1f / 0.58f;
@@ -235,8 +305,8 @@ public partial class BattleMatchController : Node
 		var lbl = new Label
 		{
 			Text = labelText,
-			Position = new Vector2(-110f, -42f),
-			Size = new Vector2(220f, 28f),
+			Position = new Vector2(-130f, -44f),
+			Size = new Vector2(260f, 28f),
 			HorizontalAlignment = HorizontalAlignment.Center
 		};
 		if (OrcishFont != null) lbl.AddThemeFontOverride("font", OrcishFont);
@@ -268,7 +338,15 @@ public partial class BattleMatchController : Node
 		});
 		holder.AddChild(bar);
 
-		return (bar, lbl);
+		// Dải chấm "Rổ Hàng" (số phát thực phẩm phòng thủ còn lại / thanh nạp lại) ngay bên dưới thanh máu Chợ
+		var ammoVisual = new BaseAmmoPipsVisual
+		{
+			Name = "BaseAmmoPips",
+			Position = new Vector2(0f, 18f)
+		};
+		holder.AddChild(ammoVisual);
+
+		return (bar, lbl, ammoVisual);
 	}
 
 	private void SetupEconomyAndHud()
@@ -293,7 +371,10 @@ public partial class BattleMatchController : Node
 		_hud.CharacterSlotPressed += OnCharacterSlotPressed;
 		_hud.ItemSlotPressed += OnItemSlotPressed;
 		_hud.UpgradePressed += OnUpgradePressed;
+		_hud.DefenseBranchSelected += OnDefenseBranchSelected;
+		_hud.DefenseBranchModalClosed += OnDefenseBranchModalClosed;
 		_hud.MinimapWorldRequested += pos => _camera?.PanTo(pos, 0.14f);
+		_hud.EdgeAlertFocusRequested += pos => _camera?.PanTo(pos, 0.36f);
 		_hud.PauseToggled += OnPauseToggled;
 		_hud.RestartRequested += RestartMatch;
 		_hud.ExitToLobbyRequested += ExitToLobby;
@@ -367,8 +448,34 @@ public partial class BattleMatchController : Node
 		_gardenLevel = 0;
 		_marketLevel = 1;
 		_craftLevel = 0;
+		_marketHpLevel = 0;
+		_marketStorageLevel = 0;
+		_cashBoothLevel = 0;
+		_cashBoothTick = 0f;
+		_quickRepairCooldown = 0f;
+		_allyBaseDamagedAlertTimer = 0f;
 		_enemyMarketLevel = 1;
-		_flashSaleCooldown = 0f;
+		_defenseBurstCooldown = 0f;
+		_pausedByBranchPicker = false;
+
+		_allyDefenseBranch = MarketDefenseBranchId.TomatoBase;
+		_allyDefenseTier = 0;
+		_allyDefenseAmmo = MarketDefenseCatalog.GetConfig(_allyDefenseBranch, 0).AmmoCapacity;
+		_allyDefenseReloadTimer = 0f;
+		_allyDefensePassiveRegenTimer = 0f;
+		_allyBurstRemaining = 0f;
+		_allyBurstVolleyCd = 0f;
+		_allyDefenderCursor = 0;
+
+		_enemyDefenseBranch = MarketDefenseBranchId.TomatoBase;
+		_enemyDefenseTier = 0;
+		_enemyDefenseAmmo = MarketDefenseCatalog.GetConfig(_enemyDefenseBranch, 0).AmmoCapacity;
+		_enemyDefenseReloadTimer = 0f;
+		_enemyDefensePassiveRegenTimer = 0f;
+		_enemyDefenderCursor = 0;
+
+		ResetMarketDefendersToHidden();
+		SyncMarketDefendersVisuals();
 
 		_midFlagOwner = 0;
 		_midFlagCaptureProgress = 0f;
@@ -398,10 +505,14 @@ public partial class BattleMatchController : Node
 		_unitsDeployedCount = 0;
 		_enemiesDefeatedCount = 0;
 		_totalGoldEarned = 0;
+		_totalUnitDamageDealt = 0;
+		_totalBaseDefenseDamageDealt = 0;
+		_totalEnemyFreezeSeconds = 0f;
 
 		_economy?.ResetForNewMatch();
 		SyncBaseWorldHpBars();
 		SyncAllHudState();
+		_hud?.HideDefenseBranchPicker();
 		_hud?.ShowEventBanner("Bắt đầu phiên chợ! Hãy bảo vệ Chợ nhà!", new Color(1f, 0.94f, 0.56f, 1f), 2.5f);
 	}
 
@@ -422,7 +533,20 @@ public partial class BattleMatchController : Node
 			return;
 		}
 
-		if (_flashSaleCooldown > 0f) _flashSaleCooldown = Mathf.Max(0f, _flashSaleCooldown - dt);
+		if (_defenseBurstCooldown > 0f) _defenseBurstCooldown = Mathf.Max(0f, _defenseBurstCooldown - dt);
+		if (_quickRepairCooldown > 0f) _quickRepairCooldown = Mathf.Max(0f, _quickRepairCooldown - dt);
+		if (_allyBaseDamagedAlertTimer > 0f) _allyBaseDamagedAlertTimer = Mathf.Max(0f, _allyBaseDamagedAlertTimer - dt);
+		if (_cashBoothLevel > 0)
+		{
+			_cashBoothTick += dt;
+			if (_cashBoothTick >= 4.0f)
+			{
+				_cashBoothTick -= 4.0f;
+				int passiveCash = _cashBoothLevel;
+				_totalGoldEarned += passiveCash;
+				_economy?.AddKillGold(passiveCash);
+			}
+		}
 		if (_sharedItemCooldown > 0f) _sharedItemCooldown = Mathf.Max(0f, _sharedItemCooldown - dt);
 		if (_buffRedBoostTimer > 0f) _buffRedBoostTimer = Mathf.Max(0f, _buffRedBoostTimer - dt);
 		if (_buffWhiteBoostTimer > 0f) _buffWhiteBoostTimer = Mathf.Max(0f, _buffWhiteBoostTimer - dt);
@@ -532,10 +656,34 @@ public partial class BattleMatchController : Node
 		if (_matchTimeRemaining <= 90f) baseInterval *= 0.72f;
 		_enemySpawnTimer = baseInterval + (float)GD.RandRange(-0.5, 0.8);
 
-		// Enemy tự lên cấp Chợ giữa trận cho hấp dẫn
+		// Enemy tự lên cấp Chợ & chọn nhánh thực phẩm phòng thủ giữa trận cho kịch tính
 		float elapsed = _matchDurationTotal - _matchTimeRemaining;
-		if (elapsed > 140f) _enemyMarketLevel = 3;
-		else if (elapsed > 65f) _enemyMarketLevel = 2;
+		if (elapsed > 150f && _enemyMarketLevel < 3)
+		{
+			_enemyMarketLevel = 3;
+			_enemyDefenseTier = Mathf.Max(_enemyDefenseTier, 2);
+			_enemyMaxHp += 600;
+			_enemyHp = Mathf.Min(_enemyMaxHp, _enemyHp + 600);
+			SyncBaseWorldHpBars();
+		}
+		else if (elapsed > 72f && _enemyMarketLevel < 2)
+		{
+			_enemyMarketLevel = 2;
+			MarketDefenseBranchId[] aiBranches =
+			{
+				MarketDefenseBranchId.IceFreeze,
+				MarketDefenseBranchId.ShrimpPasteWeaken,
+				MarketDefenseBranchId.DurianBurst
+			};
+			_enemyDefenseBranch = aiBranches[GD.RandRange(0, aiBranches.Length - 1)];
+			_enemyDefenseTier = 1;
+			_enemyMaxHp += 600;
+			_enemyHp = Mathf.Min(_enemyMaxHp, _enemyHp + 600);
+			SyncMarketDefendersVisuals();
+			SyncBaseWorldHpBars();
+			var enemyCfg = MarketDefenseCatalog.GetConfig(_enemyDefenseBranch, _enemyDefenseTier);
+			_hud?.ShowEventBanner($"Chợ Địch lên Lv2 · Nhánh {enemyCfg.BranchName}", new Color(1f, 0.78f, 0.66f, 1f), 2.3f);
+		}
 
 		var defaults = PlayerDataManager.CreateDefaultCharacters();
 		int roll = GD.RandRange(0, 99);
@@ -553,6 +701,36 @@ public partial class BattleMatchController : Node
 	{
 		PruneDeadUnits(_allyUnits);
 		PruneDeadUnits(_enemyUnits);
+
+		// Cập nhật hiệu ứng trạng thái (Đóng băng, Làm chậm, Suy yếu + rút % Máu Mắm tôm) trước nhịp di chuyển/đánh
+		for (int i = 0; i < _allyUnits.Count; i++)
+		{
+			var ally = _allyUnits[i];
+			if (!IsInstanceValid(ally) || ally.IsDead) continue;
+			int dot = ally.StepStatusEffects(dt);
+			if (dot > 0)
+			{
+				SpawnFloatingText($"-{dot}", ally.GlobalPosition + new Vector2(0, -106), new Color(0.82f, 0.44f, 1f, 1f));
+			}
+		}
+
+		for (int i = 0; i < _enemyUnits.Count; i++)
+		{
+			var enemy = _enemyUnits[i];
+			if (!IsInstanceValid(enemy) || enemy.IsDead) continue;
+			float prevFreeze = enemy.FreezeDurationAccumulated;
+			int dot = enemy.StepStatusEffects(dt);
+			_totalEnemyFreezeSeconds += Mathf.Max(0f, enemy.FreezeDurationAccumulated - prevFreeze);
+			if (dot > 0)
+			{
+				_totalBaseDefenseDamageDealt += dot;
+				SpawnFloatingText($"-{dot}", enemy.GlobalPosition + new Vector2(0, -126), new Color(0.84f, 0.46f, 1f, 1f));
+				if (enemy.IsDead)
+				{
+					RegisterEnemyDefeated(enemy);
+				}
+			}
+		}
 
 		float allySpeedMult = _buffMoveSpeedTimer > 0f ? 1.25f : 1.0f;
 		float allyDmgMult = (1f + _craftLevel * 0.12f) * (_buffDamageTimer > 0f ? 1.20f : 1.0f);
@@ -573,16 +751,17 @@ public partial class BattleMatchController : Node
 				(enemy, dmg) =>
 				{
 					int dealt = enemy.TakeDamage(dmg);
+					_totalUnitDamageDealt += dealt;
 					if (unit.IsRanged) SpawnProjectileVisual(unit.GlobalPosition + new Vector2(20, -24), enemy.GlobalPosition + new Vector2(0, -24), new Color(1f, 0.86f, 0.36f, 1f));
-					SpawnFloatingText($"-{dealt}", enemy.GlobalPosition + new Vector2(0, -108), new Color(1f, 0.90f, 0.42f, 1f));
+					SpawnFloatingText($"-{dealt}", enemy.GlobalPosition + new Vector2(0, -126), new Color(1f, 0.90f, 0.42f, 1f));
 					if (enemy.IsDead)
 					{
-						_enemiesDefeatedCount++;
-						GrantMatchGold(enemy.KillGoldReward, enemy.GlobalPosition);
+						RegisterEnemyDefeated(enemy);
 					}
 				},
 				dmg =>
 				{
+					_totalUnitDamageDealt += dmg;
 					if (unit.IsRanged) SpawnProjectileVisual(unit.GlobalPosition + new Vector2(20, -24), EnemyBasePos + new Vector2(-140, -30), new Color(1f, 0.86f, 0.36f, 1f));
 					DamageEnemyBase(dmg);
 				});
@@ -604,7 +783,7 @@ public partial class BattleMatchController : Node
 				{
 					int dealt = ally.TakeDamage(dmg, allyTakenMult);
 					if (unit.IsRanged) SpawnProjectileVisual(unit.GlobalPosition + new Vector2(-20, -24), ally.GlobalPosition + new Vector2(0, -24), new Color(1f, 0.44f, 0.40f, 1f));
-					SpawnFloatingText($"-{dealt}", ally.GlobalPosition + new Vector2(0, -108), new Color(1f, 0.48f, 0.44f, 1f));
+					SpawnFloatingText($"-{dealt}", ally.GlobalPosition + new Vector2(0, -126), new Color(1f, 0.48f, 0.44f, 1f));
 				},
 				dmg =>
 				{
@@ -614,40 +793,433 @@ public partial class BattleMatchController : Node
 		}
 	}
 
+	private void RegisterEnemyDefeated(BattleUnit enemy)
+	{
+		if (enemy == null) return;
+		_enemiesDefeatedCount++;
+		float cashMult = 1f + _marketStorageLevel * 0.10f + _cashBoothLevel * 0.15f;
+		int reward = Mathf.Max(1, Mathf.RoundToInt(enemy.GetEffectiveKillCashReward() * cashMult));
+		GrantMatchGold(reward, enemy.GlobalPosition);
+	}
+
+	private int GetEffectiveAmmoCapacity(MarketDefenseTierConfig cfg, bool isAlly)
+	{
+		int bonus = isAlly ? _marketStorageLevel * 2 : 0;
+		return Mathf.Max(1, cfg.AmmoCapacity + bonus);
+	}
+
+	private float GetEffectiveReloadSeconds(MarketDefenseTierConfig cfg, bool isAlly)
+	{
+		float speedFactor = isAlly ? Mathf.Max(0.45f, 1f - _marketStorageLevel * 0.12f) : 1f;
+		return Mathf.Max(1.4f, cfg.ReloadSeconds * speedFactor);
+	}
+
 	private void UpdateBaseDefenseTurrets(float dt)
 	{
-		// Pháo tự vệ Chợ Ta (mạnh hơn khi Nâng Đời Chợ Lv1 -> Lv3)
-		if (_allyTurretCd > 0f) _allyTurretCd -= dt;
+		// --- 1. CHỢ TA: Hỗ trợ tự động có Rổ Hàng + Kỹ năng chủ động Xả Kho + 1->2 Tiểu thương Thủ Chợ dạt rộng 2 bên ---
+		var allyCfg = MarketDefenseCatalog.GetConfig(_allyDefenseBranch, _allyDefenseTier);
+		bool allyAlert = _allyBurstRemaining > 0.05f || FindMarketDefenseTarget(allyCfg, isAlly: true, extraRange: 110f) != null;
+		StepMarketDefenders(dt, _allyDefenders, _marketLevel >= 2 ? 2 : 1, allyAlert, _allyDefenseReloadTimer > 0f);
+
+		if (_allyBurstRemaining > 0f)
+		{
+			_allyBurstRemaining = Mathf.Max(0f, _allyBurstRemaining - dt);
+			if (_allyBurstVolleyCd > 0f) _allyBurstVolleyCd -= dt;
+			else
+			{
+				_allyBurstVolleyCd = allyCfg.BranchId switch
+				{
+					MarketDefenseBranchId.DurianBurst => 0.62f,
+					MarketDefenseBranchId.TeaSupply => 0.72f,
+					_ => 0.46f
+				};
+				FireMarketBurstVolley(allyCfg);
+			}
+		}
 		else
 		{
-			BattleUnit threat = FindClosestUnitToX(_enemyUnits, AllyBaseFrontX, BaseDefenseRange);
-			if (threat != null)
+			StepBasketReload(
+				dt, allyCfg,
+				ref _allyDefenseAmmo,
+				ref _allyDefenseReloadTimer,
+				ref _allyDefensePassiveRegenTimer,
+				ref _allyTurretCd,
+				isAlly: true);
+		}
+		int allyAmmoCap = GetEffectiveAmmoCapacity(allyCfg, isAlly: true);
+		float allyReloadSec = GetEffectiveReloadSeconds(allyCfg, isAlly: true);
+		_allyAmmoVisual?.SyncAmmo(
+			_allyDefenseAmmo,
+			allyAmmoCap,
+			_allyDefenseReloadTimer > 0f ? 1f - (_allyDefenseReloadTimer / Mathf.Max(0.1f, allyReloadSec)) : 0f,
+			_allyDefenseReloadTimer > 0f,
+			_allyBurstRemaining > 0f,
+			LoadFoodTex(allyCfg.IconPath));
+
+		// --- 2. CHỢ ĐỊCH: Tự vệ theo nhánh thực phẩm & tiểu thương dạt rộng 2 bên ---
+		var enemyCfg = MarketDefenseCatalog.GetConfig(_enemyDefenseBranch, _enemyDefenseTier);
+		bool enemyAlert = FindMarketDefenseTarget(enemyCfg, isAlly: false, extraRange: 110f) != null;
+		StepMarketDefenders(dt, _enemyDefenders, _enemyMarketLevel >= 2 ? 2 : 1, enemyAlert, _enemyDefenseReloadTimer > 0f);
+
+		StepBasketReload(
+			dt, enemyCfg,
+			ref _enemyDefenseAmmo,
+			ref _enemyDefenseReloadTimer,
+			ref _enemyDefensePassiveRegenTimer,
+			ref _enemyTurretCd,
+			isAlly: false);
+		_enemyAmmoVisual?.SyncAmmo(
+			_enemyDefenseAmmo,
+			enemyCfg.AmmoCapacity,
+			_enemyDefenseReloadTimer > 0f ? 1f - (_enemyDefenseReloadTimer / Mathf.Max(0.1f, enemyCfg.ReloadSeconds)) : 0f,
+			_enemyDefenseReloadTimer > 0f,
+			false,
+			LoadFoodTex(enemyCfg.IconPath));
+	}
+
+	private void ResetMarketDefendersToHidden()
+	{
+		for (int i = 0; i < _allyDefenders.Length; i++)
+		{
+			if (_allyDefenders[i] != null && IsInstanceValid(_allyDefenders[i])) _allyDefenders[i].ResetHiddenInMarket();
+		}
+		for (int i = 0; i < _enemyDefenders.Length; i++)
+		{
+			if (_enemyDefenders[i] != null && IsInstanceValid(_enemyDefenders[i])) _enemyDefenders[i].ResetHiddenInMarket();
+		}
+	}
+
+	private void SyncMarketDefendersVisuals()
+	{
+		var allyTex = LoadFoodTex(MarketDefenseCatalog.GetConfig(_allyDefenseBranch, _allyDefenseTier).IconPath);
+		int allyDefLv = Mathf.Max(1, _allyDefenseTier > 0 ? _allyDefenseTier : 1);
+		for (int i = 0; i < _allyDefenders.Length; i++)
+		{
+			if (_allyDefenders[i] == null || !IsInstanceValid(_allyDefenders[i])) continue;
+			_allyDefenders[i].SetHeldFoodTexture(allyTex);
+			_allyDefenders[i].SetDefenderLevel(allyDefLv);
+		}
+
+		var enemyTex = LoadFoodTex(MarketDefenseCatalog.GetConfig(_enemyDefenseBranch, _enemyDefenseTier).IconPath);
+		int enemyDefLv = Mathf.Max(1, _enemyDefenseTier > 0 ? _enemyDefenseTier : 1);
+		for (int i = 0; i < _enemyDefenders.Length; i++)
+		{
+			if (_enemyDefenders[i] == null || !IsInstanceValid(_enemyDefenders[i])) continue;
+			_enemyDefenders[i].SetHeldFoodTexture(enemyTex);
+			_enemyDefenders[i].SetDefenderLevel(enemyDefLv);
+		}
+	}
+
+	private static void StepMarketDefenders(float dt, MarketDefenderActor[] defenders, int activeCount, bool alert, bool reloading)
+	{
+		for (int i = 0; i < defenders.Length; i++)
+		{
+			var d = defenders[i];
+			if (d == null || !IsInstanceValid(d)) continue;
+			bool shouldDefend = i < activeCount && alert;
+			d.StepDefender(dt, shouldDefend, reloading);
+		}
+	}
+
+	private void StepBasketReload(
+		float dt,
+		MarketDefenseTierConfig cfg,
+		ref int ammo,
+		ref float reloadTimer,
+		ref float passiveRegenTimer,
+		ref float fireCd,
+		bool isAlly)
+	{
+		int ammoCap = GetEffectiveAmmoCapacity(cfg, isAlly);
+		float reloadSec = GetEffectiveReloadSeconds(cfg, isAlly);
+		if (fireCd > 0f) fireCd = Mathf.Max(0f, fireCd - dt);
+
+		if (reloadTimer > 0f)
+		{
+			reloadTimer = Mathf.Max(0f, reloadTimer - dt);
+			if (reloadTimer <= 0.001f)
 			{
-				_allyTurretCd = Mathf.Max(0.75f, 1.45f - (_marketLevel - 1) * 0.25f);
-				int dmg = 26 + (_marketLevel - 1) * 18;
-				SpawnProjectileVisual(AllyBasePos + new Vector2(90, -120), threat.GlobalPosition + new Vector2(0, -24), new Color(0.45f, 0.90f, 1f, 1f));
-				int dealt = threat.TakeDamage(dmg);
-				SpawnFloatingText($"Chợ -{dealt}", threat.GlobalPosition + new Vector2(0, -125), new Color(0.55f, 0.92f, 1f, 1f));
-				if (threat.IsDead)
+				ammo = ammoCap;
+				passiveRegenTimer = 0f;
+			}
+			return;
+		}
+
+		BattleUnit target = FindMarketDefenseTarget(cfg, isAlly);
+		if (target == null)
+		{
+			// Khi cổng chợ rảnh tay, tiểu thương từ từ xếp thêm hàng vào rổ
+			if (ammo < ammoCap)
+			{
+				passiveRegenTimer += dt;
+				float regenSec = isAlly ? Mathf.Max(1.2f, 2.4f - _marketStorageLevel * 0.25f) : 2.4f;
+				if (passiveRegenTimer >= regenSec)
 				{
-					_enemiesDefeatedCount++;
-					GrantMatchGold(threat.KillGoldReward, threat.GlobalPosition);
+					passiveRegenTimer -= regenSec;
+					ammo = Mathf.Min(ammoCap, ammo + 1);
+				}
+			}
+			return;
+		}
+
+		passiveRegenTimer = 0f;
+		if (fireCd > 0f || ammo <= 0) return;
+
+		ammo--;
+		fireCd = cfg.FireInterval;
+		if (ammo <= 0)
+		{
+			reloadTimer = reloadSec;
+		}
+
+		LaunchMarketFoodThrow(cfg, target, isAlly, isBurstShot: false);
+	}
+
+	private BattleUnit FindMarketDefenseTarget(MarketDefenseTierConfig cfg, bool isAlly, float extraRange = 0f)
+	{
+		float frontX = isAlly ? AllyBaseFrontX : EnemyBaseFrontX;
+		float searchRange = cfg.Range + extraRange;
+		if (cfg.TargetsAllies)
+		{
+			var friends = isAlly ? _allyUnits : _enemyUnits;
+			BattleUnit best = null;
+			float bestScore = float.MaxValue;
+			for (int i = 0; i < friends.Count; i++)
+			{
+				var u = friends[i];
+				if (!IsInstanceValid(u) || u.IsDead) continue;
+				float dx = Mathf.Abs(u.GlobalPosition.X - frontX);
+				if (dx > searchRange) continue;
+				// Ưu tiên đồng minh đang mất máu nhiều nhất gần cổng chợ
+				float hpRatio = (float)u.CurrentHp / Mathf.Max(1, u.MaxHp);
+				float score = hpRatio * 1000f + dx * 0.25f;
+				if (score < bestScore)
+				{
+					bestScore = score;
+					best = u;
+				}
+			}
+			return best;
+		}
+
+		var foes = isAlly ? _enemyUnits : _allyUnits;
+		return FindClosestUnitToX(foes, frontX, searchRange);
+	}
+
+	private void FireMarketBurstVolley(MarketDefenseTierConfig cfg)
+	{
+		if (cfg.TargetsAllies)
+		{
+			// Tiệc Trà Đá: ném liên tiếp cho đồng minh nửa sân nhà
+			BattleUnit pick = null;
+			float bestHp = 2f;
+			for (int i = 0; i < _allyUnits.Count; i++)
+			{
+				var u = _allyUnits[i];
+				if (!IsInstanceValid(u) || u.IsDead) continue;
+				if (u.GlobalPosition.X > MidFlagPos.X + 180f) continue;
+				float ratio = (float)u.CurrentHp / Mathf.Max(1, u.MaxHp);
+				if (ratio < bestHp)
+				{
+					bestHp = ratio;
+					pick = u;
+				}
+			}
+			if (pick != null)
+			{
+				LaunchMarketFoodThrow(cfg, pick, isAlly: true, isBurstShot: true);
+			}
+			return;
+		}
+
+		// Tìm mục tiêu địch đang áp sát cổng Chợ Ta (mở rộng tầm thêm 110px trong lúc Xả Kho)
+		BattleUnit threat = FindClosestUnitToX(_enemyUnits, AllyBaseFrontX, cfg.Range + 110f);
+		if (threat != null)
+		{
+			LaunchMarketFoodThrow(cfg, threat, isAlly: true, isBurstShot: true);
+		}
+	}
+
+	private void LaunchMarketFoodThrow(MarketDefenseTierConfig cfg, BattleUnit primaryTarget, bool isAlly, bool isBurstShot)
+	{
+		if (primaryTarget == null || !IsInstanceValid(primaryTarget)) return;
+
+		// Chọn tiểu thương Thủ Chợ dạt bên trái/phải (cánh trên/dưới) luân phiên ném thực phẩm từ đúng tay nhân vật!
+		var defenders = isAlly ? _allyDefenders : _enemyDefenders;
+		int activeCount = (isAlly ? _marketLevel : _enemyMarketLevel) >= 2 ? 2 : 1;
+		int idx = isAlly
+			? (_allyDefenderCursor++ % activeCount)
+			: (_enemyDefenderCursor++ % activeCount);
+
+		MarketDefenderActor thrower = idx < defenders.Length ? defenders[idx] : null;
+		Vector2 fallbackImpact = primaryTarget.GlobalPosition + new Vector2(0f, -26f);
+
+		if (thrower != null && IsInstanceValid(thrower))
+		{
+			thrower.ForceEmergeForThrow();
+			// Đồng bộ đúng khung thứ 4 (khoảnh khắc vung tay ném trong 8-frame attack) + nghiêng chéo hướng vào mục tiêu
+			float releaseDelay = isBurstShot ? 0.14f : 0.20f;
+			thrower.TriggerThrowPose(isBurstShot ? 1.35f : 1.0f, fallbackImpact);
+
+			var releaseTw = CreateTween();
+			releaseTw.TweenInterval(releaseDelay);
+			releaseTw.TweenCallback(Callable.From(() =>
+			{
+				if (_matchEnded) return;
+				Vector2 launchPos = IsInstanceValid(thrower)
+					? thrower.GetHandWorldPos()
+					: (isAlly ? AllyBasePos + new Vector2(126f, -142f) : EnemyBasePos + new Vector2(-126f, -142f));
+				Vector2 liveImpact = IsInstanceValid(primaryTarget) && !primaryTarget.IsDead
+					? primaryTarget.GlobalPosition + new Vector2(0f, -26f)
+					: fallbackImpact;
+
+				SpawnParabolicFoodProjectile(
+					launchPos,
+					liveImpact,
+					cfg.IconPath,
+					cfg.SplatColor,
+					isBurstShot ? 1.18f : 1.0f,
+					() => ResolveMarketFoodImpact(cfg, primaryTarget, liveImpact, isAlly, isBurstShot));
+			}));
+			return;
+		}
+
+		Vector2 fallbackLaunch = isAlly
+			? AllyBasePos + new Vector2(126f, -142f)
+			: EnemyBasePos + new Vector2(-126f, -142f);
+
+		SpawnParabolicFoodProjectile(
+			fallbackLaunch,
+			fallbackImpact,
+			cfg.IconPath,
+			cfg.SplatColor,
+			isBurstShot ? 1.18f : 1.0f,
+			() => ResolveMarketFoodImpact(cfg, primaryTarget, fallbackImpact, isAlly, isBurstShot));
+	}
+
+	private void ResolveMarketFoodImpact(
+		MarketDefenseTierConfig cfg,
+		BattleUnit primaryTarget,
+		Vector2 impactPos,
+		bool isAlly,
+		bool isBurstShot)
+	{
+		if (_matchEnded) return;
+
+		float splash = isBurstShot ? Mathf.Max(cfg.SplashRadius + 30f, 110f) : cfg.SplashRadius;
+		SpawnFoodImpactVfx(impactPos, cfg.BranchId, cfg.SplatColor, Mathf.Max(46f, splash * 0.72f));
+
+		if (cfg.TargetsAllies)
+		{
+			var friends = isAlly ? _allyUnits : _enemyUnits;
+			float healPct = isBurstShot ? Mathf.Max(cfg.AllyHealPct, 0.14f) : cfg.AllyHealPct;
+			float hastePct = isBurstShot ? Mathf.Max(cfg.AllyHastePct, 0.25f) : cfg.AllyHastePct;
+			float dur = isBurstShot ? Mathf.Max(cfg.AllyBuffDuration, 3.2f) : cfg.AllyBuffDuration;
+
+			for (int i = 0; i < friends.Count; i++)
+			{
+				var u = friends[i];
+				if (!IsInstanceValid(u) || u.IsDead) continue;
+				bool hit = u == primaryTarget || (splash > 1f && u.GlobalPosition.DistanceTo(impactPos) <= splash + 28f);
+				if (!hit) continue;
+
+				int healed = u.HealPercent(healPct);
+				u.ApplyAllyHaste(hastePct, dur);
+				if (cfg.CleanseDebuffs || isBurstShot) u.CleanseNegativeEffects();
+				if (healed > 0) SpawnFloatingText($"+{healed}", u.GlobalPosition + new Vector2(0, -112), new Color(0.46f, 1f, 0.72f, 1f));
+			}
+			return;
+		}
+
+		// Xác định danh sách mục tiêu địch trúng đạn (đơn mục tiêu hoặc nổ lan AoE)
+		var foes = isAlly ? _enemyUnits : _allyUnits;
+		var affected = new List<BattleUnit>();
+		if (splash <= 1f)
+		{
+			if (primaryTarget != null && IsInstanceValid(primaryTarget) && !primaryTarget.IsDead)
+			{
+				affected.Add(primaryTarget);
+			}
+		}
+		else
+		{
+			for (int i = 0; i < foes.Count; i++)
+			{
+				var u = foes[i];
+				if (!IsInstanceValid(u) || u.IsDead) continue;
+				if (u == primaryTarget || u.GlobalPosition.DistanceTo(impactPos) <= splash + 26f)
+				{
+					affected.Add(u);
 				}
 			}
 		}
 
-		// Pháo tự vệ Chợ Địch
-		if (_enemyTurretCd > 0f) _enemyTurretCd -= dt;
-		else
+		float takenMult = !isAlly && _buffShieldTimer > 0f ? 0.75f : 1.0f;
+		float pushDir = isAlly ? 1f : -1f;
+
+		for (int i = 0; i < affected.Count; i++)
 		{
-			BattleUnit threat = FindClosestUnitToX(_allyUnits, EnemyBaseFrontX, BaseDefenseRange);
-			if (threat != null)
+			var foe = affected[i];
+			if (!IsInstanceValid(foe) || foe.IsDead) continue;
+
+			bool isPrimary = foe == primaryTarget;
+			// Luật cân bằng chống thủ rùa: sát thương Chợ không cộng dồn với Tay Nghề Quân; mục tiêu nổ lan phụ chỉ chịu 68% sát thương
+			int baseRaw = isBurstShot ? Mathf.RoundToInt(cfg.BaseDamage * 1.12f) : cfg.BaseDamage;
+			int rawDmg = isPrimary ? baseRaw : Mathf.Max(4, Mathf.RoundToInt(baseRaw * 0.68f));
+			int dealt = foe.TakeDamage(rawDmg, takenMult);
+			if (isAlly) _totalBaseDefenseDamageDealt += dealt;
+
+			SpawnFloatingText($"-{dealt}", foe.GlobalPosition + new Vector2(0, -126), cfg.SplatColor.Lightened(0.25f));
+
+			// Áp dụng hiệu ứng đặc trưng theo từng nhánh thực phẩm
+			if (cfg.SlowPct > 0f || (isBurstShot && cfg.BranchId == MarketDefenseBranchId.IceFreeze))
 			{
-				_enemyTurretCd = Mathf.Max(0.85f, 1.55f - (_enemyMarketLevel - 1) * 0.20f);
-				int dmg = 22 + (_enemyMarketLevel - 1) * 14;
-				SpawnProjectileVisual(EnemyBasePos + new Vector2(-90, -120), threat.GlobalPosition + new Vector2(0, -24), new Color(1f, 0.42f, 0.36f, 1f));
-				int dealt = threat.TakeDamage(dmg, _buffShieldTimer > 0f ? 0.75f : 1.0f);
-				SpawnFloatingText($"-{dealt}", threat.GlobalPosition + new Vector2(0, -125), new Color(1f, 0.45f, 0.40f, 1f));
+				float sPct = isBurstShot ? Mathf.Max(cfg.SlowPct, 0.35f) : cfg.SlowPct;
+				float sDur = isBurstShot ? Mathf.Max(cfg.SlowDuration, 3.0f) : cfg.SlowDuration;
+				foe.ApplySlow(sPct, sDur);
+
+				bool froze = isBurstShot
+					? foe.TryForceFreeze(1.2f, cfg.FreezeImmunityDuration)
+					: (cfg.FreezeStacksRequired > 0 && foe.AddChillStackAndMaybeFreeze(cfg.FreezeStacksRequired, cfg.FreezeDuration, cfg.FreezeImmunityDuration));
+				if (froze)
+				{
+					SpawnFloatingText("Đóng băng!", foe.GlobalPosition + new Vector2(0, -148), new Color(0.62f, 0.96f, 1f, 1f));
+				}
+			}
+
+			if (cfg.WeakenPct > 0f || cfg.MaxHpDotPctPerSec > 0f)
+			{
+				float wPct = isBurstShot ? Mathf.Max(cfg.WeakenPct, 0.32f) : cfg.WeakenPct;
+				float wDur = isBurstShot ? Mathf.Max(cfg.WeakenDuration, 3.5f) : cfg.WeakenDuration;
+				float dPct = isBurstShot ? Mathf.Max(cfg.MaxHpDotPctPerSec, 0.055f) : cfg.MaxHpDotPctPerSec;
+				float dDur = isBurstShot ? Mathf.Max(cfg.DotDuration, 3.0f) : cfg.DotDuration;
+				foe.ApplyWeakenAndDot(wPct, wDur, dPct, dDur, cfg.MaxDotCapPerSec);
+			}
+
+			float kb = cfg.KnockbackX;
+			if (isBurstShot)
+			{
+				if (cfg.BranchId == MarketDefenseBranchId.TomatoBase) kb = Mathf.Max(kb, 110f);
+				else if (cfg.BranchId == MarketDefenseBranchId.DurianBurst) kb = Mathf.Max(kb, 64f);
+				else if (cfg.BranchId == MarketDefenseBranchId.ScavengerScale) kb = Mathf.Max(kb, 130f);
+			}
+			// Đẩy lùi Sầu Riêng chỉ tác dụng vào mục tiêu chính hoặc vùng tâm nổ (<= 65% bán kính) để tránh hất cả đàn lính vô tận
+			bool inKnockbackCore = isPrimary || isBurstShot || splash <= 1f || foe.GlobalPosition.DistanceTo(impactPos) <= splash * 0.65f;
+			if (kb > 1f && inKnockbackCore)
+			{
+				foe.ApplyKnockback(pushDir * kb, AllyBaseFrontX + 60f, EnemyBaseFrontX - 60f);
+			}
+
+			if (cfg.BonusCashPct > 0f && isAlly)
+			{
+				float bPct = isBurstShot ? Mathf.Max(cfg.BonusCashPct, 0.60f) : cfg.BonusCashPct;
+				float bDur = isBurstShot ? Mathf.Max(cfg.BonusCashDuration, 5.0f) : cfg.BonusCashDuration;
+				foe.ApplyBonusCashMark(bPct, bDur);
+			}
+
+			if (foe.IsDead && isAlly)
+			{
+				RegisterEnemyDefeated(foe);
 			}
 		}
 	}
@@ -682,11 +1254,12 @@ public partial class BattleMatchController : Node
 		int laneIdx = isAlly ? (_allyLaneCursor++ % LaneYOffsets.Length) : (_enemyLaneCursor++ % LaneYOffsets.Length);
 		float laneY = AllyBasePos.Y + LaneYOffsets[laneIdx];
 
+		int unitLevel = isAlly ? (1 + _craftLevel) : (1 + Mathf.Max(0, _enemyMarketLevel - 1));
 		var unit = new BattleUnit
 		{
 			Position = new Vector2(isAlly ? AllySpawnX : EnemySpawnX, laneY)
 		};
-		unit.Initialize(profile, isAlly, laneY, statMult);
+		unit.Initialize(profile, isAlly, laneY, statMult, unitLevel);
 		parent.AddChild(unit);
 
 		if (isAlly) _allyUnits.Add(unit);
@@ -787,25 +1360,59 @@ public partial class BattleMatchController : Node
 				if (!_economy.TrySpendMatchGold(GardenCosts[_gardenLevel])) return;
 				_gardenLevel++;
 				UpdateEconomyModifiers();
+				SpawnBoostFloatingText($"Vườn Củ Cải Lv.{_gardenLevel}", AllyBasePos + new Vector2(90, -210), new Color(0.58f, 1f, 0.56f, 1f));
 				_hud?.ShowEventBanner($"Vườn Củ Cải Lv.{_gardenLevel} · Tăng tốc sinh & sức chứa", new Color(0.68f, 1f, 0.64f, 1f), 2.2f);
 				break;
 
 			case "market":
-				int idx = _marketLevel - 1;
-				if (idx < 0 || idx >= MarketCosts.Length) return;
-				if (!_economy.TrySpendMatchGold(MarketCosts[idx])) return;
-				_marketLevel++;
-				_allyMaxHp += 600;
-				_allyHp = Mathf.Min(_allyMaxHp, _allyHp + 600);
-				if (_allyBaseNode != null)
+				if (_allyDefenseBranch == MarketDefenseBranchId.TomatoBase || _allyDefenseTier <= 0)
 				{
-					// Phóng nhẹ & nâng cấp sắc sáng Chợ Ta khi lên Đời Chợ
-					var tw = _allyBaseNode.CreateTween();
-					tw.TweenProperty(_allyBaseNode, "scale", new Vector2(0.64f, 0.64f), 0.14f);
-					tw.TweenProperty(_allyBaseNode, "scale", new Vector2(0.58f + (_marketLevel - 1) * 0.03f, 0.58f + (_marketLevel - 1) * 0.03f), 0.18f);
+					if (_economy.MatchGold < MarketDefenseCatalog.BranchUnlockCost) return;
+					OpenDefenseBranchPicker();
+					return;
 				}
+				int maxBranchTier = MarketDefenseCatalog.GetMaxTier(_allyDefenseBranch);
+				if (_allyDefenseTier >= maxBranchTier) return;
+				int nextCost = MarketDefenseCatalog.GetNextUpgradeCost(_allyDefenseBranch, _allyDefenseTier);
+				if (!_economy.TrySpendMatchGold(nextCost)) return;
+
+				_allyDefenseTier++;
+				if (_allyDefenseTier >= 2 && _marketLevel < 3)
+				{
+					_marketLevel = 3;
+					AnimateAllyMarketLevelUp();
+				}
+				var upgradedCfg = MarketDefenseCatalog.GetConfig(_allyDefenseBranch, _allyDefenseTier);
+				_allyDefenseAmmo = GetEffectiveAmmoCapacity(upgradedCfg, isAlly: true);
+				_allyDefenseReloadTimer = 0f;
+				SyncMarketDefendersVisuals();
 				SyncBaseWorldHpBars();
-				_hud?.ShowEventBanner($"Nâng Đời Chợ Lv.{_marketLevel} · +600 Máu & tăng phòng thủ", new Color(0.64f, 0.94f, 1f, 1f), 2.4f);
+				SpawnBoostFloatingText($"{upgradedCfg.BranchName} Bậc {_allyDefenseTier}", AllyBasePos + new Vector2(90, -215), new Color(0.56f, 0.96f, 1f, 1f));
+				_hud?.ShowEventBanner($"{upgradedCfg.BranchName} Bậc {_allyDefenseTier}/{maxBranchTier} · {upgradedCfg.ShortEffect}", new Color(0.64f, 0.96f, 1f, 1f), 2.5f);
+				break;
+
+			case "market_hp":
+				if (_marketHpLevel >= MarketHpCosts.Length) return;
+				if (!_economy.TrySpendMatchGold(MarketHpCosts[_marketHpLevel])) return;
+				_marketHpLevel++;
+				_allyMaxHp += 500;
+				_allyHp = Mathf.Min(_allyMaxHp, _allyHp + 500);
+				AnimateAllyMarketLevelUp();
+				SyncBaseWorldHpBars();
+				SpawnBoostFloatingText("+500 Máu Chợ", AllyBasePos + new Vector2(85, -215), new Color(0.46f, 1f, 0.68f, 1f));
+				_hud?.ShowEventBanner($"Gia Cố Máu Chợ Lv.{_marketHpLevel} · +500 Máu tối đa & hồi ngay", new Color(0.54f, 1f, 0.72f, 1f), 2.2f);
+				break;
+
+			case "market_storage":
+				if (_marketStorageLevel >= MarketStorageCosts.Length) return;
+				if (!_economy.TrySpendMatchGold(MarketStorageCosts[_marketStorageLevel])) return;
+				_marketStorageLevel++;
+				var curStorageCfg = MarketDefenseCatalog.GetConfig(_allyDefenseBranch, _allyDefenseTier);
+				_allyDefenseAmmo = GetEffectiveAmmoCapacity(curStorageCfg, isAlly: true);
+				_allyDefenseReloadTimer = 0f;
+				AnimateAllyMarketLevelUp();
+				SpawnBoostFloatingText("+2 Kho Thực Phẩm", AllyBasePos + new Vector2(85, -215), new Color(1f, 0.92f, 0.46f, 1f));
+				_hud?.ShowEventBanner($"Mở Rộng Kho Lv.{_marketStorageLevel} · +2 sức chứa, nạp nhanh & +10% Tiền lẻ", new Color(1f, 0.94f, 0.54f, 1f), 2.3f);
 				break;
 
 			case "craft":
@@ -813,50 +1420,125 @@ public partial class BattleMatchController : Node
 				if (!_economy.TrySpendMatchGold(CraftCosts[_craftLevel])) return;
 				_craftLevel++;
 				UpdateEconomyModifiers();
-				_hud?.ShowEventBanner($"Tay Nghề Quân Lv.{_craftLevel} · +12% Công/Máu & giảm hồi", new Color(1f, 0.90f, 0.52f, 1f), 2.2f);
+				int newAllyLv = 1 + _craftLevel;
+				for (int i = 0; i < _allyUnits.Count; i++)
+				{
+					var u = _allyUnits[i];
+					if (IsInstanceValid(u) && !u.IsDead)
+					{
+						u.UpgradeLevelInMatch(newAllyLv);
+						SpawnBoostFloatingText($"Lv.{newAllyLv}", u.GlobalPosition + new Vector2(0, -152), new Color(1f, 0.94f, 0.48f, 1f));
+					}
+				}
+				SpawnBoostFloatingText($"Tiểu thương Lv.{newAllyLv}", AllyBasePos + new Vector2(95, -210), new Color(1f, 0.92f, 0.48f, 1f));
+				_hud?.ShowEventBanner($"Tay Nghề Quân Lv.{_craftLevel} · Tiểu thương lên Lv.{newAllyLv} (+12% Công/Máu)", new Color(1f, 0.90f, 0.52f, 1f), 2.2f);
+				break;
+
+			case "cash_booth":
+				if (_cashBoothLevel >= CashBoothCosts.Length) return;
+				if (!_economy.TrySpendMatchGold(CashBoothCosts[_cashBoothLevel])) return;
+				_cashBoothLevel++;
+				SpawnBoostFloatingText($"+15% Tiền lẻ", AllyBasePos + new Vector2(85, -215), new Color(1f, 0.92f, 0.42f, 1f));
+				_hud?.ShowEventBanner($"Quầy Tiền Lẻ Lv.{_cashBoothLevel} · +15% Tiền lẻ hạ địch & tự thu mỗi 4s", new Color(1f, 0.92f, 0.46f, 1f), 2.2f);
+				break;
+
+			case "repair":
+				if (_quickRepairCooldown > 0.05f || _allyHp >= _allyMaxHp) return;
+				if (!_economy.TrySpendMatchGold(QuickRepairCost)) return;
+				_quickRepairCooldown = QuickRepairCooldownSeconds;
+				int actualHealed = Mathf.Min(QuickRepairHealAmount, _allyMaxHp - _allyHp);
+				_allyHp = Mathf.Min(_allyMaxHp, _allyHp + QuickRepairHealAmount);
+				SyncBaseWorldHpBars();
+				SpawnBoostFloatingText($"+{actualHealed} Máu Chợ", AllyBasePos + new Vector2(85, -215), new Color(0.46f, 1f, 0.68f, 1f));
+				_hud?.ShowEventBanner($"Sửa Chợ Nhanh! Hồi ngay +{actualHealed} Máu Chợ", new Color(0.56f, 1f, 0.72f, 1f), 2.0f);
 				break;
 
 			case "sale":
-				if (_flashSaleCooldown > 0.05f) return;
-				if (!_economy.TrySpendMatchGold(FlashSaleSkillCost)) return;
-				_flashSaleCooldown = FlashSaleCooldownTotal;
-				TriggerFlashSalePushSkill();
+				if (_defenseBurstCooldown > 0.05f || _allyBurstRemaining > 0.05f) return;
+				if (!_economy.TrySpendMatchGold(MarketDefenseCatalog.BurstSkillCost)) return;
+				_defenseBurstCooldown = MarketDefenseCatalog.BurstSkillCooldown;
+				TriggerDefenseBurstSkill();
 				break;
 		}
 
 		SyncAllHudState();
 	}
 
-	private void TriggerFlashSalePushSkill()
+	private void OpenDefenseBranchPicker()
 	{
-		// Đẩy lùi toàn bộ quân địch đứng gần Chợ Ta / giữa đường + gây sát thương mạnh để lật kèo
-		int hitCount = 0;
-		for (int i = 0; i < _enemyUnits.Count; i++)
-		{
-			var e = _enemyUnits[i];
-			if (!IsInstanceValid(e) || e.IsDead) continue;
-			if (e.GlobalPosition.X <= MidFlagPos.X + 420f)
-			{
-				e.ApplyKnockback(320f, AllyBaseFrontX + 80f, EnemySpawnX);
-				int dealt = e.TakeDamage(95 + (_marketLevel - 1) * 35);
-				SpawnFloatingText($"Đại Hạ Giá -{dealt}", e.GlobalPosition + new Vector2(0, -125), new Color(1f, 0.88f, 0.34f, 1f));
-				if (e.IsDead)
-				{
-					_enemiesDefeatedCount++;
-					GrantMatchGold(e.KillGoldReward, e.GlobalPosition);
-				}
-				hitCount++;
-			}
-		}
-		_hud?.ShowEventBanner(
-			hitCount > 0 ? $"Giờ Đại Hạ Giá! Đẩy lùi {hitCount} địch đang ép Chợ" : "Giờ Đại Hạ Giá! Quét sạch cổng Chợ",
-			new Color(1f, 0.88f, 0.44f, 1f), 2.3f);
+		if (_hud == null) return;
+		_pausedByBranchPicker = true;
+		_isPaused = true;
+		if (_economy != null) _economy.IsPaused = true;
+		_hud.ToggleUpgradeDrawer(false);
+		_hud.ShowDefenseBranchPicker(MarketDefenseCatalog.GetSelectableBranches(), MarketDefenseCatalog.BranchUnlockCost);
+	}
+
+	private void OnDefenseBranchModalClosed()
+	{
+		if (!_pausedByBranchPicker) return;
+		_pausedByBranchPicker = false;
+		_isPaused = false;
+		if (_economy != null) _economy.IsPaused = _matchEnded;
+	}
+
+	private void OnDefenseBranchSelected(MarketDefenseBranchId branchId)
+	{
+		_pausedByBranchPicker = false;
+		_isPaused = false;
+		if (_economy != null) _economy.IsPaused = _matchEnded;
+
+		if (_matchEnded || _economy == null) return;
+		if (_allyDefenseBranch != MarketDefenseBranchId.TomatoBase && _allyDefenseTier > 0) return;
+		if (!_economy.TrySpendMatchGold(MarketDefenseCatalog.BranchUnlockCost)) return;
+
+		_allyDefenseBranch = branchId;
+		_allyDefenseTier = 1;
+		_marketLevel = Mathf.Max(_marketLevel, 2);
+		_allyMaxHp += 600;
+		_allyHp = Mathf.Min(_allyMaxHp, _allyHp + 600);
+		AnimateAllyMarketLevelUp();
+
+		var cfg = MarketDefenseCatalog.GetConfig(_allyDefenseBranch, _allyDefenseTier);
+		_allyDefenseAmmo = GetEffectiveAmmoCapacity(cfg, isAlly: true);
+		_allyDefenseReloadTimer = 0f;
+		SyncMarketDefendersVisuals();
+		SyncBaseWorldHpBars();
+		SyncAllHudState();
+		SpawnBoostFloatingText("2 Thủ Chợ · +600 Máu", AllyBasePos + new Vector2(85, -215), new Color(0.56f, 0.96f, 1f, 1f));
+		_hud?.ShowEventBanner($"Chợ Lv.2 · 2 Thủ Chợ ra trận · Nhánh {cfg.BranchName}!", new Color(0.64f, 0.96f, 1f, 1f), 2.6f);
+	}
+
+	private void AnimateAllyMarketLevelUp()
+	{
+		if (_allyBaseNode == null || !IsInstanceValid(_allyBaseNode)) return;
+		float targetSc = 0.58f + (_marketLevel - 1) * 0.03f;
+		var tw = _allyBaseNode.CreateTween();
+		tw.TweenProperty(_allyBaseNode, "scale", new Vector2(targetSc + 0.06f, targetSc + 0.06f), 0.14f);
+		tw.TweenProperty(_allyBaseNode, "scale", new Vector2(targetSc, targetSc), 0.18f);
+	}
+
+	private void TriggerDefenseBurstSkill()
+	{
+		var cfg = MarketDefenseCatalog.GetConfig(_allyDefenseBranch, _allyDefenseTier);
+		_allyDefenseAmmo = GetEffectiveAmmoCapacity(cfg, isAlly: true);
+		_allyDefenseReloadTimer = 0f;
+		_allyBurstRemaining = MarketDefenseCatalog.BurstSkillDuration;
+		_allyBurstVolleyCd = 0f;
+
+		// Phản hồi tức thì ngay khi bấm Xả Kho: tung 1 đợt đầu + rung nhẹ tạo uy lực!
+		_camera?.TriggerShake(7.5f, 0.24f);
+		FireMarketBurstVolley(cfg);
+		_hud?.ShowEventBanner($"Xả Kho: {cfg.BurstSkillTitle}! ({MarketDefenseCatalog.BurstSkillDuration:0.0}s)", new Color(1f, 0.90f, 0.44f, 1f), 2.4f);
 	}
 
 	private void DamageAllyBase(int dmg)
 	{
 		if (_matchEnded) return;
 		_allyHp = Mathf.Max(0, _allyHp - Mathf.Max(1, dmg));
+		_allyBaseDamagedAlertTimer = 3.5f;
+		_hud?.FlashAllyBaseDamage();
+		_camera?.TriggerShake(4.8f, 0.14f);
 		SyncBaseWorldHpBars();
 		SpawnFloatingText($"-{dmg}", AllyBasePos + new Vector2(110, -140), new Color(1f, 0.36f, 0.32f, 1f));
 		if (_allyHp <= 0)
@@ -881,11 +1563,25 @@ public partial class BattleMatchController : Node
 	{
 		if (_matchEnded) return;
 		_matchEnded = true;
+		_pausedByBranchPicker = false;
 		if (_economy != null) _economy.IsPaused = true;
+		_hud?.HideDefenseBranchPicker();
 
-		int elapsedSec = Mathf.RoundToInt(_matchDurationTotal - _matchTimeRemaining);
-		string stats = $"Thời gian: {elapsedSec / 60:00}:{elapsedSec % 60:00}  ·  Tiểu thương gọi: {_unitsDeployedCount}\n" +
-		               $"Địch đã hạ: {_enemiesDefeatedCount}  ·  Tiền Lẻ tích lũy: {_totalGoldEarned:N0}";
+		float elapsedSecF = Mathf.Max(1f, _matchDurationTotal - _matchTimeRemaining);
+		int elapsedSec = Mathf.RoundToInt(elapsedSecF);
+		int totalDmg = Mathf.Max(1, _totalUnitDamageDealt + _totalBaseDefenseDamageDealt);
+		float baseSharePct = (_totalBaseDefenseDamageDealt * 100f) / totalDmg;
+		float cashPerMin = (_totalGoldEarned * 60f) / elapsedSecF;
+		var defCfg = MarketDefenseCatalog.GetConfig(_allyDefenseBranch, _allyDefenseTier);
+		string branchLabel = _allyDefenseTier > 0 ? $"{defCfg.BranchName} Bậc {_allyDefenseTier}" : defCfg.BranchName;
+
+		// Ghi log đủ 5 chỉ số KPI cân bằng phục vụ playtest (docs/BATTLE_MARKET_DEFENSE_NOTES.md)
+		GD.Print($"[BattleTelemetry] win={victory} duration={elapsedSec}s branch={_allyDefenseBranch}(T{_allyDefenseTier}) " +
+		         $"baseDmgShare={baseSharePct:0.0}% ({_totalBaseDefenseDamageDealt}/{totalDmg}) " +
+		         $"freezeTotal={_totalEnemyFreezeSeconds:0.1}s tienLePerMin={cashPerMin:0.0}");
+
+		string stats = $"Thời gian: {elapsedSec / 60:00}:{elapsedSec % 60:00}  ·  Địch hạ: {_enemiesDefeatedCount}  ·  Tiền lẻ: {_totalGoldEarned:N0}\n" +
+		               $"Phòng thủ Chợ: {branchLabel}  ·  Tỉ lệ sát thương Chợ: {baseSharePct:0}%";
 		_hud?.ShowMatchResult(victory, subtitle, stats);
 	}
 
@@ -925,10 +1621,22 @@ public partial class BattleMatchController : Node
 
 	private void SyncBaseWorldHpBars()
 	{
+		var allyCfg = MarketDefenseCatalog.GetConfig(_allyDefenseBranch, _allyDefenseTier);
+		var enemyCfg = MarketDefenseCatalog.GetConfig(_enemyDefenseBranch, _enemyDefenseTier);
 		if (_allyWorldHpBar != null) { _allyWorldHpBar.MaxValue = _allyMaxHp; _allyWorldHpBar.Value = _allyHp; }
-		if (_allyWorldLvLabel != null) _allyWorldLvLabel.Text = $"Chợ Ta · Lv{_marketLevel}";
+		if (_allyWorldLvLabel != null)
+		{
+			_allyWorldLvLabel.Text = _allyDefenseTier > 0
+				? $"Chợ Ta · Lv{_marketLevel} ({allyCfg.BranchName})"
+				: $"Chợ Ta · Lv{_marketLevel}";
+		}
 		if (_enemyWorldHpBar != null) { _enemyWorldHpBar.MaxValue = _enemyMaxHp; _enemyWorldHpBar.Value = _enemyHp; }
-		if (_enemyWorldLvLabel != null) _enemyWorldLvLabel.Text = $"Chợ Địch · Lv{_enemyMarketLevel}";
+		if (_enemyWorldLvLabel != null)
+		{
+			_enemyWorldLvLabel.Text = _enemyDefenseTier > 0
+				? $"Chợ Địch · Lv{_enemyMarketLevel} ({enemyCfg.BranchName})"
+				: $"Chợ Địch · Lv{_enemyMarketLevel}";
+		}
 	}
 
 	private void SyncAllHudState()
@@ -952,44 +1660,101 @@ public partial class BattleMatchController : Node
 		if (_hud == null || _economy == null) return;
 		int gold = _economy.MatchGold;
 		int gCost = _gardenLevel < GardenCosts.Length ? GardenCosts[_gardenLevel] : 0;
-		int mIdx = _marketLevel - 1;
-		int mCost = mIdx < MarketCosts.Length ? MarketCosts[mIdx] : 0;
+		int mCost = MarketDefenseCatalog.GetNextUpgradeCost(_allyDefenseBranch, _allyDefenseTier);
+		int hpCost = _marketHpLevel < MarketHpCosts.Length ? MarketHpCosts[_marketHpLevel] : 0;
+		int stCost = _marketStorageLevel < MarketStorageCosts.Length ? MarketStorageCosts[_marketStorageLevel] : 0;
 		int cCost = _craftLevel < CraftCosts.Length ? CraftCosts[_craftLevel] : 0;
+		int cashCost = _cashBoothLevel < CashBoothCosts.Length ? CashBoothCosts[_cashBoothLevel] : 0;
 
+		var curDef = MarketDefenseCatalog.GetConfig(_allyDefenseBranch, _allyDefenseTier);
+		int maxDefTier = _allyDefenseTier <= 0 ? 4 : MarketDefenseCatalog.GetMaxTier(_allyDefenseBranch);
+		string marketTitle = _allyDefenseTier <= 0 ? "Chiêu Thủ Chợ" : curDef.BranchName;
+		string marketEffect;
+		if (_allyDefenseTier <= 0)
+		{
+			marketEffect = "Chọn nhánh thực phẩm & mở 2 Thủ Chợ";
+		}
+		else if (_allyDefenseTier < maxDefTier)
+		{
+			var nextDef = MarketDefenseCatalog.GetConfig(_allyDefenseBranch, _allyDefenseTier + 1);
+			marketEffect = nextDef.ShortEffect;
+		}
+		else
+		{
+			marketEffect = curDef.ShortEffect;
+		}
+
+		// Chia gọn thành 2 Tab trong bảng Nâng cấp (mô tả ngắn gọn cân đối giữa thẻ, dùng icon_upgrade_storage.png cho Kho):
 		var views = new List<BattleUpgradeView>
 		{
+			// --- TAB 0: NHÀ CHỢ ---
 			new()
 			{
-				Id = "garden", Title = "Vườn Củ Cải",
-				EffectText = "+16% tốc sinh & trần chứa",
+				Id = "market", TabGroup = 0, Title = marketTitle,
+				EffectText = _allyDefenseTier <= 0 ? "Chọn nhánh & mở 2 Thủ Chợ" : marketEffect,
+				IconPath = _allyDefenseTier <= 0 ? "res://assets/sprites/icons/battle/icon_food_tomato.png" : curDef.IconPath,
+				Level = _allyDefenseTier, MaxLevel = maxDefTier,
+				GoldCost = mCost, CanAfford = mCost > 0 && gold >= mCost
+			},
+			new()
+			{
+				Id = "market_hp", TabGroup = 0, Title = "Gia Cố Máu Chợ",
+				EffectText = "+500 Máu tối đa & hồi ngay",
+				IconPath = "res://assets/sprites/icons/battle/icon_upgrade_market.png",
+				Level = _marketHpLevel, MaxLevel = MarketHpCosts.Length,
+				GoldCost = hpCost, CanAfford = hpCost > 0 && gold >= hpCost
+			},
+			new()
+			{
+				Id = "market_storage", TabGroup = 0, Title = "Mở Rộng Kho",
+				EffectText = "+2 kho, nạp nhanh & +10% Tiền",
+				IconPath = "res://assets/sprites/icons/battle/icon_upgrade_storage.png",
+				Level = _marketStorageLevel, MaxLevel = MarketStorageCosts.Length,
+				GoldCost = stCost, CanAfford = stCost > 0 && gold >= stCost
+			},
+			new()
+			{
+				Id = "sale", TabGroup = 0, Title = curDef.BurstSkillTitle,
+				EffectText = curDef.BurstSkillDesc,
+				IconPath = _allyDefenseTier <= 0 ? "res://assets/sprites/icons/battle/icon_upgrade_sale.png" : curDef.IconPath,
+				IsActiveSkill = true, GoldCost = MarketDefenseCatalog.BurstSkillCost,
+				CooldownRemaining = _allyBurstRemaining > 0.05f ? _allyBurstRemaining : _defenseBurstCooldown,
+				CanAfford = _allyBurstRemaining <= 0.05f && gold >= MarketDefenseCatalog.BurstSkillCost
+			},
+
+			// --- TAB 1: QUÂN & VƯỜN ---
+			new()
+			{
+				Id = "garden", TabGroup = 1, Title = "Vườn Củ Cải",
+				EffectText = "+16% tốc sinh & +3 sức chứa",
 				IconPath = "res://assets/sprites/icons/battle/icon_upgrade_garden.png",
 				Level = _gardenLevel, MaxLevel = GardenCosts.Length,
-				GoldCost = gCost, CanAfford = gold >= gCost
+				GoldCost = gCost, CanAfford = gCost > 0 && gold >= gCost
 			},
 			new()
 			{
-				Id = "market", Title = "Nâng Đời Chợ",
-				EffectText = "+600 Máu & Pháo tự vệ",
-				IconPath = "res://assets/sprites/icons/battle/icon_upgrade_market.png",
-				Level = _marketLevel, MaxLevel = 3,
-				GoldCost = mCost, CanAfford = gold >= mCost
-			},
-			new()
-			{
-				Id = "craft", Title = "Tay Nghề Quân",
-				EffectText = "+12% Công/Máu, -8% hồi",
+				Id = "craft", TabGroup = 1, Title = "Tay Nghề Quân",
+				EffectText = "Lính +1 Cấp · +12% Công/Máu",
 				IconPath = "res://assets/sprites/icons/battle/icon_upgrade_craft.png",
 				Level = _craftLevel, MaxLevel = CraftCosts.Length,
-				GoldCost = cCost, CanAfford = gold >= cCost
+				GoldCost = cCost, CanAfford = cCost > 0 && gold >= cCost
 			},
 			new()
 			{
-				Id = "sale", Title = "Đại Hạ Giá!",
-				EffectText = "Đẩy lùi & đánh địch gần Chợ",
-				IconPath = "res://assets/sprites/icons/battle/icon_upgrade_sale.png",
-				IsActiveSkill = true, GoldCost = FlashSaleSkillCost,
-				CooldownRemaining = _flashSaleCooldown,
-				CanAfford = gold >= FlashSaleSkillCost
+				Id = "cash_booth", TabGroup = 1, Title = "Quầy Tiền Lẻ",
+				EffectText = "+15% Tiền hạ địch & thu 4s",
+				IconPath = "res://assets/sprites/icons/battle/icon_cash_tien_le.png",
+				Level = _cashBoothLevel, MaxLevel = CashBoothCosts.Length,
+				GoldCost = cashCost, CanAfford = cashCost > 0 && gold >= cashCost
+			},
+			new()
+			{
+				Id = "repair", TabGroup = 1, Title = "Sửa Chợ Nhanh",
+				EffectText = _allyHp >= _allyMaxHp ? "Máu Chợ đang đầy" : $"Hồi ngay +{QuickRepairHealAmount} Máu",
+				IconPath = "res://assets/sprites/icons/ruong_vang_cho.png",
+				IsActiveSkill = true, GoldCost = QuickRepairCost,
+				CooldownRemaining = _quickRepairCooldown,
+				CanAfford = _allyHp < _allyMaxHp && _quickRepairCooldown <= 0.05f && gold >= QuickRepairCost
 			}
 		};
 
@@ -1034,6 +1799,11 @@ public partial class BattleMatchController : Node
 	{
 		if (_hud == null) return;
 		var buffs = new List<BattleBuffView>();
+		if (_allyBurstRemaining > 0.05f)
+		{
+			var cfg = MarketDefenseCatalog.GetConfig(_allyDefenseBranch, _allyDefenseTier);
+			buffs.Add(new BattleBuffView { Label = cfg.BurstSkillTitle, RemainingSeconds = _allyBurstRemaining, Accent = cfg.SplatColor.Lightened(0.25f) });
+		}
 		if (_buffRedBoostTimer > 0.05f) buffs.Add(new BattleBuffView { Label = "Củ cải Đỏ +60%", RemainingSeconds = _buffRedBoostTimer, Accent = new Color(1f, 0.56f, 0.48f, 1f) });
 		if (_buffWhiteBoostTimer > 0.05f) buffs.Add(new BattleBuffView { Label = "Củ cải Trắng +60%", RemainingSeconds = _buffWhiteBoostTimer, Accent = new Color(0.62f, 0.94f, 1f, 1f) });
 		if (_buffSpawnCdTimer > 0.05f) buffs.Add(new BattleBuffView { Label = "Giảm hồi quân", RemainingSeconds = _buffSpawnCdTimer, Accent = new Color(0.46f, 0.98f, 0.66f, 1f) });
@@ -1061,6 +1831,65 @@ public partial class BattleMatchController : Node
 		Vector2 viewSize = GetViewport().GetVisibleRect().Size / _camera.Zoom;
 		Rect2 camRect = new Rect2(_camera.GlobalPosition - viewSize * 0.5f, viewSize);
 		_hud.Minimap.UpdateLiveSnapshot(camRect, _allyPosScratch, _enemyPosScratch, _midFlagOwner);
+		SyncOffscreenAlerts(camRect);
+	}
+
+	/// <summary>
+	/// Cảnh báo rìa màn hình khi người chơi kéo camera xa:
+	/// - Ưu tiên cao nhất: Chợ Ta bị địch áp sát/đánh ở ngoài màn hình bên trái -> hiện nút đỏ "Chợ Ta bị đánh!"
+	/// - Cảnh báo phụ: Cờ Giữa đang bị địch chiếm ở ngoài màn hình trái/phải -> hiện nút vàng "Cờ Giữa bị chiếm!"
+	/// </summary>
+	private void SyncOffscreenAlerts(Rect2 camRect)
+	{
+		if (_hud == null || _matchEnded) return;
+
+		float camLeft = camRect.Position.X;
+		float camRight = camRect.End.X;
+
+		int nearbyEnemyCount = 0;
+		for (int i = 0; i < _enemyUnits.Count; i++)
+		{
+			var e = _enemyUnits[i];
+			if (IsInstanceValid(e) && !e.IsDead && Mathf.Abs(e.GlobalPosition.X - AllyBaseFrontX) <= 440f)
+			{
+				nearbyEnemyCount++;
+			}
+		}
+
+		bool allyThreatened = _allyBaseDamagedAlertTimer > 0.05f || nearbyEnemyCount > 0;
+		bool allyOffLeft = AllyBaseFrontX < camLeft + 45f;
+
+		bool midUnderEnemyCapture = _midFlagOwner >= 0 && _midFlagCaptureProgress < -0.15f;
+		bool midOffLeft = MidFlagPos.X < camLeft + 25f;
+		bool midOffRight = MidFlagPos.X > camRight - 25f;
+
+		bool showLeft = false;
+		string leftText = "";
+		bool leftUrgent = true;
+		Vector2 leftTarget = new Vector2(AllyBasePos.X + 260f, AllyBasePos.Y);
+
+		if (allyThreatened && allyOffLeft)
+		{
+			showLeft = true;
+			int hpPct = Mathf.Clamp(Mathf.RoundToInt(_allyHp * 100f / Mathf.Max(1, _allyMaxHp)), 0, 100);
+			leftText = nearbyEnemyCount > 0
+				? $"Chợ Ta ({hpPct}%) · {nearbyEnemyCount} địch"
+				: $"Chợ Ta bị đánh! ({hpPct}%)";
+			leftUrgent = true;
+			leftTarget = new Vector2(AllyBasePos.X + 260f, AllyBasePos.Y);
+		}
+		else if (midUnderEnemyCapture && midOffLeft)
+		{
+			showLeft = true;
+			leftText = "Cờ Giữa bị chiếm!";
+			leftUrgent = false;
+			leftTarget = MidFlagPos;
+		}
+
+		bool showRight = midUnderEnemyCapture && midOffRight;
+		string rightText = "Cờ Giữa bị chiếm!";
+
+		_hud.UpdateOffscreenAlerts(showLeft, leftText, leftUrgent, leftTarget, showRight, rightText, MidFlagPos);
 	}
 
 	private int GetEffectiveItemInventoryQty(string itemId)
@@ -1167,6 +1996,145 @@ public partial class BattleMatchController : Node
 		tw.Chain().TweenCallback(Callable.From(lbl.QueueFree));
 	}
 
+	/// <summary>
+	/// Hiệu ứng tăng sức mạnh trực tiếp trong màn hình: dùng ICON mũi tên PNG bóng đẹp (icon_arrow_up_boost.png) + chữ viền đậm, KHÔNG nền phía sau.
+	/// </summary>
+	private void SpawnBoostFloatingText(string text, Vector2 worldPos, Color color)
+	{
+		Node parent = (Node)_entitiesHost ?? GetParent();
+		if (parent == null) return;
+
+		var holder = new Node2D
+		{
+			Position = worldPos,
+			ZIndex = 22
+		};
+		parent.AddChild(holder);
+
+		if (TexArrowUpBoost != null)
+		{
+			holder.AddChild(new Sprite2D
+			{
+				Texture = TexArrowUpBoost,
+				Position = new Vector2(-14f, 13f),
+				Scale = new Vector2(0.24f, 0.24f)
+			});
+		}
+
+		var lbl = new Label
+		{
+			Text = text,
+			Position = new Vector2(6f, 0f)
+		};
+		if (OrcishFont != null) lbl.AddThemeFontOverride("font", OrcishFont);
+		lbl.AddThemeFontSizeOverride("font_size", 22);
+		lbl.AddThemeColorOverride("font_color", color);
+		lbl.AddThemeColorOverride("font_outline_color", new Color(0.06f, 0.03f, 0.02f, 0.94f));
+		lbl.AddThemeConstantOverride("outline_size", 5);
+		holder.AddChild(lbl);
+
+		var tw = holder.CreateTween().SetParallel(true);
+		tw.TweenProperty(holder, "position:y", holder.Position.Y - 62f, 1.05f)
+			.SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+		tw.TweenProperty(holder, "modulate:a", 0f, 0.42f).SetDelay(0.62f);
+		tw.Chain().TweenCallback(Callable.From(holder.QueueFree));
+	}
+
+	private Texture2D LoadFoodTex(string path)
+	{
+		if (string.IsNullOrEmpty(path)) return null;
+		if (_foodTexCache.TryGetValue(path, out var cached)) return cached;
+		var loaded = GD.Load<Texture2D>(path);
+		_foodTexCache[path] = loaded;
+		return loaded;
+	}
+
+	private void SpawnParabolicFoodProjectile(
+		Vector2 from,
+		Vector2 to,
+		string iconPath,
+		Color trailColor,
+		float scaleMult,
+		Action onImpact)
+	{
+		Node parent = (Node)_entitiesHost ?? GetParent();
+		if (parent == null)
+		{
+			onImpact?.Invoke();
+			return;
+		}
+
+		Texture2D tex = LoadFoodTex(iconPath);
+		var holder = new Node2D
+		{
+			Position = from,
+			ZIndex = 18
+		};
+		parent.AddChild(holder);
+
+		if (tex != null)
+		{
+			var spr = new Sprite2D
+			{
+				Texture = tex,
+				Scale = new Vector2(0.21f * scaleMult, 0.21f * scaleMult)
+			};
+			holder.AddChild(spr);
+		}
+		else
+		{
+			holder.AddChild(new ProjectileOrb(trailColor));
+		}
+
+		float dist = from.DistanceTo(to);
+		float flightDuration = Mathf.Clamp(dist / 780f, 0.30f, 0.56f);
+		float arcHeight = Mathf.Clamp(dist * 0.36f, 88f, 185f);
+		float spinDir = to.X >= from.X ? 1f : -1f;
+
+		var tw = holder.CreateTween();
+		tw.TweenMethod(Callable.From<float>(t =>
+		{
+			if (!IsInstanceValid(holder)) return;
+			Vector2 linear = from.Lerp(to, t);
+			float lift = 4f * arcHeight * t * (1f - t);
+			holder.Position = new Vector2(linear.X, linear.Y - lift);
+			holder.Rotation = t * Mathf.Tau * 1.35f * spinDir;
+		}), 0f, 1f, flightDuration);
+
+		tw.TweenCallback(Callable.From(() =>
+		{
+			if (IsInstanceValid(holder)) holder.QueueFree();
+			onImpact?.Invoke();
+		}));
+	}
+
+	private void SpawnFoodImpactVfx(Vector2 worldPos, MarketDefenseBranchId branch, Color color, float radius)
+	{
+		Node parent = (Node)_entitiesHost ?? GetParent();
+		if (parent == null) return;
+
+		bool lingeringPuddle = branch == MarketDefenseBranchId.ShrimpPasteWeaken;
+		float life = lingeringPuddle ? 2.4f : 0.48f;
+		// Vũng Mắm Tôm đặt sát mặt đường dưới chân tiểu thương (impactPos đang ở ngực -26 -> +118 = +92 sát đế giày +96)
+		Vector2 vfxPos = lingeringPuddle ? (worldPos + new Vector2(0f, 118f)) : worldPos;
+		var vfx = new FoodImpactVfx(branch, color, radius)
+		{
+			Position = vfxPos,
+			ZIndex = lingeringPuddle ? 2 : 17
+		};
+		parent.AddChild(vfx);
+
+		var tw = vfx.CreateTween();
+		tw.TweenMethod(Callable.From<float>(p =>
+		{
+			if (IsInstanceValid(vfx)) vfx.SetProgress(p);
+		}), 0f, 1f, life);
+		tw.TweenCallback(Callable.From(() =>
+		{
+			if (IsInstanceValid(vfx)) vfx.QueueFree();
+		}));
+	}
+
 	private void SpawnProjectileVisual(Vector2 from, Vector2 to, Color color)
 	{
 		Node parent = (Node)_entitiesHost ?? GetParent();
@@ -1199,6 +2167,625 @@ public partial class BattleMatchController : Node
 			DrawCircle(Vector2.Zero, 11f, new Color(_color.R, _color.G, _color.B, 0.35f));
 			DrawCircle(Vector2.Zero, 6.5f, _color);
 			DrawCircle(Vector2.Zero, 3f, Colors.White);
+		}
+	}
+
+	/// <summary>
+	/// Hiệu ứng va chạm thực phẩm trực quan & tự nhiên (KHÔNG dùng hình tròn/bầu dục đơn giản):
+	/// - Mắm Tôm: vũng đổ loang tự nhiên kèm mảnh hũ gốm vỡ (vfx_splat_shrimp_paste.png) + bong bóng sủi & làn khói tím uốn lượn.
+	/// - Cà Chua: vệt nước cà chua bắn tung tóe kèm hạt vàng (vfx_splat_tomato.png) + giọt nước hình giọt lệ rơi theo trọng lực.
+	/// - Đá Lạnh: tia băng vỡ sắc nhọn (vfx_burst_ice_shatter.png) + 8 mảnh tinh thể băng hình thoi xoay văng ra ngoài.
+	/// - Sầu Riêng: nổ gai sầu riêng phong cách truyện tranh (vfx_burst_durian.png) + 8 chiếc gai tam giác nhọn bắn tỏa ra xung quanh.
+	/// </summary>
+	private sealed partial class FoodImpactVfx : Node2D
+	{
+		private static readonly Texture2D TexSplatShrimp = GD.Load<Texture2D>("res://assets/sprites/vfx/vfx_splat_shrimp_paste.png");
+		private static readonly Texture2D TexSplatTomato = GD.Load<Texture2D>("res://assets/sprites/vfx/vfx_splat_tomato.png");
+		private static readonly Texture2D TexBurstIce = GD.Load<Texture2D>("res://assets/sprites/vfx/vfx_burst_ice_shatter.png");
+		private static readonly Texture2D TexBurstDurian = GD.Load<Texture2D>("res://assets/sprites/vfx/vfx_burst_durian.png");
+
+		private readonly MarketDefenseBranchId _branch;
+		private readonly Color _color;
+		private readonly float _radius;
+		private readonly float _seedAngle;
+		private readonly float _flipX;
+		private Sprite2D _artSprite;
+		private float _progress = 0f;
+
+		public FoodImpactVfx(MarketDefenseBranchId branch, Color color, float radius)
+		{
+			_branch = branch;
+			_color = color;
+			_radius = Mathf.Max(48f, radius);
+			_seedAngle = (float)GD.RandRange(0.0, Mathf.Tau);
+			_flipX = GD.Randf() < 0.5f ? 1f : -1f;
+		}
+
+		public override void _Ready()
+		{
+			Texture2D tex = _branch switch
+			{
+				MarketDefenseBranchId.ShrimpPasteWeaken => TexSplatShrimp,
+				MarketDefenseBranchId.IceFreeze => TexBurstIce,
+				MarketDefenseBranchId.DurianBurst => TexBurstDurian,
+				_ => TexSplatTomato
+			};
+			if (tex != null)
+			{
+				_artSprite = new Sprite2D
+				{
+					Texture = tex,
+					Centered = true,
+					Rotation = _branch == MarketDefenseBranchId.ShrimpPasteWeaken
+						? (float)GD.RandRange(-0.10, 0.10)
+						: _seedAngle,
+					Scale = Vector2.Zero
+				};
+				AddChild(_artSprite);
+			}
+			UpdateSpriteTransform();
+		}
+
+		public void SetProgress(float p)
+		{
+			_progress = Mathf.Clamp(p, 0f, 1f);
+			UpdateSpriteTransform();
+			QueueRedraw();
+		}
+
+		private void UpdateSpriteTransform()
+		{
+			if (_artSprite == null || !IsInstanceValid(_artSprite)) return;
+
+			if (_branch == MarketDefenseBranchId.ShrimpPasteWeaken)
+			{
+				// Vũng mắm tôm bắn loang tự nhiên (512x320) phủ vừa đúng bán kính ảnh hưởng, nổi dẻo rồi tan mượt
+				float splashT = Mathf.Clamp(_progress / 0.10f, 0f, 1f);
+				float elastic = splashT < 1f
+					? Mathf.Lerp(0.32f, 1.07f, 1f - (1f - splashT) * (1f - splashT))
+					: Mathf.Lerp(1.07f, 1.0f, Mathf.Clamp((_progress - 0.10f) / 0.10f, 0f, 1f));
+				float fade = _progress < 0.74f ? 1f : (1f - (_progress - 0.74f) / 0.26f);
+				float baseScale = (_radius * 2.55f) / 512f;
+				_artSprite.Scale = new Vector2(baseScale * elastic * _flipX, baseScale * elastic);
+				_artSprite.Modulate = new Color(1f, 1f, 1f, 0.94f * fade);
+				return;
+			}
+
+			// Hiệu ứng nổ bép Cà chua / Đá lạnh / Sầu riêng (384x384): bung nhanh uy lực rồi mờ sạch
+			float popT = Mathf.Clamp(_progress / 0.26f, 0f, 1f);
+			float popScale = Mathf.Lerp(0.42f, 1.12f, 1f - (1f - popT) * (1f - popT));
+			float outAlpha = _progress < 0.45f ? 1f : (1f - (_progress - 0.45f) / 0.55f);
+			float targetDiam = _branch == MarketDefenseBranchId.DurianBurst
+				? (_radius * 2.60f)
+				: (_branch == MarketDefenseBranchId.IceFreeze ? (_radius * 2.35f) : 132f);
+			float sc = (targetDiam / 384f) * popScale;
+			_artSprite.Scale = new Vector2(sc * _flipX, sc);
+			_artSprite.Modulate = new Color(1f, 1f, 1f, outAlpha);
+		}
+
+		public override void _Draw()
+		{
+			if (_branch == MarketDefenseBranchId.ShrimpPasteWeaken)
+			{
+				// Bong bóng mắm tôm sủi lên từ mặt vũng & làn hơi mùi tím uốn lượn bay lên trời
+				float fade = _progress < 0.74f ? 1f : (1f - (_progress - 0.74f) / 0.26f);
+				float spreadX = _radius * 0.72f;
+				float spreadY = _radius * 0.34f;
+				for (int i = 0; i < 5; i++)
+				{
+					float ph = (_progress * 3.8f + i * 0.21f) % 1f;
+					float ang = _seedAngle + i * 1.35f;
+					float bx = Mathf.Cos(ang) * spreadX * (0.35f + 0.55f * (i % 2));
+					float by = Mathf.Sin(ang) * spreadY;
+					float br = ph < 0.75f ? Mathf.Lerp(2.5f, 7.5f, ph / 0.75f) : Mathf.Lerp(7.5f, 10.5f, (ph - 0.75f) / 0.25f);
+					float ba = (ph < 0.75f ? 0.90f : (1f - (ph - 0.75f) / 0.25f)) * fade;
+
+					DrawCircle(new Vector2(bx, by - ph * 6f), br, new Color(0.82f, 0.50f, 0.98f, ba * 0.55f));
+					DrawArc(new Vector2(bx, by - ph * 6f), br, 0f, Mathf.Tau, 14, new Color(0.30f, 0.08f, 0.36f, ba), 1.8f);
+				}
+
+				// 3 làn khói tím uốn lượn bốc lên tự nhiên
+				for (int i = 0; i < 3; i++)
+				{
+					float ph = (_progress * 2.2f + i * 0.33f) % 1f;
+					float sx = (i - 1) * spreadX * 0.45f;
+					float sy = -8f - ph * 62f;
+					float wa = (1f - ph) * 0.72f * fade;
+					float wave = Mathf.Sin(_progress * 18f + i * 2.1f) * 8f;
+					Vector2[] wisp =
+					{
+						new(sx - 4f, sy + 16f),
+						new(sx + wave, sy + 4f),
+						new(sx - wave * 0.8f, sy - 10f),
+						new(sx + wave * 0.5f, sy - 22f)
+					};
+					DrawPolyline(wisp, new Color(0.76f, 0.36f, 0.96f, wa), 3.2f);
+				}
+				return;
+			}
+
+			float alpha = 1f - _progress;
+			float travel = 1f - (1f - _progress) * (1f - _progress);
+
+			if (_branch == MarketDefenseBranchId.IceFreeze)
+			{
+				// 8 mảnh tinh thể băng hình thoi xoay văng ra xung quanh
+				for (int i = 0; i < 8; i++)
+				{
+					float ang = _seedAngle + (Mathf.Tau / 8f) * i;
+					float d = _radius * (0.45f + 0.95f * travel);
+					Vector2 center = new Vector2(Mathf.Cos(ang) * d, Mathf.Sin(ang) * d * 0.78f - travel * 16f);
+					float sz = Mathf.Lerp(11f, 3.5f, _progress);
+					float rot = ang + _progress * 4.5f;
+					Vector2 dirV = new Vector2(Mathf.Cos(rot), Mathf.Sin(rot));
+					Vector2 perpV = new Vector2(-dirV.Y, dirV.X);
+					Vector2[] diamond =
+					{
+						center + dirV * sz * 1.4f,
+						center + perpV * sz * 0.65f,
+						center - dirV * sz * 1.1f,
+						center - perpV * sz * 0.65f
+					};
+					DrawColoredPolygon(diamond, new Color(0.68f, 0.95f, 1.0f, 0.92f * alpha));
+					DrawPolyline(new[] { diamond[0], diamond[1], diamond[2], diamond[3], diamond[0] }, new Color(0.10f, 0.44f, 0.62f, 0.90f * alpha), 1.8f);
+				}
+				return;
+			}
+
+			if (_branch == MarketDefenseBranchId.DurianBurst)
+			{
+				// 8 chiếc gai sầu riêng tam giác sắc nhọn bắn tỏa ra xung quanh
+				for (int i = 0; i < 8; i++)
+				{
+					float ang = _seedAngle + (Mathf.Tau / 8f) * i;
+					float d = _radius * (0.42f + 1.05f * travel);
+					Vector2 center = new Vector2(Mathf.Cos(ang) * d, Mathf.Sin(ang) * d * 0.80f - travel * 14f);
+					float sz = Mathf.Lerp(13f, 5f, _progress);
+					Vector2 dirV = new Vector2(Mathf.Cos(ang), Mathf.Sin(ang));
+					Vector2 perpV = new Vector2(-dirV.Y, dirV.X);
+					Vector2[] thorn =
+					{
+						center + dirV * sz * 1.55f,
+						center - dirV * sz * 0.55f + perpV * sz * 0.62f,
+						center - dirV * sz * 0.55f - perpV * sz * 0.62f
+					};
+					DrawColoredPolygon(thorn, new Color(0.74f, 0.72f, 0.22f, 0.95f * alpha));
+					DrawPolyline(new[] { thorn[0], thorn[1], thorn[2], thorn[0] }, new Color(0.24f, 0.14f, 0.04f, 0.94f * alpha), 2.0f);
+				}
+				return;
+			}
+
+			// Cà Chua: 7 giọt nước hình giọt lệ bắn cong và rơi theo trọng lực
+			for (int i = 0; i < 7; i++)
+			{
+				float ang = _seedAngle + (Mathf.Tau / 7f) * i;
+				float d = 34f + 56f * travel;
+				float gravityDrop = _progress * _progress * 44f;
+				Vector2 pt = new Vector2(Mathf.Cos(ang) * d, Mathf.Sin(ang) * d * 0.72f - travel * 22f + gravityDrop);
+				Vector2 velDir = new Vector2(Mathf.Cos(ang), Mathf.Sin(ang) * 0.72f + _progress * 0.8f).Normalized();
+				Vector2 perp = new Vector2(-velDir.Y, velDir.X);
+				float sz = Mathf.Lerp(8.5f, 3.0f, _progress);
+				Vector2[] drop =
+				{
+					pt + velDir * sz * 1.35f,
+					pt + perp * sz * 0.62f,
+					pt - velDir * sz * 0.95f,
+					pt - perp * sz * 0.62f
+				};
+				DrawColoredPolygon(drop, new Color(_color.R, _color.G, _color.B, 0.94f * alpha));
+				DrawPolyline(new[] { drop[0], drop[1], drop[2], drop[3], drop[0] }, new Color(0.32f, 0.06f, 0.04f, 0.85f * alpha), 1.6f);
+			}
+		}
+	}
+
+	private sealed partial class BaseAmmoPipsVisual : Node2D
+	{
+		private int _ammo = 6;
+		private int _maxAmmo = 6;
+		private float _reloadProgress = 0f;
+		private bool _reloading = false;
+		private bool _bursting = false;
+		private Texture2D _foodTex;
+
+		public void SyncAmmo(int ammo, int maxAmmo, float reloadProgress, bool reloading, bool bursting, Texture2D foodTex)
+		{
+			if (_ammo == ammo && _maxAmmo == maxAmmo && _reloading == reloading && _bursting == bursting
+				&& Mathf.IsEqualApprox(_reloadProgress, reloadProgress) && _foodTex == foodTex)
+			{
+				return;
+			}
+			_ammo = ammo;
+			_maxAmmo = Mathf.Max(1, maxAmmo);
+			_reloadProgress = Mathf.Clamp(reloadProgress, 0f, 1f);
+			_reloading = reloading;
+			_bursting = bursting;
+			_foodTex = foodTex;
+			QueueRedraw();
+		}
+
+		public override void _Draw()
+		{
+			const float totalW = 166f;
+			if (_reloading)
+			{
+				if (_foodTex != null)
+				{
+					DrawTextureRect(_foodTex, new Rect2(-totalW * 0.5f - 14f, -12f, 24f, 24f), false, new Color(1f, 1f, 1f, 0.85f));
+				}
+				var bg = new Rect2(-totalW * 0.5f + 14f, -5f, totalW - 14f, 10f);
+				DrawRect(bg, new Color(0.08f, 0.05f, 0.04f, 0.84f), filled: true);
+				DrawRect(new Rect2(bg.Position.X + 1f, bg.Position.Y + 1f, (bg.Size.X - 2f) * _reloadProgress, 8f),
+					new Color(1f, 0.86f, 0.34f, 0.96f), filled: true);
+				return;
+			}
+
+			// Hiển thị trực quan bằng các icon thực phẩm thu nhỏ (tự co giãn đều khi nâng Mở Rộng Kho lên 10-14 quả!)
+			float maxSpan = 204f;
+			float spacing = _maxAmmo <= 1 ? 24f : Mathf.Min(24f, maxSpan / (_maxAmmo - 1));
+			float iconSize = Mathf.Clamp(spacing - 1.5f, 15f, 22f);
+			float startX = -((_maxAmmo - 1) * spacing) * 0.5f;
+			for (int i = 0; i < _maxAmmo; i++)
+			{
+				Vector2 c = new Vector2(startX + i * spacing, 2f);
+				bool filled = _bursting || i < _ammo;
+				if (_foodTex != null)
+				{
+					Color tint = _bursting
+						? new Color(1.22f, 1.15f, 0.78f, 1f)
+						: (filled ? Colors.White : new Color(0.20f, 0.16f, 0.14f, 0.36f));
+					DrawTextureRect(_foodTex, new Rect2(c.X - iconSize * 0.5f, c.Y - iconSize * 0.5f, iconSize, iconSize), false, tint);
+				}
+				else
+				{
+					DrawCircle(c, 5.5f, filled ? new Color(1f, 0.86f, 0.34f, 1f) : new Color(0.28f, 0.22f, 0.18f, 0.65f));
+				}
+			}
+		}
+	}
+
+	/// <summary>
+	/// Nhân vật Tiểu Thương Thủ Chợ (Cô Thủ Chợ cánh trên & Anh Thủ Chợ cánh dưới — đồng bộ 8 khung Walk + 8 khung Attack như Mrs. 7):
+	/// - Bình thường ẩn gọn trong cửa Chợ (Visible = false, không bao giờ đứng đè lên mái nhà!).
+	/// - Khi địch tiến vào vùng phòng thủ: lao ra khỏi cửa Chợ, dạt rộng ra 2 bên lề thoáng phía trước cổng,
+	///   diễn hoạt AnimatedSprite2D 8 khung chạy mượt & 8 khung vung tay ném thực phẩm khớp từng frame tay cầm.
+	/// - Khi phòng thủ kết thúc: giữ cảnh giác ngắn rồi quay người chạy ngược vào cửa Chợ, mờ dần và biến mất hoàn toàn!
+	/// </summary>
+	private sealed partial class MarketDefenderActor : Node2D
+	{
+		private static readonly SpriteFrames FemaleFrames = GD.Load<SpriteFrames>("res://resources/sprite_frames/defender_female_frames.tres");
+		private static readonly SpriteFrames MaleFrames = GD.Load<SpriteFrames>("res://resources/sprite_frames/defender_male_frames.tres");
+
+		// Tọa độ tay cầm thực phẩm theo từng khung 0..7 của animation "attack" (đã cân chỉnh khớp tỉ lệ chiều cao ~193px bằng Mrs. 7)
+		private static readonly Vector2[] AttackHandOffsets =
+		{
+			new(31f, -126f),  // Frame 0: Đứng thủ sẵn sàng
+			new(-31f, -116f), // Frame 1: Kéo tay ra sau bắt đầu lấy đà
+			new(-33f, -176f), // Frame 2: Nhấc cao tay sau vai
+			new(-47f, -176f), // Frame 3: Đỉnh lấy đà (tay trước nhắm mục tiêu)
+			new(40f, -178f),  // Frame 4: Quất tay thả thực phẩm!
+			new(67f, -138f),  // Frame 5: Vươn hết tay theo đà
+			new(31f, -114f),  // Frame 6: Thu tay giảm đà
+			new(31f, -126f)   // Frame 7: Về thế đứng thủ
+		};
+
+		private const float SprintOutSpeed = 340f;
+		private const float RetreatSpeed = 300f;
+		private const float RetreatGraceSeconds = 1.05f;
+
+		private bool _isAlly;
+		private float _sideSign; // -1 = cánh trên (nghiêng xéo xuống đường), +1 = cánh dưới (nghiêng xéo lên đường)
+		private string _baseTitle;
+		private float _walkScale;
+		private float _attackScale;
+		private float _throwAimTilt = 0f;
+		private Vector2 _doorPos;
+		private Vector2 _flankPos;
+		private Node2D _bodyRoot;
+		private AnimatedSprite2D _sprite;
+		private Sprite2D _heldFoodSprite;
+		private Label _roleTag;
+
+		private bool _isThrowing = false;
+		private float _retreatDelayTimer = 0f;
+		private bool _isDeployed = false;
+		private bool _isRetreating = false;
+
+		public void Initialize(bool isAlly, bool isFemale, float sideSign, Vector2 doorPos, Vector2 flankPos, Texture2D initialFoodTex)
+		{
+			_isAlly = isAlly;
+			_sideSign = sideSign;
+			_baseTitle = isFemale ? "Cô Thủ Chợ" : "Anh Thủ Chợ";
+			// Khóa chính xác chiều cao hiển thị ~190-194px bằng hệt Mrs. 7 (190.4px) ở cả dáng chạy lẫn dáng ném!
+			_walkScale = isFemale ? 0.415f : 0.412f;
+			_attackScale = isFemale ? 0.418f : 0.428f;
+			_doorPos = doorPos;
+			_flankPos = flankPos;
+			Position = doorPos;
+			Visible = false;
+			Modulate = new Color(1f, 1f, 1f, 0f);
+
+			// Bóng tiếp đất xoay xéo nhẹ khớp thế đứng xéo hướng vào đường
+			float outwardSign = isAlly ? 1f : -1f;
+			AddChild(new DefenderFootShadow { Name = "FootShadow", ZIndex = -1, Rotation = outwardSign * -sideSign * 0.16f });
+
+			_bodyRoot = new Node2D { Name = "DefenderBody" };
+			AddChild(_bodyRoot);
+
+			_sprite = new AnimatedSprite2D
+			{
+				Name = "CharacterSprite",
+				SpriteFrames = isFemale ? FemaleFrames : MaleFrames,
+				Animation = "walk",
+				Centered = true,
+				Offset = new Vector2(0f, -232f), // Đáy dép (Y=488/512) chạm chuẩn mặt đất local Y = 0.0
+				Scale = new Vector2(_walkScale, _walkScale)
+			};
+			_sprite.AnimationFinished += OnSpriteAnimationFinished;
+			_bodyRoot.AddChild(_sprite);
+
+			// Thực phẩm cầm sẵn trên bàn tay (tự bám chính xác theo 8 khung animation)
+			_heldFoodSprite = new Sprite2D
+			{
+				Name = "HeldFood",
+				Texture = initialFoodTex,
+				Position = AttackHandOffsets[0],
+				Scale = new Vector2(0.145f, 0.145f),
+				ZIndex = 4
+			};
+			_bodyRoot.AddChild(_heldFoodSprite);
+
+			_roleTag = new Label
+			{
+				Text = $"Lv.1 {_baseTitle}",
+				Position = new Vector2(-92f, -226f),
+				Size = new Vector2(184f, 24f),
+				HorizontalAlignment = HorizontalAlignment.Center,
+				ZIndex = 9
+			};
+			if (OrcishFont != null) _roleTag.AddThemeFontOverride("font", OrcishFont);
+			_roleTag.AddThemeFontSizeOverride("font_size", 15);
+			_roleTag.AddThemeColorOverride("font_color", isAlly
+				? new Color(0.56f, 0.94f, 1f, 1f)
+				: new Color(1f, 0.56f, 0.52f, 1f));
+			_roleTag.AddThemeColorOverride("font_outline_color", new Color(0.06f, 0.03f, 0.02f, 0.92f));
+			_roleTag.AddThemeConstantOverride("outline_size", 4);
+			AddChild(_roleTag);
+
+			SetFacingSign(_isAlly ? 1f : -1f);
+		}
+
+		private void OnSpriteAnimationFinished()
+		{
+			if (_sprite != null && _sprite.Animation == "attack")
+			{
+				_isThrowing = false;
+				_sprite.SpeedScale = 1.0f;
+			}
+		}
+
+		public void ResetHiddenInMarket()
+		{
+			Position = _doorPos;
+			Visible = false;
+			Modulate = new Color(1f, 1f, 1f, 0f);
+			_isThrowing = false;
+			_throwAimTilt = 0f;
+			_retreatDelayTimer = 0f;
+			_isDeployed = false;
+			_isRetreating = false;
+			if (_sprite != null)
+			{
+				_sprite.Stop();
+				_sprite.SpeedScale = 1.0f;
+				_sprite.Animation = "walk";
+				_sprite.Frame = 0;
+			}
+			if (_bodyRoot != null)
+			{
+				_bodyRoot.Position = Vector2.Zero;
+				_bodyRoot.Rotation = 0f;
+				_bodyRoot.Skew = 0f;
+			}
+			SetFacingSign(_isAlly ? 1f : -1f);
+		}
+
+		public void SetHeldFoodTexture(Texture2D tex)
+		{
+			if (_heldFoodSprite != null && IsInstanceValid(_heldFoodSprite))
+			{
+				_heldFoodSprite.Texture = tex;
+			}
+		}
+
+		public void SetDefenderLevel(int level)
+		{
+			if (_roleTag != null && IsInstanceValid(_roleTag))
+			{
+				_roleTag.Text = $"Lv.{Mathf.Max(1, level)} {_baseTitle}";
+			}
+		}
+
+		private sealed partial class DefenderFootShadow : Node2D
+		{
+			public override void _Draw()
+			{
+				DrawSetTransform(Vector2.Zero, 0f, new Vector2(1f, 0.34f));
+				DrawCircle(Vector2.Zero, 36f, new Color(0.05f, 0.03f, 0.02f, 0.26f));
+			}
+		}
+
+		public void ForceEmergeForThrow()
+		{
+			_isDeployed = true;
+			_isRetreating = false;
+			_retreatDelayTimer = RetreatGraceSeconds;
+			Visible = true;
+			if (Position.DistanceTo(_doorPos) < 42f)
+			{
+				Position = _doorPos.Lerp(_flankPos, 0.35f);
+			}
+			Modulate = new Color(1f, 1f, 1f, Mathf.Max(Modulate.A, 0.92f));
+			SetFacingSign(_isAlly ? 1f : -1f);
+		}
+
+		public Vector2 GetHandWorldPos()
+		{
+			float dir = _isAlly ? 1f : -1f;
+			return GlobalPosition + new Vector2(dir * 42f, -176f);
+		}
+
+		public void TriggerThrowPose(float speedScale = 1.0f, Vector2? targetWorldPos = null)
+		{
+			_isThrowing = true;
+			float outwardSign = _isAlly ? 1f : -1f;
+			if (targetWorldPos.HasValue)
+			{
+				float dy = targetWorldPos.Value.Y - (GlobalPosition.Y - 120f);
+				_throwAimTilt = Mathf.Clamp(dy / 1600f, -0.08f, 0.08f) * outwardSign;
+			}
+			else
+			{
+				_throwAimTilt = 0f;
+			}
+			SetFacingSign(outwardSign, diagonalStance: true);
+			if (_sprite != null && _sprite.SpriteFrames != null && _sprite.SpriteFrames.HasAnimation("attack"))
+			{
+				_sprite.Scale = new Vector2(_attackScale, _attackScale);
+				_sprite.SpeedScale = speedScale;
+				_sprite.Frame = 0;
+				_sprite.Play("attack");
+			}
+		}
+
+		private void SetFacingSign(float signX, bool diagonalStance = false)
+		{
+			if (_bodyRoot == null || !IsInstanceValid(_bodyRoot)) return;
+			float s = signX >= 0f ? 1f : -1f;
+			_bodyRoot.Scale = new Vector2(s, 1f);
+			if (diagonalStance)
+			{
+				// Tư thế ĐỨNG XÉO hướng vào làn đường giữa (cánh trên nghiêng xéo xuống đường, cánh dưới nghiêng xéo lên đường)
+				_bodyRoot.Rotation = s * -_sideSign * 0.068f + _throwAimTilt;
+				_bodyRoot.Skew = s * _sideSign * 0.115f;
+			}
+			else
+			{
+				_bodyRoot.Rotation = 0f;
+				_bodyRoot.Skew = 0f;
+			}
+		}
+
+		public void StepDefender(float dt, bool shouldDefend, bool reloading)
+		{
+			float outwardSign = _isAlly ? 1f : -1f;
+			float totalPath = Mathf.Max(1f, _doorPos.DistanceTo(_flankPos));
+
+			if (shouldDefend)
+			{
+				_isDeployed = true;
+				_isRetreating = false;
+				_retreatDelayTimer = RetreatGraceSeconds;
+				Visible = true;
+			}
+			else if (_isDeployed)
+			{
+				if (_retreatDelayTimer > 0f)
+				{
+					_retreatDelayTimer = Mathf.Max(0f, _retreatDelayTimer - dt);
+				}
+				else
+				{
+					_isRetreating = true;
+				}
+			}
+
+			if (!_isDeployed)
+			{
+				if (Visible) Visible = false;
+				return;
+			}
+
+			Vector2 desired = _isRetreating ? _doorPos : _flankPos;
+			float speed = _isRetreating ? RetreatSpeed : SprintOutSpeed;
+			float distToTarget = Position.DistanceTo(desired);
+			bool isMoving = distToTarget > 3f;
+
+			if (isMoving)
+			{
+				Position = Position.MoveToward(desired, speed * dt);
+			}
+
+			// Cập nhật độ mờ mượt khi bước ra khỏi cửa Chợ (0 -> 1) và khi lui ngược vào cửa Chợ (1 -> 0)
+			float distFromDoor = Position.DistanceTo(_doorPos);
+			float alpha = Mathf.Clamp(distFromDoor / (totalPath * 0.28f), 0f, 1f);
+			Modulate = new Color(1f, 1f, 1f, alpha);
+
+			if (_isRetreating && distFromDoor <= 4f)
+			{
+				ResetHiddenInMarket();
+				return;
+			}
+
+			if (_isThrowing || !_isRetreating)
+			{
+				if (!_isThrowing) _throwAimTilt = Mathf.MoveToward(_throwAimTilt, 0f, dt * 0.45f);
+				// Giữ thế đứng xéo tự nhiên hướng vào mặt đường khi đã ở vị trí thủ / đang vung tay ném
+				SetFacingSign(outwardSign, diagonalStance: !isMoving || _isThrowing);
+			}
+			else
+			{
+				_throwAimTilt = 0f;
+				SetFacingSign(-outwardSign, diagonalStance: false);
+			}
+
+			if (_isThrowing && _sprite != null)
+			{
+				int f = Mathf.Clamp(_sprite.Frame, 0, AttackHandOffsets.Length - 1);
+				if (_heldFoodSprite != null)
+				{
+					// Thực phẩm nằm trên tay từ khung 0..3 (lấy đà), rời tay hoàn toàn ở khung 4..6, rồi cầm lại quả mới ở khung 7
+					bool holding = (f <= 3 || f >= 7) && !reloading;
+					_heldFoodSprite.Visible = holding;
+					_heldFoodSprite.Position = AttackHandOffsets[f];
+				}
+				return;
+			}
+
+			if (isMoving)
+			{
+				if (_sprite != null && (!_sprite.IsPlaying() || _sprite.Animation != "walk"))
+				{
+					_sprite.Scale = new Vector2(_walkScale, _walkScale);
+					_sprite.SpeedScale = 1.0f;
+					_sprite.Play("walk");
+				}
+				if (_heldFoodSprite != null)
+				{
+					_heldFoodSprite.Visible = !reloading && !_isRetreating;
+					int wf = _sprite != null ? _sprite.Frame : 0;
+					float bobY = (wf % 2 == 0) ? -116f : -122f;
+					_heldFoodSprite.Position = new Vector2(31f, bobY);
+				}
+			}
+			else
+			{
+				// Đứng sẵn sàng ở khung 0 của tư thế thủ (cầm sẵn thực phẩm trước ngực)
+				if (_sprite != null)
+				{
+					if (_sprite.IsPlaying() || _sprite.Animation != "attack" || _sprite.Frame != 0)
+					{
+						_sprite.Stop();
+						_sprite.Scale = new Vector2(_attackScale, _attackScale);
+						_sprite.Animation = "attack";
+						_sprite.Frame = 0;
+					}
+				}
+				if (_heldFoodSprite != null)
+				{
+					_heldFoodSprite.Visible = !reloading && !_isRetreating;
+					_heldFoodSprite.Position = AttackHandOffsets[0];
+				}
+			}
 		}
 	}
 

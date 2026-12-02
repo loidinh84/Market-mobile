@@ -25,6 +25,8 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/icons/tab_dang_chon_xanh_ngoc.png" id="23_tab_active_teal"]
 [ext_resource type="Texture2D" path="res://assets/sprites/icons/tab_dang_chon_vang_xoai.png" id="24_tab_active_gold"]
 [ext_resource type="Texture2D" path="res://assets/sprites/icons/khung_tien_te_vien_mong.png" id="25_currency_frame"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_confirm_active.png" id="26_confirm_active"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_cancel_active.png" id="27_cancel_active"]
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_shop_panel"]
 content_margin_left = 28.0
@@ -42,26 +44,6 @@ expand_margin_right = 9.0
 expand_margin_bottom = 9.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_tab_active"]
-[ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_confirm_active.png" id="20_confirm_active"]
-[ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_cancel_active.png" id="21_cancel_active"]
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_shop_panel"]
-content_margin_left = 0.0
-content_margin_top = 0.0
-content_margin_right = 0.0
-content_margin_bottom = 0.0
-bg_color = Color(0.23529412, 0.14117648, 0.42745098, 0.92)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.45, 0.34, 0.68, 0.65)
-corner_radius_top_left = 22
-corner_radius_top_right = 22
-corner_radius_bottom_right = 22
-corner_radius_bottom_left = 22
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_tab_active"]
 content_margin_left = 22.0
 content_margin_top = 10.0
 content_margin_right = 22.0
@@ -205,21 +187,21 @@ content_margin_left = 24.0
 content_margin_top = 10.0
 content_margin_right = 24.0
 content_margin_bottom = 8.0
-texture = ExtResource("21_cancel_active")
+texture = ExtResource("27_cancel_active")
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxFlat_btn_buy"]
 content_margin_left = 26.0
 content_margin_top = 10.0
 content_margin_right = 26.0
 content_margin_bottom = 8.0
-texture = ExtResource("20_confirm_active")
+texture = ExtResource("26_confirm_active")
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxFlat_btn_buy_pressed"]
 content_margin_left = 26.0
 content_margin_top = 10.0
 content_margin_right = 26.0
 content_margin_bottom = 8.0
-texture = ExtResource("20_confirm_active")
+texture = ExtResource("26_confirm_active")
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_fail_detail"]
 content_margin_left = 26.0
