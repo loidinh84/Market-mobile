@@ -60,6 +60,9 @@ public partial class BattleCamera : Camera2D
     private Vector2 _frameDragAccum;
     private Vector2 _velocity;
     private Tween _panTween;
+    private float _shakeTimer;
+    private float _shakeDuration;
+    private float _shakeIntensity;
 
     public override void _Ready()
     {
@@ -137,6 +140,18 @@ public partial class BattleCamera : Camera2D
     {
         float dt = (float)delta;
         if (dt <= 0f) return;
+
+        if (_shakeTimer > 0f)
+        {
+            _shakeTimer = Mathf.Max(0f, _shakeTimer - dt);
+            float ratio = _shakeDuration > 0.001f ? (_shakeTimer / _shakeDuration) : 0f;
+            float mag = _shakeIntensity * ratio;
+            Offset = new Vector2((float)GD.RandRange(-mag, mag), (float)GD.RandRange(-mag, mag));
+            if (_shakeTimer <= 0.001f)
+            {
+                Offset = Vector2.Zero;
+            }
+        }
 
         if (EnableZoom)
         {
@@ -243,6 +258,17 @@ public partial class BattleCamera : Camera2D
     /// Trả về khung biên hiện tại của map theo tọa độ World.
     /// </summary>
     public Rect2 GetMapBounds() => _mapBounds;
+
+    /// <summary>
+    /// Rung camera nhẹ độc lập qua Offset (không làm giật thao tác vuốt tay của người chơi).
+    /// </summary>
+    public void TriggerShake(float intensity = 6.5f, float duration = 0.18f)
+    {
+        if (intensity <= 0f || duration <= 0f) return;
+        _shakeIntensity = Mathf.Max(_shakeIntensity, intensity);
+        _shakeDuration = Mathf.Max(duration, 0.05f);
+        _shakeTimer = Mathf.Max(_shakeTimer, duration);
+    }
 
     /// <summary>
     /// Lướt mượt camera tới một vị trí trên map (ví dụ: về nhà mình, xem nhà địch).

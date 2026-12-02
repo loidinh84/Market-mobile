@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Godot;
 using MarketMobile.Core;
+using MarketMobile.Gameplay;
 using MarketMobile.Utils;
 
 namespace MarketMobile.UI;
@@ -9,6 +10,7 @@ namespace MarketMobile.UI;
 public sealed class BattleUpgradeView
 {
 	public string Id { get; init; }
+	public int TabGroup { get; init; } = 0; // 0 = Nhà Chợ, 1 = Quân & Vườn
 	public string Title { get; init; }
 	public string EffectText { get; init; }
 	public string IconPath { get; init; }
@@ -57,7 +59,10 @@ public partial class BattleHud : CanvasLayer
 	public event Action<int> CharacterSlotPressed;
 	public event Action<int> ItemSlotPressed;
 	public event Action<string> UpgradePressed;
+	public event Action<MarketDefenseBranchId> DefenseBranchSelected;
+	public event Action DefenseBranchModalClosed;
 	public event Action<Vector2> MinimapWorldRequested;
+	public event Action<Vector2> EdgeAlertFocusRequested;
 	public event Action<bool> PauseToggled;
 	public event Action RestartRequested;
 	public event Action ExitToLobbyRequested;
@@ -68,6 +73,9 @@ public partial class BattleHud : CanvasLayer
 	private static readonly Texture2D TexRadishWhite = GD.Load<Texture2D>("res://assets/sprites/icons/battle/icon_radish_white.png");
 	private static readonly Texture2D TexCashTienLe = GD.Load<Texture2D>("res://assets/sprites/icons/battle/icon_cash_tien_le.png");
 	private static readonly Texture2D TexBillSingle = GD.Load<Texture2D>("res://assets/sprites/icons/battle/icon_bill_single.png");
+	private static readonly Texture2D TexArrowUpBoost = GD.Load<Texture2D>("res://assets/sprites/icons/battle/icon_arrow_up_boost.png");
+	private static readonly Texture2D TexArrowAlertLeft = GD.Load<Texture2D>("res://assets/sprites/icons/battle/icon_arrow_alert_left.png");
+	private static readonly Texture2D TexArrowAlertRight = GD.Load<Texture2D>("res://assets/sprites/icons/battle/icon_arrow_alert_right.png");
 	private static readonly Texture2D TexSetting = GD.Load<Texture2D>("res://assets/sprites/icons/icon_setting.png");
 	private static readonly Texture2D TexAvatar = GD.Load<Texture2D>("res://assets/sprites/icons/avatar_character.png");
 
@@ -81,16 +89,16 @@ public partial class BattleHud : CanvasLayer
 	private static readonly Texture2D TexFrameHpBar = GD.Load<Texture2D>("res://assets/sprites/ui/battle/frame_hp_bar.png");
 	private static readonly Texture2D TexFrameMinimapBamboo = GD.Load<Texture2D>("res://assets/sprites/ui/battle/frame_minimap_bamboo.png");
 
-	// Bộ khung & nút vẽ tay đồng bộ cho Khay Nâng Cấp & các Modal Tạm Dừng / Kết Quả
-	private static readonly Texture2D TexUpgradeDrawerFrame = GD.Load<Texture2D>("res://assets/sprites/icons/khung_shop_vien_tre_xanh_trong.png");
-	private static readonly Texture2D TexModalForm = GD.Load<Texture2D>("res://assets/sprites/icons/modal_form.png");
-	private static readonly Texture2D TexCardParchmentFrame = GD.Load<Texture2D>("res://assets/sprites/ui/frames/frame_modal_form.png");
-	private static readonly Texture2D TexBtnCloseNormal = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/btn_close_normal.png");
-	private static readonly Texture2D TexBtnClosePressed = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/btn_close_pressed.png");
-	private static readonly Texture2D TexBtnGreen = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/btn_confirm_active.png");
-	private static readonly Texture2D TexBtnRed = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/btn_cancel_active.png");
-	private static readonly Texture2D TexBtnAmber = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/btn_modal_tab_active.png");
-	private static readonly Texture2D TexBtnWood = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/btn_modal_tab_inactive.png");
+	// Bộ 9 khung & nút vẽ tay riêng đồng bộ 100% phong cách tre gỗ hoa sen của màn trận đấu
+	private static readonly Texture2D TexUpgradeDrawerFrame = GD.Load<Texture2D>("res://assets/sprites/ui/battle/panel_bamboo_wide.png");
+	private static readonly Texture2D TexUpgradeCardFrame = GD.Load<Texture2D>("res://assets/sprites/ui/battle/frame_upgrade_card.png");
+	private static readonly Texture2D TexBtnClose = GD.Load<Texture2D>("res://assets/sprites/ui/battle/btn_close_gold_bamboo.png");
+	private static readonly Texture2D TexEventBannerPlaque = GD.Load<Texture2D>("res://assets/sprites/ui/battle/banner_announcement_plaque.png");
+	private static readonly Texture2D TexPopupModalFrame = GD.Load<Texture2D>("res://assets/sprites/ui/battle/popup_modal_frame.png");
+	private static readonly Texture2D TexStatsInsetBox = GD.Load<Texture2D>("res://assets/sprites/ui/battle/inset_summary_box.png");
+	private static readonly Texture2D TexBtnGreen = GD.Load<Texture2D>("res://assets/sprites/ui/battle/btn_pill_green_bamboo.png");
+	private static readonly Texture2D TexBtnAmber = GD.Load<Texture2D>("res://assets/sprites/ui/battle/btn_pill_amber_bamboo.png");
+	private static readonly Texture2D TexBtnRed = GD.Load<Texture2D>("res://assets/sprites/ui/battle/btn_pill_red_bamboo.png");
 
 	private static readonly StyleBoxEmpty EmptyStyle = new();
 
@@ -143,8 +151,12 @@ public partial class BattleHud : CanvasLayer
 
 	// Top-center match status bar
 	private Label _allyBaseTitleLabel;
+	private Control _allyHpBarWrap;
 	private ProgressBar _allyHpBar;
 	private Label _allyHpText;
+	private float _allyHpDamageFlash = 0f;
+	private bool _allyHpLow = false;
+	private float _allyHpLowPulseTime = 0f;
 	private Label _enemyBaseTitleLabel;
 	private ProgressBar _enemyHpBar;
 	private Label _enemyHpText;
@@ -157,7 +169,7 @@ public partial class BattleHud : CanvasLayer
 	private BattleMinimap _minimap;
 
 	// Banner & active buffs
-	private PanelContainer _eventBanner;
+	private Control _eventBanner;
 	private Label _eventBannerLabel;
 	private Tween _bannerTween;
 	private HBoxContainer _activeBuffsRow;
@@ -179,14 +191,33 @@ public partial class BattleHud : CanvasLayer
 
 	// Bottom-right upgrade button + drawer + 3 item slots
 	private Button _upgradeToggleBtn;
-	private Panel _upgradeAlertDot;
-	private PanelContainer _upgradeDrawer;
+	private bool _hasAffordableUpgrade = false;
+	private float _upgradePulseTime = 0f;
+	private float _tabPulseTime = 0f;
+	private Control _upgradeDrawer;
+	private readonly Button[] _upgradeTabBtns = new Button[2];
+	private int _activeUpgradeTab = 0;
+	private readonly bool[] _tabHasAffordable = new bool[2];
+	private readonly List<BattleUpgradeView> _cachedUpgradeViews = new();
 	private readonly List<UpgradeCardWidgets> _upgradeCards = new();
 	private bool _upgradeDrawerOpen = false;
 	private Tween _upgradeDrawerTween;
 	private readonly ItemSlotWidgets[] _itemSlots = new ItemSlotWidgets[3];
 
+	// Off-screen edge threat alerts (cảnh báo rìa màn hình khi đang kéo camera xa Chợ Ta / Cờ Giữa)
+	private Button _leftEdgeAlertBtn;
+	private Label _leftEdgeAlertLabel;
+	private bool _leftEdgeAlertUrgent = true;
+	private Vector2 _leftEdgeAlertTarget;
+	private Button _rightEdgeAlertBtn;
+	private Label _rightEdgeAlertLabel;
+	private Vector2 _rightEdgeAlertTarget;
+	private float _edgeAlertPulseTime = 0f;
+
 	// Modals
+	private Control _defenseBranchModal;
+	private HBoxContainer _defenseBranchCardsRow;
+	private Tween _defenseBranchTween;
 	private Control _pauseModal;
 	private Button _soundToggleBtn;
 	private bool _soundMuted = false;
@@ -210,6 +241,115 @@ public partial class BattleHud : CanvasLayer
 		BuildHudTree();
 	}
 
+	public override void _Process(double delta)
+	{
+		if (_upgradeToggleBtn == null || !IsInstanceValid(_upgradeToggleBtn)) return;
+
+		// Hiệu ứng nhấp nháy phát sáng nhịp tim trên nút Nâng cấp khi đủ Tiền lẻ (thay thế chấm xanh lá cũ)
+		bool shouldPulse = _hasAffordableUpgrade && !_upgradeDrawerOpen && Visible
+			&& (_defenseBranchModal == null || !_defenseBranchModal.Visible)
+			&& (_pauseModal == null || !_pauseModal.Visible)
+			&& (_resultModal == null || !_resultModal.Visible);
+
+		if (shouldPulse && !_upgradeToggleBtn.IsPressed())
+		{
+			_upgradePulseTime += (float)delta * 4.4f;
+			float wave = 0.5f + 0.5f * Mathf.Sin(_upgradePulseTime);
+			_upgradeToggleBtn.SelfModulate = new Color(1f + 0.26f * wave, 1f + 0.22f * wave, 1f + 0.04f * wave, 1f);
+			_upgradeToggleBtn.PivotOffset = _upgradeToggleBtn.Size * 0.5f;
+			float sc = 1f + 0.032f * wave;
+			_upgradeToggleBtn.Scale = new Vector2(sc, sc);
+		}
+		else
+		{
+			if (!_upgradeDrawerOpen) _upgradePulseTime = 0f;
+			if (_upgradeToggleBtn.SelfModulate != Colors.White)
+			{
+				_upgradeToggleBtn.SelfModulate = Colors.White;
+			}
+			if (!_upgradeToggleBtn.IsPressed() && _upgradeToggleBtn.Scale != Vector2.One)
+			{
+				_upgradeToggleBtn.Scale = Vector2.One;
+			}
+		}
+		// Nếu khay nâng cấp đang mở và tab kia có mục đủ tiền mua -> nhấp nháy dịu trên nút tab kia để người chơi để ý
+		if (_upgradeDrawerOpen && Visible)
+		{
+			_tabPulseTime += (float)delta * 4.2f;
+			float tabWave = 0.5f + 0.5f * Mathf.Sin(_tabPulseTime);
+			for (int t = 0; t < _upgradeTabBtns.Length; t++)
+			{
+				var tb = _upgradeTabBtns[t];
+				if (tb == null || !IsInstanceValid(tb)) continue;
+				if (t != _activeUpgradeTab && _tabHasAffordable[t])
+				{
+					tb.SelfModulate = new Color(1f + 0.24f * tabWave, 1f + 0.20f * tabWave, 1f + 0.04f * tabWave, 1f);
+				}
+				else if (tb.SelfModulate != Colors.White)
+				{
+					tb.SelfModulate = Colors.White;
+				}
+			}
+		}
+		else
+		{
+			_tabPulseTime = 0f;
+		}
+
+		// Nhấp nháy cảnh báo rìa màn hình (khi Chợ Ta bị đánh hoặc Cờ Giữa bị chiếm ngoài khung nhìn)
+		bool anyEdgeAlert = Visible
+			&& ((_leftEdgeAlertBtn != null && _leftEdgeAlertBtn.Visible) || (_rightEdgeAlertBtn != null && _rightEdgeAlertBtn.Visible));
+		if (anyEdgeAlert)
+		{
+			_edgeAlertPulseTime += (float)delta * 5.6f;
+			float ew = 0.5f + 0.5f * Mathf.Sin(_edgeAlertPulseTime);
+			float esc = 1f + 0.045f * ew;
+			if (_leftEdgeAlertBtn != null && _leftEdgeAlertBtn.Visible && !_leftEdgeAlertBtn.IsPressed())
+			{
+				_leftEdgeAlertBtn.PivotOffset = _leftEdgeAlertBtn.Size * 0.5f;
+				_leftEdgeAlertBtn.Scale = new Vector2(esc, esc);
+				_leftEdgeAlertBtn.SelfModulate = new Color(1f + 0.22f * ew, 1f + 0.14f * ew, 1f + 0.08f * ew, 1f);
+			}
+			if (_rightEdgeAlertBtn != null && _rightEdgeAlertBtn.Visible && !_rightEdgeAlertBtn.IsPressed())
+			{
+				_rightEdgeAlertBtn.PivotOffset = _rightEdgeAlertBtn.Size * 0.5f;
+				_rightEdgeAlertBtn.Scale = new Vector2(esc, esc);
+				_rightEdgeAlertBtn.SelfModulate = new Color(1f + 0.22f * ew, 1f + 0.16f * ew, 1f + 0.06f * ew, 1f);
+			}
+		}
+		else
+		{
+			_edgeAlertPulseTime = 0f;
+		}
+
+		// Chớp đỏ nhẹ trên thanh HP Chợ Ta khi vừa bị đánh hoặc nhấp nháy cảnh báo khi máu dưới 30%
+		if (_allyHpBarWrap != null && IsInstanceValid(_allyHpBarWrap))
+		{
+			if (_allyHpDamageFlash > 0f)
+			{
+				_allyHpDamageFlash = Mathf.Max(0f, _allyHpDamageFlash - (float)delta * 2.8f);
+				float f = _allyHpDamageFlash;
+				_allyHpBarWrap.Modulate = new Color(1f + 0.48f * f, 1f - 0.42f * f, 1f - 0.42f * f, 1f);
+				_allyHpBarWrap.PivotOffset = _allyHpBarWrap.Size * 0.5f;
+				float jolt = 1f + 0.032f * f;
+				_allyHpBarWrap.Scale = new Vector2(jolt, jolt);
+			}
+			else if (_allyHpLow && Visible)
+			{
+				_allyHpLowPulseTime += (float)delta * 5.2f;
+				float lw = 0.5f + 0.5f * Mathf.Sin(_allyHpLowPulseTime);
+				_allyHpBarWrap.Modulate = new Color(1f + 0.34f * lw, 1f - 0.30f * lw, 1f - 0.30f * lw, 1f);
+				_allyHpBarWrap.Scale = Vector2.One;
+			}
+			else
+			{
+				_allyHpLowPulseTime = 0f;
+				if (_allyHpBarWrap.Modulate != Colors.White) _allyHpBarWrap.Modulate = Colors.White;
+				if (_allyHpBarWrap.Scale != Vector2.One) _allyHpBarWrap.Scale = Vector2.One;
+			}
+		}
+	}
+
 	public override void _UnhandledKeyInput(InputEvent @event)
 	{
 		if (!Visible || @event is not InputEventKey key || !key.Pressed || key.Echo) return;
@@ -217,6 +357,13 @@ public partial class BattleHud : CanvasLayer
 		if (key.Keycode == Key.Escape)
 		{
 			if (_resultModal != null && _resultModal.Visible) return;
+			if (_defenseBranchModal != null && _defenseBranchModal.Visible)
+			{
+				HideDefenseBranchPicker();
+				DefenseBranchModalClosed?.Invoke();
+				GetViewport().SetInputAsHandled();
+				return;
+			}
 			if (_upgradeDrawerOpen)
 			{
 				ToggleUpgradeDrawer(false);
@@ -229,6 +376,7 @@ public partial class BattleHud : CanvasLayer
 			return;
 		}
 
+		if (_defenseBranchModal != null && _defenseBranchModal.Visible) return;
 		if (_pauseModal != null && _pauseModal.Visible) return;
 		if (_resultModal != null && _resultModal.Visible) return;
 
@@ -664,6 +812,7 @@ public partial class BattleHud : CanvasLayer
 			_allyHpBar.MaxValue = Mathf.Max(1, allyMaxHp);
 			_allyHpBar.Value = Mathf.Clamp(allyHp, 0, allyMaxHp);
 		}
+		_allyHpLow = allyMaxHp > 0 && allyHp > 0 && ((float)allyHp / allyMaxHp) <= 0.30f;
 		if (_allyHpText != null) _allyHpText.Text = $"{Mathf.Max(0, allyHp)}/{allyMaxHp}";
 
 		if (_enemyBaseTitleLabel != null) _enemyBaseTitleLabel.Text = $"Chợ Địch · Lv{enemyMarketLv}";
@@ -709,47 +858,101 @@ public partial class BattleHud : CanvasLayer
 			_cashCountLabel.Text = matchCash.ToString("N0");
 		}
 
+		_cachedUpgradeViews.Clear();
+		_tabHasAffordable[0] = false;
+		_tabHasAffordable[1] = false;
 		bool anyAffordable = false;
+
 		if (upgrades != null)
 		{
-			for (int i = 0; i < upgrades.Count && i < _upgradeCards.Count; i++)
+			for (int i = 0; i < upgrades.Count; i++)
 			{
-				var data = upgrades[i];
-				var card = _upgradeCards[i];
-				card.Id = data.Id;
-				card.IconRect.Texture = LoadCachedTex(data.IconPath);
-				card.TitleLabel.Text = data.Title;
-				card.EffectLabel.Text = data.EffectText;
-
-				if (data.IsActiveSkill)
+				var u = upgrades[i];
+				_cachedUpgradeViews.Add(u);
+				bool ready = u.IsActiveSkill
+					? (u.CooldownRemaining <= 0.05f && u.CanAfford)
+					: (!u.IsMaxed && u.CanAfford);
+				if (ready)
 				{
-					bool onCd = data.CooldownRemaining > 0.05f;
-					card.LevelLabel.Text = onCd ? $"Hồi {Mathf.CeilToInt(data.CooldownRemaining)}s" : "Chiêu Chợ";
-					card.LevelLabel.AddThemeColorOverride("font_color", new Color(0.70f, 0.16f, 0.14f, 1f));
-					card.PriceLabel.Text = onCd ? "Đang hồi" : data.GoldCost.ToString("N0");
-					if (card.PriceIcon != null) card.PriceIcon.Visible = !onCd;
-					card.CooldownMask.Visible = onCd;
-					card.RootBtn.Disabled = onCd || !data.CanAfford;
-					if (!onCd && data.CanAfford) anyAffordable = true;
-					ApplyUpgradeCardStyle(card.RootBtn, affordable: !onCd && data.CanAfford, maxed: false, isSkill: true);
-				}
-				else
-				{
-					card.CooldownMask.Visible = false;
-					card.LevelLabel.Text = data.IsMaxed ? "Tối đa" : $"Lv {data.Level}/{data.MaxLevel}";
-					card.LevelLabel.AddThemeColorOverride("font_color", new Color(0.14f, 0.50f, 0.24f, 1f));
-					card.PriceLabel.Text = data.IsMaxed ? "Tối đa" : data.GoldCost.ToString("N0");
-					if (card.PriceIcon != null) card.PriceIcon.Visible = !data.IsMaxed;
-					card.RootBtn.Disabled = data.IsMaxed || !data.CanAfford;
-					if (!data.IsMaxed && data.CanAfford) anyAffordable = true;
-					ApplyUpgradeCardStyle(card.RootBtn, affordable: !data.IsMaxed && data.CanAfford, maxed: data.IsMaxed, isSkill: false);
+					anyAffordable = true;
+					int tg = Mathf.Clamp(u.TabGroup, 0, 1);
+					_tabHasAffordable[tg] = true;
 				}
 			}
 		}
 
-		if (_upgradeAlertDot != null)
+		_hasAffordableUpgrade = anyAffordable;
+		RefreshUpgradeCardsForActiveTab();
+	}
+
+	private void SetActiveUpgradeTab(int tabIdx)
+	{
+		_activeUpgradeTab = Mathf.Clamp(tabIdx, 0, 1);
+		RefreshUpgradeTabStyles();
+		RefreshUpgradeCardsForActiveTab();
+	}
+
+	private void RefreshUpgradeTabStyles()
+	{
+		for (int t = 0; t < _upgradeTabBtns.Length; t++)
 		{
-			_upgradeAlertDot.Visible = anyAffordable;
+			var btn = _upgradeTabBtns[t];
+			if (btn == null || !IsInstanceValid(btn)) continue;
+			bool active = t == _activeUpgradeTab;
+			Texture2D tex = active ? TexBtnGreen : TexBtnAmber;
+			Color tint = active ? Colors.White : new Color(0.82f, 0.78f, 0.72f, 0.92f);
+			ApplyNoHoverStyles(btn, MakeTexBox(tex, modulate: tint), MakeTexBox(tex, modulate: tint.Darkened(0.08f)));
+			Color fontCol = active ? new Color(1f, 0.98f, 0.84f, 1f) : new Color(0.92f, 0.86f, 0.76f, 0.90f);
+			btn.AddThemeColorOverride("font_color", fontCol);
+			btn.AddThemeColorOverride("font_hover_color", fontCol);
+			btn.AddThemeColorOverride("font_hover_pressed_color", fontCol);
+			btn.AddThemeColorOverride("font_pressed_color", fontCol);
+			btn.AddThemeColorOverride("font_focus_color", fontCol);
+			if (active) btn.SelfModulate = Colors.White;
+		}
+	}
+
+	private void RefreshUpgradeCardsForActiveTab()
+	{
+		int slot = 0;
+		for (int i = 0; i < _cachedUpgradeViews.Count && slot < _upgradeCards.Count; i++)
+		{
+			var data = _cachedUpgradeViews[i];
+			if (data.TabGroup != _activeUpgradeTab) continue;
+
+			var card = _upgradeCards[slot++];
+			card.RootBtn.Visible = true;
+			card.Id = data.Id;
+			card.IconRect.Texture = LoadCachedTex(data.IconPath);
+			card.TitleLabel.Text = data.Title;
+			card.EffectLabel.Text = data.EffectText;
+
+			if (data.IsActiveSkill)
+			{
+				bool onCd = data.CooldownRemaining > 0.05f;
+				card.LevelLabel.Text = onCd ? $"Hồi {Mathf.CeilToInt(data.CooldownRemaining)}s" : "Chủ động";
+				card.LevelLabel.AddThemeColorOverride("font_color", new Color(0.70f, 0.16f, 0.14f, 1f));
+				card.PriceLabel.Text = onCd ? "Đang hồi" : data.GoldCost.ToString("N0");
+				if (card.PriceIcon != null) card.PriceIcon.Visible = !onCd;
+				card.CooldownMask.Visible = onCd;
+				card.RootBtn.Disabled = onCd || !data.CanAfford;
+				ApplyUpgradeCardStyle(card.RootBtn, affordable: !onCd && data.CanAfford, maxed: false, isSkill: true);
+			}
+			else
+			{
+				card.CooldownMask.Visible = false;
+				card.LevelLabel.Text = data.IsMaxed ? "Tối đa" : $"Lv {data.Level}/{data.MaxLevel}";
+				card.LevelLabel.AddThemeColorOverride("font_color", new Color(0.14f, 0.50f, 0.24f, 1f));
+				card.PriceLabel.Text = data.IsMaxed ? "Tối đa" : data.GoldCost.ToString("N0");
+				if (card.PriceIcon != null) card.PriceIcon.Visible = !data.IsMaxed;
+				card.RootBtn.Disabled = data.IsMaxed || !data.CanAfford;
+				ApplyUpgradeCardStyle(card.RootBtn, affordable: !data.IsMaxed && data.CanAfford, maxed: data.IsMaxed, isSkill: false);
+			}
+		}
+
+		for (int k = slot; k < _upgradeCards.Count; k++)
+		{
+			_upgradeCards[k].RootBtn.Visible = false;
 		}
 	}
 
@@ -823,22 +1026,69 @@ public partial class BattleHud : CanvasLayer
 		}
 	}
 
+	public void FlashAllyBaseDamage()
+	{
+		_allyHpDamageFlash = 1.0f;
+	}
+
 	public void UpdateActiveBuffs(IReadOnlyList<BattleBuffView> buffs)
 	{
 		if (_activeBuffsRow == null) return;
 		foreach (Node c in _activeBuffsRow.GetChildren()) c.QueueFree();
 		if (buffs == null || buffs.Count == 0) return;
 
+		// Hiệu ứng tăng dùng ICON mũi tên PNG vẽ bóng đẹp (icon_arrow_up_boost.png) + chữ viền đậm trực tiếp, KHÔNG nền tối phía sau
 		for (int i = 0; i < buffs.Count; i++)
 		{
 			var b = buffs[i];
-			var pill = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-			pill.AddThemeStyleboxOverride("panel", MakeFlatBox(
-				new Color(0.14f, 0.09f, 0.05f, 0.86f),
-				b.Accent,
-				border: 2, radius: 10, padH: 10, padV: 4));
-			pill.AddChild(MakeLabel($"{b.Label} · {Mathf.CeilToInt(b.RemainingSeconds)}s", b.Accent, 15, outline: 3));
-			_activeBuffsRow.AddChild(pill);
+			var itemRow = new HBoxContainer
+			{
+				Alignment = BoxContainer.AlignmentMode.Center,
+				MouseFilter = Control.MouseFilterEnum.Ignore
+			};
+			itemRow.AddThemeConstantOverride("separation", 6);
+			itemRow.AddChild(new TextureRect
+			{
+				Texture = TexArrowUpBoost,
+				CustomMinimumSize = new Vector2(26, 26),
+				SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+				ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+				StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+				MouseFilter = Control.MouseFilterEnum.Ignore
+			});
+			itemRow.AddChild(MakeLabel($"{b.Label} · {Mathf.CeilToInt(b.RemainingSeconds)}s", b.Accent, 18, outline: 5));
+			_activeBuffsRow.AddChild(itemRow);
+		}
+	}
+
+	public void UpdateOffscreenAlerts(
+		bool showLeft, string leftText, bool leftUrgent, Vector2 leftTarget,
+		bool showRight, string rightText, Vector2 rightTarget)
+	{
+		if (_leftEdgeAlertBtn != null)
+		{
+			_leftEdgeAlertBtn.Visible = showLeft;
+			if (showLeft)
+			{
+				_leftEdgeAlertTarget = leftTarget;
+				if (_leftEdgeAlertLabel != null) _leftEdgeAlertLabel.Text = leftText;
+				if (_leftEdgeAlertUrgent != leftUrgent)
+				{
+					_leftEdgeAlertUrgent = leftUrgent;
+					Texture2D tex = leftUrgent ? TexBtnRed : TexBtnAmber;
+					ApplyNoHoverStyles(_leftEdgeAlertBtn, MakeTexBox(tex), MakeTexBox(tex, modulate: new Color(0.88f, 0.88f, 0.88f, 1f)));
+				}
+			}
+		}
+
+		if (_rightEdgeAlertBtn != null)
+		{
+			_rightEdgeAlertBtn.Visible = showRight;
+			if (showRight)
+			{
+				_rightEdgeAlertTarget = rightTarget;
+				if (_rightEdgeAlertLabel != null) _rightEdgeAlertLabel.Text = rightText;
+			}
 		}
 	}
 
@@ -863,6 +1113,57 @@ public partial class BattleHud : CanvasLayer
 		{
 			if (IsInstanceValid(_eventBanner)) _eventBanner.Visible = false;
 		}));
+	}
+
+	public void ShowDefenseBranchPicker(IReadOnlyList<MarketDefenseBranchChoiceView> choices, int unlockCost)
+	{
+		if (_defenseBranchModal == null || _defenseBranchCardsRow == null || choices == null) return;
+
+		_defenseBranchTween?.Kill();
+
+		foreach (Node child in _defenseBranchCardsRow.GetChildren())
+		{
+			child.QueueFree();
+		}
+
+		var createdCards = new List<Button>(choices.Count);
+		for (int i = 0; i < choices.Count; i++)
+		{
+			var choice = choices[i];
+			var card = CreateDefenseBranchChoiceCard(choice, unlockCost);
+			card.Modulate = new Color(1f, 1f, 1f, 0f);
+			card.Scale = new Vector2(0.84f, 0.84f);
+			card.PivotOffset = card.CustomMinimumSize * 0.5f;
+			_defenseBranchCardsRow.AddChild(card);
+			createdCards.Add(card);
+		}
+
+		_defenseBranchModal.Visible = true;
+		_defenseBranchModal.Modulate = new Color(1f, 1f, 1f, 0f);
+		_defenseBranchTween = CreateTween();
+		_defenseBranchTween.SetParallel(true);
+		_defenseBranchTween.TweenProperty(_defenseBranchModal, "modulate:a", 1f, 0.20f)
+			.SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+
+		// Hiệu ứng 3 thẻ lõi nổi lần lượt từ trái sang phải giống chọn lõi TFT
+		for (int i = 0; i < createdCards.Count; i++)
+		{
+			var card = createdCards[i];
+			float delay = 0.05f + i * 0.08f;
+			_defenseBranchTween.TweenProperty(card, "modulate:a", 1f, 0.22f)
+				.SetDelay(delay).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+			_defenseBranchTween.TweenProperty(card, "scale", Vector2.One, 0.30f)
+				.SetDelay(delay).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+		}
+	}
+
+	public void HideDefenseBranchPicker()
+	{
+		_defenseBranchTween?.Kill();
+		if (_defenseBranchModal != null)
+		{
+			_defenseBranchModal.Visible = false;
+		}
 	}
 
 	public void ShowMatchResult(bool victory, string subtitle, string statsSummary)
@@ -955,6 +1256,7 @@ public partial class BattleHud : CanvasLayer
 		BuildTopMatchHeader();
 		BuildTopRightMinimapAndSettings();
 		BuildEventBannerAndBuffs();
+		BuildOffscreenEdgeAlerts();
 		BuildBottomLeftRadishTray();
 		BuildBottomCenterCharacterDock();
 		BuildBottomRightUpgradeAndItems();
@@ -968,6 +1270,7 @@ public partial class BattleHud : CanvasLayer
 		_fxLayer.SetAnchorsPreset(Control.LayoutPreset.FullRect);
 		_root.AddChild(_fxLayer);
 
+		BuildDefenseBranchModal();
 		BuildPauseModal();
 		BuildResultModal();
 	}
@@ -1053,6 +1356,7 @@ public partial class BattleHud : CanvasLayer
 		allyTop.AddChild(_allyHpText);
 
 		(Control allyBarWrap, ProgressBar allyBar) = MakeFramedHpBar(new Color(0.16f, 0.68f, 0.98f, 1f), fillEndToBegin: false);
+		_allyHpBarWrap = allyBarWrap;
 		_allyHpBar = allyBar;
 		allyCol.AddChild(allyBarWrap);
 
@@ -1200,7 +1504,8 @@ public partial class BattleHud : CanvasLayer
 
 	private void BuildEventBannerAndBuffs()
 	{
-		_eventBanner = new PanelContainer
+		// Bảng gỗ thông báo giữa trận dùng banner_announcement_plaque.png (tỉ lệ 620x104 chuẩn mượt)
+		_eventBanner = new Control
 		{
 			Name = "EventBanner",
 			Visible = false,
@@ -1209,17 +1514,32 @@ public partial class BattleHud : CanvasLayer
 		_eventBanner.SetAnchorsPreset(Control.LayoutPreset.TopWide);
 		_eventBanner.AnchorLeft = 0.5f;
 		_eventBanner.AnchorRight = 0.5f;
-		_eventBanner.OffsetLeft = -360f;
-		_eventBanner.OffsetRight = 360f;
-		_eventBanner.OffsetTop = 152f;
-		_eventBanner.OffsetBottom = 212f;
-		_eventBanner.AddThemeStyleboxOverride("panel", MakeNinePatchBox(
-			TexBtnWood, marginH: 28, marginV: 14, padH: 24, padV: 10,
-			modulate: new Color(0.58f, 0.42f, 0.30f, 0.96f)));
-		_eventBannerLabel = MakeLabel("", new Color(1f, 0.96f, 0.68f, 1f), 24, outline: 5);
-		_eventBannerLabel.HorizontalAlignment = HorizontalAlignment.Center;
-		_eventBanner.AddChild(_eventBannerLabel);
+		_eventBanner.OffsetLeft = -330f;
+		_eventBanner.OffsetRight = 330f;
+		_eventBanner.OffsetTop = 144f;
+		_eventBanner.OffsetBottom = 248f;
 		_root.AddChild(_eventBanner);
+
+		var bannerBg = new TextureRect
+		{
+			Texture = TexEventBannerPlaque,
+			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+			StretchMode = TextureRect.StretchModeEnum.Scale,
+			MouseFilter = Control.MouseFilterEnum.Ignore
+		};
+		bannerBg.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+		_eventBanner.AddChild(bannerBg);
+
+		_eventBannerLabel = MakeLabel("", new Color(1f, 0.96f, 0.72f, 1f), 23, outline: 4);
+		_eventBannerLabel.HorizontalAlignment = HorizontalAlignment.Center;
+		_eventBannerLabel.VerticalAlignment = VerticalAlignment.Center;
+		_eventBannerLabel.ClipText = true;
+		_eventBannerLabel.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+		_eventBannerLabel.OffsetLeft = 88f;
+		_eventBannerLabel.OffsetRight = -88f;
+		_eventBannerLabel.OffsetTop = 18f;
+		_eventBannerLabel.OffsetBottom = -18f;
+		_eventBanner.AddChild(_eventBannerLabel);
 
 		_activeBuffsRow = new HBoxContainer
 		{
@@ -1375,14 +1695,14 @@ public partial class BattleHud : CanvasLayer
 			portrait.SetAnchorsPreset(Control.LayoutPreset.FullRect);
 			portrait.OffsetLeft = 16f;
 			portrait.OffsetRight = -16f;
-			portrait.OffsetTop = 26f;
+			portrait.OffsetTop = 32f;
 			portrait.OffsetBottom = -38f;
 			body.AddChild(portrait);
 
 			var hotkey = MakeLabel((i + 1).ToString(), new Color(1f, 0.94f, 0.58f, 0.92f), 15, outline: 4);
 			hotkey.SetAnchorsPreset(Control.LayoutPreset.TopLeft);
-			hotkey.OffsetLeft = 14f;
-			hotkey.OffsetTop = 13f;
+			hotkey.OffsetLeft = 15f;
+			hotkey.OffsetTop = 17f;
 			body.AddChild(hotkey);
 
 			var nameLbl = MakeLabel("", Colors.White, 16, outline: 4);
@@ -1391,8 +1711,8 @@ public partial class BattleHud : CanvasLayer
 			nameLbl.SetAnchorsPreset(Control.LayoutPreset.TopWide);
 			nameLbl.OffsetLeft = 28f;
 			nameLbl.OffsetRight = -12f;
-			nameLbl.OffsetTop = 13f;
-			nameLbl.OffsetBottom = 36f;
+			nameLbl.OffsetTop = 17f;
+			nameLbl.OffsetBottom = 40f;
 			body.AddChild(nameLbl);
 
 			var innerShade = new Control
@@ -1469,8 +1789,8 @@ public partial class BattleHud : CanvasLayer
 
 	private void BuildBottomRightUpgradeAndItems()
 	{
-		// Khay Nâng cấp 4 nhánh phóng lớn (1100x336), căn giữa gọn bên trên thanh dưới và chừa lề trong dày để KHÔNG đè viền tre xanh
-		_upgradeDrawer = new PanelContainer
+		// Khay Nâng cấp 4 nhánh dùng đúng panel_bamboo_wide.png (1140x412 ~ tỉ lệ gốc 2.65:1), tiêu đề nằm khít trong bảng gỗ tối sẵn có
+		_upgradeDrawer = new Control
 		{
 			Name = "UpgradeDrawer",
 			Visible = false,
@@ -1479,45 +1799,87 @@ public partial class BattleHud : CanvasLayer
 		_upgradeDrawer.SetAnchorsPreset(Control.LayoutPreset.BottomWide);
 		_upgradeDrawer.AnchorLeft = 0.5f;
 		_upgradeDrawer.AnchorRight = 0.5f;
-		_upgradeDrawer.OffsetLeft = -550f;
-		_upgradeDrawer.OffsetRight = 550f;
-		_upgradeDrawer.OffsetTop = -626f;
-		_upgradeDrawer.OffsetBottom = -290f;
-		_upgradeDrawer.AddThemeStyleboxOverride("panel", MakeNinePatchBox(
-			TexUpgradeDrawerFrame, marginH: 38, marginV: 36, padH: 36, padV: 32));
+		_upgradeDrawer.OffsetLeft = -570f;
+		_upgradeDrawer.OffsetRight = 570f;
+		_upgradeDrawer.OffsetTop = -686f;
+		_upgradeDrawer.OffsetBottom = -274f;
 		_root.AddChild(_upgradeDrawer);
 
-		var drawerVBox = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-		drawerVBox.AddThemeConstantOverride("separation", 12);
-		_upgradeDrawer.AddChild(drawerVBox);
+		var drawerBg = new TextureRect
+		{
+			Texture = TexUpgradeDrawerFrame,
+			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+			StretchMode = TextureRect.StretchModeEnum.Scale,
+			MouseFilter = Control.MouseFilterEnum.Ignore
+		};
+		drawerBg.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+		_upgradeDrawer.AddChild(drawerBg);
 
-		var drawerHead = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-		drawerVBox.AddChild(drawerHead);
-		var dTitle = MakeLabel("Nâng Cấp Phiên Chợ", new Color(0.32f, 0.14f, 0.04f, 1f), 28, outline: 0);
-		dTitle.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-		dTitle.VerticalAlignment = VerticalAlignment.Center;
-		drawerHead.AddChild(dTitle);
+		// 2 Tab nâng cấp nằm khít hoàn toàn BÊN TRONG bảng gỗ tối phía trên (không tràn ra mép gỗ)
+		var tabsRow = new HBoxContainer
+		{
+			Alignment = BoxContainer.AlignmentMode.Center,
+			MouseFilter = Control.MouseFilterEnum.Ignore
+		};
+		tabsRow.SetAnchorsPreset(Control.LayoutPreset.TopWide);
+		tabsRow.OffsetLeft = 290f;
+		tabsRow.OffsetRight = -290f;
+		tabsRow.OffsetTop = 48f;
+		tabsRow.OffsetBottom = 90f;
+		tabsRow.AddThemeConstantOverride("separation", 16);
+		_upgradeDrawer.AddChild(tabsRow);
 
+		string[] tabNames = { "Nhà Chợ", "Quân & Vườn" };
+		for (int t = 0; t < tabNames.Length; t++)
+		{
+			int tabIdx = t;
+			var tabBtn = new Button
+			{
+				Text = tabNames[t],
+				CustomMinimumSize = new Vector2(208, 40),
+				FocusMode = Control.FocusModeEnum.None
+			};
+			if (OrcishFont != null) tabBtn.AddThemeFontOverride("font", OrcishFont);
+			tabBtn.AddThemeFontSizeOverride("font_size", 19);
+			tabBtn.AddThemeColorOverride("font_outline_color", new Color(0.12f, 0.05f, 0.02f, 0.92f));
+			tabBtn.AddThemeConstantOverride("outline_size", 4);
+			tabBtn.Pressed += () => SetActiveUpgradeTab(tabIdx);
+			UIButtonHelper.AttachBounceEffect(tabBtn, 0.95f);
+			tabsRow.AddChild(tabBtn);
+			_upgradeTabBtns[t] = tabBtn;
+		}
+		RefreshUpgradeTabStyles();
+
+		// Nút đóng X tre vàng đỏ son đồng bộ đặt nổi gọn gàng ở góc phải trên khung tre
 		var closeDrawerBtn = new TextureButton
 		{
 			Name = "CloseUpgradeDrawerBtn",
-			TextureNormal = TexBtnCloseNormal,
+			TextureNormal = TexBtnClose,
 			TextureHover = null,
-			TexturePressed = TexBtnClosePressed ?? TexBtnCloseNormal,
+			TexturePressed = null,
 			TextureFocused = null,
 			IgnoreTextureSize = true,
 			StretchMode = TextureButton.StretchModeEnum.KeepAspectCentered,
-			CustomMinimumSize = new Vector2(46, 46),
 			FocusMode = Control.FocusModeEnum.None
 		};
+		closeDrawerBtn.SetAnchorsPreset(Control.LayoutPreset.TopRight);
+		closeDrawerBtn.OffsetLeft = -48f;
+		closeDrawerBtn.OffsetRight = 12f;
+		closeDrawerBtn.OffsetTop = -10f;
+		closeDrawerBtn.OffsetBottom = 50f;
 		closeDrawerBtn.Pressed += () => ToggleUpgradeDrawer(false);
 		UIButtonHelper.AttachBounceEffect(closeDrawerBtn, 0.90f);
-		drawerHead.AddChild(closeDrawerBtn);
+		_upgradeDrawer.AddChild(closeDrawerBtn);
 
+		// 4 thẻ nâng cấp vuông (245x254) nằm trọn trong vùng giấy kem bên dưới bảng tiêu đề gỗ
 		var cardsRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-		cardsRow.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
+		cardsRow.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+		cardsRow.OffsetLeft = 58f;
+		cardsRow.OffsetRight = -58f;
+		cardsRow.OffsetTop = 104f;
+		cardsRow.OffsetBottom = -54f;
 		cardsRow.AddThemeConstantOverride("separation", 14);
-		drawerVBox.AddChild(cardsRow);
+		_upgradeDrawer.AddChild(cardsRow);
 
 		string[] defaultIds = { "garden", "market", "craft", "sale" };
 		for (int i = 0; i < 4; i++)
@@ -1565,20 +1927,6 @@ public partial class BattleHud : CanvasLayer
 		upTitle.OffsetTop = 2f;
 		upTitle.OffsetBottom = -8f;
 		_upgradeToggleBtn.AddChild(upTitle);
-
-		_upgradeAlertDot = new Panel
-		{
-			Visible = false,
-			CustomMinimumSize = new Vector2(20, 20),
-			MouseFilter = Control.MouseFilterEnum.Ignore
-		};
-		_upgradeAlertDot.SetAnchorsPreset(Control.LayoutPreset.TopRight);
-		_upgradeAlertDot.OffsetLeft = -16f;
-		_upgradeAlertDot.OffsetTop = -4f;
-		_upgradeAlertDot.OffsetRight = 4f;
-		_upgradeAlertDot.OffsetBottom = 16f;
-		_upgradeAlertDot.AddThemeStyleboxOverride("panel", MakeFlatBox(new Color(0.18f, 0.92f, 0.42f, 1f), Colors.White, 2, 10, 0, 0));
-		_upgradeToggleBtn.AddChild(_upgradeAlertDot);
 
 		_upgradeToggleBtn.Pressed += () => ToggleUpgradeDrawer(!_upgradeDrawerOpen);
 		rightCol.AddChild(_upgradeToggleBtn);
@@ -1701,76 +2049,170 @@ public partial class BattleHud : CanvasLayer
 		}
 	}
 
+	private void BuildOffscreenEdgeAlerts()
+	{
+		// Cảnh báo rìa TRÁI (đỏ son khẩn cấp): hiện % máu & số địch đang áp sát Chợ Ta, dùng ICON mũi tên PNG (icon_arrow_alert_left.png)
+		// Bấm vào sẽ tự đóng khay Nâng cấp (nếu đang mở) và lướt camera mượt về ngay Chợ Ta!
+		_leftEdgeAlertBtn = new Button
+		{
+			Name = "LeftEdgeAlertBtn",
+			Visible = false,
+			CustomMinimumSize = new Vector2(292, 58),
+			FocusMode = Control.FocusModeEnum.None
+		};
+		_leftEdgeAlertBtn.SetAnchorsPreset(Control.LayoutPreset.CenterLeft);
+		_leftEdgeAlertBtn.OffsetLeft = 18f;
+		_leftEdgeAlertBtn.OffsetRight = 310f;
+		_leftEdgeAlertBtn.OffsetTop = -44f;
+		_leftEdgeAlertBtn.OffsetBottom = 14f;
+		ApplyNoHoverStyles(_leftEdgeAlertBtn, MakeTexBox(TexBtnRed), MakeTexBox(TexBtnRed, modulate: new Color(0.88f, 0.88f, 0.88f, 1f)));
+		_leftEdgeAlertBtn.Pressed += () =>
+		{
+			if (_upgradeDrawerOpen) ToggleUpgradeDrawer(false);
+			EdgeAlertFocusRequested?.Invoke(_leftEdgeAlertTarget);
+		};
+		UIButtonHelper.AttachBounceEffect(_leftEdgeAlertBtn, 0.94f);
+		_root.AddChild(_leftEdgeAlertBtn);
+
+		var leftRow = new HBoxContainer
+		{
+			Alignment = BoxContainer.AlignmentMode.Center,
+			MouseFilter = Control.MouseFilterEnum.Ignore
+		};
+		leftRow.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+		leftRow.OffsetLeft = 16f;
+		leftRow.OffsetRight = -16f;
+		leftRow.AddThemeConstantOverride("separation", 8);
+		_leftEdgeAlertBtn.AddChild(leftRow);
+
+		leftRow.AddChild(new TextureRect
+		{
+			Texture = TexArrowAlertLeft,
+			CustomMinimumSize = new Vector2(28, 28),
+			SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+			StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+			MouseFilter = Control.MouseFilterEnum.Ignore
+		});
+		_leftEdgeAlertLabel = MakeLabel("Chợ Ta bị đánh!", Colors.White, 18, outline: 4);
+		leftRow.AddChild(_leftEdgeAlertLabel);
+
+		// Cảnh báo rìa PHẢI (vàng cam): dùng ICON mũi tên PNG (icon_arrow_alert_right.png), bấm vào tự đóng khay & lướt ra Cờ Giữa
+		_rightEdgeAlertBtn = new Button
+		{
+			Name = "RightEdgeAlertBtn",
+			Visible = false,
+			CustomMinimumSize = new Vector2(252, 58),
+			FocusMode = Control.FocusModeEnum.None
+		};
+		_rightEdgeAlertBtn.SetAnchorsPreset(Control.LayoutPreset.CenterRight);
+		_rightEdgeAlertBtn.OffsetLeft = -270f;
+		_rightEdgeAlertBtn.OffsetRight = -18f;
+		_rightEdgeAlertBtn.OffsetTop = -44f;
+		_rightEdgeAlertBtn.OffsetBottom = 14f;
+		ApplyNoHoverStyles(_rightEdgeAlertBtn, MakeTexBox(TexBtnAmber), MakeTexBox(TexBtnAmber, modulate: new Color(0.88f, 0.88f, 0.88f, 1f)));
+		_rightEdgeAlertBtn.Pressed += () =>
+		{
+			if (_upgradeDrawerOpen) ToggleUpgradeDrawer(false);
+			EdgeAlertFocusRequested?.Invoke(_rightEdgeAlertTarget);
+		};
+		UIButtonHelper.AttachBounceEffect(_rightEdgeAlertBtn, 0.94f);
+		_root.AddChild(_rightEdgeAlertBtn);
+
+		var rightRow = new HBoxContainer
+		{
+			Alignment = BoxContainer.AlignmentMode.Center,
+			MouseFilter = Control.MouseFilterEnum.Ignore
+		};
+		rightRow.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+		rightRow.OffsetLeft = 16f;
+		rightRow.OffsetRight = -16f;
+		rightRow.AddThemeConstantOverride("separation", 8);
+		_rightEdgeAlertBtn.AddChild(rightRow);
+
+		_rightEdgeAlertLabel = MakeLabel("Cờ Giữa bị chiếm!", Colors.White, 18, outline: 4);
+		rightRow.AddChild(_rightEdgeAlertLabel);
+		rightRow.AddChild(new TextureRect
+		{
+			Texture = TexArrowAlertRight,
+			CustomMinimumSize = new Vector2(28, 28),
+			SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+			StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+			MouseFilter = Control.MouseFilterEnum.Ignore
+		});
+	}
+
 	private UpgradeCardWidgets CreateUpgradeCard(string id)
 	{
+		// Thẻ nâng cấp vuông tỉ lệ 1:1 khớp hoàn hảo với frame_upgrade_card.png (923x918)
 		var btn = new Button
 		{
-			CustomMinimumSize = new Vector2(240, 212),
+			CustomMinimumSize = new Vector2(240, 248),
 			SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
 			SizeFlagsVertical = Control.SizeFlags.ExpandFill,
 			ClipContents = true,
 			FocusMode = Control.FocusModeEnum.None
 		};
 
-		var vbox = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+		// Bố cục DỌC CĂN GIỮA thoáng đẹp, chừa lề an toàn 32px hai bên để chữ KHÔNG BAO GIỜ chạm khung tre!
+		var vbox = new VBoxContainer
+		{
+			Alignment = BoxContainer.AlignmentMode.Center,
+			MouseFilter = Control.MouseFilterEnum.Ignore
+		};
 		vbox.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-		vbox.OffsetLeft = 16f;
-		vbox.OffsetRight = -16f;
-		vbox.OffsetTop = 14f;
-		vbox.OffsetBottom = -13f;
-		vbox.AddThemeConstantOverride("separation", 6);
+		vbox.OffsetLeft = 32f;
+		vbox.OffsetRight = -32f;
+		vbox.OffsetTop = 26f;
+		vbox.OffsetBottom = -58f;
+		vbox.AddThemeConstantOverride("separation", 3);
 		btn.AddChild(vbox);
-
-		var topRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-		topRow.AddThemeConstantOverride("separation", 10);
-		vbox.AddChild(topRow);
 
 		var iconRect = new TextureRect
 		{
-			CustomMinimumSize = new Vector2(76, 76),
+			CustomMinimumSize = new Vector2(60, 60),
+			SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter,
 			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
 			StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
 			MouseFilter = Control.MouseFilterEnum.Ignore
 		};
-		topRow.AddChild(iconRect);
+		vbox.AddChild(iconRect);
 
-		var headerCol = new VBoxContainer
-		{
-			SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
-			Alignment = BoxContainer.AlignmentMode.Center,
-			MouseFilter = Control.MouseFilterEnum.Ignore
-		};
-		headerCol.AddThemeConstantOverride("separation", 2);
-		topRow.AddChild(headerCol);
+		var titleLbl = MakeLabel("Nâng cấp", new Color(0.26f, 0.11f, 0.03f, 1f), 18, outline: 0);
+		titleLbl.HorizontalAlignment = HorizontalAlignment.Center;
+		vbox.AddChild(titleLbl);
 
-		var titleLbl = MakeLabel("Nâng cấp", new Color(0.28f, 0.13f, 0.04f, 1f), 20, outline: 0);
-		titleLbl.ClipText = true;
-		headerCol.AddChild(titleLbl);
+		var levelLbl = MakeLabel("Lv 0/4", new Color(0.14f, 0.50f, 0.24f, 1f), 15, outline: 0);
+		levelLbl.HorizontalAlignment = HorizontalAlignment.Center;
+		vbox.AddChild(levelLbl);
 
-		var levelLbl = MakeLabel("Lv 0/4", new Color(0.14f, 0.50f, 0.24f, 1f), 17, outline: 0);
-		headerCol.AddChild(levelLbl);
-
-		var effectLbl = MakeLabel("+16% tốc sinh", new Color(0.36f, 0.22f, 0.11f, 0.96f), 16, outline: 0);
+		var effectLbl = MakeLabel("+16% tốc sinh", new Color(0.34f, 0.20f, 0.10f, 0.96f), 14, outline: 0);
+		effectLbl.HorizontalAlignment = HorizontalAlignment.Center;
 		effectLbl.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-		effectLbl.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
 		vbox.AddChild(effectLbl);
 
-		// Giá gọn gàng, to rõ: số + icon Tiền Lẻ
+		// Hàng giá tiền nằm khít trong khe gỗ nâu tối vẽ sẵn dưới đáy frame_upgrade_card.png (Y = 79.2%..91.3%)
 		var priceRow = new HBoxContainer
 		{
 			Alignment = BoxContainer.AlignmentMode.Center,
 			MouseFilter = Control.MouseFilterEnum.Ignore
 		};
+		priceRow.SetAnchorsPreset(Control.LayoutPreset.BottomWide);
+		priceRow.OffsetLeft = 48f;
+		priceRow.OffsetRight = -48f;
+		priceRow.OffsetTop = -53f;
+		priceRow.OffsetBottom = -20f;
 		priceRow.AddThemeConstantOverride("separation", 6);
-		vbox.AddChild(priceRow);
+		btn.AddChild(priceRow);
 
-		var priceLbl = MakeLabel("50", new Color(0.56f, 0.24f, 0.02f, 1f), 24, outline: 0);
+		var priceLbl = MakeLabel("50", new Color(1f, 0.94f, 0.64f, 1f), 22, outline: 3);
 		priceRow.AddChild(priceLbl);
 
 		var priceIcon = new TextureRect
 		{
 			Texture = TexCashTienLe,
-			CustomMinimumSize = new Vector2(30, 30),
+			CustomMinimumSize = new Vector2(28, 28),
 			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
 			StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
 			MouseFilter = Control.MouseFilterEnum.Ignore
@@ -1784,10 +2226,10 @@ public partial class BattleHud : CanvasLayer
 			MouseFilter = Control.MouseFilterEnum.Ignore
 		};
 		cdMask.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-		cdMask.OffsetLeft = 8f;
-		cdMask.OffsetRight = -8f;
-		cdMask.OffsetTop = 8f;
-		cdMask.OffsetBottom = -8f;
+		cdMask.OffsetLeft = 20f;
+		cdMask.OffsetRight = -20f;
+		cdMask.OffsetTop = 22f;
+		cdMask.OffsetBottom = -22f;
 		btn.AddChild(cdMask);
 
 		var widget = new UpgradeCardWidgets
@@ -1806,6 +2248,202 @@ public partial class BattleHud : CanvasLayer
 		btn.Pressed += () => UpgradePressed?.Invoke(widget.Id);
 		UIButtonHelper.AttachBounceEffect(btn, 0.95f);
 		return widget;
+	}
+
+	private void BuildDefenseBranchModal()
+	{
+		// Chọn nhánh phòng thủ kiểu 3 thẻ lõi TFT nổi trực tiếp giữa màn hình — KHÔNG đặt hộp modal nặng nề phía dưới
+		_defenseBranchModal = new Control
+		{
+			Name = "DefenseBranchModal",
+			Visible = false,
+			MouseFilter = Control.MouseFilterEnum.Stop
+		};
+		_defenseBranchModal.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+		_root.AddChild(_defenseBranchModal);
+
+		var backdrop = new ColorRect
+		{
+			Color = new Color(0.03f, 0.02f, 0.01f, 0.68f),
+			MouseFilter = Control.MouseFilterEnum.Stop
+		};
+		backdrop.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+		_defenseBranchModal.AddChild(backdrop);
+
+		var center = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+		center.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+		_defenseBranchModal.AddChild(center);
+
+		var stage = new VBoxContainer
+		{
+			Alignment = BoxContainer.AlignmentMode.Center,
+			MouseFilter = Control.MouseFilterEnum.Ignore
+		};
+		stage.AddThemeConstantOverride("separation", 20);
+		center.AddChild(stage);
+
+		// Tấm bảng tiêu đề nổi gọn gàng phía trên (banner_announcement_plaque.png)
+		var titleWrap = new Control
+		{
+			CustomMinimumSize = new Vector2(680, 94),
+			SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter,
+			MouseFilter = Control.MouseFilterEnum.Ignore
+		};
+		stage.AddChild(titleWrap);
+
+		var titlePlaque = new TextureRect
+		{
+			Texture = TexEventBannerPlaque,
+			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+			StretchMode = TextureRect.StretchModeEnum.Scale,
+			MouseFilter = Control.MouseFilterEnum.Ignore
+		};
+		titlePlaque.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+		titleWrap.AddChild(titlePlaque);
+
+		var title = MakeLabel("Chọn nhánh phòng thủ Chợ", new Color(1f, 0.95f, 0.76f, 1f), 28, outline: 4);
+		title.HorizontalAlignment = HorizontalAlignment.Center;
+		title.VerticalAlignment = VerticalAlignment.Center;
+		title.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+		title.OffsetLeft = 48f;
+		title.OffsetRight = -48f;
+		titleWrap.AddChild(title);
+
+		var subtitle = MakeLabel("Chọn 1 thực phẩm chuyên hóa · Mở 2 Thủ Chợ dạt 2 bên cổng & +600 Máu Chợ", new Color(1f, 0.96f, 0.86f, 0.96f), 20, outline: 4);
+		subtitle.HorizontalAlignment = HorizontalAlignment.Center;
+		stage.AddChild(subtitle);
+
+		// 3 thẻ lõi lớn nổi trực tiếp giữa màn hình (tỉ lệ gần vuông khớp frame_upgrade_card.png)
+		_defenseBranchCardsRow = new HBoxContainer
+		{
+			Alignment = BoxContainer.AlignmentMode.Center,
+			MouseFilter = Control.MouseFilterEnum.Ignore
+		};
+		_defenseBranchCardsRow.AddThemeConstantOverride("separation", 38);
+		stage.AddChild(_defenseBranchCardsRow);
+
+		// Nút "Để sau" dạng viên thuốc đỏ gọn phía dưới 3 thẻ
+		var cancelBtn = MakeModalActionBtn("Để sau", TexBtnRed, () =>
+		{
+			HideDefenseBranchPicker();
+			DefenseBranchModalClosed?.Invoke();
+		});
+		cancelBtn.CustomMinimumSize = new Vector2(230, 60);
+		cancelBtn.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
+		stage.AddChild(cancelBtn);
+	}
+
+	private Button CreateDefenseBranchChoiceCard(MarketDefenseBranchChoiceView choice, int unlockCost)
+	{
+		// Giữ đúng tỉ lệ của frame_upgrade_card.png (~0.93:1) để viền tre vàng và khe giá gỗ nâu sắc nét hoàn hảo
+		var btn = new Button
+		{
+			CustomMinimumSize = new Vector2(386, 416),
+			ClipContents = true,
+			FocusMode = Control.FocusModeEnum.None
+		};
+		StyleBox norm = MakeTexBox(TexUpgradeCardFrame);
+		StyleBox pressed = MakeTexBox(TexUpgradeCardFrame, modulate: new Color(0.90f, 0.88f, 0.84f, 1f));
+		ApplyNoHoverStyles(btn, norm, pressed);
+
+		// Vùng giấy kem bên trong thẻ (Y = 10.2%..78.1% của 416px -> 42..325)
+		var vbox = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+		vbox.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+		vbox.OffsetLeft = 36f;
+		vbox.OffsetRight = -36f;
+		vbox.OffsetTop = 42f;
+		vbox.OffsetBottom = -91f;
+		vbox.Alignment = BoxContainer.AlignmentMode.Center;
+		vbox.AddThemeConstantOverride("separation", 6);
+		btn.AddChild(vbox);
+
+		var icon = new TextureRect
+		{
+			Texture = LoadCachedTex(choice.IconPath),
+			CustomMinimumSize = new Vector2(104, 104),
+			SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter,
+			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+			StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+			MouseFilter = Control.MouseFilterEnum.Ignore
+		};
+		vbox.AddChild(icon);
+
+		var nameLbl = MakeLabel(choice.Title, new Color(0.24f, 0.10f, 0.02f, 1f), 25, outline: 0);
+		nameLbl.HorizontalAlignment = HorizontalAlignment.Center;
+		vbox.AddChild(nameLbl);
+
+		// Hàng nhãn vai trò + số bậc nâng cấp không đối xứng (3 bậc / 4 bậc / 5 bậc)
+		var badgeRow = new HBoxContainer
+		{
+			Alignment = BoxContainer.AlignmentMode.Center,
+			MouseFilter = Control.MouseFilterEnum.Ignore
+		};
+		badgeRow.AddThemeConstantOverride("separation", 8);
+		vbox.AddChild(badgeRow);
+
+		var roleLbl = MakeLabel(choice.RoleBadge, choice.AccentColor.Darkened(0.20f), 15, outline: 0);
+		roleLbl.VerticalAlignment = VerticalAlignment.Center;
+		badgeRow.AddChild(roleLbl);
+
+		if (!string.IsNullOrEmpty(choice.TierDepthBadge))
+		{
+			var tierPill = new PanelContainer
+			{
+				MouseFilter = Control.MouseFilterEnum.Ignore
+			};
+			tierPill.AddThemeStyleboxOverride("panel", MakeFlatBox(
+				choice.AccentColor.Darkened(0.28f),
+				new Color(1f, 0.90f, 0.56f, 0.85f),
+				border: 1,
+				radius: 10,
+				padH: 10,
+				padV: 2));
+			var tierLbl = MakeLabel(choice.TierDepthBadge, new Color(1f, 0.97f, 0.88f, 1f), 14, outline: 2);
+			tierPill.AddChild(tierLbl);
+			badgeRow.AddChild(tierPill);
+		}
+
+		var tier1Lbl = MakeLabel(choice.Tier1Summary, new Color(0.30f, 0.16f, 0.07f, 0.96f), 15, outline: 0);
+		tier1Lbl.HorizontalAlignment = HorizontalAlignment.Center;
+		tier1Lbl.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+		vbox.AddChild(tier1Lbl);
+
+		var maxLbl = MakeLabel(choice.MaxTierSummary, choice.AccentColor.Darkened(0.24f), 15, outline: 0);
+		maxLbl.HorizontalAlignment = HorizontalAlignment.Center;
+		maxLbl.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+		vbox.AddChild(maxLbl);
+
+		// Giá 80 + icon Tiền Lẻ nằm khít trong khe gỗ nâu tối vẽ sẵn dưới đáy frame_upgrade_card.png (Y = 79.2%..91.3%)
+		var priceRow = new HBoxContainer
+		{
+			Alignment = BoxContainer.AlignmentMode.Center,
+			MouseFilter = Control.MouseFilterEnum.Ignore
+		};
+		priceRow.SetAnchorsPreset(Control.LayoutPreset.BottomWide);
+		priceRow.OffsetLeft = 56f;
+		priceRow.OffsetRight = -56f;
+		priceRow.OffsetTop = -86f;
+		priceRow.OffsetBottom = -36f;
+		priceRow.AddThemeConstantOverride("separation", 8);
+		btn.AddChild(priceRow);
+
+		priceRow.AddChild(MakeLabel(unlockCost.ToString("N0"), new Color(1f, 0.94f, 0.64f, 1f), 26, outline: 3));
+		priceRow.AddChild(new TextureRect
+		{
+			Texture = TexCashTienLe,
+			CustomMinimumSize = new Vector2(32, 32),
+			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+			StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+			MouseFilter = Control.MouseFilterEnum.Ignore
+		});
+
+		btn.Pressed += () =>
+		{
+			HideDefenseBranchPicker();
+			DefenseBranchSelected?.Invoke(choice.BranchId);
+		};
+		UIButtonHelper.AttachBounceEffect(btn, 0.95f);
+		return btn;
 	}
 
 	private void BuildPauseModal()
@@ -1831,17 +2469,17 @@ public partial class BattleHud : CanvasLayer
 		center.SetAnchorsPreset(Control.LayoutPreset.FullRect);
 		_pauseModal.AddChild(center);
 
-		// Khung Modal Tạm dừng phóng lớn chuẩn tay bấm điện thoại (620x456)
+		// Khung Modal Tạm dừng dùng popup_modal_frame.png (650x466 ~ đúng tỉ lệ gốc 1.46:1)
 		var modalWrap = new Control
 		{
-			CustomMinimumSize = new Vector2(620, 456),
+			CustomMinimumSize = new Vector2(650, 466),
 			MouseFilter = Control.MouseFilterEnum.Stop
 		};
 		center.AddChild(modalWrap);
 
 		var modalBg = new TextureRect
 		{
-			Texture = TexModalForm,
+			Texture = TexPopupModalFrame,
 			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
 			StretchMode = TextureRect.StretchModeEnum.Scale,
 			MouseFilter = Control.MouseFilterEnum.Ignore
@@ -1849,46 +2487,49 @@ public partial class BattleHud : CanvasLayer
 		modalBg.SetAnchorsPreset(Control.LayoutPreset.FullRect);
 		modalWrap.AddChild(modalBg);
 
-		var title = MakeLabel("Tạm dừng", Colors.White, 28, outline: 4);
+		// Tiêu đề "Tạm dừng" nằm khít chính giữa bảng gỗ cong phía trên (Y = 2.2%..16.5%)
+		var title = MakeLabel("Tạm dừng", new Color(1f, 0.95f, 0.76f, 1f), 30, outline: 4);
 		title.HorizontalAlignment = HorizontalAlignment.Center;
 		title.VerticalAlignment = VerticalAlignment.Center;
 		title.SetAnchorsPreset(Control.LayoutPreset.TopWide);
-		title.OffsetTop = 4f;
-		title.OffsetBottom = 58f;
+		title.OffsetLeft = 160f;
+		title.OffsetRight = -160f;
+		title.OffsetTop = 12f;
+		title.OffsetBottom = 76f;
 		modalWrap.AddChild(title);
 
 		var closeBtn = new TextureButton
 		{
-			TextureNormal = TexBtnCloseNormal,
+			TextureNormal = TexBtnClose,
 			TextureHover = null,
-			TexturePressed = TexBtnClosePressed ?? TexBtnCloseNormal,
+			TexturePressed = null,
 			TextureFocused = null,
 			IgnoreTextureSize = true,
 			StretchMode = TextureButton.StretchModeEnum.KeepAspectCentered,
 			FocusMode = Control.FocusModeEnum.None
 		};
 		closeBtn.SetAnchorsPreset(Control.LayoutPreset.TopRight);
-		closeBtn.OffsetLeft = -62f;
-		closeBtn.OffsetRight = -12f;
-		closeBtn.OffsetTop = 12f;
-		closeBtn.OffsetBottom = 62f;
+		closeBtn.OffsetLeft = -48f;
+		closeBtn.OffsetRight = 12f;
+		closeBtn.OffsetTop = 4f;
+		closeBtn.OffsetBottom = 64f;
 		closeBtn.Pressed += () => TogglePauseModal(false);
 		UIButtonHelper.AttachBounceEffect(closeBtn, 0.90f);
 		modalWrap.AddChild(closeBtn);
 
 		var col = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
 		col.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-		col.OffsetLeft = 66f;
-		col.OffsetRight = -66f;
-		col.OffsetTop = 84f;
-		col.OffsetBottom = -34f;
+		col.OffsetLeft = 116f;
+		col.OffsetRight = -116f;
+		col.OffsetTop = 94f;
+		col.OffsetBottom = -52f;
 		col.Alignment = BoxContainer.AlignmentMode.Center;
-		col.AddThemeConstantOverride("separation", 14);
+		col.AddThemeConstantOverride("separation", 10);
 		modalWrap.AddChild(col);
 
 		col.AddChild(MakeModalActionBtn("Tiếp tục chiến đấu", TexBtnGreen, () => TogglePauseModal(false)));
 
-		_soundToggleBtn = MakeModalActionBtn("Âm thanh: Đang bật", TexBtnWood, () =>
+		_soundToggleBtn = MakeModalActionBtn("Âm thanh: Đang bật", TexBtnAmber, () =>
 		{
 			_soundMuted = !_soundMuted;
 			AudioServer.SetBusMute(0, _soundMuted);
@@ -1932,17 +2573,17 @@ public partial class BattleHud : CanvasLayer
 		center.SetAnchorsPreset(Control.LayoutPreset.FullRect);
 		_resultModal.AddChild(center);
 
-		// Khung Modal Kết quả lớn rõ (680x464)
+		// Khung Modal Kết quả dùng popup_modal_frame.png (700x478 ~ đúng tỉ lệ gốc 1.46:1)
 		var modalWrap = new Control
 		{
-			CustomMinimumSize = new Vector2(680, 464),
+			CustomMinimumSize = new Vector2(700, 478),
 			MouseFilter = Control.MouseFilterEnum.Stop
 		};
 		center.AddChild(modalWrap);
 
 		var modalBg = new TextureRect
 		{
-			Texture = TexModalForm,
+			Texture = TexPopupModalFrame,
 			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
 			StretchMode = TextureRect.StretchModeEnum.Scale,
 			MouseFilter = Control.MouseFilterEnum.Ignore
@@ -1950,20 +2591,22 @@ public partial class BattleHud : CanvasLayer
 		modalBg.SetAnchorsPreset(Control.LayoutPreset.FullRect);
 		modalWrap.AddChild(modalBg);
 
-		_resultTitleLabel = MakeLabel("Chiến thắng!", new Color(1f, 0.92f, 0.36f, 1f), 30, outline: 5);
+		_resultTitleLabel = MakeLabel("Chiến thắng!", new Color(1f, 0.92f, 0.36f, 1f), 32, outline: 5);
 		_resultTitleLabel.HorizontalAlignment = HorizontalAlignment.Center;
 		_resultTitleLabel.VerticalAlignment = VerticalAlignment.Center;
 		_resultTitleLabel.SetAnchorsPreset(Control.LayoutPreset.TopWide);
-		_resultTitleLabel.OffsetTop = 4f;
-		_resultTitleLabel.OffsetBottom = 60f;
+		_resultTitleLabel.OffsetLeft = 160f;
+		_resultTitleLabel.OffsetRight = -160f;
+		_resultTitleLabel.OffsetTop = 12f;
+		_resultTitleLabel.OffsetBottom = 78f;
 		modalWrap.AddChild(_resultTitleLabel);
 
 		var col = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
 		col.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-		col.OffsetLeft = 52f;
-		col.OffsetRight = -52f;
-		col.OffsetTop = 88f;
-		col.OffsetBottom = -38f;
+		col.OffsetLeft = 66f;
+		col.OffsetRight = -66f;
+		col.OffsetTop = 98f;
+		col.OffsetBottom = -52f;
 		col.Alignment = BoxContainer.AlignmentMode.Center;
 		col.AddThemeConstantOverride("separation", 18);
 		modalWrap.AddChild(col);
@@ -1973,15 +2616,33 @@ public partial class BattleHud : CanvasLayer
 		_resultSubtitleLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
 		col.AddChild(_resultSubtitleLabel);
 
-		var statsPanel = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-		statsPanel.AddThemeStyleboxOverride("panel", MakeNinePatchBox(
-			TexCardParchmentFrame, marginH: 22, marginV: 20, padH: 22, padV: 16,
-			modulate: new Color(0.96f, 0.93f, 0.88f, 1f)));
-		col.AddChild(statsPanel);
+		// Hộp thống kê lồng inset_summary_box.png (568x132 ~ đúng tỉ lệ gốc 4.28:1)
+		var statsWrap = new Control
+		{
+			CustomMinimumSize = new Vector2(0, 132),
+			MouseFilter = Control.MouseFilterEnum.Ignore
+		};
+		col.AddChild(statsWrap);
 
-		_resultStatsLabel = MakeLabel("", new Color(0.30f, 0.16f, 0.06f, 1f), 20, outline: 0);
+		var statsBg = new TextureRect
+		{
+			Texture = TexStatsInsetBox,
+			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+			StretchMode = TextureRect.StretchModeEnum.Scale,
+			MouseFilter = Control.MouseFilterEnum.Ignore
+		};
+		statsBg.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+		statsWrap.AddChild(statsBg);
+
+		_resultStatsLabel = MakeLabel("", new Color(0.28f, 0.14f, 0.04f, 1f), 20, outline: 0);
 		_resultStatsLabel.HorizontalAlignment = HorizontalAlignment.Center;
-		statsPanel.AddChild(_resultStatsLabel);
+		_resultStatsLabel.VerticalAlignment = VerticalAlignment.Center;
+		_resultStatsLabel.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+		_resultStatsLabel.OffsetLeft = 28f;
+		_resultStatsLabel.OffsetRight = -28f;
+		_resultStatsLabel.OffsetTop = 18f;
+		_resultStatsLabel.OffsetBottom = -18f;
+		statsWrap.AddChild(_resultStatsLabel);
 
 		var btnRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
 		btnRow.AddThemeConstantOverride("separation", 20);
@@ -1992,7 +2653,7 @@ public partial class BattleHud : CanvasLayer
 			_resultModal.Visible = false;
 			RestartRequested?.Invoke();
 		});
-		replayBtn.CustomMinimumSize = new Vector2(240, 64);
+		replayBtn.CustomMinimumSize = new Vector2(262, 68);
 		btnRow.AddChild(replayBtn);
 
 		var lobbyBtn = MakeModalActionBtn("Về Sảnh", TexBtnAmber, () =>
@@ -2000,7 +2661,7 @@ public partial class BattleHud : CanvasLayer
 			_resultModal.Visible = false;
 			ExitToLobbyRequested?.Invoke();
 		});
-		lobbyBtn.CustomMinimumSize = new Vector2(240, 64);
+		lobbyBtn.CustomMinimumSize = new Vector2(262, 68);
 		btnRow.AddChild(lobbyBtn);
 	}
 
@@ -2009,7 +2670,7 @@ public partial class BattleHud : CanvasLayer
 		var btn = new Button
 		{
 			Text = text,
-			CustomMinimumSize = new Vector2(0, 64),
+			CustomMinimumSize = new Vector2(360, 68),
 			FocusMode = Control.FocusModeEnum.None
 		};
 		if (OrcishFont != null) btn.AddThemeFontOverride("font", OrcishFont);
@@ -2019,12 +2680,11 @@ public partial class BattleHud : CanvasLayer
 		btn.AddThemeColorOverride("font_hover_pressed_color", Colors.White);
 		btn.AddThemeColorOverride("font_pressed_color", Colors.White);
 		btn.AddThemeColorOverride("font_focus_color", Colors.White);
-		btn.AddThemeColorOverride("font_outline_color", new Color(0.10f, 0.05f, 0.02f, 0.90f));
+		btn.AddThemeColorOverride("font_outline_color", new Color(0.14f, 0.06f, 0.02f, 0.92f));
 		btn.AddThemeConstantOverride("outline_size", 4);
 
-		StyleBox norm = MakeNinePatchBox(bgTex, marginH: 26, marginV: 14, padH: 20, padV: 10);
-		StyleBox pressed = MakeNinePatchBox(bgTex, marginH: 26, marginV: 14, padH: 20, padV: 10,
-			modulate: new Color(0.88f, 0.88f, 0.88f, 1f));
+		StyleBox norm = MakeTexBox(bgTex);
+		StyleBox pressed = MakeTexBox(bgTex, modulate: new Color(0.88f, 0.88f, 0.88f, 1f));
 		UIButtonHelper.AttachBounceEffect(btn, 0.95f);
 		ApplyNoHoverStyles(btn, norm, pressed);
 
@@ -2153,12 +2813,11 @@ public partial class BattleHud : CanvasLayer
 		Color tint = maxed
 			? new Color(0.88f, 0.98f, 0.88f, 1f)
 			: (isSkill
-				? (affordable ? new Color(1.0f, 0.94f, 0.84f, 1f) : new Color(0.82f, 0.78f, 0.76f, 0.92f))
-				: (affordable ? Colors.White : new Color(0.82f, 0.80f, 0.78f, 0.92f)));
+				? (affordable ? new Color(1.0f, 0.95f, 0.86f, 1f) : new Color(0.78f, 0.74f, 0.72f, 0.94f))
+				: (affordable ? Colors.White : new Color(0.80f, 0.78f, 0.76f, 0.94f)));
 
-		StyleBox norm = MakeNinePatchBox(TexCardParchmentFrame, marginH: 22, marginV: 20, padH: 0, padV: 0, modulate: tint);
-		StyleBox pressed = MakeNinePatchBox(TexCardParchmentFrame, marginH: 22, marginV: 20, padH: 0, padV: 0,
-			modulate: tint.Darkened(0.08f));
+		StyleBox norm = MakeTexBox(TexUpgradeCardFrame, modulate: tint);
+		StyleBox pressed = MakeTexBox(TexUpgradeCardFrame, modulate: tint.Darkened(0.08f));
 		ApplyNoHoverStyles(btn, norm, pressed);
 	}
 

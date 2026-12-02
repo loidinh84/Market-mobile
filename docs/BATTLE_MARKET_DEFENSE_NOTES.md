@@ -76,3 +76,17 @@ Khi bắt đầu thử nghiệm cân bằng, cần log các chỉ số sau vào 
 1. Sprite tiểu thương thủ chợ đứng trên chòi/cổng (2–3 frame ném tay cho từng cấp Chợ).
 2. Icon & đạn bay cho từng loại thực phẩm: **Cà chua chín**, **Cục đá lạnh**, **Hũ mắm tôm tím**, **Trái sầu riêng gai** (và **Ly trà đá** / **Quả cân** nếu lấy thêm nhánh 4–5).
 3. Hiệu ứng nổ bép (splat/impact): vệt nước cà chua đỏ, tinh thể băng vỡ + khung đóng băng bọc nhân vật, vũng mùi mắm tôm tím + icon choáng, gai sầu riêng văng nổ.
+
+---
+
+## 6. Ghi Chú Hạng Mục Làm Sau (Art & Audio Backlog)
+
+Theo chốt của người dùng, 3 hạng mục thẩm mỹ & âm thanh lớn dưới đây sẽ được triển khai ở giai đoạn tiếp theo sau khi chốt gọn toàn bộ gameplay và HUD:
+
+1. **Ngoại hình riêng cho từng Tiểu thương chiến đấu (8 khung Walk / Attack / Hit / Die):**
+   - Tạo bộ sprite riêng cho từng vai trò (`Bé Ba Bán Hoa`, `Cậu Năm Shipper`, `Chú Tư Bán Cá`, Tank, Xạ thủ, Sát thủ) đồng bộ tỉ lệ ~190px với `Mrs. 7` và 2 Thủ Chợ (`DefenderFemale`, `DefenderMale`) để dễ đọc giao tranh khi đông quân.
+2. **Tiến hóa ngoại hình Nhà Chợ theo cấp & trạng thái hư hại:**
+   - Dựng thêm prefab/sprite **Chợ Lv2 & Chợ Lv3** (mái ngói/tre nâng cấp, đèn lồng, giỏ thực phẩm theo nhánh).
+   - Hiệu ứng **Chợ dưới 30% máu:** rung nhẹ khi bị đánh + khói cảnh báo trên mái để tăng cảm giác khẩn cấp.
+3. **Âm thanh SFX & Phản hồi xúc giác (Game Feel):**
+   - Bộ SFX đặc trưng cho từng loại thực phẩm (*bép* cà chua, *choang* vỡ đá lạnh, *bụp* hũ mắm tôm, *rầm* sầu riêng), tiếng *ting* tờ Tiền lẻ bay vào ví, tiếng nâng cấp Chợ và rung màn hình nhẹ (`Screen Shake`) khi bật `Xả Kho!`.
