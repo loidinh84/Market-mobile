@@ -45,6 +45,9 @@ public static class CharacterVisualCatalog
 			CharacterId = 2,
 			SpriteFramesPath = "res://resources/sprite_frames/be_ba_frames.tres",
 			PortraitPath = "res://assets/sprites/icons/avatar_be_ba.png",
+			StageIdleFramesPath = "res://resources/sprite_frames/be_ba_idle_frames.tres",
+			StageIdleTexturePath = "res://assets/sprites/characters/BeBaBanHoa/IdleFront.png",
+			StageIdleScaleRatioVsMrs7 = 2.02f, // Khung 512px của Idle.png khớp chuẩn tỉ lệ Sảnh/Nhân vật với Bà Bảy (1024px)
 			NativeFacesRight = true,
 			ScaleRatioVsMrs7 = 2.02f, // Khung 512px (cao ~470px) * 0.404 = ~190px khớp tuyệt đối với Bà Bảy (1024px * 0.2)
 			BattleOffset = new Vector2(0f, 2f),
@@ -55,8 +58,9 @@ public static class CharacterVisualCatalog
 			CharacterId = 4,
 			SpriteFramesPath = "res://resources/sprite_frames/ty_chuot_frames.tres",
 			PortraitPath = "res://assets/sprites/icons/avatar_ty_chuot.png",
+			StageIdleFramesPath = "res://resources/sprite_frames/ty_chuot_idle_frames.tres",
 			StageIdleTexturePath = "res://assets/sprites/characters/TyChuot/IdleFront.png",
-			StageIdleScaleRatioVsMrs7 = 0.98f,
+			StageIdleScaleRatioVsMrs7 = 1.94f, // Khung 512px của Idle.png khớp chuẩn tỉ lệ Sảnh/Nhân vật với Bà Bảy (1024px)
 			NativeFacesRight = true,
 			ScaleRatioVsMrs7 = 1.94f, // Dáng thiếu niên lanh lẹ ~182px (nhỏ gọn hơn người lớn 190px một chút)
 			BattleOffset = new Vector2(0f, 5f),
@@ -163,16 +167,19 @@ public static class CharacterVisualCatalog
 
 		var spec = GetSpec(characterId);
 
-		// Ưu tiên 1: SpriteFrames Idle nhìn thẳng nhiều khung (nếu có)
+		// Ưu tiên 1: SpriteFrames Idle nhìn thẳng khóa pixel (chớp mắt + liếc bát mượt, kết hợp nhịp thở 60 FPS khóa bàn chân)
 		if (!string.IsNullOrEmpty(spec.StageIdleFramesPath) && ResourceLoader.Exists(spec.StageIdleFramesPath))
 		{
 			var idleFrames = GD.Load<SpriteFrames>(spec.StageIdleFramesPath);
 			if (idleFrames != null)
 			{
 				sprite.SpriteFrames = idleFrames;
-				sprite.Scale = mrs7StageBaseScale * spec.StageIdleScaleRatioVsMrs7;
+				Vector2 baseScale = mrs7StageBaseScale * spec.StageIdleScaleRatioVsMrs7;
+				sprite.Scale = baseScale;
+				sprite.Offset = Vector2.Zero;
 				sprite.FlipH = false;
 				if (idleFrames.HasAnimation("idle")) sprite.Play("idle");
+				StartStageBreathTween(sprite, baseScale, footLocalY: 232f);
 				return;
 			}
 		}
@@ -186,9 +193,10 @@ public static class CharacterVisualCatalog
 				sprite.SpriteFrames = idleFrames;
 				Vector2 baseScale = mrs7StageBaseScale * spec.StageIdleScaleRatioVsMrs7;
 				sprite.Scale = baseScale;
+				sprite.Offset = Vector2.Zero;
 				sprite.FlipH = false;
 				sprite.Play("idle");
-				StartStageBreathTween(sprite, baseScale);
+				StartStageBreathTween(sprite, baseScale, footLocalY: 464f);
 				return;
 			}
 		}
@@ -199,6 +207,7 @@ public static class CharacterVisualCatalog
 			sprite.SpriteFrames = frames;
 		}
 		sprite.Scale = mrs7StageBaseScale * spec.ScaleRatioVsMrs7;
+		sprite.Offset = Vector2.Zero;
 		// Trên sân khấu Lobby/Character, Bà Bảy để FlipH=false (nhìn sang trái). Sprite mới quay phải thì FlipH=true để nhìn cùng chiều.
 		sprite.FlipH = spec.NativeFacesRight;
 		if (sprite.SpriteFrames != null && sprite.SpriteFrames.HasAnimation("idle"))
@@ -237,14 +246,22 @@ public static class CharacterVisualCatalog
 			if (existing != null && existing.IsValid()) existing.Kill();
 			StageBreathTweens.Remove(id);
 		}
+		sprite.Offset = Vector2.Zero;
 	}
 
-	private static void StartStageBreathTween(AnimatedSprite2D sprite, Vector2 baseScale)
+	private static void StartStageBreathTween(AnimatedSprite2D sprite, Vector2 baseScale, float footLocalY = 232f)
 	{
+		const float breathScaleY = 1.015f;
+		const float breathScaleX = 0.994f;
+		// Bù Offset.Y chính xác để đôi dép & đầu gậy đứng dính chặt xuống mặt sàn 0px không bị nhấp nhô khi thở
+		float footCompOffsetY = -footLocalY * (1f - 1f / breathScaleY);
+
 		var tw = sprite.CreateTween().SetLoops();
 		tw.SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
-		tw.TweenProperty(sprite, "scale", new Vector2(baseScale.X * 0.992f, baseScale.Y * 1.018f), 1.55f);
+		tw.TweenProperty(sprite, "scale", new Vector2(baseScale.X * breathScaleX, baseScale.Y * breathScaleY), 1.55f);
+		tw.Parallel().TweenProperty(sprite, "offset:y", footCompOffsetY, 1.55f);
 		tw.TweenProperty(sprite, "scale", baseScale, 1.55f);
+		tw.Parallel().TweenProperty(sprite, "offset:y", 0f, 1.55f);
 		StageBreathTweens[sprite.GetInstanceId()] = tw;
 	}
 }
