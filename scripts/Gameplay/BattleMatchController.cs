@@ -20,6 +20,7 @@ public partial class BattleMatchController : Node
 	private static readonly Texture2D TexFlagPoleLantern = GD.Load<Texture2D>("res://assets/sprites/map/props/flag_pole_lantern_8f.png");
 	private static readonly Texture2D TexFlagClothTintable = GD.Load<Texture2D>("res://assets/sprites/map/props/flag_cloth_tintable_8f.png");
 	private static readonly Texture2D TexArrowUpBoost = GD.Load<Texture2D>("res://assets/sprites/icons/battle/icon_arrow_up_boost.png");
+	private static readonly Texture2D TexFlowerBouquet = GD.Load<Texture2D>("res://assets/sprites/vfx/vfx_proj_flower_bouquet.png");
 	private static readonly Font OrcishFont = GD.Load<Font>("res://assets/fonts/FZ-Orcish.ttf");
 
 	// Tọa độ chuẩn trên đảo map_01_market_village (World 0..3840 x 0..2304, trục đường giữa Y = 1152)
@@ -70,6 +71,7 @@ public partial class BattleMatchController : Node
 	private readonly List<BattleUnit> _enemyUnits = new();
 	private readonly List<Vector2> _allyPosScratch = new();
 	private readonly List<Vector2> _enemyPosScratch = new();
+	private readonly List<Vector2> _mapRockObstacles = new();
 
 	// Trạng thái 3 ô Vật phẩm mang vào trận
 	private sealed class EquippedItemRuntime
@@ -140,6 +142,8 @@ public partial class BattleMatchController : Node
 	private float _enemySpawnTimer = 2.5f;
 	private int _allyLaneCursor = 0;
 	private int _enemyLaneCursor = 0;
+	private int _allyLooterFlankCursor = 0;
+	private int _enemyLooterFlankCursor = 0;
 	private float _hudRefreshAccum = 0f;
 
 	// Thống kê cuối trận & KPI cân bằng playtest
@@ -154,6 +158,7 @@ public partial class BattleMatchController : Node
 	{
 		_entitiesHost = GetParent()?.GetNodeOrNull<Node2D>("Node2D_Entities");
 		_camera = GetParent()?.GetNodeOrNull<BattleCamera>("BattleCamera");
+		CacheMapRockObstacles();
 
 		SpawnMarketBasesAndMidFlag();
 
@@ -216,6 +221,19 @@ public partial class BattleMatchController : Node
 		Rect2 bounds = _camera.GetMapBounds();
 		_camera.SnapTo(new Vector2(bounds.Position.X, AllyBasePos.Y));
 		_hud?.Minimap?.ConfigureBounds(bounds, AllyBasePos, EnemyBasePos, MidFlagPos);
+	}
+
+	private void CacheMapRockObstacles()
+	{
+		_mapRockObstacles.Clear();
+		if (_entitiesHost == null) return;
+		foreach (Node child in _entitiesHost.GetChildren())
+		{
+			if (child is Node2D n2 && n2.Visible && n2.Name.ToString().StartsWith("Rock", StringComparison.OrdinalIgnoreCase))
+			{
+				_mapRockObstacles.Add(n2.GlobalPosition);
+			}
+		}
 	}
 
 	private void SpawnMarketBasesAndMidFlag()
@@ -400,7 +418,7 @@ public partial class BattleMatchController : Node
 		// Nếu chạy test F6 trực tiếp trên map (chưa đi qua PreMatchPrepScreen), tự nạp các tiểu thương để test ngay
 		if (_lineup.Count == 0)
 		{
-			for (int i = 0; i < catalogChars.Length && _lineup.Count < 3; i++)
+			for (int i = 0; i < catalogChars.Length && _lineup.Count < 5; i++)
 			{
 				if (catalogChars[i].IsUnlocked || i == 0) _lineup.Add(catalogChars[i]);
 			}
@@ -572,12 +590,12 @@ public partial class BattleMatchController : Node
 
 		for (int i = 0; i < _allyUnits.Count; i++)
 		{
-			if (IsInstanceValid(_allyUnits[i]) && !_allyUnits[i].IsDead && Mathf.Abs(_allyUnits[i].GlobalPosition.X - MidFlagPos.X) <= captureRadius)
+			if (IsInstanceValid(_allyUnits[i]) && !_allyUnits[i].IsDead && !_allyUnits[i].IsLooter && Mathf.Abs(_allyUnits[i].GlobalPosition.X - MidFlagPos.X) <= captureRadius)
 				allyNear++;
 		}
 		for (int i = 0; i < _enemyUnits.Count; i++)
 		{
-			if (IsInstanceValid(_enemyUnits[i]) && !_enemyUnits[i].IsDead && Mathf.Abs(_enemyUnits[i].GlobalPosition.X - MidFlagPos.X) <= captureRadius)
+			if (IsInstanceValid(_enemyUnits[i]) && !_enemyUnits[i].IsDead && !_enemyUnits[i].IsLooter && Mathf.Abs(_enemyUnits[i].GlobalPosition.X - MidFlagPos.X) <= captureRadius)
 				enemyNear++;
 		}
 
@@ -687,7 +705,7 @@ public partial class BattleMatchController : Node
 
 		var defaults = PlayerDataManager.CreateDefaultCharacters();
 		int roll = GD.RandRange(0, 99);
-		int chosenIdx = roll < 52 ? 0 : (roll < 74 ? 1 : (roll < 90 ? 2 : 3));
+		int chosenIdx = roll < 44 ? 0 : (roll < 64 ? 1 : (roll < 78 ? 2 : (roll < 88 ? 3 : (defaults.Length > 4 ? 4 : 3))));
 		float aiStatMult = diff switch
 		{
 			BotDifficulty.Hard => 1.08f,
@@ -741,6 +759,43 @@ public partial class BattleMatchController : Node
 			var unit = _allyUnits[i];
 			if (!IsInstanceValid(unit) || unit.IsDead) continue;
 
+			if (unit.IsLooter)
+			{
+				unit.StepLooter(
+					dt,
+					allySpeedMult,
+					allyDmgMult,
+					AllyBasePos,
+					EnemyBasePos,
+					AllySpawnX,
+					_mapRockObstacles,
+					() =>
+					{
+						SpawnFloatingText("Lộ diện!", unit.GlobalPosition + new Vector2(0, -144), new Color(1f, 0.86f, 0.36f, 1f));
+						TriggerDefendersAlertExclamation(_enemyDefenders, _enemyMarketLevel >= 2 ? 2 : 1);
+					},
+					(lootCash, ammoDrain, scratchDmg) =>
+					{
+						_enemyDefenseAmmo = Mathf.Max(0, _enemyDefenseAmmo - ammoDrain);
+						_totalUnitDamageDealt += scratchDmg;
+						DamageEnemyBase(scratchDmg);
+						SpawnFloatingText($"Chôm {lootCash} Tiền lẻ!", unit.GlobalPosition + new Vector2(0, -148), new Color(1f, 0.92f, 0.32f, 1f));
+						if (ammoDrain > 0)
+						{
+							SpawnFloatingText($"-{ammoDrain} Rổ Hàng", EnemyBasePos + new Vector2(-110, -210), new Color(1f, 0.68f, 0.34f, 1f));
+						}
+					},
+					deliveredCash =>
+					{
+						if (deliveredCash > 0)
+						{
+							GrantMatchGold(deliveredCash, unit.GlobalPosition);
+							SpawnBoostFloatingText($"+{deliveredCash} Tiền lẻ về ví!", AllyBasePos + new Vector2(96f, -180f), new Color(1f, 0.94f, 0.38f, 1f));
+						}
+					});
+				continue;
+			}
+
 			BattleUnit target = FindNearestTarget(unit, _enemyUnits);
 			unit.StepUnit(
 				dt,
@@ -752,7 +807,7 @@ public partial class BattleMatchController : Node
 				{
 					int dealt = enemy.TakeDamage(dmg);
 					_totalUnitDamageDealt += dealt;
-					if (unit.IsRanged) SpawnProjectileVisual(unit.GlobalPosition + new Vector2(20, -24), enemy.GlobalPosition + new Vector2(0, -24), new Color(1f, 0.86f, 0.36f, 1f));
+					if (unit.IsRanged) SpawnUnitRangedProjectile(unit, enemy.GlobalPosition + new Vector2(0, -24), new Color(1f, 0.86f, 0.36f, 1f));
 					SpawnFloatingText($"-{dealt}", enemy.GlobalPosition + new Vector2(0, -126), new Color(1f, 0.90f, 0.42f, 1f));
 					if (enemy.IsDead)
 					{
@@ -762,7 +817,7 @@ public partial class BattleMatchController : Node
 				dmg =>
 				{
 					_totalUnitDamageDealt += dmg;
-					if (unit.IsRanged) SpawnProjectileVisual(unit.GlobalPosition + new Vector2(20, -24), EnemyBasePos + new Vector2(-140, -30), new Color(1f, 0.86f, 0.36f, 1f));
+					if (unit.IsRanged) SpawnUnitRangedProjectile(unit, EnemyBasePos + new Vector2(-140, -30), new Color(1f, 0.86f, 0.36f, 1f));
 					DamageEnemyBase(dmg);
 				});
 		}
@@ -771,6 +826,39 @@ public partial class BattleMatchController : Node
 		{
 			var unit = _enemyUnits[i];
 			if (!IsInstanceValid(unit) || unit.IsDead) continue;
+
+			if (unit.IsLooter)
+			{
+				unit.StepLooter(
+					dt,
+					1.0f,
+					1.0f,
+					EnemyBasePos,
+					AllyBasePos,
+					EnemySpawnX,
+					_mapRockObstacles,
+					() =>
+					{
+						_allyBaseDamagedAlertTimer = Mathf.Max(_allyBaseDamagedAlertTimer, 2.8f);
+						SpawnFloatingText("Tý Chuột móc Chợ!", unit.GlobalPosition + new Vector2(0, -148), new Color(1f, 0.46f, 0.36f, 1f));
+						TriggerDefendersAlertExclamation(_allyDefenders, _marketLevel >= 2 ? 2 : 1);
+						_hud?.ShowEventBanner("Cảnh báo! Tý Chuột địch đang lẻn móc Chợ Ta!", new Color(1f, 0.72f, 0.46f, 1f), 2.1f);
+					},
+					(lootCash, ammoDrain, scratchDmg) =>
+					{
+						_allyDefenseAmmo = Mathf.Max(0, _allyDefenseAmmo - ammoDrain);
+						DamageAllyBase(Mathf.RoundToInt(scratchDmg * allyTakenMult));
+						if (ammoDrain > 0)
+						{
+							SpawnFloatingText($"Bị chôm -{ammoDrain} Rổ Hàng!", AllyBasePos + new Vector2(110, -210), new Color(1f, 0.48f, 0.42f, 1f));
+						}
+					},
+					_ =>
+					{
+						SpawnFloatingText("Trốn thoát!", unit.GlobalPosition + new Vector2(0, -138), new Color(1f, 0.62f, 0.48f, 1f));
+					});
+				continue;
+			}
 
 			BattleUnit target = FindNearestTarget(unit, _allyUnits);
 			unit.StepUnit(
@@ -782,14 +870,27 @@ public partial class BattleMatchController : Node
 				(ally, dmg) =>
 				{
 					int dealt = ally.TakeDamage(dmg, allyTakenMult);
-					if (unit.IsRanged) SpawnProjectileVisual(unit.GlobalPosition + new Vector2(-20, -24), ally.GlobalPosition + new Vector2(0, -24), new Color(1f, 0.44f, 0.40f, 1f));
+					if (unit.IsRanged) SpawnUnitRangedProjectile(unit, ally.GlobalPosition + new Vector2(0, -24), new Color(1f, 0.44f, 0.40f, 1f));
 					SpawnFloatingText($"-{dealt}", ally.GlobalPosition + new Vector2(0, -126), new Color(1f, 0.48f, 0.44f, 1f));
 				},
 				dmg =>
 				{
-					if (unit.IsRanged) SpawnProjectileVisual(unit.GlobalPosition + new Vector2(-20, -24), AllyBasePos + new Vector2(140, -30), new Color(1f, 0.44f, 0.40f, 1f));
+					if (unit.IsRanged) SpawnUnitRangedProjectile(unit, AllyBasePos + new Vector2(140, -30), new Color(1f, 0.44f, 0.40f, 1f));
 					DamageAllyBase(Mathf.RoundToInt(dmg * allyTakenMult));
 				});
+		}
+	}
+
+	private void TriggerDefendersAlertExclamation(MarketDefenderActor[] defenders, int activeCount)
+	{
+		for (int i = 0; i < defenders.Length && i < activeCount; i++)
+		{
+			var d = defenders[i];
+			if (d != null && IsInstanceValid(d))
+			{
+				d.ForceEmergeForThrow();
+				d.ShowAlertExclamation();
+			}
 		}
 	}
 
@@ -799,6 +900,12 @@ public partial class BattleMatchController : Node
 		_enemiesDefeatedCount++;
 		float cashMult = 1f + _marketStorageLevel * 0.10f + _cashBoothLevel * 0.15f;
 		int reward = Mathf.Max(1, Mathf.RoundToInt(enemy.GetEffectiveKillCashReward() * cashMult));
+		if (enemy.CarriedLootCash > 0)
+		{
+			int recovered = Mathf.Max(15, enemy.CarriedLootCash / 2);
+			reward += recovered;
+			SpawnFloatingText($"Thu hồi +{recovered} Tiền lẻ!", enemy.GlobalPosition + new Vector2(0, -152), new Color(1f, 0.94f, 0.36f, 1f));
+		}
 		GrantMatchGold(reward, enemy.GlobalPosition);
 	}
 
@@ -1251,15 +1358,39 @@ public partial class BattleMatchController : Node
 		Node parent = (Node)_entitiesHost ?? GetParent();
 		if (parent == null) return;
 
+		bool isLooter = (profile?.Role?.Contains("Cướp bóc", StringComparison.OrdinalIgnoreCase) ?? false) || (profile?.Id == 4);
+		float flankSide = isLooter
+			? (((isAlly ? _allyLooterFlankCursor++ : _enemyLooterFlankCursor++) % 2 == 0) ? -1f : 1f)
+			: -1f;
+
 		int laneIdx = isAlly ? (_allyLaneCursor++ % LaneYOffsets.Length) : (_enemyLaneCursor++ % LaneYOffsets.Length);
-		float laneY = AllyBasePos.Y + LaneYOffsets[laneIdx];
+		float dirOut = isAlly ? 1f : -1f;
+		Vector2 homeBasePos = isAlly ? AllyBasePos : EnemyBasePos;
+
+		Vector2 spawnPos;
+		float laneY;
+		if (isLooter)
+		{
+			// Xuất phát từ bên hông sau Nhà Chợ (ngoài hẳn rào tre trên/dưới, không bao giờ leo lên mái nhà!)
+			bool isTop = flankSide < 0f;
+			float sideY = isTop ? LooterUnitConfig.TopMarketSideY : LooterUnitConfig.BottomMarketSideY;
+			float rearOff = isTop ? LooterUnitConfig.MarketRearSideOffsetX : LooterUnitConfig.BottomRearSideOffsetX;
+			float rearX = homeBasePos.X - dirOut * rearOff;
+			spawnPos = new Vector2(rearX, sideY);
+			laneY = sideY;
+		}
+		else
+		{
+			laneY = AllyBasePos.Y + LaneYOffsets[laneIdx];
+			spawnPos = new Vector2(isAlly ? AllySpawnX : EnemySpawnX, laneY);
+		}
 
 		int unitLevel = isAlly ? (1 + _craftLevel) : (1 + Mathf.Max(0, _enemyMarketLevel - 1));
 		var unit = new BattleUnit
 		{
-			Position = new Vector2(isAlly ? AllySpawnX : EnemySpawnX, laneY)
+			Position = spawnPos
 		};
-		unit.Initialize(profile, isAlly, laneY, statMult, unitLevel);
+		unit.Initialize(profile, isAlly, laneY, statMult, unitLevel, flankSide, AllyBasePos.Y);
 		parent.AddChild(unit);
 
 		if (isAlly) _allyUnits.Add(unit);
@@ -1825,7 +1956,7 @@ public partial class BattleMatchController : Node
 		_enemyPosScratch.Clear();
 		for (int i = 0; i < _enemyUnits.Count; i++)
 		{
-			if (IsInstanceValid(_enemyUnits[i]) && !_enemyUnits[i].IsDead) _enemyPosScratch.Add(_enemyUnits[i].GlobalPosition);
+			if (IsInstanceValid(_enemyUnits[i]) && !_enemyUnits[i].IsDead && !_enemyUnits[i].IsStealthed) _enemyPosScratch.Add(_enemyUnits[i].GlobalPosition);
 		}
 
 		Vector2 viewSize = GetViewport().GetVisibleRect().Size / _camera.Zoom;
@@ -1850,7 +1981,7 @@ public partial class BattleMatchController : Node
 		for (int i = 0; i < _enemyUnits.Count; i++)
 		{
 			var e = _enemyUnits[i];
-			if (IsInstanceValid(e) && !e.IsDead && Mathf.Abs(e.GlobalPosition.X - AllyBaseFrontX) <= 440f)
+			if (IsInstanceValid(e) && !e.IsDead && !e.IsStealthed && Mathf.Abs(e.GlobalPosition.X - AllyBaseFrontX) <= 440f)
 			{
 				nearbyEnemyCount++;
 			}
@@ -1920,7 +2051,7 @@ public partial class BattleMatchController : Node
 		for (int i = 0; i < enemies.Count; i++)
 		{
 			var e = enemies[i];
-			if (!IsInstanceValid(e) || e.IsDead) continue;
+			if (!IsInstanceValid(e) || !e.IsTargetableByUnit(attacker)) continue;
 			float dx = Mathf.Abs(e.GlobalPosition.X - attacker.GlobalPosition.X);
 			if (dx < bestDist)
 			{
@@ -1938,11 +2069,13 @@ public partial class BattleMatchController : Node
 		for (int i = 0; i < units.Count; i++)
 		{
 			var u = units[i];
-			if (!IsInstanceValid(u) || u.IsDead) continue;
+			if (!IsInstanceValid(u) || !u.IsTargetableByMarketDefense) continue;
 			float dx = Mathf.Abs(u.GlobalPosition.X - refX);
-			if (dx <= bestDist)
+			// Khi Tý Chuột đã lộ diện & ôm bát tiền chạy trốn, Thủ Chợ ưu tiên tầm ném đuổi rộng thêm +150px
+			float effectiveRange = u.IsLooter ? (maxRange + 150f) : maxRange;
+			if (dx <= effectiveRange && dx <= bestDist + (u.IsLooter ? 150f : 0f))
 			{
-				bestDist = dx;
+				bestDist = Mathf.Min(bestDist, dx);
 				best = u;
 			}
 		}
@@ -2133,6 +2266,159 @@ public partial class BattleMatchController : Node
 		{
 			if (IsInstanceValid(vfx)) vfx.QueueFree();
 		}));
+	}
+
+	private void SpawnUnitRangedProjectile(BattleUnit attacker, Vector2 to, Color fallbackColor)
+	{
+		float dir = attacker != null && attacker.IsAlly ? 1f : -1f;
+		Vector2 from = attacker != null
+			? attacker.GlobalPosition + new Vector2(dir * 32f, -38f)
+			: to;
+
+		// Bé Ba Bán Hoa (Id == 2) chọi bó hoa thật bay vòng cung + tung cánh hoa khi va chạm!
+		if (attacker != null && attacker.CharacterId == 2 && TexFlowerBouquet != null)
+		{
+			SpawnFlowerBouquetThrow(from, to, dir);
+			return;
+		}
+
+		SpawnProjectileVisual(from, to, fallbackColor);
+	}
+
+	private void SpawnFlowerBouquetThrow(Vector2 from, Vector2 to, float dir)
+	{
+		Node parent = (Node)_entitiesHost ?? GetParent();
+		if (parent == null) return;
+
+		var proj = new Node2D
+		{
+			Position = from,
+			ZIndex = 17
+		};
+		var sp = new Sprite2D
+		{
+			Texture = TexFlowerBouquet,
+			Centered = true,
+			Scale = new Vector2(0.32f * dir, 0.32f)
+		};
+		proj.AddChild(sp);
+		parent.AddChild(proj);
+
+		float dist = from.DistanceTo(to);
+		float travelSec = Mathf.Clamp(dist / 980f, 0.22f, 0.36f);
+		float arcHeight = Mathf.Clamp(dist * 0.22f, 44f, 76f);
+		float spinRad = dir * Mathf.Tau * 1.45f;
+
+		var tw = proj.CreateTween();
+		tw.TweenMethod(Callable.From<float>(t =>
+		{
+			if (!IsInstanceValid(proj)) return;
+			Vector2 pos = from.Lerp(to, t);
+			pos.Y -= Mathf.Sin(t * Mathf.Pi) * arcHeight;
+			proj.Position = pos;
+			proj.Rotation = spinRad * t;
+		}), 0f, 1f, travelSec).SetTrans(Tween.TransitionType.Linear);
+
+		tw.TweenCallback(Callable.From(() =>
+		{
+			if (IsInstanceValid(proj)) proj.QueueFree();
+			SpawnFlowerPetalBurst(to);
+		}));
+	}
+
+	private void SpawnFlowerPetalBurst(Vector2 worldPos)
+	{
+		Node parent = (Node)_entitiesHost ?? GetParent();
+		if (parent == null) return;
+		var burst = new FlowerPetalBurstVfx
+		{
+			Position = worldPos,
+			ZIndex = 18
+		};
+		parent.AddChild(burst);
+	}
+
+	private sealed partial class FlowerPetalBurstVfx : Node2D
+	{
+		private struct Petal
+		{
+			public Vector2 Vel;
+			public float Angle;
+			public float Spin;
+			public float Size;
+			public Color Fill;
+		}
+
+		private static readonly Color[] Palette =
+		{
+			new(0.96f, 0.44f, 0.68f, 1f), // Hồng sen
+			new(0.99f, 0.80f, 0.20f, 1f), // Vàng cúc
+			new(0.92f, 0.26f, 0.28f, 1f), // Đỏ hoa hồng
+			new(0.98f, 0.56f, 0.22f, 1f), // Cam tươi
+			new(0.42f, 0.76f, 0.96f, 1f), // Xanh thiên thanh
+			new(0.32f, 0.66f, 0.28f, 1f)  // Lá xanh
+		};
+
+		private readonly Petal[] _petals = new Petal[11];
+		private float _elapsed = 0f;
+		private const float Duration = 0.56f;
+
+		public override void _Ready()
+		{
+			for (int i = 0; i < _petals.Length; i++)
+			{
+				float a = (Mathf.Tau * i / _petals.Length) + (float)GD.RandRange(-0.24, 0.24);
+				float spd = (float)GD.RandRange(68.0, 148.0);
+				_petals[i] = new Petal
+				{
+					Vel = new Vector2(Mathf.Cos(a) * spd, Mathf.Sin(a) * spd - 44f),
+					Angle = (float)GD.RandRange(0.0, Mathf.Tau),
+					Spin = (float)GD.RandRange(-8.5, 8.5),
+					Size = (float)GD.RandRange(5.2, 8.8),
+					Fill = Palette[i % Palette.Length]
+				};
+			}
+		}
+
+		public override void _Process(double delta)
+		{
+			_elapsed += (float)delta;
+			if (_elapsed >= Duration)
+			{
+				QueueFree();
+				return;
+			}
+			QueueRedraw();
+		}
+
+		public override void _Draw()
+		{
+			float t = Mathf.Clamp(_elapsed / Duration, 0f, 1f);
+			float alpha = t < 0.65f ? 1f : Mathf.Clamp(1f - (t - 0.65f) / 0.35f, 0f, 1f);
+			for (int i = 0; i < _petals.Length; i++)
+			{
+				Petal p = _petals[i];
+				Vector2 pos = new Vector2(
+					p.Vel.X * _elapsed * (1f - 0.28f * t),
+					p.Vel.Y * _elapsed + 240f * _elapsed * _elapsed);
+				float ang = p.Angle + p.Spin * _elapsed;
+				float s = p.Size * (1f - 0.22f * t);
+				Vector2 fwd = new Vector2(Mathf.Cos(ang), Mathf.Sin(ang));
+				Vector2 side = new Vector2(-fwd.Y, fwd.X);
+				// Cánh hoa 4 đỉnh mềm hình giọt/cánh tự nhiên (không phải hình tròn)
+				var pts = new Vector2[]
+				{
+					pos + fwd * (s * 1.35f),
+					pos + side * (s * 0.68f),
+					pos - fwd * (s * 1.10f),
+					pos - side * (s * 0.68f)
+				};
+				Color col = new Color(p.Fill.R, p.Fill.G, p.Fill.B, alpha);
+				Color outline = new Color(0.16f, 0.10f, 0.12f, alpha * 0.72f);
+				DrawColoredPolygon(pts, col);
+				DrawPolyline(new[] { pts[0], pts[1], pts[2], pts[3], pts[0] }, outline, 1.4f, true);
+			}
+		}
 	}
 
 	private void SpawnProjectileVisual(Vector2 from, Vector2 to, Color color)
@@ -2603,6 +2889,37 @@ public partial class BattleMatchController : Node
 			{
 				_roleTag.Text = $"Lv.{Mathf.Max(1, level)} {_baseTitle}";
 			}
+		}
+
+		/// <summary>
+		/// Hiện dấu chấm than (!) nảy bật trên đầu Quân Thủ Chợ khi phát hiện Tý Chuột lộ diện móc Chợ.
+		/// </summary>
+		public void ShowAlertExclamation()
+		{
+			var alertLbl = new Label
+			{
+				Text = "!",
+				Position = new Vector2(-20f, -264f),
+				Size = new Vector2(40f, 44f),
+				HorizontalAlignment = HorizontalAlignment.Center,
+				ZIndex = 18
+			};
+			if (OrcishFont != null) alertLbl.AddThemeFontOverride("font", OrcishFont);
+			alertLbl.AddThemeFontSizeOverride("font_size", 36);
+			alertLbl.AddThemeColorOverride("font_color", new Color(1f, 0.24f, 0.18f, 1f));
+			alertLbl.AddThemeColorOverride("font_outline_color", new Color(1f, 0.96f, 0.68f, 1f));
+			alertLbl.AddThemeConstantOverride("outline_size", 6);
+			alertLbl.Scale = new Vector2(0.35f, 0.35f);
+			alertLbl.PivotOffset = new Vector2(20f, 22f);
+			AddChild(alertLbl);
+
+			var tw = alertLbl.CreateTween();
+			tw.TweenProperty(alertLbl, "scale", new Vector2(1.22f, 1.22f), 0.14f)
+				.SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+			tw.TweenProperty(alertLbl, "scale", Vector2.One, 0.10f);
+			tw.TweenInterval(0.72f);
+			tw.TweenProperty(alertLbl, "modulate:a", 0f, 0.22f);
+			tw.TweenCallback(Callable.From(alertLbl.QueueFree));
 		}
 
 		private sealed partial class DefenderFootShadow : Node2D

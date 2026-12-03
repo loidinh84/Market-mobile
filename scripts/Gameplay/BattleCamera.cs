@@ -94,6 +94,30 @@ public partial class BattleCamera : Camera2D
         }
     }
 
+    public override void _Input(InputEvent @event)
+    {
+        // Luôn bắt sự kiện nhả tay / nhả chuột kể cả khi thả trên nút HUD để tránh tuyệt đối lỗi kẹt kéo camera!
+        if (@event is InputEventScreenTouch touch && !touch.Pressed)
+        {
+            if (_activeTouches.ContainsKey(touch.Index))
+            {
+                HandleScreenTouch(touch);
+            }
+        }
+        else if (@event is InputEventMouseButton mb && mb.ButtonIndex == MouseButton.Left && !mb.Pressed)
+        {
+            _isMouseFallbackDragging = false;
+            if (_emulateTouchFromMouse && (_activeTouches.Count > 0 || _isDragging))
+            {
+                _activeTouches.Clear();
+                _panTouchIndex = -1;
+                _isDragging = false;
+                _isPinching = false;
+                _pinchPrevDistance = 0f;
+            }
+        }
+    }
+
     public override void _UnhandledInput(InputEvent @event)
     {
         switch (@event)
@@ -140,6 +164,17 @@ public partial class BattleCamera : Camera2D
     {
         float dt = (float)delta;
         if (dt <= 0f) return;
+
+        // Tự phục hồi nếu chuột trái đã nhả ra (ví dụ kéo ra ngoài cửa sổ game hoặc bị HUD chặn sự kiện nhả)
+        if (_emulateTouchFromMouse && (_activeTouches.Count > 0 || _isDragging || _isPinching) && !Input.IsMouseButtonPressed(MouseButton.Left))
+        {
+            _activeTouches.Clear();
+            _panTouchIndex = -1;
+            _isDragging = false;
+            _isMouseFallbackDragging = false;
+            _isPinching = false;
+            _pinchPrevDistance = 0f;
+        }
 
         if (_shakeTimer > 0f)
         {
@@ -477,6 +512,12 @@ public partial class BattleCamera : Camera2D
             return;
         }
 
+        if (_activeTouches.Count == 1 && _panTouchIndex < 0)
+        {
+            _panTouchIndex = drag.Index;
+            _touchStartPos = drag.Position;
+        }
+
         if (_activeTouches.Count != 1 || drag.Index != _panTouchIndex)
         {
             return;
@@ -557,6 +598,15 @@ public partial class BattleCamera : Camera2D
 
     private Vector2 ClampPositionToBounds(Vector2 position)
     {
+        if (!float.IsFinite(position.X) || !float.IsFinite(position.Y))
+        {
+            position = GlobalPosition;
+            if (!float.IsFinite(position.X) || !float.IsFinite(position.Y))
+            {
+                position = _mapBounds.GetCenter();
+            }
+        }
+
         if (!_hasValidBounds)
         {
             return position;

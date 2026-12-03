@@ -21,12 +21,28 @@ public partial class BattleUnit : Node2D
 	private static readonly Texture2D TexIconWeaken = GD.Load<Texture2D>("res://assets/sprites/icons/status/icon_status_weaken.png");
 	private static readonly Texture2D TexIconHaste = GD.Load<Texture2D>("res://assets/sprites/icons/status/icon_status_haste.png");
 	private static readonly Texture2D TexIconVip = GD.Load<Texture2D>("res://assets/sprites/icons/status/icon_status_vip.png");
+	private static readonly Texture2D TexIconStealth = GD.Load<Texture2D>("res://assets/sprites/icons/status/icon_status_stealth.png");
+	private static readonly Texture2D TexIconLoot = GD.Load<Texture2D>("res://assets/sprites/icons/status/icon_status_loot.png");
+
+	public enum LooterPhase
+	{
+		None = 0,
+		SneakingOut = 1,
+		StealingAtMarket = 2,
+		EscapingHome = 3,
+		CompletedAtHome = 4
+	}
 
 	public bool IsAlly { get; private set; }
 	public int CharacterId { get; private set; }
 	public string DisplayName { get; private set; }
 	public int UnitLevel { get; private set; } = 1;
 	public bool IsRanged { get; private set; }
+	public bool IsLooter { get; private set; }
+	public LooterPhase CurrentLooterPhase { get; private set; } = LooterPhase.None;
+	public int CarriedLootCash { get; private set; } = 0;
+	public bool IsStealthed => IsLooter && !IsDead && CurrentLooterPhase == LooterPhase.SneakingOut;
+	public bool IsTargetableByMarketDefense => !IsDead && (!IsLooter || (!IsStealthed && _defenderDetectDelay <= 0.01f && CurrentLooterPhase != LooterPhase.CompletedAtHome));
 	public bool IsDead { get; private set; }
 	public int MaxHp { get; private set; }
 	public int CurrentHp { get; private set; }
@@ -44,6 +60,7 @@ public partial class BattleUnit : Node2D
 	public float FreezeDurationAccumulated { get; private set; }
 
 	private Node2D _rig;
+	private Node2D _visualNode;
 	private AnimatedSprite2D _sprite;
 	private ShaderMaterial _statusMat;
 	private ProgressBar _hpBar;
@@ -54,6 +71,8 @@ public partial class BattleUnit : Node2D
 	private TextureRect _weakenBadgeIcon;
 	private TextureRect _hasteBadgeIcon;
 	private TextureRect _vipBadgeIcon;
+	private TextureRect _stealthBadgeIcon;
+	private TextureRect _lootBadgeIcon;
 	private Sprite2D _iceShellSprite;
 	private ShaderMaterial _iceShellMat;
 	private UnitStatusOverlay _statusOverlay;
@@ -61,7 +80,17 @@ public partial class BattleUnit : Node2D
 	private float _attackCooldown = 0f;
 	private float _hitFlashTimer = 0f;
 	private float _laneY;
+	private float _centerRoadY = 1152f;
 	private bool _isAttacking;
+
+	// Trạng thái riêng cho vai trò Cướp Bóc / Đánh Vòng (Tý Chuột — chỉ thực hiện đúng 1 chuyến cướp rồi hoàn thành!)
+	private float _flankSide = -1f; // -1 = cánh cỏ rộng phía trên, +1 = cánh cỏ rộng phía dưới
+	private int _looterWaypointIdx = 1;
+	private float _stealTimer = 0f;
+	private bool _hasTriggeredSteal = false;
+	private float _defenderDetectDelay = 0f;
+	private float _currentFacingSign = 1f;
+	private Tween _turnFlipTween;
 
 	// Bộ đếm hiệu ứng trạng thái
 	private float _slowTimer = 0f;
@@ -84,16 +113,19 @@ public partial class BattleUnit : Node2D
 	private float _bonusCashTimer = 0f;
 	private float _bonusCashPct = 0f;
 
-	public void Initialize(CharacterProfile profile, bool isAlly, float laneY, float statMultiplier = 1.0f, int unitLevel = 1)
+	public void Initialize(CharacterProfile profile, bool isAlly, float laneY, float statMultiplier = 1.0f, int unitLevel = 1, float flankSide = -1f, float centerRoadY = 1152f)
 	{
 		IsAlly = isAlly;
 		CharacterId = profile?.Id ?? 0;
 		DisplayName = profile?.Name ?? "Bà Bảy";
 		UnitLevel = Mathf.Max(1, unitLevel);
 		_laneY = laneY;
+		_centerRoadY = centerRoadY;
+		_flankSide = flankSide >= 0f ? 1f : -1f;
 
 		string role = profile?.Role ?? "Cận chiến";
 		IsRanged = role.Contains("Xạ thủ", StringComparison.OrdinalIgnoreCase);
+		IsLooter = role.Contains("Cướp bóc", StringComparison.OrdinalIgnoreCase) || CharacterId == 4;
 		bool isTank = role.Contains("Đỡ đòn", StringComparison.OrdinalIgnoreCase);
 		bool isAssassin = role.Contains("Sát thủ", StringComparison.OrdinalIgnoreCase);
 
@@ -102,10 +134,21 @@ public partial class BattleUnit : Node2D
 		BaseDamage = Mathf.Max(8, Mathf.RoundToInt((profile?.Damage ?? 15) * statMultiplier));
 		Defense = profile?.Defense ?? 15;
 
-		MoveSpeed = isAssassin ? 215f : (isTank ? 122f : (IsRanged ? 142f : 156f));
+		MoveSpeed = IsLooter ? LooterUnitConfig.SneakMoveSpeed : (isAssassin ? 215f : (isTank ? 122f : (IsRanged ? 142f : 156f)));
 		AttackRange = IsRanged ? 285f : (isTank ? 96f : 104f);
 		AttackInterval = isAssassin ? 0.72f : (IsRanged ? 1.05f : 0.92f);
-		KillGoldReward = isTank || isAssassin ? 25 : (IsRanged ? 22 : 16);
+		KillGoldReward = IsLooter ? 22 : (isTank || isAssassin ? 25 : (IsRanged ? 22 : 16));
+
+		if (IsLooter)
+		{
+			CurrentLooterPhase = LooterPhase.SneakingOut;
+			_looterWaypointIdx = 1;
+			CarriedLootCash = 0;
+			_stealTimer = 0f;
+			_hasTriggeredSteal = false;
+			_defenderDetectDelay = 0f;
+			_currentFacingSign = isAlly ? 1f : -1f;
+		}
 
 		// Giữ đồng nhất chiều cao hiển thị của tiểu thương (Mrs. 7 = ~190px) để các nhân vật không bị lệch kích thước trong trận
 		const float scaleFactor = 1.0f;
@@ -116,15 +159,16 @@ public partial class BattleUnit : Node2D
 			_rig.Scale = new Vector2(scaleFactor, scaleFactor);
 			AddChild(_rig);
 
-			var visual = _rig.GetNodeOrNull<Node2D>("Visual");
-			if (visual != null)
+			_visualNode = _rig.GetNodeOrNull<Node2D>("Visual");
+			if (_visualNode != null)
 			{
-				visual.Scale = new Vector2(isAlly ? 1f : -1f, 1f);
+				_visualNode.Scale = new Vector2(isAlly ? 1f : -1f, 1f);
 			}
 
 			_sprite = _rig.GetNodeOrNull<AnimatedSprite2D>("Visual/AnimatedSprite2D");
 			if (_sprite != null)
 			{
+				CharacterVisualCatalog.ApplyToBattleSprite(_sprite, CharacterId);
 				_sprite.Modulate = Colors.White;
 				if (UnitStatusShader != null)
 				{
@@ -224,6 +268,13 @@ public partial class BattleUnit : Node2D
 		// Badge Sao vàng Khách Sộp (Quả cân)
 		_vipBadgeIcon = MakeStatusIconRect(TexIconVip);
 		_statusIconRow.AddChild(_vipBadgeIcon);
+
+		// Badge Mắt gạch chéo (Giả dạng Ăn Mày né Thủ Chợ) & Bát đầy xu vàng (Đang ôm tiền chạy về)
+		_stealthBadgeIcon = MakeStatusIconRect(TexIconStealth);
+		_statusIconRow.AddChild(_stealthBadgeIcon);
+
+		_lootBadgeIcon = MakeStatusIconRect(TexIconLoot);
+		_statusIconRow.AddChild(_lootBadgeIcon);
 	}
 
 	private static TextureRect MakeStatusIconRect(Texture2D tex) => new()
@@ -334,7 +385,7 @@ public partial class BattleUnit : Node2D
 		_dotDamagePerSec = 0f;
 		if (wasFrozen && _sprite != null)
 		{
-			_sprite.Play(_isAttacking ? "attack" : "walk");
+			PlayDesiredMovementOrAttackAnim();
 		}
 	}
 
@@ -364,7 +415,7 @@ public partial class BattleUnit : Node2D
 			_freezeVisualProgress = Mathf.MoveToward(_freezeVisualProgress, targetVis, dt * 3.8f);
 			if (_freezeTimer <= 0.001f && _sprite != null)
 			{
-				_sprite.Play(_isAttacking ? "attack" : "walk");
+				PlayDesiredMovementOrAttackAnim();
 			}
 		}
 		else if (_freezeVisualProgress > 0f)
@@ -445,6 +496,18 @@ public partial class BattleUnit : Node2D
 		if (_weakenBadgeIcon != null) _weakenBadgeIcon.Visible = IsWeakened || _dotTimer > 0.01f;
 		if (_hasteBadgeIcon != null) _hasteBadgeIcon.Visible = _hasteTimer > 0.01f;
 		if (_vipBadgeIcon != null) _vipBadgeIcon.Visible = HasBonusCashMark;
+		if (_stealthBadgeIcon != null) _stealthBadgeIcon.Visible = IsStealthed;
+		if (_lootBadgeIcon != null) _lootBadgeIcon.Visible = IsLooter && CarriedLootCash > 0 && CurrentLooterPhase == LooterPhase.EscapingHome;
+
+		if (_sprite != null && IsLooter)
+		{
+			float targetAlpha = CurrentLooterPhase == LooterPhase.CompletedAtHome
+				? 0.0f
+				: (IsStealthed ? LooterUnitConfig.StealthSpriteAlpha : 1.0f);
+			Color curMod = _sprite.Modulate;
+			float nextA = Mathf.MoveToward(curMod.A, targetAlpha, dt * 4.5f);
+			_sprite.Modulate = new Color(curMod.R, curMod.G, curMod.B, nextA);
+		}
 
 		// Đồng bộ vỏ băng vẽ tay mọc từ đế giày (+104) leo dần lên trùm đỉnh đầu (-104) theo _freezeVisualProgress
 		if (_iceShellSprite != null)
@@ -553,6 +616,343 @@ public partial class BattleUnit : Node2D
 		}
 	}
 
+	public bool IsTargetableByUnit(BattleUnit attacker)
+	{
+		if (IsDead || attacker == null) return false;
+		if (IsStealthed || CurrentLooterPhase == LooterPhase.CompletedAtHome) return false;
+		if (IsLooter)
+		{
+			// Lính cận chiến trên trục đường giữa không dừng lại đấm vào không khí nếu Tý Chuột đang chạy tận mép cỏ
+			if (!attacker.IsRanged && Mathf.Abs(GlobalPosition.Y - attacker.GlobalPosition.Y) > 155f)
+			{
+				return false;
+			}
+			// Xạ thủ dùng khoảng cách 2D thật để tỉa nếu Tý Chuột đã lộ diện trong tầm bắn
+			if (attacker.IsRanged && GlobalPosition.DistanceTo(attacker.GlobalPosition) > attacker.AttackRange + 45f)
+			{
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/// <summary>
+	/// Luồng AI 3 nhịp riêng của Tý Chuột (Cướp Bóc / Đánh Vòng):
+	/// - Đi theo tuyến 4 điểm mốc rõ ràng (KHÔNG dùng hàm mũ lượng giác để tránh tuyệt đối lỗi NaN).
+	/// - Xuất phát từ bên hông sau Chợ nhà, uốn vòng thật rộng ra tận mép bãi cỏ trên/dưới (né sạch mái Chợ & tảng đá),
+	///   rồi áp sát hông sau Chợ địch (đứng hẳn ngoài rào tre trên cỏ) để móc Tiền Lẻ + rút Rổ Hàng rồi chạy vòng về!
+	/// </summary>
+	public void StepLooter(
+		float dt,
+		float moveSpeedMult,
+		float damageMult,
+		Vector2 homeBasePos,
+		Vector2 enemyBasePos,
+		float homeGateX,
+		System.Collections.Generic.IReadOnlyList<Vector2> rockObstacles,
+		Action onRevealAtEnemyBase,
+		Action<int, int, int> onStealFromEnemyBase,
+		Action<int> onDepositLootAtHome)
+	{
+		if (IsDead || !IsLooter) return;
+
+		if (_hitFlashTimer > 0f)
+		{
+			_hitFlashTimer -= dt;
+			if (_hitFlashTimer <= 0f && _sprite != null)
+			{
+				_sprite.SelfModulate = Colors.White;
+			}
+		}
+
+		if (_defenderDetectDelay > 0f)
+		{
+			_defenderDetectDelay = Mathf.Max(0f, _defenderDetectDelay - dt);
+		}
+
+		if (IsFrozen) return;
+
+		float slowFactor = 1f - (_slowTimer > 0.01f ? _slowPct : 0f);
+		float hasteFactor = 1f + (_hasteTimer > 0.01f ? _hastePct : 0f);
+		float dirOut = IsAlly ? 1f : -1f;
+
+		// Xây tuyến mốc đường vòng cực rộng né sạch 100% mái Chợ và toàn bộ 5 tảng đá trên bản đồ!
+		Vector2[] route = BuildLooterRoute(homeBasePos, enemyBasePos, dirOut, _flankSide < 0f);
+		int lastIdx = route.Length - 1;
+
+		// Giữ ZIndex = 0 để Node2D_Entities tự động Y-Sort tự nhiên với Nhà Chợ, tảng đá và quân Thủ Chợ
+		ZIndex = 0;
+
+		switch (CurrentLooterPhase)
+		{
+			case LooterPhase.SneakingOut:
+			{
+				PlayAnimIfChanged("walk");
+				float speed = MoveSpeed * moveSpeedMult * slowFactor * (1f + (_hasteTimer > 0.01f ? _hastePct * 0.45f : 0f));
+				int targetIdx = Mathf.Clamp(_looterWaypointIdx, 1, lastIdx);
+				Vector2 targetWp = route[targetIdx];
+
+				MoveLooterAvoidingRocks(targetWp, speed, dt, dirOut, rockObstacles);
+
+				if (GlobalPosition.DistanceTo(targetWp) <= 18f)
+				{
+					if (_looterWaypointIdx < lastIdx)
+					{
+						_looterWaypointIdx++;
+					}
+					else
+					{
+						GlobalPosition = route[lastIdx];
+						CurrentLooterPhase = LooterPhase.StealingAtMarket;
+						_isAttacking = true;
+						_stealTimer = 0f;
+						_hasTriggeredSteal = false;
+						_defenderDetectDelay = LooterUnitConfig.DefenderDetectDelaySeconds;
+						SetFacing(-dirOut);
+						PlayAnimIfChanged("attack", restart: true);
+						onRevealAtEnemyBase?.Invoke();
+					}
+				}
+				break;
+			}
+
+			case LooterPhase.StealingAtMarket:
+			{
+				SetFacing(-dirOut);
+				if (_visualNode != null)
+				{
+					_visualNode.Rotation = Mathf.Lerp(_visualNode.Rotation, 0f, Mathf.Clamp(dt * 14f, 0f, 1f));
+				}
+				_stealTimer += dt * slowFactor * hasteFactor;
+
+				if (!_hasTriggeredSteal && _stealTimer >= LooterUnitConfig.StealHitMomentSeconds)
+				{
+					_hasTriggeredSteal = true;
+					int lootCash = LooterUnitConfig.BaseStealCashAmount + (UnitLevel - 1) * LooterUnitConfig.BonusStealCashPerLevel;
+					CarriedLootCash = lootCash;
+					float weakenAtkFactor = 1f - (_weakenTimer > 0.01f ? _weakenPct : 0f);
+					int scratchDmg = Mathf.Max(5, Mathf.RoundToInt(BaseDamage * damageMult * weakenAtkFactor * LooterUnitConfig.MarketScratchDamageMultiplier));
+					onStealFromEnemyBase?.Invoke(lootCash, LooterUnitConfig.DrainMarketAmmoAmount, scratchDmg);
+				}
+
+				if (_stealTimer >= LooterUnitConfig.StealActionSeconds)
+				{
+					_isAttacking = false;
+					CurrentLooterPhase = LooterPhase.EscapingHome;
+					_looterWaypointIdx = lastIdx - 1;
+					SetFacing(-dirOut);
+					PlayAnimIfChanged("run", restart: true);
+				}
+				break;
+			}
+
+			case LooterPhase.EscapingHome:
+			{
+				PlayAnimIfChanged("run");
+				float speed = MoveSpeed * LooterUnitConfig.EscapeSpeedMultiplier * moveSpeedMult * slowFactor * (1f + (_hasteTimer > 0.01f ? _hastePct * 0.45f : 0f));
+				int targetIdx = Mathf.Clamp(_looterWaypointIdx, 0, lastIdx - 1);
+				Vector2 targetWp = route[targetIdx];
+
+				MoveLooterAvoidingRocks(targetWp, speed, dt, -dirOut, rockObstacles);
+
+				if (GlobalPosition.DistanceTo(targetWp) <= 18f)
+				{
+					if (_looterWaypointIdx > 0)
+					{
+						_looterWaypointIdx--;
+					}
+					else
+					{
+						int delivered = CarriedLootCash;
+						CarriedLootCash = 0;
+						onDepositLootAtHome?.Invoke(delivered);
+						FinishLooterTripAtHome();
+					}
+				}
+				break;
+			}
+
+			case LooterPhase.CompletedAtHome:
+				break;
+		}
+	}
+
+	/// <summary>
+	/// Kết thúc gọn chuyến cướp duy nhất khi Tý Chuột ôm bát xu vàng chạy về tới hông Chợ nhà:
+	/// nộp tiền xong sẽ bước khuất mượt vào trong Chợ và giải phóng node (KHÔNG đi tiếp chuyến 2).
+	/// </summary>
+	private void FinishLooterTripAtHome()
+	{
+		if (IsDead || CurrentLooterPhase == LooterPhase.CompletedAtHome) return;
+		CurrentLooterPhase = LooterPhase.CompletedAtHome;
+		IsDead = true;
+		if (_hpBar != null) _hpBar.Visible = false;
+		if (_nameLabel != null) _nameLabel.Visible = false;
+		if (_statusIconRow != null) _statusIconRow.Visible = false;
+
+		var tw = CreateTween().SetParallel(true);
+		tw.TweenProperty(this, "modulate:a", 0f, 0.34f)
+			.SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
+		tw.TweenProperty(this, "position:y", Position.Y + (_flankSide < 0f ? 28f : -28f), 0.34f)
+			.SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
+		tw.Chain().TweenCallback(Callable.From(QueueFree));
+	}
+
+	private static Vector2[] BuildLooterRoute(Vector2 homeBasePos, Vector2 enemyBasePos, float dirOut, bool isTopFlank)
+	{
+		float sideY = isTopFlank ? LooterUnitConfig.TopMarketSideY : LooterUnitConfig.BottomMarketSideY;
+		float wideY = isTopFlank ? LooterUnitConfig.TopWideMeadowY : LooterUnitConfig.BottomWideMeadowY;
+		float rearOff = isTopFlank ? LooterUnitConfig.MarketRearSideOffsetX : LooterUnitConfig.BottomRearSideOffsetX;
+		float homeRearX = homeBasePos.X - dirOut * rearOff;
+		float enemyRearX = enemyBasePos.X + dirOut * rearOff;
+
+		if (isTopFlank)
+		{
+			// Cánh TRÊN: toàn bộ các đoạn đều đi ngang hoặc đi xéo góc nhẹ <= 26° (tuyệt đối KHÔNG đi dọc 90°!),
+			// né sạch cả RockNW_01 (1140,620) lẫn RockNE_01 (2860,740) và mái Chợ (Y=900..1404)!
+			if (dirOut > 0f)
+			{
+				return new[]
+				{
+					new Vector2(homeRearX, sideY),                          // 0: Hông sau trên Chợ Ta (740, 760)
+					new Vector2(1220f, LooterUnitConfig.TopRockBypassY),    // 1: Tiến ngang nhẹ dưới RockNW_01 (1220, 752)
+					new Vector2(1740f, wideY),                              // 2: Đi xéo 26° lên bãi cỏ rộng phía trên (1740, 496)
+					new Vector2(2160f, wideY),                              // 3: Lướt ngang bãi cỏ rộng giữa sân (2160, 496)
+					new Vector2(2680f, LooterUnitConfig.TopRockBypassY),    // 4: Đi xéo 26° xuống hành lang trước RockNE_01 (2680, 752)
+					new Vector2(enemyRearX, sideY)                          // 5: Tiến ngang áp sát hông sau trên Chợ Địch (3100, 760)
+				};
+			}
+			return new[]
+			{
+				new Vector2(homeRearX, sideY),                              // 0: Hông sau trên Chợ Địch (3100, 760)
+				new Vector2(2680f, LooterUnitConfig.TopRockBypassY),        // 1: Tiến ngang nhẹ dưới RockNE_01 (2680, 752)
+				new Vector2(2160f, wideY),                                  // 2: Đi xéo 26° lên bãi cỏ rộng phía trên (2160, 496)
+				new Vector2(1740f, wideY),                                  // 3: Lướt ngang bãi cỏ rộng giữa sân (1740, 496)
+				new Vector2(1220f, LooterUnitConfig.TopRockBypassY),        // 4: Đi xéo 26° xuống hành lang trước RockNW_01 (1220, 752)
+				new Vector2(enemyRearX, sideY)                              // 5: Tiến ngang áp sát hông sau trên Chợ Ta (740, 760)
+			};
+		}
+
+		// Cánh DƯỚI: đi xéo mượt góc ~35° (KHÔNG đi dọc 90°!), vòng hoàn toàn bên dưới cả 3 tảng đá (1520/1620/1660)!
+		if (dirOut > 0f)
+		{
+			return new[]
+			{
+				new Vector2(homeRearX, sideY),                              // 0: Hông sau dưới Chợ Ta (680, 1480)
+				new Vector2(1080f, wideY),                                  // 1: Đi xéo 35° xuống dưới RockSW_01 (1080, 1765)
+				new Vector2(2800f, wideY),                                  // 2: Chạy ngang rộng bên dưới mọi tảng đá (2800, 1765)
+				new Vector2(enemyRearX, sideY)                              // 3: Đi xéo 35° vượt phải RockSE_01 lên hông sau Chợ Địch (3160, 1480)
+			};
+		}
+		return new[]
+		{
+			new Vector2(homeRearX, sideY),                                  // 0: Hông sau dưới Chợ Địch (3160, 1480)
+			new Vector2(2800f, wideY),                                      // 1: Đi xéo 35° xuống dưới RockSE_01 (2800, 1765)
+			new Vector2(1080f, wideY),                                      // 2: Chạy ngang rộng bên dưới mọi tảng đá (1080, 1765)
+			new Vector2(enemyRearX, sideY)                                  // 3: Đi xéo 35° lên hông sau Chợ Ta (680, 1480)
+		};
+	}
+
+	private void MoveLooterAvoidingRocks(Vector2 targetWp, float speed, float dt, float fallbackFacing, System.Collections.Generic.IReadOnlyList<Vector2> rockObstacles)
+	{
+		Vector2 toTarget = targetWp - GlobalPosition;
+		float dist = toTarget.Length();
+		if (dist <= 0.5f) return;
+
+		Vector2 desiredDir = toTarget / dist;
+		Vector2 steer = desiredDir;
+
+		// Lực né mượt tự động nếu có bất kỳ tảng đá nào nằm gần đường di chuyển (đo theo vị trí CHÂN = Position.Y + 96)
+		if (rockObstacles != null)
+		{
+			Vector2 feetPos = new(GlobalPosition.X, GlobalPosition.Y + 96f);
+			float avoidR = LooterUnitConfig.ObstacleAvoidRadius;
+			for (int i = 0; i < rockObstacles.Count; i++)
+			{
+				Vector2 rock = rockObstacles[i];
+				Vector2 away = feetPos - rock;
+				float d = away.Length();
+				if (d > 0.1f && d < avoidR)
+				{
+					float push = (1f - d / avoidR) * 2.1f;
+					steer += (away / d) * push;
+				}
+			}
+		}
+
+		Vector2 moveDir = steer.LengthSquared() > 0.001f ? steer.Normalized() : desiredDir;
+		float step = Mathf.Min(dist, speed * dt);
+		Vector2 nextPos = GlobalPosition + moveDir * step;
+
+		// Giữ an toàn bên trong vùng cỏ đảo (không bao giờ rơi xuống sông)
+		nextPos.X = Mathf.Clamp(nextPos.X, 580f, 3260f);
+		nextPos.Y = Mathf.Clamp(nextPos.Y, 440f, 1805f);
+		GlobalPosition = nextPos;
+
+		if (Mathf.Abs(moveDir.X) > 0.12f) SetFacing(moveDir.X);
+		else SetFacing(fallbackFacing);
+
+		// Nghiêng nhẹ góc thân (±3°) theo độ dốc xéo để di chuyển trên cỏ có cảm giác chạy xéo mượt tự nhiên
+		if (_visualNode != null)
+		{
+			float targetTilt = Mathf.Clamp(moveDir.Y * _currentFacingSign * 0.055f, -0.055f, 0.055f);
+			_visualNode.Rotation = Mathf.Lerp(_visualNode.Rotation, targetTilt, Mathf.Clamp(dt * 10f, 0f, 1f));
+		}
+	}
+
+	private void SetFacing(float dirX)
+	{
+		if (_visualNode == null) return;
+		float nextSign = dirX >= 0f ? 1f : -1f;
+		if (Mathf.IsEqualApprox(nextSign, _currentFacingSign))
+		{
+			if (_turnFlipTween == null || !_turnFlipTween.IsValid())
+			{
+				_visualNode.Scale = new Vector2(_currentFacingSign, 1f);
+			}
+			return;
+		}
+
+		// Hiệu ứng xoay người mượt (0.14s) thay vì giật lật tức thì khi Tý Chuột quay đầu bỏ chạy
+		_currentFacingSign = nextSign;
+		if (_turnFlipTween != null && _turnFlipTween.IsValid()) _turnFlipTween.Kill();
+		_turnFlipTween = CreateTween();
+		_turnFlipTween.TweenProperty(_visualNode, "scale:x", 0.08f * -nextSign, 0.06f)
+			.SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
+		_turnFlipTween.TweenProperty(_visualNode, "scale:x", nextSign, 0.08f)
+			.SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+	}
+
+	private void PlayAnimIfChanged(string animName, bool restart = false)
+	{
+		if (_sprite == null || _sprite.SpriteFrames == null) return;
+		if (!_sprite.SpriteFrames.HasAnimation(animName))
+		{
+			animName = animName == "run" && _sprite.SpriteFrames.HasAnimation("walk") ? "walk" : animName;
+		}
+		if (!_sprite.SpriteFrames.HasAnimation(animName)) return;
+		if (restart || _sprite.Animation != animName || !_sprite.IsPlaying())
+		{
+			_sprite.Play(animName);
+		}
+	}
+
+	private void PlayDesiredMovementOrAttackAnim()
+	{
+		if (IsLooter)
+		{
+			string target = CurrentLooterPhase switch
+			{
+				LooterPhase.StealingAtMarket => "attack",
+				LooterPhase.EscapingHome => "run",
+				_ => "walk"
+			};
+			PlayAnimIfChanged(target);
+			return;
+		}
+		PlayAnimIfChanged(_isAttacking ? "attack" : "walk");
+	}
+
 	public int TakeDamage(int rawDamage, float damageTakenMultiplier = 1.0f)
 	{
 		if (IsDead) return 0;
@@ -629,14 +1029,24 @@ public partial class BattleUnit : Node2D
 			_statusMat.SetShaderParameter("weaken_amount", 0f);
 		}
 
-		if (_sprite != null && _sprite.SpriteFrames.HasAnimation("die"))
+		bool hasDieAnim = _sprite != null && _sprite.SpriteFrames != null && _sprite.SpriteFrames.HasAnimation("die");
+		if (hasDieAnim)
 		{
 			_sprite.Play("die");
 		}
+		else if (_sprite != null)
+		{
+			_sprite.Pause();
+			var fallTw = CreateTween().SetParallel(true);
+			fallTw.TweenProperty(_sprite, "rotation", IsAlly ? -1.18f : 1.18f, 0.34f)
+				.SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.In);
+			fallTw.TweenProperty(_sprite, "position:y", _sprite.Position.Y + 42f, 0.34f)
+				.SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
+		}
 
 		var tw = CreateTween();
-		tw.TweenInterval(0.32f);
-		tw.TweenProperty(this, "modulate:a", 0f, 0.26f);
+		tw.TweenInterval(hasDieAnim ? 0.58f : 0.32f);
+		tw.TweenProperty(this, "modulate:a", 0f, 0.28f);
 		tw.TweenCallback(Callable.From(QueueFree));
 	}
 

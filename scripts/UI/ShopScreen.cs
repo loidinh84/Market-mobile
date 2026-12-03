@@ -645,6 +645,9 @@ public partial class ShopScreen : Control
 				var characters = _data?.Characters ?? PlayerDataManager.CreateDefaultCharacters();
 				foreach (var ch in characters)
 				{
+					string charDesc = ch.Role.Contains("Cướp bóc", StringComparison.OrdinalIgnoreCase)
+						? "Vai trò Cướp bóc: luồn đường vòng mép cỏ giả dạng ăn mày né Quân Thủ Chợ, móc Tiền Lẻ & rút đạn Rổ Hàng rồi ôm bát chạy về nộp ví."
+						: $"Vai trò {ch.Role}. Mở khóa để chọn ra trận và nâng cấp chỉ số tại tab Nhân vật.";
 					list.Add(new ShopEntry
 					{
 						Id = $"char_{ch.Id}",
@@ -653,13 +656,13 @@ public partial class ShopScreen : Control
 						Name = ch.Name,
 						Tag = ch.Role,
 						Summary = $"ST {ch.Damage} · Máu {ch.Health} · Thủ {ch.Defense}%",
-						Description = $"Vai trò {ch.Role}. Mở khóa để chọn ra trận và nâng cấp chỉ số tại tab Nhân vật.",
+						Description = charDesc,
 						Price = ch.Price,
 						Currency = ch.Currency,
 						AltPrice = ch.AltPrice,
 						AltCurrency = ch.AltCurrency,
-						IconPath = "res://assets/sprites/icons/avatar_character.png",
-						IconTint = ch.Tint,
+						IconPath = CharacterVisualCatalog.GetPortraitPath(ch.Id),
+						IconTint = CharacterVisualCatalog.GetEffectiveTint(ch),
 						CharacterId = ch.Id
 					});
 				}

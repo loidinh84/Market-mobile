@@ -1,0 +1,250 @@
+using System.Collections.Generic;
+using Godot;
+
+namespace MarketMobile.Core;
+
+public sealed class CharacterVisualSpec
+{
+	public int CharacterId { get; init; }
+	public string SpriteFramesPath { get; init; }
+	public string PortraitPath { get; init; }
+	/// <summary>SpriteFrames hoạt ảnh đứng chờ (Idle) nhìn thẳng dành riêng cho Sảnh & Tab Nhân vật (ưu tiên cao nhất nếu có).</summary>
+	public string StageIdleFramesPath { get; init; }
+	/// <summary>Ảnh đơn độ phân giải cao (1024x1024) dáng đứng nhìn thẳng (Idle) cho Sảnh & Tab Nhân vật, đi kèm nhịp thở nhẹ tự nhiên.</summary>
+	public string StageIdleTexturePath { get; init; }
+	public float StageIdleScaleRatioVsMrs7 { get; init; } = 1.0f;
+	public bool NativeFacesRight { get; init; }
+	public float ScaleRatioVsMrs7 { get; init; } = 1.0f;
+	public Vector2 BattleOffset { get; init; } = Vector2.Zero;
+	public bool HasCustomVisual { get; init; }
+}
+
+/// <summary>
+/// Danh mục quản lý tập trung ngoại hình (SpriteFrames 8 khung + ảnh chân dung) cho từng tiểu thương,
+/// đảm bảo đồng bộ chiều cao (~190px trong trận), hướng quay và avatar giữa Trận đấu, Sảnh, Cửa hàng và Nhân vật.
+/// </summary>
+public static class CharacterVisualCatalog
+{
+	public const string DefaultSpriteFramesPath = "res://resources/sprite_frames/mrs_7_frames.tres";
+	public const string DefaultPortraitPath = "res://assets/sprites/icons/avatar_character.png";
+
+	private static readonly Dictionary<int, CharacterVisualSpec> Specs = new()
+	{
+		[0] = new CharacterVisualSpec
+		{
+			CharacterId = 0,
+			SpriteFramesPath = DefaultSpriteFramesPath,
+			PortraitPath = DefaultPortraitPath,
+			NativeFacesRight = false,
+			ScaleRatioVsMrs7 = 1.0f,
+			BattleOffset = Vector2.Zero,
+			HasCustomVisual = true
+		},
+		[2] = new CharacterVisualSpec
+		{
+			CharacterId = 2,
+			SpriteFramesPath = "res://resources/sprite_frames/be_ba_frames.tres",
+			PortraitPath = "res://assets/sprites/icons/avatar_be_ba.png",
+			NativeFacesRight = true,
+			ScaleRatioVsMrs7 = 2.02f, // Khung 512px (cao ~470px) * 0.404 = ~190px khớp tuyệt đối với Bà Bảy (1024px * 0.2)
+			BattleOffset = new Vector2(0f, 2f),
+			HasCustomVisual = true
+		},
+		[4] = new CharacterVisualSpec
+		{
+			CharacterId = 4,
+			SpriteFramesPath = "res://resources/sprite_frames/ty_chuot_frames.tres",
+			PortraitPath = "res://assets/sprites/icons/avatar_ty_chuot.png",
+			StageIdleTexturePath = "res://assets/sprites/characters/TyChuot/IdleFront.png",
+			StageIdleScaleRatioVsMrs7 = 0.98f,
+			NativeFacesRight = true,
+			ScaleRatioVsMrs7 = 1.94f, // Dáng thiếu niên lanh lẹ ~182px (nhỏ gọn hơn người lớn 190px một chút)
+			BattleOffset = new Vector2(0f, 5f),
+			HasCustomVisual = true
+		}
+	};
+
+	private static readonly Dictionary<string, SpriteFrames> FramesCache = new();
+	private static readonly Dictionary<string, Texture2D> PortraitCache = new();
+	private static readonly Dictionary<string, SpriteFrames> StageIdleFramesCache = new();
+	private static readonly Dictionary<ulong, Tween> StageBreathTweens = new();
+
+	public static CharacterVisualSpec GetSpec(int characterId)
+	{
+		if (Specs.TryGetValue(characterId, out var spec))
+		{
+			return spec;
+		}
+
+		return new CharacterVisualSpec
+		{
+			CharacterId = characterId,
+			SpriteFramesPath = DefaultSpriteFramesPath,
+			PortraitPath = DefaultPortraitPath,
+			NativeFacesRight = false,
+			ScaleRatioVsMrs7 = 1.0f,
+			BattleOffset = Vector2.Zero,
+			HasCustomVisual = false
+		};
+	}
+
+	public static bool HasCustomVisual(int characterId) => GetSpec(characterId).HasCustomVisual;
+
+	public static Color GetEffectiveTint(CharacterProfile profile)
+	{
+		if (profile == null) return Colors.White;
+		return HasCustomVisual(profile.Id) ? Colors.White : profile.Tint;
+	}
+
+	public static string GetPortraitPath(int characterId)
+	{
+		var spec = GetSpec(characterId);
+		return !string.IsNullOrEmpty(spec.PortraitPath) && ResourceLoader.Exists(spec.PortraitPath)
+			? spec.PortraitPath
+			: DefaultPortraitPath;
+	}
+
+	public static Texture2D GetPortraitTexture(int characterId)
+	{
+		string path = GetPortraitPath(characterId);
+		if (PortraitCache.TryGetValue(path, out var cached) && cached != null)
+		{
+			return cached;
+		}
+		var tex = GD.Load<Texture2D>(path) ?? GD.Load<Texture2D>(DefaultPortraitPath);
+		if (tex != null) PortraitCache[path] = tex;
+		return tex;
+	}
+
+	public static SpriteFrames GetSpriteFrames(int characterId)
+	{
+		var spec = GetSpec(characterId);
+		string path = !string.IsNullOrEmpty(spec.SpriteFramesPath) && ResourceLoader.Exists(spec.SpriteFramesPath)
+			? spec.SpriteFramesPath
+			: DefaultSpriteFramesPath;
+
+		if (FramesCache.TryGetValue(path, out var cached) && cached != null)
+		{
+			return cached;
+		}
+		var frames = GD.Load<SpriteFrames>(path) ?? GD.Load<SpriteFrames>(DefaultSpriteFramesPath);
+		if (frames != null) FramesCache[path] = frames;
+		return frames;
+	}
+
+	/// <summary>
+	/// Áp dụng SpriteFrames, tỉ lệ đồng nhất ~190px và hướng quay chuẩn sang PHẢI (khi Visual.Scale.X = +1) cho đơn vị trong trận.
+	/// </summary>
+	public static void ApplyToBattleSprite(AnimatedSprite2D sprite, int characterId, float mrs7BaseScale = 0.2f)
+	{
+		if (sprite == null) return;
+		var spec = GetSpec(characterId);
+		var frames = GetSpriteFrames(characterId);
+		if (frames != null)
+		{
+			sprite.SpriteFrames = frames;
+		}
+		float s = mrs7BaseScale * spec.ScaleRatioVsMrs7;
+		sprite.Scale = new Vector2(s, s);
+		sprite.Position = spec.BattleOffset;
+		// Mrs.7 gốc quay trái nên cần FlipH=true để nhìn sang phải; các sprite mới vẽ sẵn quay phải nên FlipH=false.
+		sprite.FlipH = !spec.NativeFacesRight;
+	}
+
+	/// <summary>
+	/// Áp dụng dáng đứng sân khấu cho Sảnh và Tab Nhân vật:
+	/// - Nếu nhân vật có bộ Idle nhìn thẳng (StageIdleFramesPath hoặc StageIdleTexturePath), hiển thị dáng đứng Idle nhìn thẳng về trước + nhịp thở nhẹ nhàng.
+	/// - Nếu chưa có bộ Idle riêng, dùng tạm bộ SpriteFrames mặc định.
+	/// </summary>
+	public static void ApplyToStageSprite(AnimatedSprite2D sprite, int characterId, Vector2 mrs7StageBaseScale)
+	{
+		if (sprite == null) return;
+		StopStageBreathTween(sprite);
+
+		var spec = GetSpec(characterId);
+
+		// Ưu tiên 1: SpriteFrames Idle nhìn thẳng nhiều khung (nếu có)
+		if (!string.IsNullOrEmpty(spec.StageIdleFramesPath) && ResourceLoader.Exists(spec.StageIdleFramesPath))
+		{
+			var idleFrames = GD.Load<SpriteFrames>(spec.StageIdleFramesPath);
+			if (idleFrames != null)
+			{
+				sprite.SpriteFrames = idleFrames;
+				sprite.Scale = mrs7StageBaseScale * spec.StageIdleScaleRatioVsMrs7;
+				sprite.FlipH = false;
+				if (idleFrames.HasAnimation("idle")) sprite.Play("idle");
+				return;
+			}
+		}
+
+		// Ưu tiên 2: Ảnh IdleFront 1024x1024 nhìn thẳng + hiệu ứng thở nhẹ nhàng sống động
+		if (!string.IsNullOrEmpty(spec.StageIdleTexturePath) && ResourceLoader.Exists(spec.StageIdleTexturePath))
+		{
+			SpriteFrames idleFrames = GetOrCreateSingleIdleFrames(spec.StageIdleTexturePath);
+			if (idleFrames != null)
+			{
+				sprite.SpriteFrames = idleFrames;
+				Vector2 baseScale = mrs7StageBaseScale * spec.StageIdleScaleRatioVsMrs7;
+				sprite.Scale = baseScale;
+				sprite.FlipH = false;
+				sprite.Play("idle");
+				StartStageBreathTween(sprite, baseScale);
+				return;
+			}
+		}
+
+		var frames = GetSpriteFrames(characterId);
+		if (frames != null && sprite.SpriteFrames != frames)
+		{
+			sprite.SpriteFrames = frames;
+		}
+		sprite.Scale = mrs7StageBaseScale * spec.ScaleRatioVsMrs7;
+		// Trên sân khấu Lobby/Character, Bà Bảy để FlipH=false (nhìn sang trái). Sprite mới quay phải thì FlipH=true để nhìn cùng chiều.
+		sprite.FlipH = spec.NativeFacesRight;
+		if (sprite.SpriteFrames != null && sprite.SpriteFrames.HasAnimation("idle"))
+		{
+			sprite.Play("idle");
+		}
+		else if (sprite.SpriteFrames != null && sprite.SpriteFrames.HasAnimation("walk"))
+		{
+			sprite.Play("walk");
+		}
+	}
+
+	private static SpriteFrames GetOrCreateSingleIdleFrames(string texPath)
+	{
+		if (StageIdleFramesCache.TryGetValue(texPath, out var cached) && cached != null)
+		{
+			return cached;
+		}
+		var tex = GD.Load<Texture2D>(texPath);
+		if (tex == null) return null;
+
+		var sf = new SpriteFrames();
+		sf.AddAnimation("idle");
+		sf.SetAnimationLoopMode("idle", SpriteFrames.LoopMode.Linear);
+		sf.SetAnimationSpeed("idle", 1.0);
+		sf.AddFrame("idle", tex);
+		StageIdleFramesCache[texPath] = sf;
+		return sf;
+	}
+
+	private static void StopStageBreathTween(AnimatedSprite2D sprite)
+	{
+		ulong id = sprite.GetInstanceId();
+		if (StageBreathTweens.TryGetValue(id, out var existing))
+		{
+			if (existing != null && existing.IsValid()) existing.Kill();
+			StageBreathTweens.Remove(id);
+		}
+	}
+
+	private static void StartStageBreathTween(AnimatedSprite2D sprite, Vector2 baseScale)
+	{
+		var tw = sprite.CreateTween().SetLoops();
+		tw.SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
+		tw.TweenProperty(sprite, "scale", new Vector2(baseScale.X * 0.992f, baseScale.Y * 1.018f), 1.55f);
+		tw.TweenProperty(sprite, "scale", baseScale, 1.55f);
+		StageBreathTweens[sprite.GetInstanceId()] = tw;
+	}
+}

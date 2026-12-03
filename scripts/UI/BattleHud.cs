@@ -715,8 +715,8 @@ public partial class BattleHud : CanvasLayer
 			}
 
 			slot.Portrait.Visible = true;
-			slot.Portrait.Texture = TexAvatar;
-			slot.Portrait.Modulate = profile.Tint;
+			slot.Portrait.Texture = CharacterVisualCatalog.GetPortraitTexture(profile.Id) ?? TexAvatar;
+			slot.Portrait.Modulate = CharacterVisualCatalog.GetEffectiveTint(profile);
 			slot.CostRow.Visible = true;
 			slot.NameLabel.Visible = true;
 			slot.HotkeyLabel.Visible = true;
