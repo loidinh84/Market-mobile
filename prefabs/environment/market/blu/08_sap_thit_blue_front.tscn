@@ -1,0 +1,25 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/sprites/map/buildings/market/blu/08_sap_thit_blue_front.png" id="1_tex"]
+[ext_resource type="Script" path="res://scripts/Gameplay/MapPropOccluder.cs" id="2_occluder"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_base"]
+size = Vector2(214, 74)
+
+[node name="08_sap_thit_blue_front" type="StaticBody2D"]
+script = ExtResource("2_occluder")
+ContentPixelRect = Rect2(9, 19, 239, 230)
+z_index = 20
+z_as_relative = false
+y_sort_enabled = true
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+z_index = 20
+z_as_relative = false
+scale = Vector2(1.15, 1.15)
+texture = ExtResource("1_tex")
+offset = Vector2(0, -117)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, -41)
+shape = SubResource("RectangleShape2D_base")

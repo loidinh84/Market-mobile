@@ -19,10 +19,66 @@
 [ext_resource type="PackedScene" path="res://prefabs/environment/rock/rock_07_pebble_group.tscn" id="25_prop"]
 [ext_resource type="PackedScene" path="res://prefabs/environment/rock/rock_08_slanted_wedge.tscn" id="26_prop"]
 [ext_resource type="PackedScene" path="res://prefabs/environment/rock/rock_09_single_round.tscn" id="27_prop"]
-[ext_resource type="PackedScene" uid="uid://gm5w6p4xccc0" path="res://prefabs/environment/market_base_lv1/market_base_lv1_north.tscn" id="28_prop"]
-[ext_resource type="PackedScene" uid="uid://bqk5fmwug0bta" path="res://prefabs/environment/market_base_lv1/market_base_lv1_east.tscn" id="29_prop"]
-[ext_resource type="PackedScene" uid="uid://c2xqnva3t3f1d" path="res://prefabs/environment/market_base_lv1/market_base_lv1_south.tscn" id="30_prop"]
-[ext_resource type="PackedScene" uid="uid://dgwo5djjjaww7" path="res://prefabs/environment/market_base_lv1/market_base_lv1_west.tscn" id="31_prop"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/blu/01_xe_nuoc_mia_blue_back.tscn" id="blu_01"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/blu/01_xe_nuoc_mia_blue_front.tscn" id="blu_02"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/blu/02_tap_hoa_blue_back.tscn" id="blu_03"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/blu/02_tap_hoa_blue_front.tscn" id="blu_04"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/blu/03_cafe_blue_back.tscn" id="blu_05"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/blu/03_cafe_blue_front.tscn" id="blu_06"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/blu/04_xe_banh_mi_blue_back.tscn" id="blu_07"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/blu/04_xe_banh_mi_blue_front.tscn" id="blu_08"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/blu/05_sap_rau_cu_blue_back.tscn" id="blu_09"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/blu/05_sap_rau_cu_blue_front.tscn" id="blu_10"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/blu/06_sap_trai_cay_blue_back.tscn" id="blu_11"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/blu/06_sap_trai_cay_blue_front.tscn" id="blu_12"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/blu/07_sap_ca_blue_back.tscn" id="blu_13"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/blu/07_sap_ca_blue_front.tscn" id="blu_14"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/blu/08_sap_thit_blue_back.tscn" id="blu_15"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/blu/08_sap_thit_blue_front.tscn" id="blu_16"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/blu/09_ganh_hang_rong_blue_back.tscn" id="blu_17"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/blu/09_ganh_hang_rong_blue_front.tscn" id="blu_18"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/blu/10_ngan_hang_blue_back.tscn" id="blu_19"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/blu/10_ngan_hang_blue_front.tscn" id="blu_20"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/blu/11_nha_2_tang_blue_back.tscn" id="blu_21"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/blu/11_nha_2_tang_blue_front.tscn" id="blu_22"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/blu/12_nha_3_tang_blue_back.tscn" id="blu_23"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/blu/12_nha_3_tang_blue_front.tscn" id="blu_24"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/blu/13_nha_4_tang_blue_back.tscn" id="blu_25"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/blu/13_nha_4_tang_blue_front.tscn" id="blu_26"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/blu/14_nha_5_tang_blue_back.tscn" id="blu_27"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/blu/14_nha_5_tang_blue_front.tscn" id="blu_28"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/blu/cong_doc_cho_xanh_east.tscn" id="blu_29"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/blu/cong_doc_cho_xanh_west.tscn" id="blu_30"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/red/01_xe_nuoc_mia_red_back.tscn" id="red_01"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/red/01_xe_nuoc_mia_red_front.tscn" id="red_02"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/red/02_tap_hoa_red_back.tscn" id="red_03"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/red/02_tap_hoa_red_front.tscn" id="red_04"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/red/03_cafe_red_back.tscn" id="red_05"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/red/03_cafe_red_front.tscn" id="red_06"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/red/04_xe_banh_mi_red_back.tscn" id="red_07"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/red/04_xe_banh_mi_red_front.tscn" id="red_08"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/red/05_sap_rau_cu_red_back.tscn" id="red_09"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/red/05_sap_rau_cu_red_front.tscn" id="red_10"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/red/06_sap_trai_cay_red_back.tscn" id="red_11"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/red/06_sap_trai_cay_red_front.tscn" id="red_12"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/red/07_sap_ca_red_back.tscn" id="red_13"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/red/07_sap_ca_red_front.tscn" id="red_14"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/red/08_sap_thit_red_back.tscn" id="red_15"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/red/08_sap_thit_red_front.tscn" id="red_16"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/red/09_ganh_hang_rong_red_back.tscn" id="red_17"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/red/09_ganh_hang_rong_red_front.tscn" id="red_18"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/red/10_ngan_hang_red_back.tscn" id="red_19"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/red/10_ngan_hang_red_front.tscn" id="red_20"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/red/11_nha_2_tang_red_back.tscn" id="red_21"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/red/11_nha_2_tang_red_front.tscn" id="red_22"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/red/12_nha_3_tang_red_back.tscn" id="red_23"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/red/12_nha_3_tang_red_front.tscn" id="red_24"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/red/13_nha_4_tang_red_back.tscn" id="red_25"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/red/13_nha_4_tang_red_front.tscn" id="red_26"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/red/14_nha_5_tang_red_back.tscn" id="red_27"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/red/14_nha_5_tang_red_front.tscn" id="red_28"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/red/cong_doc_cho_do_east.tscn" id="red_29"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/red/cong_doc_cho_do_west.tscn" id="red_30"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_dirt_grass"]
 resource_name = "Dat_Va_Co"
@@ -695,7 +751,7 @@ texture_region_size = Vector2i(128, 128)
 3:7/0/terrains_peering_bit/top_right_corner = 1
 
 [sub_resource type="TileSetScenesCollectionSource" id="TileSetScenesCollectionSource_props"]
-resource_name = "Tre_Da_VatThe"
+resource_name = "Tre_Da"
 scenes/1/scene = ExtResource("10_prop")
 scenes/2/scene = ExtResource("11_prop")
 scenes/3/scene = ExtResource("12_prop")
@@ -714,10 +770,72 @@ scenes/15/scene = ExtResource("24_prop")
 scenes/16/scene = ExtResource("25_prop")
 scenes/17/scene = ExtResource("26_prop")
 scenes/18/scene = ExtResource("27_prop")
-scenes/19/scene = ExtResource("28_prop")
-scenes/20/scene = ExtResource("29_prop")
-scenes/21/scene = ExtResource("30_prop")
-scenes/22/scene = ExtResource("31_prop")
+
+[sub_resource type="TileSetScenesCollectionSource" id="TileSetScenesCollectionSource_market_blu"]
+resource_name = "Market_Blue"
+scenes/1/scene = ExtResource("blu_01")
+scenes/2/scene = ExtResource("blu_02")
+scenes/3/scene = ExtResource("blu_03")
+scenes/4/scene = ExtResource("blu_04")
+scenes/5/scene = ExtResource("blu_05")
+scenes/6/scene = ExtResource("blu_06")
+scenes/7/scene = ExtResource("blu_07")
+scenes/8/scene = ExtResource("blu_08")
+scenes/9/scene = ExtResource("blu_09")
+scenes/10/scene = ExtResource("blu_10")
+scenes/11/scene = ExtResource("blu_11")
+scenes/12/scene = ExtResource("blu_12")
+scenes/13/scene = ExtResource("blu_13")
+scenes/14/scene = ExtResource("blu_14")
+scenes/15/scene = ExtResource("blu_15")
+scenes/16/scene = ExtResource("blu_16")
+scenes/17/scene = ExtResource("blu_17")
+scenes/18/scene = ExtResource("blu_18")
+scenes/19/scene = ExtResource("blu_19")
+scenes/20/scene = ExtResource("blu_20")
+scenes/21/scene = ExtResource("blu_21")
+scenes/22/scene = ExtResource("blu_22")
+scenes/23/scene = ExtResource("blu_23")
+scenes/24/scene = ExtResource("blu_24")
+scenes/25/scene = ExtResource("blu_25")
+scenes/26/scene = ExtResource("blu_26")
+scenes/27/scene = ExtResource("blu_27")
+scenes/28/scene = ExtResource("blu_28")
+scenes/29/scene = ExtResource("blu_29")
+scenes/30/scene = ExtResource("blu_30")
+
+[sub_resource type="TileSetScenesCollectionSource" id="TileSetScenesCollectionSource_market_red"]
+resource_name = "Market_Red"
+scenes/1/scene = ExtResource("red_01")
+scenes/2/scene = ExtResource("red_02")
+scenes/3/scene = ExtResource("red_03")
+scenes/4/scene = ExtResource("red_04")
+scenes/5/scene = ExtResource("red_05")
+scenes/6/scene = ExtResource("red_06")
+scenes/7/scene = ExtResource("red_07")
+scenes/8/scene = ExtResource("red_08")
+scenes/9/scene = ExtResource("red_09")
+scenes/10/scene = ExtResource("red_10")
+scenes/11/scene = ExtResource("red_11")
+scenes/12/scene = ExtResource("red_12")
+scenes/13/scene = ExtResource("red_13")
+scenes/14/scene = ExtResource("red_14")
+scenes/15/scene = ExtResource("red_15")
+scenes/16/scene = ExtResource("red_16")
+scenes/17/scene = ExtResource("red_17")
+scenes/18/scene = ExtResource("red_18")
+scenes/19/scene = ExtResource("red_19")
+scenes/20/scene = ExtResource("red_20")
+scenes/21/scene = ExtResource("red_21")
+scenes/22/scene = ExtResource("red_22")
+scenes/23/scene = ExtResource("red_23")
+scenes/24/scene = ExtResource("red_24")
+scenes/25/scene = ExtResource("red_25")
+scenes/26/scene = ExtResource("red_26")
+scenes/27/scene = ExtResource("red_27")
+scenes/28/scene = ExtResource("red_28")
+scenes/29/scene = ExtResource("red_29")
+scenes/30/scene = ExtResource("red_30")
 
 [resource]
 tile_size = Vector2i(128, 128)
@@ -729,3 +847,5 @@ terrain_set_0/terrain_1/name = "Đất"
 terrain_set_0/terrain_1/color = Color(0.84, 0.65, 0.36, 1)
 sources/0 = SubResource("TileSetAtlasSource_dirt_grass")
 sources/3 = SubResource("TileSetScenesCollectionSource_props")
+sources/4 = SubResource("TileSetScenesCollectionSource_market_blu")
+sources/5 = SubResource("TileSetScenesCollectionSource_market_red")

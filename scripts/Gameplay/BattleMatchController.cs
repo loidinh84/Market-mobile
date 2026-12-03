@@ -15,8 +15,8 @@ namespace MarketMobile.Gameplay;
 public partial class BattleMatchController : Node
 {
 	private static readonly PackedScene BattleHudScene = GD.Load<PackedScene>("res://scenes/ui/battle_hud.tscn");
-	private static readonly PackedScene MarketBaseEastScene = GD.Load<PackedScene>("res://prefabs/environment/market_base_lv1/market_base_lv1_east.tscn");
-	private static readonly PackedScene MarketBaseWestScene = GD.Load<PackedScene>("res://prefabs/environment/market_base_lv1/market_base_lv1_west.tscn");
+	private static readonly PackedScene MarketBaseEastScene = GD.Load<PackedScene>("res://prefabs/environment/market/blu/cong_doc_cho_xanh_east.tscn");
+	private static readonly PackedScene MarketBaseWestScene = GD.Load<PackedScene>("res://prefabs/environment/market/red/cong_doc_cho_do_west.tscn");
 	private static readonly Texture2D TexFlagPoleLantern = GD.Load<Texture2D>("res://assets/sprites/map/props/flag_pole_lantern_8f.png");
 	private static readonly Texture2D TexFlagClothTintable = GD.Load<Texture2D>("res://assets/sprites/map/props/flag_cloth_tintable_8f.png");
 	private static readonly Texture2D TexArrowUpBoost = GD.Load<Texture2D>("res://assets/sprites/icons/battle/icon_arrow_up_boost.png");

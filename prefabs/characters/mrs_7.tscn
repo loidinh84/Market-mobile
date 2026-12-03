@@ -1,6 +1,7 @@
 [gd_scene format=3 uid="uid://b6sdpf13mjgva"]
 
 [ext_resource type="SpriteFrames" uid="uid://eme5isxr5x2a" path="res://resources/sprite_frames/mrs_7_frames.tres" id="1_aqv1m"]
+[ext_resource type="Script" path="res://scripts/Gameplay/Mrs7Unit.cs" id="2_mrs7_script"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_aqv1m"]
 size = Vector2(73, 20)
@@ -9,6 +10,7 @@ size = Vector2(73, 20)
 size = Vector2(35, 184)
 
 [node name="Mrs7" type="Node2D" unique_id=1791199597]
+script = ExtResource("2_mrs7_script")
 
 [node name="Visual" type="Node2D" parent="." unique_id=1034955617]
 
