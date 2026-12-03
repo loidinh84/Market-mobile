@@ -69,7 +69,10 @@ public partial class ShopScreen : Control
 	private ScrollContainer _scrollContainer;
 
 	private StyleBox _styleTabActive;
+	private StyleBox _styleTabActiveGold;
 	private StyleBox _styleTabInactive;
+	private StyleBox _styleTabHover;
+	private StyleBox _styleTabFocusEmpty;
 	private StyleBoxFlat _styleBadgeOwned;
 	private StyleBoxFlat _styleBadgeQty;
 
@@ -227,7 +230,10 @@ public partial class ShopScreen : Control
 	}
 
 	private static readonly Color ColorActiveText = Colors.White;
-	private static readonly Color ColorInactiveText = new(0.18f, 0.12f, 0.32f, 1f);
+	private static readonly Color ColorActiveTealOutline = new(0.04f, 0.25f, 0.26f, 0.92f);
+	private static readonly Color ColorActiveGoldOutline = new(0.38f, 0.16f, 0.02f, 0.95f);
+	private static readonly Color ColorInactiveText = new(0.30f, 0.17f, 0.07f, 1f);
+	private static readonly Color ColorCurrencyText = new(0.28f, 0.14f, 0.05f, 1f);
 	private static readonly Color ColorGoldText = new(1f, 0.85f, 0.2f, 1f);
 	private static readonly Color ColorRauText = new(0.45f, 0.95f, 0.55f, 1f);
 	private static readonly Color ColorErrorText = new(1f, 0.42f, 0.42f, 1f);
@@ -320,7 +326,21 @@ public partial class ShopScreen : Control
 		};
 
 		if (_tabButtons[0] != null) _styleTabActive = _tabButtons[0].GetThemeStylebox("normal");
-		if (_tabButtons[1] != null) _styleTabInactive = _tabButtons[1].GetThemeStylebox("normal");
+		if (_tabButtons[1] != null)
+		{
+			_styleTabInactive = _tabButtons[1].GetThemeStylebox("normal");
+			_styleTabHover = _tabButtons[1].GetThemeStylebox("hover");
+		}
+		if (_tabButtons[4] != null)
+		{
+			_styleTabActiveGold = _tabButtons[4].GetThemeStylebox("pressed");
+		}
+		_styleTabActiveGold ??= _styleTabActive;
+		_styleTabHover ??= _styleTabInactive;
+		_styleTabFocusEmpty = new StyleBoxEmpty();
+
+		ApplyShopCurrencyBarTheme(_coinBar);
+		ApplyShopCurrencyBarTheme(_rauBar);
 
 		_marketToolbar = GetNodeOrNull<Control>("ShopPanel/MainVBox/BodyMargin/BodyVBox/MarketToolbar");
 		_postTradeBtn = GetNodeOrNull<Button>("ShopPanel/MainVBox/BodyMargin/BodyVBox/MarketToolbar/PostTradeBtn");
@@ -387,6 +407,39 @@ public partial class ShopScreen : Control
 
 		ConfigureOptionDropdown(_offerItemOption);
 		ConfigureOptionDropdown(_wantOption);
+	}
+
+	private void ApplyShopCurrencyBarTheme(CoinBar bar)
+	{
+		if (bar == null) return;
+
+		var coinLabel = bar.GetNodeOrNull<Label>("HBox/CoinNumber");
+		if (coinLabel != null)
+		{
+			coinLabel.AddThemeColorOverride("font_color", ColorCurrencyText);
+			coinLabel.AddThemeConstantOverride("outline_size", 0);
+		}
+
+		var addBtn = bar.GetNodeOrNull<Button>("HBox/AddCoinBtn");
+		if (addBtn != null)
+		{
+			var normalTex = LoadIcon("res://assets/sprites/icons/nut_cong_binh_thuong.png");
+			var pressedTex = LoadIcon("res://assets/sprites/icons/nut_cong_dang_bam_xanh.png");
+			if (normalTex != null && pressedTex != null)
+			{
+				var styleNormal = new StyleBoxTexture { Texture = normalTex };
+				var styleGreen = new StyleBoxTexture { Texture = pressedTex };
+
+				addBtn.Icon = null;
+				addBtn.Flat = false;
+				addBtn.CustomMinimumSize = new Vector2(42f, 42f);
+				addBtn.AddThemeStyleboxOverride("normal", styleNormal);
+				addBtn.AddThemeStyleboxOverride("hover", styleGreen);
+				addBtn.AddThemeStyleboxOverride("pressed", styleGreen);
+				addBtn.AddThemeStyleboxOverride("hover_pressed", styleGreen);
+				addBtn.AddThemeStyleboxOverride("focus", _styleTabFocusEmpty);
+			}
+		}
 	}
 
 	private static void ConfigureOptionDropdown(OptionButton option)
@@ -537,21 +590,37 @@ public partial class ShopScreen : Control
 			if (btn == null) continue;
 
 			bool isActive = i == (int)tab;
-			var style = isActive ? _styleTabActive : _styleTabInactive;
+			bool isTopUp = i == (int)ShopTab.TopUp;
+			var activeStyle = isTopUp ? _styleTabActiveGold : _styleTabActive;
 			var color = isActive ? ColorActiveText : ColorInactiveText;
 
-			if (style != null)
+			if (isActive && activeStyle != null)
 			{
-				btn.AddThemeStyleboxOverride("normal", style);
-				btn.AddThemeStyleboxOverride("pressed", style);
-				btn.AddThemeStyleboxOverride("hover", style);
-				btn.AddThemeStyleboxOverride("hover_pressed", style);
+				btn.AddThemeStyleboxOverride("normal", activeStyle);
+				btn.AddThemeStyleboxOverride("pressed", activeStyle);
+				btn.AddThemeStyleboxOverride("hover", activeStyle);
+				btn.AddThemeStyleboxOverride("hover_pressed", activeStyle);
 			}
+			else if (_styleTabInactive != null)
+			{
+				btn.AddThemeStyleboxOverride("normal", _styleTabInactive);
+				btn.AddThemeStyleboxOverride("hover", _styleTabHover ?? _styleTabInactive);
+				btn.AddThemeStyleboxOverride("pressed", activeStyle ?? _styleTabInactive);
+				btn.AddThemeStyleboxOverride("hover_pressed", activeStyle ?? _styleTabInactive);
+			}
+
+			if (_styleTabFocusEmpty != null)
+			{
+				btn.AddThemeStyleboxOverride("focus", _styleTabFocusEmpty);
+			}
+
 			btn.AddThemeColorOverride("font_color", color);
 			btn.AddThemeColorOverride("font_hover_color", color);
-			btn.AddThemeColorOverride("font_pressed_color", color);
+			btn.AddThemeColorOverride("font_pressed_color", ColorActiveText);
 			btn.AddThemeColorOverride("font_focus_color", color);
-			btn.AddThemeFontSizeOverride("font_size", isActive ? 38 : 35);
+			btn.AddThemeColorOverride("font_outline_color", isTopUp ? ColorActiveGoldOutline : ColorActiveTealOutline);
+			btn.AddThemeConstantOverride("outline_size", isActive ? 4 : 0);
+			btn.AddThemeFontSizeOverride("font_size", isActive ? 36 : 34);
 		}
 
 		if (_marketToolbar != null)
@@ -576,6 +645,9 @@ public partial class ShopScreen : Control
 				var characters = _data?.Characters ?? PlayerDataManager.CreateDefaultCharacters();
 				foreach (var ch in characters)
 				{
+					string charDesc = ch.Role.Contains("Cướp bóc", StringComparison.OrdinalIgnoreCase)
+						? "Vai trò Cướp bóc (tối đa 1 trên sân): móc bụi cỏ trốn đi rón rén mép cỏ né Quân Thủ Chợ, móc Tiền Lẻ & rút đạn Rổ Hàng rồi ôm bát chạy về nộp ví."
+						: $"Vai trò {ch.Role}. Mở khóa để chọn ra trận và nâng cấp chỉ số tại tab Nhân vật.";
 					list.Add(new ShopEntry
 					{
 						Id = $"char_{ch.Id}",
@@ -584,13 +656,13 @@ public partial class ShopScreen : Control
 						Name = ch.Name,
 						Tag = ch.Role,
 						Summary = $"ST {ch.Damage} · Máu {ch.Health} · Thủ {ch.Defense}%",
-						Description = $"Vai trò {ch.Role}. Mở khóa để chọn ra trận và nâng cấp chỉ số tại tab Nhân vật.",
+						Description = charDesc,
 						Price = ch.Price,
 						Currency = ch.Currency,
 						AltPrice = ch.AltPrice,
 						AltCurrency = ch.AltCurrency,
-						IconPath = "res://assets/sprites/icons/avatar_character.png",
-						IconTint = ch.Tint,
+						IconPath = CharacterVisualCatalog.GetPortraitPath(ch.Id),
+						IconTint = CharacterVisualCatalog.GetEffectiveTint(ch),
 						CharacterId = ch.Id
 					});
 				}

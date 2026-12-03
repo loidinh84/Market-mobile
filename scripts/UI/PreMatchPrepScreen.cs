@@ -12,7 +12,7 @@ public partial class PreMatchPrepScreen : Control
 	private const int TotalCharSlots = 5;
 	private const int UnlockedCharSlots = 3;
 	private const int TotalItemSlots = 4;
-	private const int UnlockedItemSlots = 2;
+	private const int UnlockedItemSlots = 3;
 	private const int MinWarehouseCharCells = 6;
 
 	private static readonly Font OrcishFont = GD.Load<Font>("res://assets/fonts/FZ-Orcish.ttf");
@@ -318,7 +318,8 @@ public partial class PreMatchPrepScreen : Control
 			else if (assignedChar >= 0 && assignedChar < chars.Length)
 			{
 				var ch = chars[assignedChar];
-				BuildCompactSlotContent(slotBtn, TexAvatar, ch.Tint, ch.Name, isCharacter: true);
+				var portraitTex = CharacterVisualCatalog.GetPortraitTexture(ch.Id) ?? TexAvatar;
+				BuildCompactSlotContent(slotBtn, portraitTex, CharacterVisualCatalog.GetEffectiveTint(ch), ch.Name, isCharacter: true);
 
 				slotBtn.Pressed += () =>
 				{
@@ -533,17 +534,19 @@ public partial class PreMatchPrepScreen : Control
 			};
 			ApplyWarehouseCardStyle(card, equipped, !ch.IsUnlocked, isCharacter: true);
 
+			var cardPortrait = CharacterVisualCatalog.GetPortraitTexture(ch.Id) ?? TexAvatar;
+			var cardTint = CharacterVisualCatalog.GetEffectiveTint(ch);
 			card.SetDragForwarding(
 				usable
 					? Callable.From<Vector2, Variant>(_ => BeginCardDrag(
 						card, "char", idx, string.Empty, -1,
-						TexAvatar, ch.Tint, ch.Name, isCharacter: true))
+						cardPortrait, cardTint, ch.Name, isCharacter: true))
 					: Callable.From<Vector2, Variant>(_ => default),
 				Callable.From<Vector2, Variant, bool>((_, data) => CanDropBackToWarehouse(data)),
 				Callable.From<Vector2, Variant>((_, data) => OnDropBackToWarehouse(data))
 			);
 
-			BuildMinimalCardContent(card, TexAvatar, ch.Tint, ch.Name, null, equipped, !ch.IsUnlocked, isCharacter: true);
+			BuildMinimalCardContent(card, cardPortrait, cardTint, ch.Name, null, equipped, !ch.IsUnlocked, isCharacter: true);
 
 			card.Pressed += () =>
 			{
@@ -871,8 +874,8 @@ public partial class PreMatchPrepScreen : Control
 		}
 
 		// Dòng 3: Các vật phẩm đồng đội mang (Icon + Tên, không bọc hộp chữ nhật quanh chữ)
-		string[] mateItems = { "item_tra_da", "item_bua_x2" };
-		int revealedItems = _teammateStage switch { 2 => 1, >= 3 => 2, _ => 0 };
+		string[] mateItems = { "item_boost_ccd", "item_tra_da", "item_boost_spawn" };
+		int revealedItems = _teammateStage switch { 2 => 1, >= 3 => UnlockedItemSlots, _ => 0 };
 
 		var itemsRow = new HBoxContainer();
 		itemsRow.AddThemeConstantOverride("separation", 18);
@@ -932,7 +935,8 @@ public partial class PreMatchPrepScreen : Control
 		var chars = _data?.Characters ?? PlayerDataManager.CreateDefaultCharacters();
 		if (charIdx < 0 || charIdx >= chars.Length) return default;
 		var ch = chars[charIdx];
-		return BeginCardDrag(source, "char", charIdx, string.Empty, slotIndex, TexAvatar, ch.Tint, ch.Name, isCharacter: true);
+		var dragPortrait = CharacterVisualCatalog.GetPortraitTexture(ch.Id) ?? TexAvatar;
+		return BeginCardDrag(source, "char", charIdx, string.Empty, slotIndex, dragPortrait, CharacterVisualCatalog.GetEffectiveTint(ch), ch.Name, isCharacter: true);
 	}
 
 	private Variant StartSlotItemDrag(Control source, int slotIndex)
@@ -1372,7 +1376,7 @@ public partial class PreMatchPrepScreen : Control
 		var map = GameCatalog.FindMap(_mapId);
 		string scenePath = map != null && !string.IsNullOrEmpty(map.ScenePath)
 			? map.ScenePath
-			: "res://scenes/gameplay/map_1.tscn";
+			: "res://scenes/gameplay/map_01_market_village.tscn";
 
 		if (_data != null)
 		{

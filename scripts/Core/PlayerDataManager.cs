@@ -138,6 +138,7 @@ public partial class PlayerDataManager : Node
     public bool HasReceivedInventoryStarterGift { get; private set; } = false;
     public bool HasReceivedLuckBagGift { get; private set; } = false;
     public bool HasReceivedRenameCardGift { get; private set; } = false;
+    public bool HasReceivedBattleBoostersGift { get; private set; } = false;
     public int RenameCardCount => GetItemQuantity(RenameCardItemId);
 
     public bool IsRankedUnlocked => PlayerLevel >= RankRequiredLevel;
@@ -185,7 +186,7 @@ public partial class PlayerDataManager : Node
     /// </summary>
     public int[] ActiveMatchCharacterIndices { get; set; } = new[] { 0 };
     public string[] ActiveMatchItemIds { get; set; } = System.Array.Empty<string>();
-    public string ActiveMatchScenePath { get; set; } = "res://scenes/gameplay/map_1.tscn";
+    public string ActiveMatchScenePath { get; set; } = "res://scenes/gameplay/map_01_market_village.tscn";
 
     private CharacterProfile[] _characters;
     private readonly Dictionary<string, int> _itemQuantities = new();
@@ -231,6 +232,7 @@ public partial class PlayerDataManager : Node
         public bool HasReceivedInventoryStarterGift { get; set; } = false;
         public bool HasReceivedLuckBagGift { get; set; } = false;
         public bool HasReceivedRenameCardGift { get; set; } = false;
+        public bool HasReceivedBattleBoostersGift { get; set; } = false;
         public int SelectedPlayType { get; set; } = 0;
         public int SelectedTeamMode { get; set; } = 0;
         public string SelectedMapId { get; set; } = "map_cho_dau_moi";
@@ -297,6 +299,7 @@ public partial class PlayerDataManager : Node
         HasReceivedInventoryStarterGift = true;
         HasReceivedLuckBagGift = true;
         HasReceivedRenameCardGift = true;
+        HasReceivedBattleBoostersGift = true;
         SelectedPlayType = PlayMatchType.Normal;
         SelectedTeamMode = TeamMode.Solo1v1;
         SelectedMapId = "map_cho_dau_moi";
@@ -311,6 +314,9 @@ public partial class PlayerDataManager : Node
         _itemQuantities["gift_tan_thu"] = 1;
         _itemQuantities["gift_loc_cho"] = 1;
         _itemQuantities[RenameCardItemId] = 1;
+        _itemQuantities["item_boost_ccd"] = 3;
+        _itemQuantities["item_boost_cct"] = 3;
+        _itemQuantities["item_boost_spawn"] = 3;
         _recentItemIds.Clear();
         _recentItemIds.Add(RenameCardItemId);
         _recentItemIds.Add("gift_loc_cho");
@@ -328,6 +334,7 @@ public partial class PlayerDataManager : Node
         new CharacterProfile { Id = 1, Name = "Chú Tư Bán Cá", Role = "Đỡ đòn", Damage = 10, Health = 420, Defense = 40, Price = 2500, Currency = CurrencyType.Gold, AltPrice = 200, AltCurrency = CurrencyType.Rau, IsUnlocked = false, Tint = new Color(0.9f, 0.95f, 1.0f), RedRadishCost = 0, WhiteRadishCost = 2, DeployCooldownSeconds = 3.5f },
         new CharacterProfile { Id = 2, Name = "Bé Ba Bán Hoa", Role = "Xạ thủ", Damage = 35, Health = 180, Defense = 15, Price = 5000, Currency = CurrencyType.Gold, IsUnlocked = false, Tint = new Color(1.0f, 0.9f, 0.95f), RedRadishCost = 3, WhiteRadishCost = 2, DeployCooldownSeconds = 5.0f },
         new CharacterProfile { Id = 3, Name = "Cậu Năm Shipper", Role = "Sát thủ", Damage = 45, Health = 210, Defense = 10, Price = 500, Currency = CurrencyType.Rau, IsUnlocked = false, Tint = new Color(0.95f, 1.0f, 0.9f), RedRadishCost = 4, WhiteRadishCost = 3, DeployCooldownSeconds = 6.0f },
+        new CharacterProfile { Id = 4, Name = "Tý Chuột", Role = "Cướp bóc", Damage = 18, Health = 175, Defense = 10, Price = 3500, Currency = CurrencyType.Gold, AltPrice = 250, AltCurrency = CurrencyType.Rau, IsUnlocked = false, Tint = Colors.White, RedRadishCost = 2, WhiteRadishCost = 2, DeployCooldownSeconds = 7.5f },
     };
 
     public int GetBalance(CurrencyType currency) => currency == CurrencyType.Rau ? Rau : Coins;
@@ -505,6 +512,19 @@ public partial class PlayerDataManager : Node
 
     public int GetItemQuantity(string itemId) =>
         !string.IsNullOrEmpty(itemId) && _itemQuantities.TryGetValue(itemId, out int qty) ? qty : 0;
+
+    public bool TryConsumeItem(string itemId, int quantity = 1)
+    {
+        if (string.IsNullOrEmpty(itemId) || quantity <= 0) return false;
+        int current = GetItemQuantity(itemId);
+        if (current < quantity) return false;
+        int next = current - quantity;
+        if (next <= 0) _itemQuantities.Remove(itemId);
+        else _itemQuantities[itemId] = next;
+        EmitSignal(SignalName.InventoryChanged);
+        SaveToDisk();
+        return true;
+    }
 
     private void RecordRecentItem(string itemId)
     {
@@ -1400,6 +1420,7 @@ public partial class PlayerDataManager : Node
                 HasReceivedInventoryStarterGift = HasReceivedInventoryStarterGift,
                 HasReceivedLuckBagGift = HasReceivedLuckBagGift,
                 HasReceivedRenameCardGift = HasReceivedRenameCardGift,
+                HasReceivedBattleBoostersGift = HasReceivedBattleBoostersGift,
                 SelectedPlayType = (int)SelectedPlayType,
                 SelectedTeamMode = (int)SelectedTeamMode,
                 SelectedMapId = SelectedMapId,
@@ -1506,6 +1527,7 @@ public partial class PlayerDataManager : Node
             HasReceivedInventoryStarterGift = dto.HasReceivedInventoryStarterGift;
             HasReceivedLuckBagGift = dto.HasReceivedLuckBagGift;
             HasReceivedRenameCardGift = dto.HasReceivedRenameCardGift;
+            HasReceivedBattleBoostersGift = dto.HasReceivedBattleBoostersGift;
             SelectedPlayType = Enum.IsDefined(typeof(PlayMatchType), dto.SelectedPlayType)
                 ? (PlayMatchType)dto.SelectedPlayType : PlayMatchType.Normal;
             if (SelectedPlayType == PlayMatchType.Ranked && !IsRankedUnlocked)
@@ -1553,6 +1575,16 @@ public partial class PlayerDataManager : Node
                 HasReceivedRenameCardGift = true;
                 _itemQuantities[RenameCardItemId] = GetItemQuantity(RenameCardItemId) + 1;
                 RecordRecentItem(RenameCardItemId);
+            }
+            if (!HasReceivedBattleBoostersGift)
+            {
+                HasReceivedBattleBoostersGift = true;
+                _itemQuantities["item_boost_ccd"] = GetItemQuantity("item_boost_ccd") + 3;
+                _itemQuantities["item_boost_cct"] = GetItemQuantity("item_boost_cct") + 3;
+                _itemQuantities["item_boost_spawn"] = GetItemQuantity("item_boost_spawn") + 3;
+                RecordRecentItem("item_boost_spawn");
+                RecordRecentItem("item_boost_cct");
+                RecordRecentItem("item_boost_ccd");
             }
 
             _unlockedExtraSkins.Clear();

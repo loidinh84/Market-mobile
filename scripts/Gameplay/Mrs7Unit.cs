@@ -3,8 +3,8 @@ using Godot;
 namespace MarketMobile.Gameplay;
 
 /// <summary>
-/// Điều khiển di chuyển tự động theo trục ngang (Trái / Phải) cho nhân vật Bà 7.
-/// Không nhận input điều khiển từ người chơi — nhân vật tự động hành quân theo hướng được gán.
+/// Điều khiển di chuyển tự động theo trục ngang (Trái / Phải) cho nhân vật Bà 7 khi đặt trực tiếp lên bản đồ.
+/// Nếu prefab mrs_7.tscn được nhúng làm rig hiển thị bên trong BattleUnit, script tự động tắt để nhường quyền cho BattleUnit.
 /// </summary>
 public partial class Mrs7Unit : Node2D
 {
@@ -16,12 +16,12 @@ public partial class Mrs7Unit : Node2D
 
 	[ExportGroup("Auto Movement")]
 	[Export] public MoveDirection Direction { get; set; } = MoveDirection.Right;
-	[Export(PropertyHint.Range, "20,800,5")] public float MoveSpeed { get; set; } = 105f;
+	[Export(PropertyHint.Range, "20,800,5")] public float MoveSpeed { get; set; } = 140f;
 	[Export] public bool AutoMove { get; set; } = true;
 
 	[ExportGroup("Map Bounds")]
 	[Export] public bool StopAtMapBounds { get; set; } = true;
-	[Export] public bool ReverseAtMapBounds { get; set; } = false;
+	[Export] public bool ReverseAtMapBounds { get; set; } = true;
 	[Export] public float EdgeMargin { get; set; } = 64f;
 
 	private Node2D _visual;
@@ -32,9 +32,25 @@ public partial class Mrs7Unit : Node2D
 	private float _minWorldX;
 	private float _maxWorldX;
 	private bool _isStopped;
+	private bool _managedByBattleUnit;
 
 	public override void _Ready()
 	{
+		// Nếu mrs_7.tscn đang làm rig hiển thị con bên trong BattleUnit (trận đấu chính), nhường hoàn toàn quyền điều khiển cho BattleUnit
+		if (GetParent() is BattleUnit)
+		{
+			_managedByBattleUnit = true;
+			AutoMove = false;
+			SetPhysicsProcess(false);
+			return;
+		}
+
+		// Chạy độc lập trên map test (map_1, map_2...): đặt ZIndex = 10 để nằm trên Đất/Cầu (0..3) và dưới Vật Thể lớp trên cùng (20)
+		ZIndex = 10;
+		ZAsRelative = false;
+
+		MapPropOccluder.RegisterCharacter(this);
+
 		_visual = GetNodeOrNull<Node2D>("Visual");
 		_sprite = GetNodeOrNull<AnimatedSprite2D>("Visual/AnimatedSprite2D");
 
@@ -50,9 +66,17 @@ public partial class Mrs7Unit : Node2D
 		CallDeferred(MethodName.CacheMapBoundsFromCamera);
 	}
 
+	public override void _ExitTree()
+	{
+		if (!_managedByBattleUnit)
+		{
+			MapPropOccluder.UnregisterCharacter(this);
+		}
+	}
+
 	public override void _PhysicsProcess(double delta)
 	{
-		if (!AutoMove || _isStopped)
+		if (_managedByBattleUnit || !AutoMove || _isStopped)
 		{
 			return;
 		}
@@ -135,7 +159,6 @@ public partial class Mrs7Unit : Node2D
 		}
 		else if (_sprite != null)
 		{
-			// Ảnh gốc Walk.png quay sang Trái -> FlipH = true khi đi Phải
 			_sprite.FlipH = Direction == MoveDirection.Right;
 		}
 	}

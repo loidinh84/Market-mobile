@@ -1,4 +1,4 @@
-[gd_scene format=4 uid="uid://4t84yjfnwym3"]
+[gd_scene format=4 uid="uid://dv8nsho5vssjq"]
 
 [ext_resource type="TileSet" uid="uid://b8sgwrai6qqhj" path="res://resources/tilesets/water_47angles_tileset.tres" id="1_water_tileset"]
 [ext_resource type="TileSet" uid="uid://dnhbkhlbe5b5x" path="res://resources/tilesets/map_master_tileset.tres" id="2_master_tileset"]
@@ -33,11 +33,12 @@ z_index = 4
 y_sort_enabled = true
 
 [node name="PropsLayer" type="TileMapLayer" parent="Node2D_Entities" unique_id=1365503788]
+z_index = 20
+z_as_relative = false
 y_sort_enabled = true
 tile_set = ExtResource("2_master_tileset")
 
 [node name="BattleCamera" type="Camera2D" parent="." unique_id=143012594 node_paths=PackedStringArray("TargetTileMap")]
 script = ExtResource("5_cam")
 TargetTileMap = NodePath("../TileMapLayer_Ground")
-FixedZoom = 1.0
 StartFocus = 1
