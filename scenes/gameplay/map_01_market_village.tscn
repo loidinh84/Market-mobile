@@ -45,6 +45,8 @@ z_index = 4
 y_sort_enabled = true
 
 [node name="PropsLayer" type="TileMapLayer" parent="Node2D_Entities" unique_id=665642296]
+z_index = 20
+z_as_relative = false
 y_sort_enabled = true
 tile_set = ExtResource("2_master_tileset")
 

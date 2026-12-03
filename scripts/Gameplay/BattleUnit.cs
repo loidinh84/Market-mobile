@@ -120,6 +120,16 @@ public partial class BattleUnit : Node2D
 	private float _bonusCashTimer = 0f;
 	private float _bonusCashPct = 0f;
 
+	public override void _EnterTree()
+	{
+		MapPropOccluder.RegisterCharacter(this);
+	}
+
+	public override void _ExitTree()
+	{
+		MapPropOccluder.UnregisterCharacter(this);
+	}
+
 	public void Initialize(CharacterProfile profile, bool isAlly, float laneY, float statMultiplier = 1.0f, int unitLevel = 1, float flankSide = -1f, float centerRoadY = 1152f)
 	{
 		IsAlly = isAlly;
