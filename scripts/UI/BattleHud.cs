@@ -114,6 +114,8 @@ public partial class BattleHud : CanvasLayer
 		public Label CooldownLabel;
 		public CharacterProfile Profile;
 		public bool IsLocked;
+		public bool IsOnCooldown;
+		public bool IsActiveOnFieldCap;
 	}
 
 	private sealed class ItemSlotWidgets
@@ -709,6 +711,8 @@ public partial class BattleHud : CanvasLayer
 				slot.DimOverlay.Visible = false;
 				slot.CooldownFill.Visible = false;
 				slot.CooldownLabel.Visible = false;
+				slot.IsOnCooldown = false;
+				slot.IsActiveOnFieldCap = false;
 				slot.RootBtn.Disabled = true;
 				ApplyCharSlotStyle(slot.RootBtn, ready: false, locked: true);
 				continue;
@@ -722,6 +726,10 @@ public partial class BattleHud : CanvasLayer
 			slot.HotkeyLabel.Visible = true;
 			slot.NameLabel.Text = ShortenCharacterName(profile.Name);
 			slot.NameLabel.AddThemeColorOverride("font_color", new Color(1f, 0.98f, 0.90f, 1f));
+			slot.IsOnCooldown = false;
+			slot.IsActiveOnFieldCap = false;
+			slot.CooldownFill.Visible = false;
+			slot.CooldownLabel.Visible = false;
 			slot.RootBtn.Disabled = false;
 
 			// Chi phí Củ cải Đỏ / Trắng nằm trực tiếp trong dải cuộn giấy có sẵn dưới chân khung tre
@@ -789,15 +797,67 @@ public partial class BattleHud : CanvasLayer
 			if (slot?.Profile == null || slot.Profile.Id != charId) continue;
 
 			bool onCd = remaining > 0.02f && total > 0.01f;
-			slot.CooldownFill.Visible = onCd;
-			slot.CooldownLabel.Visible = onCd;
+			slot.IsOnCooldown = onCd;
 			if (onCd)
 			{
 				float ratio = Mathf.Clamp(remaining / total, 0f, 1f);
-				slot.CooldownFill.AnchorTop = 1f - ratio;
+				slot.CooldownFill.Color = new Color(0.04f, 0.03f, 0.08f, 0.66f);
+				slot.CooldownFill.SetAnchorAndOffset(Side.Top, 1f - ratio, 0f);
+				slot.CooldownFill.SetAnchorAndOffset(Side.Bottom, 1f, 0f);
+				slot.CooldownFill.Visible = true;
+
+				slot.CooldownLabel.AddThemeFontSizeOverride("font_size", 36);
+				slot.CooldownLabel.AddThemeColorOverride("font_color", new Color(1f, 0.94f, 0.48f, 1f));
 				slot.CooldownLabel.Text = remaining >= 1f ? $"{Mathf.CeilToInt(remaining)}s" : $"{remaining:0.0}s";
+				slot.CooldownLabel.Visible = true;
+			}
+			else
+			{
+				ApplyCharacterActiveCapOverlay(slot);
 			}
 			RefreshSingleCharacterStyle(slot);
+		}
+	}
+
+	/// <summary>
+	/// Cập nhật trạng thái giới hạn đơn vị duy nhất trên sân (ví dụ: Tý Chuột chỉ tối đa 1 con hoạt động cùng lúc).
+	/// Hồi chiêu 7.5s vẫn đếm ngược ưu tiên trước; khi hết hồi chiêu mà Tý Chuột cũ chưa xong chuyến sẽ hiện "Đang trên sân".
+	/// </summary>
+	public void UpdateCharacterActiveCap(int charId, bool isActiveOnField)
+	{
+		for (int i = 0; i < _charSlots.Length; i++)
+		{
+			var slot = _charSlots[i];
+			if (slot?.Profile == null || slot.Profile.Id != charId) continue;
+			if (slot.IsActiveOnFieldCap == isActiveOnField) continue;
+
+			slot.IsActiveOnFieldCap = isActiveOnField;
+			if (!slot.IsOnCooldown)
+			{
+				ApplyCharacterActiveCapOverlay(slot);
+			}
+			RefreshSingleCharacterStyle(slot);
+		}
+	}
+
+	private static void ApplyCharacterActiveCapOverlay(CharSlotWidgets slot)
+	{
+		if (slot.IsActiveOnFieldCap)
+		{
+			slot.CooldownFill.Color = new Color(0.05f, 0.14f, 0.10f, 0.58f);
+			slot.CooldownFill.SetAnchorAndOffset(Side.Top, 0f, 0f);
+			slot.CooldownFill.SetAnchorAndOffset(Side.Bottom, 1f, 0f);
+			slot.CooldownFill.Visible = true;
+
+			slot.CooldownLabel.AddThemeFontSizeOverride("font_size", 22);
+			slot.CooldownLabel.AddThemeColorOverride("font_color", new Color(0.72f, 1f, 0.76f, 1f));
+			slot.CooldownLabel.Text = "Đang\ntrên sân";
+			slot.CooldownLabel.Visible = true;
+		}
+		else
+		{
+			slot.CooldownFill.Visible = false;
+			slot.CooldownLabel.Visible = false;
 		}
 	}
 
@@ -1235,10 +1295,10 @@ public partial class BattleHud : CanvasLayer
 		if (slot.IsLocked || slot.Profile == null) return;
 		bool hasRed = _cachedUnlimitedRed || _cachedRed >= slot.Profile.RedRadishCost;
 		bool hasWhite = _cachedUnlimitedWhite || _cachedWhite >= slot.Profile.WhiteRadishCost;
-		bool onCd = slot.CooldownFill.Visible;
-		bool ready = hasRed && hasWhite && !onCd;
+		bool blockedByOverlay = slot.IsOnCooldown || slot.IsActiveOnFieldCap;
+		bool ready = hasRed && hasWhite && !blockedByOverlay;
 
-		slot.DimOverlay.Visible = !ready && !onCd;
+		slot.DimOverlay.Visible = !ready && !blockedByOverlay;
 		ApplyCharSlotStyle(slot.RootBtn, ready: ready, locked: false);
 	}
 
@@ -2751,7 +2811,8 @@ public partial class BattleHud : CanvasLayer
 	private static void UpdateVerticalFill(ColorRect fill, float progress, Color tint)
 	{
 		if (fill == null) return;
-		fill.AnchorTop = 1f - Mathf.Clamp(progress, 0f, 1f);
+		fill.SetAnchorAndOffset(Side.Top, 1f - Mathf.Clamp(progress, 0f, 1f), 0f);
+		fill.SetAnchorAndOffset(Side.Bottom, 1f, 0f);
 		fill.Color = tint;
 	}
 

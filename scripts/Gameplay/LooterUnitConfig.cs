@@ -34,11 +34,14 @@ public static class LooterUnitConfig
 	/// <summary>Bán kính né mượt tự động quanh các tảng đá vật cản trên bản đồ (px).</summary>
 	public const float ObstacleAvoidRadius = 112f;
 
-	/// <summary>Thời gian diễn hoạt ảnh Attack vét Tiền Lẻ tại hông sau Chợ địch (giây).</summary>
-	public const float StealActionSeconds = 0.88f;
+	/// <summary>Thời gian diễn hoạt ảnh móc bụi cỏ từ trong người và chui vào trốn ngay khi xuất quân (giây).</summary>
+	public const float BushHideDurationSeconds = 0.78f;
 
-	/// <summary>Thời điểm trong pha Attack mà Tiền Lẻ & Rổ Hàng bị rút thực sự (giây).</summary>
-	public const float StealHitMomentSeconds = 0.48f;
+	/// <summary>Thời gian diễn hoạt ảnh Attack vét Tiền Lẻ tại hông sau Chợ địch (giây).</summary>
+	public const float StealActionSeconds = 0.86f;
+
+	/// <summary>Thời điểm trong pha Attack mà Tiền Lẻ & Rổ Hàng bị rút thực sự — khớp đúng khung hốt xu vàng (giây).</summary>
+	public const float StealHitMomentSeconds = 0.42f;
 
 	/// <summary>Số Tiền Lẻ cơ bản móc được trong chuyến cướp (cộng thêm theo cấp Lv của Tý Chuột).</summary>
 	public const int BaseStealCashAmount = 40;
@@ -55,6 +58,6 @@ public static class LooterUnitConfig
 	/// <summary>Thời gian phản ứng của Quân Thủ Chợ sau khi Tý Chuột lộ diện trước khi ném đuổi (giây).</summary>
 	public const float DefenderDetectDelaySeconds = 1.0f;
 
-	/// <summary>Độ trong suốt của sprite khi đang giả dạng ăn mày trên cỏ (0..1).</summary>
-	public const float StealthSpriteAlpha = 0.72f;
+	/// <summary>Độ đục của sprite khi trốn trong bụi cỏ (1.0f = rõ nét hoàn toàn, KHÔNG làm mờ tàng hình nữa).</summary>
+	public const float StealthSpriteAlpha = 1.0f;
 }

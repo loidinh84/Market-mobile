@@ -1,0 +1,57 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/TyChuot/Idle.png" id="1_idle"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_idle_open"]
+atlas = ExtResource("1_idle")
+region = Rect2(0, 0, 512, 512)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_idle_half"]
+atlas = ExtResource("1_idle")
+region = Rect2(512, 0, 512, 512)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_idle_closed"]
+atlas = ExtResource("1_idle")
+region = Rect2(1024, 0, 512, 512)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_idle_glance"]
+atlas = ExtResource("1_idle")
+region = Rect2(1536, 0, 512, 512)
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 22.0,
+"texture": SubResource("AtlasTexture_idle_open")
+}, {
+"duration": 0.7,
+"texture": SubResource("AtlasTexture_idle_half")
+}, {
+"duration": 1.1,
+"texture": SubResource("AtlasTexture_idle_closed")
+}, {
+"duration": 0.7,
+"texture": SubResource("AtlasTexture_idle_half")
+}, {
+"duration": 14.0,
+"texture": SubResource("AtlasTexture_idle_open")
+}, {
+"duration": 11.0,
+"texture": SubResource("AtlasTexture_idle_glance")
+}, {
+"duration": 0.7,
+"texture": SubResource("AtlasTexture_idle_half")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_idle_closed")
+}, {
+"duration": 0.7,
+"texture": SubResource("AtlasTexture_idle_half")
+}, {
+"duration": 6.0,
+"texture": SubResource("AtlasTexture_idle_open")
+}],
+"loop": true,
+"name": &"idle",
+"speed": 10.0
+}]

@@ -91,6 +91,10 @@ public partial class BattleRadishEconomy : Node
 
 		EmitSignal(SignalName.RadishesChanged, RedRadish, WhiteRadish, RedProgress, WhiteProgress);
 		EmitSignal(SignalName.MatchGoldChanged, MatchGold);
+		for (int i = 0; i < _cooldowns.Length; i++)
+		{
+			EmitSignal(SignalName.DeployCooldownChanged, i, 0f, 0f);
+		}
 	}
 
 	public override void _Process(double delta)

@@ -706,6 +706,11 @@ public partial class BattleMatchController : Node
 		var defaults = PlayerDataManager.CreateDefaultCharacters();
 		int roll = GD.RandRange(0, 99);
 		int chosenIdx = roll < 44 ? 0 : (roll < 64 ? 1 : (roll < 78 ? 2 : (roll < 88 ? 3 : (defaults.Length > 4 ? 4 : 3))));
+		// Giới hạn công bằng tối đa 1 Tý Chuột hoạt động cùng lúc cho cả phe địch
+		if (chosenIdx == 4 && HasActiveLooterOnField(_enemyUnits))
+		{
+			chosenIdx = GD.RandRange(0, 3);
+		}
 		float aiStatMult = diff switch
 		{
 			BotDifficulty.Hard => 1.08f,
@@ -771,6 +776,7 @@ public partial class BattleMatchController : Node
 					_mapRockObstacles,
 					() =>
 					{
+						SpawnBushPopLeafBurst(unit.GlobalPosition + new Vector2(0f, -12f));
 						SpawnFloatingText("Lộ diện!", unit.GlobalPosition + new Vector2(0, -144), new Color(1f, 0.86f, 0.36f, 1f));
 						TriggerDefendersAlertExclamation(_enemyDefenders, _enemyMarketLevel >= 2 ? 2 : 1);
 					},
@@ -793,6 +799,7 @@ public partial class BattleMatchController : Node
 							SpawnBoostFloatingText($"+{deliveredCash} Tiền lẻ về ví!", AllyBasePos + new Vector2(96f, -180f), new Color(1f, 0.94f, 0.38f, 1f));
 						}
 					});
+				if (unit.IsDead) SyncLooterActiveCapHud();
 				continue;
 			}
 
@@ -839,6 +846,7 @@ public partial class BattleMatchController : Node
 					_mapRockObstacles,
 					() =>
 					{
+						SpawnBushPopLeafBurst(unit.GlobalPosition + new Vector2(0f, -12f));
 						_allyBaseDamagedAlertTimer = Mathf.Max(_allyBaseDamagedAlertTimer, 2.8f);
 						SpawnFloatingText("Tý Chuột móc Chợ!", unit.GlobalPosition + new Vector2(0, -148), new Color(1f, 0.46f, 0.36f, 1f));
 						TriggerDefendersAlertExclamation(_allyDefenders, _marketLevel >= 2 ? 2 : 1);
@@ -1346,11 +1354,48 @@ public partial class BattleMatchController : Node
 			return;
 		}
 
+		if (IsLooterProfile(profile) && HasActiveLooterOnField(_allyUnits))
+		{
+			if (_economy.GetRemainingCooldown(profile.Id) <= 0.02f)
+			{
+				_hud?.ShowEventBanner("Tý Chuột đang trên sân — chờ về Chợ hoặc bị hạ rồi gọi tiếp!", new Color(0.72f, 1f, 0.76f, 1f), 1.7f);
+			}
+			return;
+		}
+
 		if (!_economy.TryDeployCharacter(profile)) return;
 
 		_unitsDeployedCount++;
 		float hpAndDmgMult = 1f + _craftLevel * 0.12f;
 		SpawnUnit(profile, isAlly: true, hpAndDmgMult);
+		if (IsLooterProfile(profile)) SyncLooterActiveCapHud();
+	}
+
+	private static bool IsLooterProfile(CharacterProfile profile) =>
+		profile != null && ((profile.Role?.Contains("Cướp bóc", StringComparison.OrdinalIgnoreCase) ?? false) || profile.Id == 4);
+
+	private static bool HasActiveLooterOnField(List<BattleUnit> units)
+	{
+		for (int i = 0; i < units.Count; i++)
+		{
+			var u = units[i];
+			if (IsInstanceValid(u) && !u.IsDead && u.IsLooter) return true;
+		}
+		return false;
+	}
+
+	private void SyncLooterActiveCapHud()
+	{
+		if (_hud == null) return;
+		bool hasAllyLooter = HasActiveLooterOnField(_allyUnits);
+		for (int i = 0; i < _lineup.Count; i++)
+		{
+			var ch = _lineup[i];
+			if (IsLooterProfile(ch))
+			{
+				_hud.UpdateCharacterActiveCap(ch.Id, hasAllyLooter);
+			}
+		}
 	}
 
 	private void SpawnUnit(CharacterProfile profile, bool isAlly, float statMult)
@@ -1780,6 +1825,7 @@ public partial class BattleMatchController : Node
 			_matchTimeRemaining, _matchTimeRemaining <= 90f, _midFlagOwner);
 
 		OnRadishesChanged(_economy.RedRadish, _economy.WhiteRadish, _economy.RedProgress, _economy.WhiteProgress);
+		SyncLooterActiveCapHud();
 		SyncUpgradeHud();
 		SyncItemHud();
 		SyncBuffsHud();
@@ -2417,6 +2463,112 @@ public partial class BattleMatchController : Node
 				Color outline = new Color(0.16f, 0.10f, 0.12f, alpha * 0.72f);
 				DrawColoredPolygon(pts, col);
 				DrawPolyline(new[] { pts[0], pts[1], pts[2], pts[3], pts[0] }, outline, 1.4f, true);
+			}
+		}
+	}
+
+	private void SpawnBushPopLeafBurst(Vector2 worldPos)
+	{
+		Node parent = (Node)_entitiesHost ?? GetParent();
+		if (parent == null) return;
+		var burst = new BushPopLeafBurstVfx
+		{
+			Position = worldPos,
+			ZIndex = 18
+		};
+		parent.AddChild(burst);
+	}
+
+	/// <summary>
+	/// Hiệu ứng lá xanh + hoa cỏ dại tung tóe khi Tý Chuột bật khỏi bụi cỏ để móc Tiền Lẻ tại Chợ địch.
+	/// </summary>
+	private sealed partial class BushPopLeafBurstVfx : Node2D
+	{
+		private struct LeafParticle
+		{
+			public Vector2 Vel;
+			public float Angle;
+			public float Spin;
+			public float Size;
+			public Color Fill;
+			public bool IsFlower;
+		}
+
+		private static readonly Color[] LeafPalette =
+		{
+			new(0.55f, 0.84f, 0.17f, 1f), // Xanh cốm nắng đỉnh bụi cỏ
+			new(0.37f, 0.71f, 0.11f, 1f), // Xanh lá giữa
+			new(0.22f, 0.49f, 0.09f, 1f), // Xanh lá đậm tán dưới
+			new(0.66f, 0.88f, 0.22f, 1f)  // Mầm non sáng
+		};
+
+		private readonly LeafParticle[] _particles = new LeafParticle[15];
+		private float _elapsed = 0f;
+		private const float Duration = 0.66f;
+
+		public override void _Ready()
+		{
+			for (int i = 0; i < _particles.Length; i++)
+			{
+				float a = (Mathf.Tau * i / _particles.Length) + (float)GD.RandRange(-0.22, 0.22);
+				float spd = (float)GD.RandRange(82.0, 178.0);
+				bool isFlower = i >= 12;
+				_particles[i] = new LeafParticle
+				{
+					Vel = new Vector2(Mathf.Cos(a) * spd, Mathf.Sin(a) * spd - 62f),
+					Angle = (float)GD.RandRange(0.0, Mathf.Tau),
+					Spin = (float)GD.RandRange(-9.0, 9.0),
+					Size = isFlower ? (float)GD.RandRange(4.8, 6.4) : (float)GD.RandRange(7.2, 11.4),
+					Fill = isFlower ? new Color(0.99f, 0.98f, 0.92f, 1f) : LeafPalette[i % LeafPalette.Length],
+					IsFlower = isFlower
+				};
+			}
+		}
+
+		public override void _Process(double delta)
+		{
+			_elapsed += (float)delta;
+			if (_elapsed >= Duration)
+			{
+				QueueFree();
+				return;
+			}
+			QueueRedraw();
+		}
+
+		public override void _Draw()
+		{
+			float t = Mathf.Clamp(_elapsed / Duration, 0f, 1f);
+			float alpha = t < 0.62f ? 1f : Mathf.Clamp(1f - (t - 0.62f) / 0.38f, 0f, 1f);
+			for (int i = 0; i < _particles.Length; i++)
+			{
+				LeafParticle p = _particles[i];
+				Vector2 pos = new Vector2(
+					p.Vel.X * _elapsed * (1f - 0.32f * t),
+					p.Vel.Y * _elapsed + 275f * _elapsed * _elapsed);
+				float ang = p.Angle + p.Spin * _elapsed;
+				float s = p.Size * (1f - 0.18f * t);
+
+				if (p.IsFlower)
+				{
+					DrawCircle(pos, s, new Color(p.Fill.R, p.Fill.G, p.Fill.B, alpha));
+					DrawCircle(pos, s * 0.42f, new Color(0.98f, 0.80f, 0.20f, alpha));
+					continue;
+				}
+
+				Vector2 fwd = new Vector2(Mathf.Cos(ang), Mathf.Sin(ang));
+				Vector2 side = new Vector2(-fwd.Y, fwd.X);
+				var pts = new Vector2[]
+				{
+					pos + fwd * (s * 1.45f),
+					pos + side * (s * 0.64f),
+					pos - fwd * (s * 1.15f),
+					pos - side * (s * 0.64f)
+				};
+				Color col = new Color(p.Fill.R, p.Fill.G, p.Fill.B, alpha);
+				Color outline = new Color(0.12f, 0.24f, 0.08f, alpha * 0.82f);
+				DrawColoredPolygon(pts, col);
+				DrawPolyline(new[] { pts[0], pts[1], pts[2], pts[3], pts[0] }, outline, 1.5f, true);
 			}
 		}
 	}

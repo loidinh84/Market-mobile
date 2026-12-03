@@ -27,10 +27,11 @@ public partial class BattleUnit : Node2D
 	public enum LooterPhase
 	{
 		None = 0,
-		SneakingOut = 1,
-		StealingAtMarket = 2,
-		EscapingHome = 3,
-		CompletedAtHome = 4
+		HidingInBush = 1,
+		SneakingOut = 2,
+		StealingAtMarket = 3,
+		EscapingHome = 4,
+		CompletedAtHome = 5
 	}
 
 	public bool IsAlly { get; private set; }
@@ -41,7 +42,8 @@ public partial class BattleUnit : Node2D
 	public bool IsLooter { get; private set; }
 	public LooterPhase CurrentLooterPhase { get; private set; } = LooterPhase.None;
 	public int CarriedLootCash { get; private set; } = 0;
-	public bool IsStealthed => IsLooter && !IsDead && CurrentLooterPhase == LooterPhase.SneakingOut;
+	public bool IsStealthed => IsLooter && !IsDead && (CurrentLooterPhase == LooterPhase.HidingInBush || CurrentLooterPhase == LooterPhase.SneakingOut);
+	public bool IsInBushDisguise => IsLooter && !IsDead && (CurrentLooterPhase == LooterPhase.SneakingOut || (CurrentLooterPhase == LooterPhase.HidingInBush && _bushHideTimer >= LooterUnitConfig.BushHideDurationSeconds * 0.56f));
 	public bool IsTargetableByMarketDefense => !IsDead && (!IsLooter || (!IsStealthed && _defenderDetectDelay <= 0.01f && CurrentLooterPhase != LooterPhase.CompletedAtHome));
 	public bool IsDead { get; private set; }
 	public int MaxHp { get; private set; }
@@ -83,14 +85,19 @@ public partial class BattleUnit : Node2D
 	private float _centerRoadY = 1152f;
 	private bool _isAttacking;
 
-	// Trạng thái riêng cho vai trò Cướp Bóc / Đánh Vòng (Tý Chuột — chỉ thực hiện đúng 1 chuyến cướp rồi hoàn thành!)
+	// Trạng thái riêng cho vai trò Cướp Bóc / Đánh Vòng (Tý Chuột — móc bụi cỏ trốn đi rón rén, cướp đúng 1 chuyến!)
 	private float _flankSide = -1f; // -1 = cánh cỏ rộng phía trên, +1 = cánh cỏ rộng phía dưới
 	private int _looterWaypointIdx = 1;
+	private float _bushHideTimer = 0f;
 	private float _stealTimer = 0f;
 	private bool _hasTriggeredSteal = false;
 	private float _defenderDetectDelay = 0f;
 	private float _currentFacingSign = 1f;
 	private Tween _turnFlipTween;
+	private float _hpBarBaseY = -112f;
+	private float _nameLabelBaseY = -138f;
+	private float _statusRowBaseY = -166f;
+	private float _overheadCrouchOffsetY = 0f;
 
 	// Bộ đếm hiệu ứng trạng thái
 	private float _slowTimer = 0f;
@@ -141,8 +148,9 @@ public partial class BattleUnit : Node2D
 
 		if (IsLooter)
 		{
-			CurrentLooterPhase = LooterPhase.SneakingOut;
+			CurrentLooterPhase = LooterPhase.HidingInBush;
 			_looterWaypointIdx = 1;
+			_bushHideTimer = 0f;
 			CarriedLootCash = 0;
 			_stealTimer = 0f;
 			_hasTriggeredSteal = false;
@@ -178,7 +186,14 @@ public partial class BattleUnit : Node2D
 					_statusMat.SetShaderParameter("weaken_amount", 0f);
 					_sprite.Material = _statusMat;
 				}
-				_sprite.Play("walk");
+				if (IsLooter && _sprite.SpriteFrames != null && _sprite.SpriteFrames.HasAnimation("bush_hide"))
+				{
+					_sprite.Play("bush_hide");
+				}
+				else
+				{
+					_sprite.Play("walk");
+				}
 			}
 
 			_hpBar = _rig.GetNodeOrNull<ProgressBar>("HealthBar");
@@ -187,12 +202,15 @@ public partial class BattleUnit : Node2D
 				StyleHealthBar(_hpBar, isAlly);
 				_hpBar.MaxValue = MaxHp;
 				_hpBar.Value = CurrentHp;
+				_hpBarBaseY = _hpBar.Position.Y;
 			}
 
 			_nameLabel = CreateTeamNameLabel(FormatNameWithLevel(DisplayName, UnitLevel), isAlly);
+			_nameLabelBaseY = _nameLabel.Position.Y;
 			_rig.AddChild(_nameLabel);
 
 			BuildOverheadStatusIcons(_rig);
+			if (_statusIconRow != null) _statusRowBaseY = _statusIconRow.Position.Y;
 
 			// Vỏ tinh thể băng vẽ tay đặt đúng mặt đất dưới đế giày Mrs. 7 (localY = +96.4 -> +104) và bọc trọn tới quá đỉnh đầu (-104)
 			if (TexIceCrystalShell != null)
@@ -501,12 +519,20 @@ public partial class BattleUnit : Node2D
 
 		if (_sprite != null && IsLooter)
 		{
+			// Không còn làm mờ tàng hình: khi chui vào bụi cỏ sprite hiển thị rõ nét 100% (StealthSpriteAlpha = 1.0f)!
 			float targetAlpha = CurrentLooterPhase == LooterPhase.CompletedAtHome
 				? 0.0f
 				: (IsStealthed ? LooterUnitConfig.StealthSpriteAlpha : 1.0f);
 			Color curMod = _sprite.Modulate;
 			float nextA = Mathf.MoveToward(curMod.A, targetAlpha, dt * 4.5f);
 			_sprite.Modulate = new Color(curMod.R, curMod.G, curMod.B, nextA);
+
+			// Hạ nhẹ cụm thanh máu + tên + icon xuống sát đỉnh bụi cỏ khi Tý Chuột đang núp trong bụi
+			float targetOffset = IsInBushDisguise ? 34f : 0f;
+			_overheadCrouchOffsetY = Mathf.Lerp(_overheadCrouchOffsetY, targetOffset, Mathf.Clamp(dt * 10f, 0f, 1f));
+			if (_hpBar != null) _hpBar.Position = new Vector2(_hpBar.Position.X, _hpBarBaseY + _overheadCrouchOffsetY);
+			if (_nameLabel != null) _nameLabel.Position = new Vector2(_nameLabel.Position.X, _nameLabelBaseY + _overheadCrouchOffsetY);
+			if (_statusIconRow != null) _statusIconRow.Position = new Vector2(_statusIconRow.Position.X, _statusRowBaseY + _overheadCrouchOffsetY);
 		}
 
 		// Đồng bộ vỏ băng vẽ tay mọc từ đế giày (+104) leo dần lên trùm đỉnh đầu (-104) theo _freezeVisualProgress
@@ -685,9 +711,33 @@ public partial class BattleUnit : Node2D
 
 		switch (CurrentLooterPhase)
 		{
+			case LooterPhase.HidingInBush:
+			{
+				SetFacing(dirOut);
+				if (_visualNode != null)
+				{
+					_visualNode.Rotation = Mathf.Lerp(_visualNode.Rotation, 0f, Mathf.Clamp(dt * 12f, 0f, 1f));
+				}
+				if (_sprite != null && _sprite.SpriteFrames != null && _sprite.SpriteFrames.HasAnimation("bush_hide"))
+				{
+					if (_sprite.Animation != "bush_hide") _sprite.Play("bush_hide");
+				}
+				else
+				{
+					PlayAnimIfChanged("walk");
+				}
+				_bushHideTimer += dt * slowFactor * hasteFactor;
+				if (_bushHideTimer >= LooterUnitConfig.BushHideDurationSeconds)
+				{
+					CurrentLooterPhase = LooterPhase.SneakingOut;
+					PlayAnimIfChanged("bush_walk", restart: true);
+				}
+				break;
+			}
+
 			case LooterPhase.SneakingOut:
 			{
-				PlayAnimIfChanged("walk");
+				PlayAnimIfChanged("bush_walk");
 				float speed = MoveSpeed * moveSpeedMult * slowFactor * (1f + (_hasteTimer > 0.01f ? _hastePct * 0.45f : 0f));
 				int targetIdx = Mathf.Clamp(_looterWaypointIdx, 1, lastIdx);
 				Vector2 targetWp = route[targetIdx];
@@ -928,7 +978,9 @@ public partial class BattleUnit : Node2D
 		if (_sprite == null || _sprite.SpriteFrames == null) return;
 		if (!_sprite.SpriteFrames.HasAnimation(animName))
 		{
-			animName = animName == "run" && _sprite.SpriteFrames.HasAnimation("walk") ? "walk" : animName;
+			animName = (animName == "run" || animName == "bush_walk" || animName == "bush_hide") && _sprite.SpriteFrames.HasAnimation("walk")
+				? "walk"
+				: animName;
 		}
 		if (!_sprite.SpriteFrames.HasAnimation(animName)) return;
 		if (restart || _sprite.Animation != animName || !_sprite.IsPlaying())
@@ -943,6 +995,8 @@ public partial class BattleUnit : Node2D
 		{
 			string target = CurrentLooterPhase switch
 			{
+				LooterPhase.HidingInBush => "bush_hide",
+				LooterPhase.SneakingOut => "bush_walk",
 				LooterPhase.StealingAtMarket => "attack",
 				LooterPhase.EscapingHome => "run",
 				_ => "walk"
@@ -1045,7 +1099,7 @@ public partial class BattleUnit : Node2D
 		}
 
 		var tw = CreateTween();
-		tw.TweenInterval(hasDieAnim ? 0.58f : 0.32f);
+		tw.TweenInterval(hasDieAnim ? 0.85f : 0.32f);
 		tw.TweenProperty(this, "modulate:a", 0f, 0.28f);
 		tw.TweenCallback(Callable.From(QueueFree));
 	}

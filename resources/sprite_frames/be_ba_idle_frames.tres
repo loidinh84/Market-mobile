@@ -1,0 +1,62 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/BeBaBanHoa/Idle.png" id="1_idle"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_idle_open"]
+atlas = ExtResource("1_idle")
+region = Rect2(0, 0, 512, 512)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_idle_half"]
+atlas = ExtResource("1_idle")
+region = Rect2(512, 0, 512, 512)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_idle_closed"]
+atlas = ExtResource("1_idle")
+region = Rect2(1024, 0, 512, 512)
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 24.0,
+"texture": SubResource("AtlasTexture_idle_open")
+}, {
+"duration": 0.7,
+"texture": SubResource("AtlasTexture_idle_half")
+}, {
+"duration": 1.1,
+"texture": SubResource("AtlasTexture_idle_closed")
+}, {
+"duration": 0.7,
+"texture": SubResource("AtlasTexture_idle_half")
+}, {
+"duration": 18.0,
+"texture": SubResource("AtlasTexture_idle_open")
+}, {
+"duration": 0.65,
+"texture": SubResource("AtlasTexture_idle_half")
+}, {
+"duration": 0.95,
+"texture": SubResource("AtlasTexture_idle_closed")
+}, {
+"duration": 0.65,
+"texture": SubResource("AtlasTexture_idle_half")
+}, {
+"duration": 2.4,
+"texture": SubResource("AtlasTexture_idle_open")
+}, {
+"duration": 0.65,
+"texture": SubResource("AtlasTexture_idle_half")
+}, {
+"duration": 0.95,
+"texture": SubResource("AtlasTexture_idle_closed")
+}, {
+"duration": 0.65,
+"texture": SubResource("AtlasTexture_idle_half")
+}, {
+"duration": 8.0,
+"texture": SubResource("AtlasTexture_idle_open")
+}],
+"loop": true,
+"name": &"idle",
+"speed": 10.0
+}]
