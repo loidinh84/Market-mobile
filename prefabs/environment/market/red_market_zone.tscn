@@ -1,0 +1,100 @@
+[gd_scene format=4]
+
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/red/cong_doc_cho_do_west.tscn" id="1_ylfn8"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/red/01_xe_nuoc_mia_red_front.tscn" id="2_dei5u"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/red/02_tap_hoa_red_front.tscn" id="3_splrn"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/red/03_cafe_red_front.tscn" id="4_ncuun"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/red/04_xe_banh_mi_red_back.tscn" id="5_4pa2r"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/red/12_nha_3_tang_red_front.tscn" id="6_jscrc"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/red/10_ngan_hang_red_front.tscn" id="7_bp56h"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/red/07_sap_ca_red_front.tscn" id="8_ahlf1"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/red/06_sap_trai_cay_red_front.tscn" id="9_b3vmn"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/red/05_sap_rau_cu_red_front.tscn" id="10_8xy7f"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/red/08_sap_thit_red_front.tscn" id="11_ad40v"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/red/11_nha_2_tang_red_front.tscn" id="12_pdxd2"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/red/13_nha_4_tang_red_front.tscn" id="13_dscsq"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/red/09_ganh_hang_rong_red_front.tscn" id="14_3dacv"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/red/11_nha_2_tang_red_back.tscn" id="15_otbgp"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/red/05_sap_rau_cu_red_back.tscn" id="16_8pays"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/red/06_sap_trai_cay_red_back.tscn" id="17_ld6qr"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/red/07_sap_ca_red_back.tscn" id="18_gdnnn"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/red/08_sap_thit_red_back.tscn" id="19_iai3u"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/red/02_tap_hoa_red_back.tscn" id="20_1shrx"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/red/03_cafe_red_back.tscn" id="21_8g075"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/red/12_nha_3_tang_red_back.tscn" id="22_kkjr4"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/red/13_nha_4_tang_red_back.tscn" id="23_vs4ka"]
+
+[node name="RedMarketZone" type="Node2D"]
+y_sort_enabled = true
+
+[node name="cong_doc_cho_do_west" parent="." instance=ExtResource("1_ylfn8")]
+position = Vector2(2510, 1454)
+
+[node name="01_xe_nuoc_mia_red_front" parent="." instance=ExtResource("2_dei5u")]
+position = Vector2(3103, 970)
+
+[node name="02_tap_hoa_red_front" parent="." instance=ExtResource("3_splrn")]
+position = Vector2(3379, 977)
+
+[node name="03_cafe_red_front" parent="." instance=ExtResource("4_ncuun")]
+position = Vector2(3731, 975)
+
+[node name="04_xe_banh_mi_red_back" parent="." instance=ExtResource("5_4pa2r")]
+position = Vector2(2903, 1602)
+
+[node name="12_nha_3_tang_red_front" parent="." instance=ExtResource("6_jscrc")]
+position = Vector2(6228, 968)
+
+[node name="10_ngan_hang_red_front" parent="." instance=ExtResource("7_bp56h")]
+position = Vector2(5853, 961)
+
+[node name="07_sap_ca_red_front" parent="." instance=ExtResource("8_ahlf1")]
+position = Vector2(4036, 971)
+
+[node name="06_sap_trai_cay_red_front" parent="." instance=ExtResource("9_b3vmn")]
+position = Vector2(4300, 964)
+
+[node name="05_sap_rau_cu_red_front" parent="." instance=ExtResource("10_8xy7f")]
+position = Vector2(4567, 967)
+
+[node name="08_sap_thit_red_front" parent="." instance=ExtResource("11_ad40v")]
+position = Vector2(4834, 961)
+
+[node name="11_nha_2_tang_red_front" parent="." instance=ExtResource("12_pdxd2")]
+position = Vector2(5128, 961)
+
+[node name="13_nha_4_tang_red_front" parent="." instance=ExtResource("13_dscsq")]
+position = Vector2(5462, 964)
+
+[node name="09_ganh_hang_rong_red_front" parent="." instance=ExtResource("14_3dacv")]
+position = Vector2(3115, 1604)
+
+[node name="11_nha_2_tang_red_back" parent="." instance=ExtResource("15_otbgp")]
+position = Vector2(3397, 1672)
+
+[node name="11_nha_2_tang_red_back2" parent="." instance=ExtResource("15_otbgp")]
+position = Vector2(3757, 1666)
+
+[node name="05_sap_rau_cu_red_back" parent="." instance=ExtResource("16_8pays")]
+position = Vector2(4074, 1629)
+
+[node name="06_sap_trai_cay_red_back" parent="." instance=ExtResource("17_ld6qr")]
+position = Vector2(4338, 1626)
+
+[node name="07_sap_ca_red_back" parent="." instance=ExtResource("18_gdnnn")]
+position = Vector2(4617, 1627)
+
+[node name="08_sap_thit_red_back" parent="." instance=ExtResource("19_iai3u")]
+position = Vector2(4890, 1629)
+
+[node name="02_tap_hoa_red_back" parent="." instance=ExtResource("20_1shrx")]
+position = Vector2(5194, 1679)
+
+[node name="03_cafe_red_back" parent="." instance=ExtResource("21_8g075")]
+position = Vector2(5546, 1687)
+
+[node name="12_nha_3_tang_red_back" parent="." instance=ExtResource("22_kkjr4")]
+position = Vector2(5880, 1718)
+
+[node name="13_nha_4_tang_red_back" parent="." instance=ExtResource("23_vs4ka")]
+position = Vector2(6225, 1718)

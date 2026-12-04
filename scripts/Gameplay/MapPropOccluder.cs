@@ -13,6 +13,7 @@ public partial class MapPropOccluder : StaticBody2D
 	private static readonly Dictionary<Rid, Rect2> TextureContentRectCache = new();
 
 	[ExportGroup("Occlusion Fade")]
+	[Export] public bool EnableOcclusionFade { get; set; } = false;
 	[Export(PropertyHint.Range, "0.15,0.9,0.05")] public float OccludedAlpha { get; set; } = 0.40f;
 	[Export(PropertyHint.Range, "1.0,25.0,0.5")] public float FadeSpeed { get; set; } = 10.0f;
 	[Export] public Vector2 DetectionPadding { get; set; } = new Vector2(20f, 18f);
@@ -42,6 +43,12 @@ public partial class MapPropOccluder : StaticBody2D
 
 	public override void _Ready()
 	{
+		if (!EnableOcclusionFade)
+		{
+			SetProcess(false);
+			return;
+		}
+
 		_sprite = GetNodeOrNull<Sprite2D>("Sprite2D")
 			?? GetNodeOrNull<Sprite2D>("Visual/Sprite2D")
 			?? FindSpriteRecursive(this);

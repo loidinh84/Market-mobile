@@ -23,14 +23,22 @@ public partial class BattleMatchController : Node
 	private static readonly Texture2D TexFlowerBouquet = GD.Load<Texture2D>("res://assets/sprites/vfx/vfx_proj_flower_bouquet.png");
 	private static readonly Font OrcishFont = GD.Load<Font>("res://assets/fonts/FZ-Orcish.ttf");
 
-	// Tọa độ chuẩn trên đảo map_01_market_village (World 0..3840 x 0..2304, trục đường giữa Y = 1152)
-	private static readonly Vector2 AllyBasePos = new(820f, 1152f);
-	private static readonly Vector2 EnemyBasePos = new(3020f, 1152f);
-	private static readonly Vector2 MidFlagPos = new(1920f, 1152f);
-	private const float AllySpawnX = 1100f;
-	private const float EnemySpawnX = 2740f;
-	private const float AllyBaseFrontX = 1055f;
-	private const float EnemyBaseFrontX = 2785f;
+	// Tọa độ chuẩn (mặc định dùng cho map_01_market_village; các map khác như map_1 có thể chỉnh trực tiếp qua Inspector)
+	[ExportGroup("Map Layout")]
+	[Export] public Vector2 AllyBasePos { get; set; } = new(820f, 1152f);
+	[Export] public Vector2 EnemyBasePos { get; set; } = new(3020f, 1152f);
+	[Export] public Vector2 MidFlagPos { get; set; } = new(1920f, 1152f);
+	[Export] public float AllySpawnX { get; set; } = 1100f;
+	[Export] public float EnemySpawnX { get; set; } = 2740f;
+	[Export] public float AllyBaseFrontX { get; set; } = 1055f;
+	[Export] public float EnemyBaseFrontX { get; set; } = 2785f;
+	[Export] public NodePath ExistingAllyBasePath { get; set; } = new();
+	[Export] public NodePath ExistingEnemyBasePath { get; set; } = new();
+	[Export] public NodePath ExistingAllyBankPath { get; set; } = new();
+	[Export] public NodePath ExistingEnemyBankPath { get; set; } = new();
+	private float _allyBaseInitialScale = 0.58f;
+	private Vector2? _allyBankPos;
+	private Vector2? _enemyBankPos;
 	private const int MaxUnitsPerTeam = 16;
 	private const int MaxUsesPerItemPerMatch = 2;
 	private const float SharedItemCooldownSeconds = 12f;
@@ -211,7 +219,7 @@ public partial class BattleMatchController : Node
 		_camera.MinZoom = 0.80f;
 		_camera.MaxZoom = 1.28f;
 		_camera.FixedZoom = 1.0f;
-		_camera.CallDeferred(nameof(SnapCameraToAllyBase));
+		CallDeferred(nameof(SnapCameraToAllyBase));
 	}
 
 	private void SnapCameraToAllyBase()
@@ -219,7 +227,8 @@ public partial class BattleMatchController : Node
 		if (_camera == null) return;
 		_camera.ReapplyCameraConfiguration();
 		Rect2 bounds = _camera.GetMapBounds();
-		_camera.SnapTo(new Vector2(bounds.Position.X, AllyBasePos.Y));
+		float focusX = !ExistingAllyBasePath.IsEmpty ? (AllyBasePos.X + 260f) : bounds.Position.X;
+		_camera.SnapTo(new Vector2(focusX, AllyBasePos.Y));
 		_hud?.Minimap?.ConfigureBounds(bounds, AllyBasePos, EnemyBasePos, MidFlagPos);
 	}
 
@@ -241,26 +250,53 @@ public partial class BattleMatchController : Node
 		Node parent = (Node)_entitiesHost ?? GetParent();
 		if (parent == null) return;
 
-		// 1. Chợ Ta (Trái, cửa quay sang phải)
-		if (MarketBaseEastScene != null)
+		// 1. Chợ Ta (Trái, cửa quay sang phải) — tái sử dụng cổng sẵn trên map nếu được cấu hình
+		if (!ExistingAllyBasePath.IsEmpty)
+		{
+			_allyBaseNode = GetNodeOrNull<Node2D>(ExistingAllyBasePath);
+		}
+		if (_allyBaseNode == null && MarketBaseEastScene != null)
 		{
 			_allyBaseNode = MarketBaseEastScene.Instantiate<Node2D>();
 			_allyBaseNode.Name = "AllyMarketBase";
 			_allyBaseNode.Position = AllyBasePos;
 			_allyBaseNode.Scale = new Vector2(0.58f, 0.58f);
 			parent.AddChild(_allyBaseNode);
+		}
+		if (_allyBaseNode != null)
+		{
+			_allyBaseInitialScale = Mathf.Max(0.1f, _allyBaseNode.Scale.X);
 			(_allyWorldHpBar, _allyWorldLvLabel, _allyAmmoVisual) = AttachBaseOverheadWidget(_allyBaseNode, "Chợ Ta · Lv1", isAlly: true);
 		}
 
-		// 2. Chợ Địch (Phải, cửa quay sang trái — giữ nguyên màu gốc, phân biệt bằng tên & thanh máu Đỏ)
-		if (MarketBaseWestScene != null)
+		// 2. Chợ Địch (Phải, cửa quay sang trái — tái sử dụng cổng sẵn trên map nếu được cấu hình)
+		if (!ExistingEnemyBasePath.IsEmpty)
+		{
+			_enemyBaseNode = GetNodeOrNull<Node2D>(ExistingEnemyBasePath);
+		}
+		if (_enemyBaseNode == null && MarketBaseWestScene != null)
 		{
 			_enemyBaseNode = MarketBaseWestScene.Instantiate<Node2D>();
 			_enemyBaseNode.Name = "EnemyMarketBase";
 			_enemyBaseNode.Position = EnemyBasePos;
 			_enemyBaseNode.Scale = new Vector2(0.58f, 0.58f);
 			parent.AddChild(_enemyBaseNode);
+		}
+		if (_enemyBaseNode != null)
+		{
 			(_enemyWorldHpBar, _enemyWorldLvLabel, _enemyAmmoVisual) = AttachBaseOverheadWidget(_enemyBaseNode, "Chợ Địch · Lv1", isAlly: false);
+		}
+
+		// Xác định vị trí Ngân Hàng 2 bên (nếu map có đặt sẵn) để Tý Chuột phải lẻn tới đúng Ngân Hàng mới cướp được
+		if (!ExistingAllyBankPath.IsEmpty)
+		{
+			var allyBank = GetNodeOrNull<Node2D>(ExistingAllyBankPath);
+			if (allyBank != null) _allyBankPos = allyBank.GlobalPosition;
+		}
+		if (!ExistingEnemyBankPath.IsEmpty)
+		{
+			var enemyBank = GetNodeOrNull<Node2D>(ExistingEnemyBankPath);
+			if (enemyBank != null) _enemyBankPos = enemyBank.GlobalPosition;
 		}
 
 		// 3. Tiểu thương Thủ Chợ dạt ra 2 bên cổng (Chợ Lv1: 1 người bên trên; Chợ Lv2+: 2 người dạt cả 2 bên luân phiên chọi)
@@ -309,14 +345,17 @@ public partial class BattleMatchController : Node
 
 	private static (ProgressBar bar, Label title, BaseAmmoPipsVisual ammoVisual) AttachBaseOverheadWidget(Node2D baseNode, string labelText, bool isAlly)
 	{
-		// Bù ngược scale 0.58 của base để thanh máu world-space luôn sắc nét chuẩn tỉ lệ
-		float invScale = 1f / 0.58f;
+		// Bù ngược scale của base để thanh máu world-space luôn sắc nét chuẩn tỉ lệ
+		float baseScale = Mathf.Max(0.1f, baseNode.Scale.X);
+		float invScale = 1f / baseScale;
+		float offsetY = baseScale < 0.8f ? -490f : -760f;
 		var holder = new Node2D
 		{
 			Name = "BaseOverheadUI",
-			Position = new Vector2(0f, -490f),
+			Position = new Vector2(0f, offsetY),
 			Scale = new Vector2(invScale, invScale),
-			ZIndex = 12
+			ZIndex = 25,
+			ZAsRelative = false
 		};
 		baseNode.AddChild(holder);
 
@@ -798,7 +837,8 @@ public partial class BattleMatchController : Node
 							GrantMatchGold(deliveredCash, unit.GlobalPosition);
 							SpawnBoostFloatingText($"+{deliveredCash} Tiền lẻ về ví!", AllyBasePos + new Vector2(96f, -180f), new Color(1f, 0.94f, 0.38f, 1f));
 						}
-					});
+					},
+					_enemyBankPos);
 				if (unit.IsDead) SyncLooterActiveCapHud();
 				continue;
 			}
@@ -848,9 +888,11 @@ public partial class BattleMatchController : Node
 					{
 						SpawnBushPopLeafBurst(unit.GlobalPosition + new Vector2(0f, -12f));
 						_allyBaseDamagedAlertTimer = Mathf.Max(_allyBaseDamagedAlertTimer, 2.8f);
-						SpawnFloatingText("Tý Chuột móc Chợ!", unit.GlobalPosition + new Vector2(0, -148), new Color(1f, 0.46f, 0.36f, 1f));
+						string stealLabel = _allyBankPos.HasValue ? "Tý Chuột cướp Ngân Hàng!" : "Tý Chuột móc Chợ!";
+						string alertBanner = _allyBankPos.HasValue ? "Cảnh báo! Tý Chuột địch đang cướp Ngân Hàng Ta!" : "Cảnh báo! Tý Chuột địch đang lẻn móc Chợ Ta!";
+						SpawnFloatingText(stealLabel, unit.GlobalPosition + new Vector2(0, -148), new Color(1f, 0.46f, 0.36f, 1f));
 						TriggerDefendersAlertExclamation(_allyDefenders, _marketLevel >= 2 ? 2 : 1);
-						_hud?.ShowEventBanner("Cảnh báo! Tý Chuột địch đang lẻn móc Chợ Ta!", new Color(1f, 0.72f, 0.46f, 1f), 2.1f);
+						_hud?.ShowEventBanner(alertBanner, new Color(1f, 0.72f, 0.46f, 1f), 2.1f);
 					},
 					(lootCash, ammoDrain, scratchDmg) =>
 					{
@@ -864,7 +906,8 @@ public partial class BattleMatchController : Node
 					_ =>
 					{
 						SpawnFloatingText("Trốn thoát!", unit.GlobalPosition + new Vector2(0, -138), new Color(1f, 0.62f, 0.48f, 1f));
-					});
+					},
+					_allyBankPos);
 				continue;
 			}
 
@@ -1416,13 +1459,23 @@ public partial class BattleMatchController : Node
 		float laneY;
 		if (isLooter)
 		{
-			// Xuất phát từ bên hông sau Nhà Chợ (ngoài hẳn rào tre trên/dưới, không bao giờ leo lên mái nhà!)
 			bool isTop = flankSide < 0f;
-			float sideY = isTop ? LooterUnitConfig.TopMarketSideY : LooterUnitConfig.BottomMarketSideY;
-			float rearOff = isTop ? LooterUnitConfig.MarketRearSideOffsetX : LooterUnitConfig.BottomRearSideOffsetX;
-			float rearX = homeBasePos.X - dirOut * rearOff;
-			spawnPos = new Vector2(rearX, sideY);
-			laneY = sideY;
+			bool hasBanks = _allyBankPos.HasValue || _enemyBankPos.HasValue;
+			if (hasBanks)
+			{
+				float meadowY = isTop ? (homeBasePos.Y - 500f) : (homeBasePos.Y + 340f);
+				spawnPos = new Vector2(homeBasePos.X - dirOut * 120f, meadowY);
+				laneY = meadowY;
+			}
+			else
+			{
+				// Xuất phát từ bên hông sau Nhà Chợ (ngoài hẳn rào tre trên/dưới, không bao giờ leo lên mái nhà!)
+				float sideY = isTop ? LooterUnitConfig.TopMarketSideY : LooterUnitConfig.BottomMarketSideY;
+				float rearOff = isTop ? LooterUnitConfig.MarketRearSideOffsetX : LooterUnitConfig.BottomRearSideOffsetX;
+				float rearX = homeBasePos.X - dirOut * rearOff;
+				spawnPos = new Vector2(rearX, sideY);
+				laneY = sideY;
+			}
 		}
 		else
 		{
@@ -1688,7 +1741,7 @@ public partial class BattleMatchController : Node
 	private void AnimateAllyMarketLevelUp()
 	{
 		if (_allyBaseNode == null || !IsInstanceValid(_allyBaseNode)) return;
-		float targetSc = 0.58f + (_marketLevel - 1) * 0.03f;
+		float targetSc = _allyBaseInitialScale + (_marketLevel - 1) * 0.03f;
 		var tw = _allyBaseNode.CreateTween();
 		tw.TweenProperty(_allyBaseNode, "scale", new Vector2(targetSc + 0.06f, targetSc + 0.06f), 0.14f);
 		tw.TweenProperty(_allyBaseNode, "scale", new Vector2(targetSc, targetSc), 0.18f);

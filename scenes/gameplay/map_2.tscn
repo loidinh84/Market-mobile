@@ -5,6 +5,8 @@
 [ext_resource type="TileSet" uid="uid://dbtu2q215wv53" path="res://resources/tilesets/pond_bank_60tiles_tileset.tres" id="3_pond_tileset"]
 [ext_resource type="TileSet" uid="uid://57i8rvrl55w4" path="res://resources/tilesets/stone_bridge_tileset.tres" id="4_stone_tileset"]
 [ext_resource type="Script" uid="uid://due2basf7pg6" path="res://scripts/Gameplay/BattleCamera.cs" id="5_cam"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/blue_market_zone.tscn" id="6_blue_zone"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/red_market_zone.tscn" id="7_red_zone"]
 
 [node name="Map2" type="Node2D" unique_id=167311549]
 
@@ -42,3 +44,7 @@ tile_set = ExtResource("2_master_tileset")
 script = ExtResource("5_cam")
 TargetTileMap = NodePath("../TileMapLayer_Ground")
 StartFocus = 1
+
+[node name="BlueMarketZone" parent="." instance=ExtResource("6_blue_zone")]
+
+[node name="RedMarketZone" parent="." instance=ExtResource("7_red_zone")]

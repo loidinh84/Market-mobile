@@ -212,10 +212,14 @@ public partial class BattleUnit : Node2D
 				StyleHealthBar(_hpBar, isAlly);
 				_hpBar.MaxValue = MaxHp;
 				_hpBar.Value = CurrentHp;
+				_hpBar.ZIndex = 24;
+				_hpBar.ZAsRelative = false;
 				_hpBarBaseY = _hpBar.Position.Y;
 			}
 
 			_nameLabel = CreateTeamNameLabel(FormatNameWithLevel(DisplayName, UnitLevel), isAlly);
+			_nameLabel.ZIndex = 24;
+			_nameLabel.ZAsRelative = false;
 			_nameLabelBaseY = _nameLabel.Position.Y;
 			_rig.AddChild(_nameLabel);
 
@@ -262,7 +266,8 @@ public partial class BattleUnit : Node2D
 			Position = new Vector2(-64f, -166f),
 			Size = new Vector2(128f, 24f),
 			Alignment = BoxContainer.AlignmentMode.Center,
-			ZIndex = 12,
+			ZIndex = 24,
+			ZAsRelative = false,
 			MouseFilter = Control.MouseFilterEnum.Ignore
 		};
 		_statusIconRow.AddThemeConstantOverride("separation", 4);
@@ -688,7 +693,8 @@ public partial class BattleUnit : Node2D
 		System.Collections.Generic.IReadOnlyList<Vector2> rockObstacles,
 		Action onRevealAtEnemyBase,
 		Action<int, int, int> onStealFromEnemyBase,
-		Action<int> onDepositLootAtHome)
+		Action<int> onDepositLootAtHome,
+		Vector2? targetBankPos = null)
 	{
 		if (IsDead || !IsLooter) return;
 
@@ -712,9 +718,16 @@ public partial class BattleUnit : Node2D
 		float hasteFactor = 1f + (_hasteTimer > 0.01f ? _hastePct : 0f);
 		float dirOut = IsAlly ? 1f : -1f;
 
-		// Xây tuyến mốc đường vòng cực rộng né sạch 100% mái Chợ và toàn bộ 5 tảng đá trên bản đồ!
-		Vector2[] route = BuildLooterRoute(homeBasePos, enemyBasePos, dirOut, _flankSide < 0f);
+		// Xây tuyến mốc đường vòng: nếu map có Ngân Hàng riêng thì Tý Chuột đi thẳng tới đúng cửa Ngân Hàng địch mới cướp!
+		Vector2[] route = BuildLooterRoute(homeBasePos, enemyBasePos, dirOut, _flankSide < 0f, targetBankPos);
 		int lastIdx = route.Length - 1;
+		float clampMinX = 580f;
+		float clampMaxX = 3260f;
+		if (targetBankPos.HasValue)
+		{
+			clampMinX = Mathf.Min(Mathf.Min(homeBasePos.X, enemyBasePos.X), targetBankPos.Value.X) - 400f;
+			clampMaxX = Mathf.Max(Mathf.Max(homeBasePos.X, enemyBasePos.X), targetBankPos.Value.X) + 400f;
+		}
 
 		// Giữ ZIndex = 0 để Node2D_Entities tự động Y-Sort tự nhiên với Nhà Chợ, tảng đá và quân Thủ Chợ
 		ZIndex = 0;
@@ -752,7 +765,7 @@ public partial class BattleUnit : Node2D
 				int targetIdx = Mathf.Clamp(_looterWaypointIdx, 1, lastIdx);
 				Vector2 targetWp = route[targetIdx];
 
-				MoveLooterAvoidingRocks(targetWp, speed, dt, dirOut, rockObstacles);
+				MoveLooterAvoidingRocks(targetWp, speed, dt, dirOut, rockObstacles, clampMinX, clampMaxX);
 
 				if (GlobalPosition.DistanceTo(targetWp) <= 18f)
 				{
@@ -813,7 +826,7 @@ public partial class BattleUnit : Node2D
 				int targetIdx = Mathf.Clamp(_looterWaypointIdx, 0, lastIdx - 1);
 				Vector2 targetWp = route[targetIdx];
 
-				MoveLooterAvoidingRocks(targetWp, speed, dt, -dirOut, rockObstacles);
+				MoveLooterAvoidingRocks(targetWp, speed, dt, -dirOut, rockObstacles, clampMinX, clampMaxX);
 
 				if (GlobalPosition.DistanceTo(targetWp) <= 18f)
 				{
@@ -858,8 +871,27 @@ public partial class BattleUnit : Node2D
 		tw.Chain().TweenCallback(Callable.From(QueueFree));
 	}
 
-	private static Vector2[] BuildLooterRoute(Vector2 homeBasePos, Vector2 enemyBasePos, float dirOut, bool isTopFlank)
+	private static Vector2[] BuildLooterRoute(Vector2 homeBasePos, Vector2 enemyBasePos, float dirOut, bool isTopFlank, Vector2? targetBankPos = null)
 	{
+		if (targetBankPos.HasValue)
+		{
+			// Map có khu chợ & Ngân Hàng riêng (map_1, map_2...):
+			// 1. Xuất phát bên hông cổng nhà -> vòng qua bãi cỏ trên/dưới giữa sân -> luồn qua cổng địch vào trục đường chợ -> tới đúng cửa Ngân Hàng địch mới cướp!
+			Vector2 bank = targetBankPos.Value;
+			float meadowY = isTopFlank ? (homeBasePos.Y - 500f) : (homeBasePos.Y + 340f);
+			float bankStealY = bank.Y + 90f;
+			float marketStreetY = bankStealY + 40f;
+
+			return new[]
+			{
+				new Vector2(homeBasePos.X - dirOut * 120f, meadowY),     // 0: Hông cổng nhà mình (xuất phát & về nộp tiền)
+				new Vector2(homeBasePos.X + dirOut * 360f, meadowY),     // 1: Ra bãi cỏ ngoài đường chính
+				new Vector2(enemyBasePos.X - dirOut * 360f, meadowY),    // 2: Lẻn dọc bãi cỏ sang sát cổng địch
+				new Vector2(enemyBasePos.X + dirOut * 240f, marketStreetY), // 3: Lách qua cổng địch vào đường nội khu chợ địch
+				new Vector2(bank.X, bankStealY)                          // 4: Đứng ngay trước cửa Ngân Hàng địch -> lộ diện & cướp!
+			};
+		}
+
 		float sideY = isTopFlank ? LooterUnitConfig.TopMarketSideY : LooterUnitConfig.BottomMarketSideY;
 		float wideY = isTopFlank ? LooterUnitConfig.TopWideMeadowY : LooterUnitConfig.BottomWideMeadowY;
 		float rearOff = isTopFlank ? LooterUnitConfig.MarketRearSideOffsetX : LooterUnitConfig.BottomRearSideOffsetX;
@@ -913,7 +945,7 @@ public partial class BattleUnit : Node2D
 		};
 	}
 
-	private void MoveLooterAvoidingRocks(Vector2 targetWp, float speed, float dt, float fallbackFacing, System.Collections.Generic.IReadOnlyList<Vector2> rockObstacles)
+	private void MoveLooterAvoidingRocks(Vector2 targetWp, float speed, float dt, float fallbackFacing, System.Collections.Generic.IReadOnlyList<Vector2> rockObstacles, float minX, float maxX)
 	{
 		Vector2 toTarget = targetWp - GlobalPosition;
 		float dist = toTarget.Length();
@@ -944,9 +976,9 @@ public partial class BattleUnit : Node2D
 		float step = Mathf.Min(dist, speed * dt);
 		Vector2 nextPos = GlobalPosition + moveDir * step;
 
-		// Giữ an toàn bên trong vùng cỏ đảo (không bao giờ rơi xuống sông)
-		nextPos.X = Mathf.Clamp(nextPos.X, 580f, 3260f);
-		nextPos.Y = Mathf.Clamp(nextPos.Y, 440f, 1805f);
+		// Giữ an toàn bên trong vùng bản đồ hiện tại
+		nextPos.X = Mathf.Clamp(nextPos.X, minX, maxX);
+		nextPos.Y = Mathf.Clamp(nextPos.Y, 440f, 1860f);
 		GlobalPosition = nextPos;
 
 		if (Mathf.Abs(moveDir.X) > 0.12f) SetFacing(moveDir.X);
