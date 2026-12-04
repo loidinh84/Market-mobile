@@ -335,6 +335,7 @@ public static class GameCatalog
 			Name = "Chợ Đầu Mối",
 			Subtitle = "Bản đồ chuẩn · Nhịp độ cân bằng",
 			TexturePath = "res://assets/sprites/ui/maps/map_cho_dau_moi.png",
+			ScenePath = "res://scenes/gameplay/map_1.tscn",
 			BannerTint = Colors.White,
 			TitleColor = new Color(1.0f, 0.94f, 0.60f, 1f),
 			AllowInRanked = true

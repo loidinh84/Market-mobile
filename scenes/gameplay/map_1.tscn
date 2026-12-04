@@ -5,11 +5,9 @@
 [ext_resource type="TileSet" uid="uid://dbtu2q215wv53" path="res://resources/tilesets/pond_bank_60tiles_tileset.tres" id="3_pond_tileset"]
 [ext_resource type="TileSet" uid="uid://57i8rvrl55w4" path="res://resources/tilesets/stone_bridge_tileset.tres" id="4_stone_tileset"]
 [ext_resource type="Script" uid="uid://due2basf7pg6" path="res://scripts/Gameplay/BattleCamera.cs" id="5_cam"]
-[ext_resource type="PackedScene" uid="uid://b6sdpf13mjgva" path="res://prefabs/characters/mrs_7.tscn" id="6_mrs7"]
-[ext_resource type="PackedScene" path="res://prefabs/environment/market/blu/11_nha_2_tang_blue_back.tscn" id="7_lefl6"]
-[ext_resource type="PackedScene" path="res://prefabs/environment/market/blu/12_nha_3_tang_blue_back.tscn" id="8_e7h8g"]
-[ext_resource type="PackedScene" path="res://prefabs/environment/market/blu/14_nha_5_tang_blue_front.tscn" id="9_e7h8g"]
-[ext_resource type="PackedScene" path="res://prefabs/environment/market/blu/cong_doc_cho_xanh_east.tscn" id="10_eik35"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/blue_market_zone.tscn" id="7_blue_zone"]
+[ext_resource type="PackedScene" path="res://prefabs/environment/market/red_market_zone.tscn" id="8_red_zone"]
+[ext_resource type="Script" path="res://scripts/Gameplay/BattleMatchController.cs" id="9_controller"]
 
 [node name="Map1" type="Node2D" unique_id=1510860908]
 
@@ -43,28 +41,25 @@ y_sort_enabled = true
 position = Vector2(-83, -17)
 tile_set = ExtResource("2_master_tileset")
 
-[node name="Mrs7_GoRight" parent="Node2D_Entities" unique_id=1229976752 instance=ExtResource("6_mrs7")]
-position = Vector2(-581, 1003)
-ReverseAtMapBounds = true
-
-[node name="Mrs7_GoLeft" parent="Node2D_Entities" unique_id=1559643546 instance=ExtResource("6_mrs7")]
-position = Vector2(261, 1106)
-Direction = -1
-ReverseAtMapBounds = true
-
 [node name="BattleCamera" type="Camera2D" parent="." unique_id=161702189 node_paths=PackedStringArray("TargetTileMap")]
 script = ExtResource("5_cam")
 TargetTileMap = NodePath("../TileMapLayer_Ground")
 StartFocus = 1
 
-[node name="11_nha_2_tang_blue_back" parent="." unique_id=1803854869 instance=ExtResource("7_lefl6")]
-position = Vector2(-4239, 1591)
+[node name="BlueMarketZone" parent="." instance=ExtResource("7_blue_zone")]
 
-[node name="12_nha_3_tang_blue_back" parent="." unique_id=1961063538 instance=ExtResource("8_e7h8g")]
-position = Vector2(-3906, 1594)
+[node name="RedMarketZone" parent="." instance=ExtResource("8_red_zone")]
 
-[node name="14_nha_5_tang_blue_front" parent="." unique_id=1333984845 instance=ExtResource("9_e7h8g")]
-position = Vector2(-3567, 1595)
-
-[node name="cong_doc_cho_xanh_east" parent="." unique_id=1914081654 instance=ExtResource("10_eik35")]
-position = Vector2(-2197, 1453)
+[node name="BattleMatchController" type="Node" parent="."]
+script = ExtResource("9_controller")
+AllyBasePos = Vector2(-2510, 1216)
+EnemyBasePos = Vector2(2510, 1216)
+MidFlagPos = Vector2(0, 1216)
+AllySpawnX = -2230.0
+EnemySpawnX = 2230.0
+AllyBaseFrontX = -2275.0
+EnemyBaseFrontX = 2275.0
+ExistingAllyBasePath = NodePath("../BlueMarketZone/cong_doc_cho_xanh_east")
+ExistingEnemyBasePath = NodePath("../RedMarketZone/cong_doc_cho_do_west")
+ExistingAllyBankPath = NodePath("../BlueMarketZone/10_ngan_hang_blue_front")
+ExistingEnemyBankPath = NodePath("../RedMarketZone/10_ngan_hang_red_front")
