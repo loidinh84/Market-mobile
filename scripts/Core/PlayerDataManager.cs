@@ -113,6 +113,7 @@ public partial class PlayerDataManager : Node
 
     public string PlayerName { get; private set; } = DefaultPlayerName;
     public string PlayerId { get; private set; } = DefaultPlayerId;
+    public bool IsOnlineSession { get; private set; } = false;
     public int AvatarStyleIndex { get; private set; } = 0;
     public int PlayerLevel { get; private set; } = 12;
     public int PlayerExp { get; private set; } = 1450;
@@ -382,6 +383,11 @@ public partial class PlayerDataManager : Node
         SelectedCharacterIndex = index;
         EmitSignal(SignalName.SelectedCharacterChanged, index);
         SaveToDisk();
+
+        if (IsOnlineSession && ApiClient.Instance != null)
+        {
+            _ = ApiClient.Instance.SelectCharacterAsync(character.Id);
+        }
         return true;
     }
 
@@ -508,6 +514,25 @@ public partial class PlayerDataManager : Node
 
         EmitSignal(SignalName.MatchConfigChanged);
         SaveToDisk();
+
+        if (IsOnlineSession && ApiClient.Instance != null)
+        {
+            var customCfg = new Dictionary<string, object>
+            {
+                ["spectatorCount"] = CustomSpectatorCount,
+                ["matchMinutes"] = CustomMatchMinutes,
+                ["startingRedRadish"] = CustomStartingRedRadish,
+                ["startingWhiteRadish"] = CustomStartingWhiteRadish,
+                ["allowConsumables"] = CustomAllowConsumables,
+                ["isPrivate"] = CustomIsPrivate
+            };
+            _ = ApiClient.Instance.UpdateMatchPreferencesAsync(
+                SelectedPlayType,
+                SelectedTeamMode,
+                SelectedMapId,
+                SelectedBotDifficulty,
+                customCfg);
+        }
     }
 
     public int GetItemQuantity(string itemId) =>
@@ -1387,6 +1412,154 @@ public partial class PlayerDataManager : Node
         }
         EmitSignal(SignalName.SeasonRewardsChanged);
         return claimedCount;
+    }
+
+    public void ClearOnlineSession()
+    {
+        IsOnlineSession = false;
+    }
+
+    public void ApplyServerRename(string newName, int remainingRenameCards)
+    {
+        if (!string.IsNullOrWhiteSpace(newName))
+        {
+            PlayerName = newName.Trim();
+        }
+
+        if (remainingRenameCards <= 0)
+        {
+            _itemQuantities.Remove(RenameCardItemId);
+        }
+        else
+        {
+            _itemQuantities[RenameCardItemId] = remainingRenameCards;
+        }
+
+        SaveToDisk();
+        EmitSignal(SignalName.InventoryChanged);
+        EmitSignal(SignalName.ProfileChanged, PlayerName, AvatarStyleIndex);
+    }
+
+    public void ApplyServerProfile(FullProfileDataDto dto)
+    {
+        if (dto?.Profile == null) return;
+
+        var p = dto.Profile;
+        IsOnlineSession = true;
+
+        PlayerId = !string.IsNullOrWhiteSpace(p.PlayerCode) ? p.PlayerCode.Trim() : DefaultPlayerId;
+        PlayerName = !string.IsNullOrWhiteSpace(p.DisplayName) ? p.DisplayName.Trim() : DefaultPlayerName;
+        AvatarStyleIndex = Mathf.Clamp(p.AvatarStyleIndex, 0, 3);
+        PlayerLevel = Mathf.Max(1, p.Level);
+        PlayerExp = Mathf.Max(0, p.Exp);
+        Coins = (int)Math.Clamp(p.Coins, 0L, int.MaxValue);
+        Rau = (int)Math.Clamp(p.Rau, 0L, int.MaxValue);
+        GachaTickets = Mathf.Max(0, p.GachaTickets);
+        CurrentSeasonRankIndex = Mathf.Clamp(p.RankTier, 0, 6);
+        CurrentRankPoints = Mathf.Max(0, p.RankPoints);
+        HighestRankIndex = Mathf.Clamp(Mathf.Max(p.HighestRankTier, CurrentSeasonRankIndex), 0, 6);
+        TotalMatches = Mathf.Max(0, p.TotalMatches);
+        TotalWins = Mathf.Clamp(p.TotalWins, 0, TotalMatches);
+
+        // Đồng bộ danh sách nhân vật đã mở & chỉ số nâng cấp từ server
+        _characters = CreateDefaultCharacters();
+        for (int i = 0; i < _characters.Length; i++)
+        {
+            _characters[i].IsUnlocked = _characters[i].Id == 0;
+        }
+        if (dto.Characters != null)
+        {
+            foreach (var owned in dto.Characters)
+            {
+                for (int i = 0; i < _characters.Length; i++)
+                {
+                    if (_characters[i].Id != owned.CharacterId) continue;
+                    _characters[i].IsUnlocked = true;
+                    _characters[i].Damage += Mathf.Max(0, owned.DamageLevel) * 2;
+                    _characters[i].Health += Mathf.Max(0, owned.HealthLevel) * 15;
+                    _characters[i].Defense += Mathf.Max(0, owned.DefenseLevel) * 2;
+                    break;
+                }
+            }
+        }
+
+        int selIndex = 0;
+        for (int i = 0; i < _characters.Length; i++)
+        {
+            if (_characters[i].Id == p.SelectedCharacterId && _characters[i].IsUnlocked)
+            {
+                selIndex = i;
+                break;
+            }
+        }
+        SelectedCharacterIndex = selIndex;
+
+        // Đồng bộ trang phục đã mở & trang phục đang mặc
+        IsHatUnlocked = false;
+        _unlockedExtraSkins.Clear();
+        if (dto.UnlockedSkinIds != null)
+        {
+            foreach (string skinId in dto.UnlockedSkinIds)
+            {
+                if (string.IsNullOrWhiteSpace(skinId)) continue;
+                if (skinId == "hat_pink") IsHatUnlocked = true;
+                else if (skinId != "outfit_default") _unlockedExtraSkins.Add(skinId);
+            }
+        }
+        EquippedShopSkinId = !string.IsNullOrWhiteSpace(p.EquippedSkinId) ? p.EquippedSkinId : "outfit_default";
+        EquippedSkinIndex = EquippedShopSkinId == "hat_pink" && IsHatUnlocked ? 1 : 0;
+
+        // Đồng bộ túi đồ từ server
+        _itemQuantities.Clear();
+        _recentItemIds.Clear();
+        if (dto.Inventory != null)
+        {
+            foreach (var item in dto.Inventory)
+            {
+                if (string.IsNullOrWhiteSpace(item.ItemId) || item.Quantity <= 0) continue;
+                _itemQuantities[item.ItemId] = item.Quantity;
+                _recentItemIds.Add(item.ItemId);
+            }
+        }
+
+        // Đồng bộ cấu hình chế độ chơi gần nhất
+        if (dto.MatchPreferences != null)
+        {
+            if (Enum.TryParse<PlayMatchType>(dto.MatchPreferences.PlayType, true, out var pt))
+            {
+                SelectedPlayType = pt;
+            }
+            SelectedTeamMode = string.Equals(dto.MatchPreferences.TeamMode, "2v2", StringComparison.OrdinalIgnoreCase)
+                ? TeamMode.Duo2v2
+                : TeamMode.Solo1v1;
+            if (!string.IsNullOrWhiteSpace(dto.MatchPreferences.MapId))
+            {
+                SelectedMapId = GameCatalog.FindMap(dto.MatchPreferences.MapId)?.Id ?? "map_cho_dau_moi";
+            }
+            if (Enum.TryParse<BotDifficulty>(dto.MatchPreferences.BotDifficulty, true, out var diff))
+            {
+                SelectedBotDifficulty = diff;
+            }
+        }
+
+        // Đồng bộ mốc thưởng Rank đã nhận
+        _claimedSeasonRankRewards.Clear();
+        if (dto.SeasonRewardClaims != null)
+        {
+            foreach (var claim in dto.SeasonRewardClaims)
+            {
+                _claimedSeasonRankRewards.Add(claim.Tier);
+            }
+        }
+
+        SaveToDisk();
+        EmitSignal(SignalName.CurrenciesChanged, Coins, Rau);
+        EmitSignal(SignalName.SelectedCharacterChanged, SelectedCharacterIndex);
+        EmitSignal(SignalName.InventoryChanged);
+        EmitSignal(SignalName.GachaStateChanged, GachaTickets, GachaPityCount);
+        EmitSignal(SignalName.MatchConfigChanged);
+        EmitSignal(SignalName.ProfileChanged, PlayerName, AvatarStyleIndex);
+        EmitSignal(SignalName.SeasonRewardsChanged);
     }
 
     public void SaveToDisk()

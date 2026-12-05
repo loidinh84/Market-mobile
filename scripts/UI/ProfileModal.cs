@@ -363,10 +363,36 @@ public partial class ProfileModal : Control
 		_nameInput.SelectAll();
 	}
 
-	private void OnSaveNamePressed()
+	private async void OnSaveNamePressed()
 	{
 		if (_nameInput == null) return;
 		string candidate = _nameInput.Text.Trim();
+
+		if (_data != null && _data.IsOnlineSession && ApiClient.Instance != null)
+		{
+			if (candidate.Length < 2 || candidate.Length > 24)
+			{
+				ShowNameStatus("Tên cần từ 2 đến 24 ký tự!", new Color(1f, 0.56f, 0.52f, 1f));
+				return;
+			}
+
+			if (_saveNameBtn != null) _saveNameBtn.Disabled = true;
+			ShowNameStatus("Đang đổi tên trên máy chủ...", new Color(1f, 0.88f, 0.42f, 1f));
+
+			var res = await ApiClient.Instance.RenamePlayerAsync(candidate);
+			if (!IsInstanceValid(this) || !IsInsideTree()) return;
+			if (_saveNameBtn != null) _saveNameBtn.Disabled = false;
+
+			if (!res.Success || res.Data == null)
+			{
+				ShowNameStatus(res.Message, new Color(1f, 0.56f, 0.52f, 1f));
+				return;
+			}
+
+			_data.ApplyServerRename(res.Data.DisplayName, res.Data.RemainingRenameCards);
+			ShowNameStatus("✓ Đã đổi tên thành công!", new Color(0.54f, 0.96f, 0.72f, 1f));
+			return;
+		}
 
 		if (_data != null)
 		{

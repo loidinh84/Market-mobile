@@ -1,10 +1,12 @@
+using System.Threading.Tasks;
 using Godot;
-using System;
+using MarketMobile.Core;
 
 public partial class LoadingScreen : Control
 {
 	private ProgressBar _progressBar;
 	private Label _statusLabel;
+	private Tween _progressTween;
 
 	public override void _Ready()
 	{
@@ -12,36 +14,81 @@ public partial class LoadingScreen : Control
 		_statusLabel = GetNode<Label>("CenterContainer/MainVBox/StatusLabel");
 
 		_progressBar.Value = 0;
-		StartLoading();
+		_ = RunBootFlowAsync();
 	}
 
-	private void StartLoading()
+	public override void _ExitTree()
 	{
-		// Dùng Tween để tạo chuyển động thanh mượt mà trong 2.5 giây
-		Tween tween = CreateTween();
-		
-		// Chạy thanh giá trị từ 0 lên 100
-		tween.TweenProperty(_progressBar, "value", 100.0, 2.5)
-			 .SetTrans(Tween.TransitionType.Cubic)
-			 .SetEase(Tween.EaseType.Out);
-
-		// Khi chạy xong 2.5 giây thì gọi hàm hoàn thành
-		tween.TweenCallback(Callable.From(OnLoadingFinished)).SetDelay(2.5);
+		_progressTween?.Kill();
 	}
 
-	public override void _Process(double delta)
+	private void AnimateProgressTo(double targetValue, double durationSec)
 	{
-		// Giữ nguyên dòng trạng thái ở trên
-		if (_progressBar.Value < 100)
+		if (!IsInstanceValid(_progressBar)) return;
+		_progressTween?.Kill();
+		_progressTween = CreateTween();
+		_progressTween.TweenProperty(_progressBar, "value", targetValue, durationSec)
+			.SetTrans(Tween.TransitionType.Cubic)
+			.SetEase(Tween.EaseType.Out);
+	}
+
+	private async Task RunBootFlowAsync()
+	{
+		var api = ApiClient.Instance ?? GetNodeOrNull<ApiClient>("/root/ApiClient");
+		var data = PlayerDataManager.Instance ?? GetNodeOrNull<PlayerDataManager>("/root/PlayerDataManager");
+
+		SetStatus("Đang kết nối máy chủ...");
+		AnimateProgressTo(35.0, 0.55);
+
+		if (api != null)
 		{
-			_statusLabel.Text = "Đang tải tiến trình...";
+			var bootRes = await api.GetBootstrapAsync();
+			if (!IsInstanceValid(this) || !IsInsideTree()) return;
+
+			if (!bootRes.Success && bootRes.IsNetworkError)
+			{
+				SetStatus("Chưa kết nối được máy chủ, đang mở màn đăng nhập...");
+				AnimateProgressTo(100.0, 0.65);
+				await ToSignal(GetTree().CreateTimer(0.75), SceneTreeTimer.SignalName.Timeout);
+				if (!IsInstanceValid(this) || !IsInsideTree()) return;
+				GetTree().ChangeSceneToFile("res://scenes/ui/login_screen.tscn");
+				return;
+			}
 		}
+
+		// Nếu máy đã lưu phiên đăng nhập trước đó -> tự kiểm tra / xoay vòng Refresh Token để vào thẳng Sảnh
+		if (api != null && api.HasSavedSession)
+		{
+			SetStatus("Đang khôi phục phiên đăng nhập...");
+			AnimateProgressTo(75.0, 0.55);
+
+			var profileRes = await api.GetFullProfileAsync();
+			if (!IsInstanceValid(this) || !IsInsideTree()) return;
+
+			if (profileRes.Success && profileRes.Data?.Profile != null)
+			{
+				data?.ApplyServerProfile(profileRes.Data);
+				SetStatus($"Chào mừng trở lại, {data?.PlayerName ?? "Tiểu thương"}!");
+				AnimateProgressTo(100.0, 0.40);
+				await ToSignal(GetTree().CreateTimer(0.45), SceneTreeTimer.SignalName.Timeout);
+				if (!IsInstanceValid(this) || !IsInsideTree()) return;
+				GetTree().ChangeSceneToFile("res://scenes/ui/lobby_screen.tscn");
+				return;
+			}
+		}
+
+		SetStatus("Đang chuyển đến màn hình đăng nhập...");
+		AnimateProgressTo(100.0, 0.55);
+		await ToSignal(GetTree().CreateTimer(0.60), SceneTreeTimer.SignalName.Timeout);
+		if (!IsInstanceValid(this) || !IsInsideTree()) return;
+		GetTree().ChangeSceneToFile("res://scenes/ui/login_screen.tscn");
 	}
 
-	private void OnLoadingFinished()
+	private void SetStatus(string text)
 	{
-		_statusLabel.Text = "Đang vào sảnh game...";
-		// Tự động chuyển mượt sang màn hình Đăng nhập (hoặc màn tiếp theo)
-		GetTree().ChangeSceneToFile("res://scenes/ui/login_screen.tscn");
+		if (IsInstanceValid(_statusLabel))
+		{
+			_statusLabel.Text = text;
+		}
 	}
 }
