@@ -921,8 +921,15 @@ public partial class LobbyScreen : Control
 		}
 	}
 
-	private void OnLogoutPressed()
+	private async void OnLogoutPressed()
 	{
+		var api = ApiClient.Instance ?? GetNodeOrNull<ApiClient>("/root/ApiClient");
+		if (api != null)
+		{
+			await api.LogoutAsync();
+		}
+		_data?.ClearOnlineSession();
+		if (!IsInstanceValid(this) || !IsInsideTree()) return;
 		GetTree().ChangeSceneToFile("res://scenes/ui/login_screen.tscn");
 	}
 }
