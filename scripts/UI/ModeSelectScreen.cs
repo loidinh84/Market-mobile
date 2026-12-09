@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using Godot;
 using MarketMobile.Core;
 using MarketMobile.Utils;
@@ -1251,6 +1252,39 @@ public partial class ModeSelectScreen : Control
 	{
 		RebuildSeasonRewardRows();
 		OpenModalAnimated(_seasonRewardModal, _seasonRewardBackdrop, _seasonRewardDialogBox, ref _seasonRewardTween);
+		if (_data != null && _data.IsOnlineSession && ApiClient.Instance != null)
+		{
+			_ = LoadSeasonLeaderboardAsync();
+		}
+	}
+
+	private LeaderboardPageDto _serverLeaderboard;
+	private bool _isLoadingLeaderboard = false;
+	private bool _isClaimingSeasonReward = false;
+
+	private async Task LoadSeasonLeaderboardAsync()
+	{
+		var api = ApiClient.Instance;
+		if (api == null || _isLoadingLeaderboard) return;
+
+		_isLoadingLeaderboard = true;
+		try
+		{
+			var res = await api.GetSeasonLeaderboardAsync(page: 1, limit: 10);
+			if (!IsInstanceValid(this) || !IsInsideTree()) return;
+			if (res.Success && res.Data != null)
+			{
+				_serverLeaderboard = res.Data;
+				if (_seasonRewardModal != null && _seasonRewardModal.Visible)
+				{
+					RebuildSeasonRewardRows();
+				}
+			}
+		}
+		finally
+		{
+			_isLoadingLeaderboard = false;
+		}
 	}
 
 	private void CloseSeasonRewardModal()
@@ -1280,7 +1314,9 @@ public partial class ModeSelectScreen : Control
 		if (_seasonRewardSummaryIcon != null) _seasonRewardSummaryIcon.Texture = LoadRankTexture(curTier.IconPath);
 		if (_seasonRewardSummaryLabel != null)
 		{
-			_seasonRewardSummaryLabel.Text = $"Bậc hiện tại: {curTier.Name} · {rp:N0} RP";
+			int? myRank = _serverLeaderboard?.MyStanding?.Rank;
+			string rankSuffix = myRank.HasValue ? $" · Hạng #{myRank.Value:N0}" : string.Empty;
+			_seasonRewardSummaryLabel.Text = $"Bậc hiện tại: {curTier.Name} · {rp:N0} RP{rankSuffix}";
 		}
 		if (_seasonRewardCountdownLabel != null)
 		{
@@ -1302,10 +1338,11 @@ public partial class ModeSelectScreen : Control
 			child.QueueFree();
 		}
 
+		int reachedRankIdx = _data != null ? Mathf.Max(_data.CurrentSeasonRankIndex, _data.HighestRankIndex) : curRankIdx;
 		foreach (var tier in GameCatalog.RankTiers)
 		{
 			bool isCurrent = tier.Index == curRankIdx;
-			bool isReached = tier.Index <= curRankIdx;
+			bool isReached = tier.Index <= reachedRankIdx;
 			bool isClaimed = _data != null && _data.IsSeasonRewardClaimed(tier.Index);
 			bool canClaim = _data != null && _data.CanClaimSeasonReward(tier.Index);
 
@@ -1445,6 +1482,64 @@ public partial class ModeSelectScreen : Control
 			_seasonRewardListVBox.AddChild(card);
 		}
 
+		if (_serverLeaderboard?.Items != null && _serverLeaderboard.Items.Count > 0)
+		{
+			var lbTitle = new Label
+			{
+				Text = $"Bảng Xếp Hạng {GameCatalog.CurrentSeasonName} (Top {_serverLeaderboard.Items.Count})",
+				HorizontalAlignment = HorizontalAlignment.Left
+			};
+			lbTitle.AddThemeFontOverride("font", OrcishFont);
+			lbTitle.AddThemeFontSizeOverride("font_size", 26);
+			lbTitle.AddThemeColorOverride("font_color", new Color(1.0f, 0.88f, 0.42f, 1f));
+			_seasonRewardListVBox.AddChild(lbTitle);
+
+			foreach (var entry in _serverLeaderboard.Items)
+			{
+				var lbCard = new PanelContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+				lbCard.AddThemeStyleboxOverride("panel", entry.IsMe ? _rewardRowCurrentStyle : _rewardRowNormalStyle);
+
+				var lbRow = new HBoxContainer();
+				lbRow.AddThemeConstantOverride("separation", 12);
+				lbCard.AddChild(lbRow);
+
+				var rankLbl = new Label
+				{
+					Text = $"#{entry.Rank}",
+					CustomMinimumSize = new Vector2(56, 0),
+					HorizontalAlignment = HorizontalAlignment.Center
+				};
+				rankLbl.AddThemeFontOverride("font", OrcishFont);
+				rankLbl.AddThemeFontSizeOverride("font_size", 24);
+				rankLbl.AddThemeColorOverride("font_color", entry.Rank <= 3 ? new Color(1.0f, 0.84f, 0.25f, 1f) : new Color(0.32f, 0.24f, 0.16f, 1f));
+				lbRow.AddChild(rankLbl);
+
+				var nameLbl = new Label
+				{
+					Text = entry.IsMe ? $"{entry.DisplayName} (Bạn)" : entry.DisplayName,
+					SizeFlagsHorizontal = SizeFlags.ExpandFill,
+					ClipText = true
+				};
+				nameLbl.AddThemeFontOverride("font", OrcishFont);
+				nameLbl.AddThemeFontSizeOverride("font_size", 23);
+				nameLbl.AddThemeColorOverride("font_color", new Color(0.20f, 0.14f, 0.10f, 1f));
+				lbRow.AddChild(nameLbl);
+
+				var tierMeta = GameCatalog.GetRankTier(entry.RankTier);
+				var rpLbl = new Label
+				{
+					Text = $"{tierMeta.Name} · {entry.RankPoints:N0} RP",
+					HorizontalAlignment = HorizontalAlignment.Right
+				};
+				rpLbl.AddThemeFontOverride("font", OrcishFont);
+				rpLbl.AddThemeFontSizeOverride("font_size", 21);
+				rpLbl.AddThemeColorOverride("font_color", new Color(0.28f, 0.22f, 0.16f, 0.92f));
+				lbRow.AddChild(rpLbl);
+
+				_seasonRewardListVBox.AddChild(lbCard);
+			}
+		}
+
 		if (_seasonRewardScroll != null && savedScroll > 0)
 		{
 			_seasonRewardScroll.CallDeferred(Control.MethodName.Set, ScrollContainer.PropertyName.ScrollVertical, savedScroll);
@@ -1496,7 +1591,14 @@ public partial class ModeSelectScreen : Control
 
 	private void OnClaimSingleSeasonReward(int rankIndex)
 	{
-		if (_data == null) return;
+		if (_data == null || _isClaimingSeasonReward) return;
+
+		if (_data.IsOnlineSession && ApiClient.Instance != null)
+		{
+			_ = ClaimSingleSeasonRewardOnlineAsync(rankIndex);
+			return;
+		}
+
 		if (_data.TryClaimSeasonReward(rankIndex, out string summary))
 		{
 			var tier = GameCatalog.GetRankTier(rankIndex);
@@ -1506,11 +1608,118 @@ public partial class ModeSelectScreen : Control
 
 	private void OnClaimAllSeasonRewards()
 	{
-		if (_data == null) return;
+		if (_data == null || _isClaimingSeasonReward) return;
+
+		if (_data.IsOnlineSession && ApiClient.Instance != null)
+		{
+			_ = ClaimAllSeasonRewardsOnlineAsync();
+			return;
+		}
+
 		int count = _data.ClaimAllAvailableSeasonRewards(out string summary);
 		if (count > 0)
 		{
 			ShowToast($"Đã nhận {count} mốc thưởng mùa: {summary}!");
+		}
+	}
+
+	private async Task ClaimSingleSeasonRewardOnlineAsync(int rankIndex)
+	{
+		var api = ApiClient.Instance;
+		if (api == null || _data == null) return;
+
+		_isClaimingSeasonReward = true;
+		try
+		{
+			var res = await api.ClaimSeasonRewardAsync(rankIndex);
+			if (!IsInstanceValid(this) || !IsInsideTree()) return;
+
+			if (res.Success && res.Data != null)
+			{
+				_data.ApplyServerClaimSeasonReward(res.Data, out string summary);
+				var tier = GameCatalog.GetRankTier(rankIndex);
+				ShowToast($"Đã nhận thưởng bậc {tier.Name}: {summary}!");
+			}
+			else
+			{
+				ShowToast(string.IsNullOrWhiteSpace(res.Message) ? "Không thể nhận thưởng bậc Rank này!" : res.Message);
+			}
+		}
+		finally
+		{
+			_isClaimingSeasonReward = false;
+		}
+	}
+
+	private async Task ClaimAllSeasonRewardsOnlineAsync()
+	{
+		var api = ApiClient.Instance;
+		if (api == null || _data == null) return;
+
+		var eligible = new List<int>();
+		for (int i = 0; i < GameCatalog.RankTiers.Length; i++)
+		{
+			if (_data.CanClaimSeasonReward(i)) eligible.Add(i);
+		}
+		if (eligible.Count == 0) return;
+
+		_isClaimingSeasonReward = true;
+		if (_seasonRewardClaimAllBtn != null)
+		{
+			_seasonRewardClaimAllBtn.Disabled = true;
+			_seasonRewardClaimAllBtn.Text = "Đang nhận...";
+		}
+
+		int claimedCount = 0;
+		int totalGold = 0;
+		int totalRau = 0;
+		int totalTickets = 0;
+		string lastError = string.Empty;
+
+		try
+		{
+			foreach (int tierIndex in eligible)
+			{
+				var res = await api.ClaimSeasonRewardAsync(tierIndex);
+				if (!IsInstanceValid(this) || !IsInsideTree()) return;
+
+				if (res.Success && res.Data != null)
+				{
+					_data.ApplyServerClaimSeasonReward(res.Data, out _);
+					claimedCount++;
+					if (res.Data.Reward != null)
+					{
+						totalGold += res.Data.Reward.Coins;
+						totalRau += res.Data.Reward.Rau;
+						totalTickets += res.Data.Reward.GachaTickets;
+					}
+				}
+				else
+				{
+					lastError = res.Message;
+				}
+			}
+
+			if (claimedCount > 0)
+			{
+				var parts = new List<string>(3);
+				if (totalGold > 0) parts.Add($"+{totalGold:N0} Vàng");
+				if (totalRau > 0) parts.Add($"+{totalRau:N0} Rau");
+				if (totalTickets > 0) parts.Add($"+{totalTickets} Vé");
+				ShowToast($"Đã nhận {claimedCount} mốc thưởng mùa: {string.Join(" · ", parts)}!");
+			}
+			else if (!string.IsNullOrWhiteSpace(lastError))
+			{
+				ShowToast(lastError);
+			}
+		}
+		finally
+		{
+			_isClaimingSeasonReward = false;
+			if (IsInstanceValid(this) && IsInsideTree())
+			{
+				RebuildSeasonRewardRows();
+			}
 		}
 	}
 

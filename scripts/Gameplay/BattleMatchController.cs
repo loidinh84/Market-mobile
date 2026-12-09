@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using Godot;
 using MarketMobile.Core;
 using MarketMobile.UI;
@@ -1812,6 +1813,56 @@ public partial class BattleMatchController : Node
 		string stats = $"Thời gian: {elapsedSec / 60:00}:{elapsedSec % 60:00}  ·  Địch hạ: {_enemiesDefeatedCount}  ·  Tiền lẻ: {_totalGoldEarned:N0}\n" +
 		               $"Phòng thủ Chợ: {branchLabel}  ·  Tỉ lệ sát thương Chợ: {baseSharePct:0}%";
 		_hud?.ShowMatchResult(victory, subtitle, stats);
+
+		if (_data != null && _data.IsOnlineSession && ApiClient.Instance != null && !string.IsNullOrWhiteSpace(_data.ActiveServerMatchId))
+		{
+			bool isDraw = _matchTimeRemaining <= 0f && _allyHp == _enemyHp;
+			string resultStr = isDraw ? "draw" : (victory ? "win" : "lose");
+			string matchId = _data.ActiveServerMatchId;
+			_data.ActiveServerMatchId = string.Empty;
+			_ = FinishServerMatchAsync(matchId, resultStr, victory, subtitle, stats);
+		}
+		else
+		{
+			_data?.RecordMatchResult(victory);
+		}
+	}
+
+	private async Task FinishServerMatchAsync(string matchId, string resultStr, bool victory, string subtitle, string baseStats)
+	{
+		var api = ApiClient.Instance;
+		if (api == null || _data == null || string.IsNullOrWhiteSpace(matchId)) return;
+
+		var res = await api.FinishMatchAsync(matchId, resultStr);
+		if (!IsInstanceValid(this) || !IsInsideTree()) return;
+
+		if (res.Success && res.Data != null)
+		{
+			_data.ApplyServerMatchFinished(res.Data);
+			var rw = res.Data.Rewards;
+			var prog = res.Data.Progression;
+			var parts = new List<string>();
+			if (rw != null)
+			{
+				if (rw.CoinsDelta > 0) parts.Add($"+{rw.CoinsDelta:N0} Vàng");
+				if (rw.ExpDelta > 0) parts.Add($"+{rw.ExpDelta:N0} EXP");
+				if (rw.RpDelta > 0) parts.Add($"+{rw.RpDelta} RP");
+				else if (rw.RpDelta < 0) parts.Add($"{rw.RpDelta} RP");
+			}
+			if (prog != null && prog.LeveledUp)
+			{
+				parts.Add($"Lên cấp {prog.Level}!");
+			}
+			if (parts.Count > 0)
+			{
+				string updatedStats = $"{baseStats}\nPhần thưởng trận: {string.Join(" · ", parts)}";
+				_hud?.ShowMatchResult(victory, subtitle, updatedStats);
+			}
+		}
+		else
+		{
+			GD.PushWarning($"[BattleMatchController] Không lưu được kết quả trận {matchId}: {res.Message}");
+		}
 	}
 
 	private void GrantMatchGold(int amount, Vector2 worldDropPos)
@@ -1838,12 +1889,50 @@ public partial class BattleMatchController : Node
 
 	private void RestartMatch()
 	{
+		if (!_matchEnded && _data != null && _data.IsOnlineSession && ApiClient.Instance != null && !string.IsNullOrWhiteSpace(_data.ActiveServerMatchId))
+		{
+			string abandonedId = _data.ActiveServerMatchId;
+			_data.ActiveServerMatchId = string.Empty;
+			_ = ApiClient.Instance.FinishMatchAsync(abandonedId, "left");
+		}
+
 		StartNewMatchState();
 		SnapCameraToAllyBase();
+
+		if (_data != null && _data.IsOnlineSession && ApiClient.Instance != null)
+		{
+			_ = StartFreshServerMatchForRestartAsync();
+		}
+	}
+
+	private async Task StartFreshServerMatchForRestartAsync()
+	{
+		var api = ApiClient.Instance;
+		if (api == null || _data == null) return;
+
+		_data.BuildServerMatchStartPayload(out int[] charIds, out _, out var customCfg);
+		var res = await api.StartMatchAsync(
+			_data.SelectedPlayType,
+			_data.SelectedTeamMode,
+			_data.SelectedMapId,
+			_data.SelectedBotDifficulty,
+			charIds,
+			Array.Empty<string>(),
+			customCfg);
+		if (res.Success && res.Data != null)
+		{
+			_data.ApplyServerMatchStarted(res.Data);
+		}
 	}
 
 	private void ExitToLobby()
 	{
+		if (!_matchEnded && _data != null && _data.IsOnlineSession && ApiClient.Instance != null && !string.IsNullOrWhiteSpace(_data.ActiveServerMatchId))
+		{
+			string abandonedId = _data.ActiveServerMatchId;
+			_data.ActiveServerMatchId = string.Empty;
+			_ = ApiClient.Instance.FinishMatchAsync(abandonedId, "left");
+		}
 		_isPaused = false;
 		GetTree().ChangeSceneToFile("res://scenes/ui/lobby_screen.tscn");
 	}

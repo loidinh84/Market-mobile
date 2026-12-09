@@ -1,4 +1,6 @@
+using System.Threading.Tasks;
 using Godot;
+using MarketMobile.Core;
 using MarketMobile.Utils;
 
 namespace MarketMobile.UI;
@@ -24,6 +26,18 @@ public partial class SettingsModal : Control
 	private Button _langBtn;
 	private Label _langBtnLabel;
 	private Button _logoutBtn;
+	private Button _deleteAccountBtn;
+
+	// Popup xác nhận xóa tài khoản 2 bước chuẩn Google Play (căn nửa trên tránh bàn phím Android)
+	private Control _deleteConfirmOverlay;
+	private LineEdit _deletePasswordInput;
+	private Button _deleteTogglePwdBtn;
+	private Label _deleteStatusLabel;
+	private Button _deleteCancelBtn;
+	private Button _deleteConfirmBtn;
+	private bool _isDeletingAccount = false;
+
+	private static readonly Font OrcishFont = GD.Load<Font>("res://assets/fonts/FZ-Orcish.ttf");
 
 	private bool _isMuted = false;
 	private int _langIndex = 0; // 0 = Tiếng Việt, 1 = English
@@ -49,7 +63,10 @@ public partial class SettingsModal : Control
 		_knob = GetNodeOrNull<Panel>("Center/DialogFrame/BodyRoot/MainVBox/RowSound/SoundSwitchBtn/Knob");
 		_langBtn = GetNodeOrNull<Button>("Center/DialogFrame/BodyRoot/MainVBox/RowLanguage/LangBtn");
 		_langBtnLabel = GetNodeOrNull<Label>("Center/DialogFrame/BodyRoot/MainVBox/RowLanguage/LangBtn/BtnLabel");
-		_logoutBtn = GetNodeOrNull<Button>("Center/DialogFrame/BodyRoot/LogoutRow/LogoutBtn");
+		_logoutBtn = GetNodeOrNull<Button>("Center/DialogFrame/BodyRoot/MainVBox/LogoutRow/LogoutBtn")
+			?? GetNodeOrNull<Button>("Center/DialogFrame/BodyRoot/LogoutRow/LogoutBtn");
+
+		BuildDeleteAccountUi();
 
 		if (_dialogFrame != null)
 		{
@@ -100,6 +117,8 @@ public partial class SettingsModal : Control
 	public void OpenModal()
 	{
 		SyncFromAudioServer();
+		RefreshDeleteAccountVisibility();
+		CloseDeleteConfirmModal();
 		Visible = true;
 		MoveToFront();
 
@@ -257,11 +276,379 @@ public partial class SettingsModal : Control
 		GD.Print($"[SettingsModal] Ngôn ngữ: {_langBtnLabel?.Text}");
 	}
 
+	public override void _Notification(int what)
+	{
+		if (what == (int)NotificationWMGoBackRequest && Visible)
+		{
+			if (_deleteConfirmOverlay != null && _deleteConfirmOverlay.Visible)
+			{
+				if (!_isDeletingAccount) CloseDeleteConfirmModal();
+				return;
+			}
+			CloseModal();
+		}
+	}
+
 	private void OnLogoutBtnPressed()
 	{
+		if (_isDeletingAccount) return;
 		CloseModal();
 		EmitSignal(SignalName.LogoutRequested);
 	}
+
+	private void BuildDeleteAccountUi()
+	{
+		var logoutRow = GetNodeOrNull<CenterContainer>("Center/DialogFrame/BodyRoot/MainVBox/LogoutRow");
+		if (logoutRow != null && _logoutBtn != null)
+		{
+			var actionsHBox = new HBoxContainer
+			{
+				Name = "AccountActionsHBox",
+				Alignment = BoxContainer.AlignmentMode.Center
+			};
+			actionsHBox.AddThemeConstantOverride("separation", 20);
+
+			logoutRow.RemoveChild(_logoutBtn);
+			actionsHBox.AddChild(_logoutBtn);
+
+			_deleteAccountBtn = new Button
+			{
+				Name = "DeleteAccountBtn",
+				Text = "Xóa tài khoản",
+				CustomMinimumSize = new Vector2(260, 58),
+				FocusMode = FocusModeEnum.None,
+				MouseDefaultCursorShape = CursorShape.PointingHand
+			};
+			if (OrcishFont != null) _deleteAccountBtn.AddThemeFontOverride("font", OrcishFont);
+			_deleteAccountBtn.AddThemeFontSizeOverride("font_size", 28);
+			_deleteAccountBtn.AddThemeColorOverride("font_color", new Color(1f, 0.92f, 0.92f, 1f));
+			_deleteAccountBtn.AddThemeColorOverride("font_hover_color", Colors.White);
+			_deleteAccountBtn.AddThemeColorOverride("font_pressed_color", Colors.White);
+			_deleteAccountBtn.AddThemeColorOverride("font_outline_color", new Color(0.28f, 0.04f, 0.06f, 0.9f));
+			_deleteAccountBtn.AddThemeConstantOverride("outline_size", 3);
+
+			var delNormal = CreateActionBtnStyle(new Color(0.54f, 0.14f, 0.18f, 1f), new Color(0.36f, 0.07f, 0.10f, 1f));
+			var delHover = CreateActionBtnStyle(new Color(0.66f, 0.18f, 0.22f, 1f), new Color(0.36f, 0.07f, 0.10f, 1f));
+			_deleteAccountBtn.AddThemeStyleboxOverride("normal", delNormal);
+			_deleteAccountBtn.AddThemeStyleboxOverride("hover", delHover);
+			_deleteAccountBtn.AddThemeStyleboxOverride("pressed", delNormal);
+			_deleteAccountBtn.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+			_deleteAccountBtn.Pressed += OpenDeleteConfirmModal;
+
+			actionsHBox.AddChild(_deleteAccountBtn);
+			logoutRow.AddChild(actionsHBox);
+		}
+
+		// Popup xác nhận xóa tài khoản (đặt ở nửa trên màn hình để bàn phím ảo Android không che ô mật khẩu)
+		_deleteConfirmOverlay = new Control
+		{
+			Name = "DeleteAccountOverlay",
+			Visible = false
+		};
+		_deleteConfirmOverlay.SetAnchorsPreset(LayoutPreset.FullRect);
+
+		var dim = new ColorRect
+		{
+			Color = new Color(0f, 0f, 0f, 0.72f),
+			MouseFilter = MouseFilterEnum.Stop
+		};
+		dim.SetAnchorsPreset(LayoutPreset.FullRect);
+		dim.GuiInput += @event =>
+		{
+			bool isTap = (@event is InputEventMouseButton mb && mb.Pressed && mb.ButtonIndex == MouseButton.Left)
+				|| (@event is InputEventScreenTouch st && st.Pressed);
+			if (!isTap || _isDeletingAccount) return;
+			if (GetViewport()?.GuiGetFocusOwner() is LineEdit focused)
+			{
+				focused.ReleaseFocus();
+				DisplayServer.VirtualKeyboardHide();
+			}
+			else
+			{
+				CloseDeleteConfirmModal();
+			}
+		};
+		_deleteConfirmOverlay.AddChild(dim);
+
+		var card = new PanelContainer
+		{
+			Name = "DeleteAccountCard",
+			MouseFilter = MouseFilterEnum.Stop
+		};
+		card.AnchorLeft = 0.5f;
+		card.AnchorRight = 0.5f;
+		card.AnchorTop = 0f;
+		card.AnchorBottom = 0f;
+		card.OffsetLeft = -440f;
+		card.OffsetRight = 440f;
+		card.OffsetTop = 52f;
+
+		var cardStyle = new StyleBoxFlat
+		{
+			BgColor = new Color(0.14f, 0.11f, 0.16f, 0.98f),
+			BorderColor = new Color(0.92f, 0.34f, 0.34f, 0.95f),
+			BorderWidthLeft = 3,
+			BorderWidthTop = 3,
+			BorderWidthRight = 3,
+			BorderWidthBottom = 3,
+			CornerRadiusTopLeft = 18,
+			CornerRadiusTopRight = 18,
+			CornerRadiusBottomRight = 18,
+			CornerRadiusBottomLeft = 18,
+			ContentMarginLeft = 28,
+			ContentMarginRight = 28,
+			ContentMarginTop = 22,
+			ContentMarginBottom = 24
+		};
+		card.AddThemeStyleboxOverride("panel", cardStyle);
+
+		var vbox = new VBoxContainer();
+		vbox.AddThemeConstantOverride("separation", 14);
+
+		var titleLbl = new Label
+		{
+			Text = "Xóa Vĩnh Viễn Tài Khoản?",
+			HorizontalAlignment = HorizontalAlignment.Center
+		};
+		if (OrcishFont != null) titleLbl.AddThemeFontOverride("font", OrcishFont);
+		titleLbl.AddThemeFontSizeOverride("font_size", 34);
+		titleLbl.AddThemeColorOverride("font_color", new Color(1f, 0.45f, 0.42f, 1f));
+		vbox.AddChild(titleLbl);
+
+		var warnLbl = new Label
+		{
+			Text = "Toàn bộ thông tin cá nhân, danh sách bạn bè và sạp hàng đang mở sẽ bị xóa vĩnh viễn và không thể khôi phục.\nNhập mật khẩu của bạn để xác nhận:",
+			AutowrapMode = TextServer.AutowrapMode.WordSmart,
+			HorizontalAlignment = HorizontalAlignment.Center
+		};
+		warnLbl.AddThemeFontSizeOverride("font_size", 22);
+		warnLbl.AddThemeColorOverride("font_color", new Color(0.94f, 0.90f, 0.92f, 0.95f));
+		vbox.AddChild(warnLbl);
+
+		var pwdRow = new HBoxContainer();
+		pwdRow.AddThemeConstantOverride("separation", 10);
+
+		_deletePasswordInput = new LineEdit
+		{
+			PlaceholderText = "Nhập mật khẩu hiện tại...",
+			Secret = true,
+			MaxLength = 64,
+			CustomMinimumSize = new Vector2(0, 58),
+			SizeFlagsHorizontal = SizeFlags.ExpandFill,
+			VirtualKeyboardType = LineEdit.VirtualKeyboardTypeEnum.Password
+		};
+		_deletePasswordInput.AddThemeFontSizeOverride("font_size", 26);
+		_deletePasswordInput.AddThemeColorOverride("font_color", new Color(0.13f, 0.13f, 0.13f, 1f));
+		var inputStyle = new StyleBoxFlat
+		{
+			BgColor = Colors.White,
+			CornerRadiusTopLeft = 10,
+			CornerRadiusTopRight = 10,
+			CornerRadiusBottomRight = 10,
+			CornerRadiusBottomLeft = 10,
+			ContentMarginLeft = 16,
+			ContentMarginRight = 16,
+			ContentMarginTop = 8,
+			ContentMarginBottom = 8
+		};
+		_deletePasswordInput.AddThemeStyleboxOverride("normal", inputStyle);
+		_deletePasswordInput.AddThemeStyleboxOverride("focus", inputStyle);
+		_deletePasswordInput.TextSubmitted += _ => OnConfirmDeleteAccountPressed();
+		pwdRow.AddChild(_deletePasswordInput);
+
+		_deleteTogglePwdBtn = new Button
+		{
+			Text = "Hiện",
+			CustomMinimumSize = new Vector2(88, 58),
+			FocusMode = FocusModeEnum.None,
+			MouseDefaultCursorShape = CursorShape.PointingHand
+		};
+		_deleteTogglePwdBtn.AddThemeFontSizeOverride("font_size", 22);
+		_deleteTogglePwdBtn.AddThemeStyleboxOverride("normal", CreateActionBtnStyle(new Color(0.28f, 0.25f, 0.34f, 1f), new Color(0.45f, 0.40f, 0.54f, 1f)));
+		_deleteTogglePwdBtn.AddThemeStyleboxOverride("hover", CreateActionBtnStyle(new Color(0.36f, 0.32f, 0.44f, 1f), new Color(0.45f, 0.40f, 0.54f, 1f)));
+		_deleteTogglePwdBtn.AddThemeStyleboxOverride("pressed", CreateActionBtnStyle(new Color(0.24f, 0.21f, 0.30f, 1f), new Color(0.45f, 0.40f, 0.54f, 1f)));
+		_deleteTogglePwdBtn.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+		_deleteTogglePwdBtn.Pressed += () =>
+		{
+			if (_deletePasswordInput == null) return;
+			_deletePasswordInput.Secret = !_deletePasswordInput.Secret;
+			_deleteTogglePwdBtn.Text = _deletePasswordInput.Secret ? "Hiện" : "Ẩn";
+		};
+		pwdRow.AddChild(_deleteTogglePwdBtn);
+		vbox.AddChild(pwdRow);
+
+		_deleteStatusLabel = new Label
+		{
+			Text = string.Empty,
+			HorizontalAlignment = HorizontalAlignment.Center,
+			AutowrapMode = TextServer.AutowrapMode.WordSmart
+		};
+		_deleteStatusLabel.AddThemeFontSizeOverride("font_size", 22);
+		_deleteStatusLabel.AddThemeColorOverride("font_color", new Color(1f, 0.45f, 0.42f, 1f));
+		vbox.AddChild(_deleteStatusLabel);
+
+		var btnRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+		btnRow.AddThemeConstantOverride("separation", 18);
+
+		_deleteCancelBtn = new Button
+		{
+			Text = "Hủy bỏ",
+			CustomMinimumSize = new Vector2(220, 56),
+			FocusMode = FocusModeEnum.None,
+			MouseDefaultCursorShape = CursorShape.PointingHand
+		};
+		if (OrcishFont != null) _deleteCancelBtn.AddThemeFontOverride("font", OrcishFont);
+		_deleteCancelBtn.AddThemeFontSizeOverride("font_size", 26);
+		_deleteCancelBtn.AddThemeStyleboxOverride("normal", CreateActionBtnStyle(new Color(0.32f, 0.34f, 0.42f, 1f), new Color(0.20f, 0.22f, 0.28f, 1f)));
+		_deleteCancelBtn.AddThemeStyleboxOverride("hover", CreateActionBtnStyle(new Color(0.40f, 0.42f, 0.52f, 1f), new Color(0.20f, 0.22f, 0.28f, 1f)));
+		_deleteCancelBtn.AddThemeStyleboxOverride("pressed", CreateActionBtnStyle(new Color(0.28f, 0.30f, 0.38f, 1f), new Color(0.20f, 0.22f, 0.28f, 1f)));
+		_deleteCancelBtn.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+		_deleteCancelBtn.Pressed += () =>
+		{
+			if (!_isDeletingAccount) CloseDeleteConfirmModal();
+		};
+		btnRow.AddChild(_deleteCancelBtn);
+
+		_deleteConfirmBtn = new Button
+		{
+			Text = "Xác nhận xóa",
+			CustomMinimumSize = new Vector2(260, 56),
+			FocusMode = FocusModeEnum.None,
+			MouseDefaultCursorShape = CursorShape.PointingHand
+		};
+		if (OrcishFont != null) _deleteConfirmBtn.AddThemeFontOverride("font", OrcishFont);
+		_deleteConfirmBtn.AddThemeFontSizeOverride("font_size", 26);
+		_deleteConfirmBtn.AddThemeStyleboxOverride("normal", CreateActionBtnStyle(new Color(0.84f, 0.20f, 0.22f, 1f), new Color(0.50f, 0.08f, 0.10f, 1f)));
+		_deleteConfirmBtn.AddThemeStyleboxOverride("hover", CreateActionBtnStyle(new Color(0.94f, 0.26f, 0.28f, 1f), new Color(0.50f, 0.08f, 0.10f, 1f)));
+		_deleteConfirmBtn.AddThemeStyleboxOverride("pressed", CreateActionBtnStyle(new Color(0.72f, 0.16f, 0.18f, 1f), new Color(0.50f, 0.08f, 0.10f, 1f)));
+		_deleteConfirmBtn.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+		_deleteConfirmBtn.Pressed += OnConfirmDeleteAccountPressed;
+		btnRow.AddChild(_deleteConfirmBtn);
+
+		vbox.AddChild(btnRow);
+		card.AddChild(vbox);
+		_deleteConfirmOverlay.AddChild(card);
+		AddChild(_deleteConfirmOverlay);
+
+		RefreshDeleteAccountVisibility();
+	}
+
+	private void RefreshDeleteAccountVisibility()
+	{
+		if (_deleteAccountBtn == null) return;
+		bool isOnline = (PlayerDataManager.Instance?.IsOnlineSession ?? false) && ApiClient.Instance != null;
+		_deleteAccountBtn.Visible = isOnline;
+	}
+
+	private void OpenDeleteConfirmModal()
+	{
+		if (_deleteConfirmOverlay == null || _isDeletingAccount) return;
+		if (_deletePasswordInput != null)
+		{
+			_deletePasswordInput.Text = string.Empty;
+			_deletePasswordInput.Secret = true;
+			_deletePasswordInput.Editable = true;
+		}
+		if (_deleteTogglePwdBtn != null) _deleteTogglePwdBtn.Text = "Hiện";
+		SetDeleteStatus(string.Empty, new Color(1f, 0.45f, 0.42f, 1f));
+		_deleteConfirmOverlay.Visible = true;
+		_deleteConfirmOverlay.MoveToFront();
+	}
+
+	private void CloseDeleteConfirmModal()
+	{
+		DisplayServer.VirtualKeyboardHide();
+		if (_deleteConfirmOverlay != null) _deleteConfirmOverlay.Visible = false;
+	}
+
+	private void OnConfirmDeleteAccountPressed()
+	{
+		if (_isDeletingAccount) return;
+		string password = _deletePasswordInput?.Text ?? string.Empty;
+		if (string.IsNullOrEmpty(password))
+		{
+			SetDeleteStatus("Vui lòng nhập mật khẩu để xác nhận xóa tài khoản!", new Color(1f, 0.45f, 0.42f, 1f));
+			_deletePasswordInput?.GrabFocus();
+			return;
+		}
+
+		DisplayServer.VirtualKeyboardHide();
+		_ = ExecuteDeleteAccountAsync(password);
+	}
+
+	private async Task ExecuteDeleteAccountAsync(string password)
+	{
+		var api = ApiClient.Instance ?? GetNodeOrNull<ApiClient>("/root/ApiClient");
+		if (api == null)
+		{
+			SetDeleteStatus("Không tìm thấy kết nối máy chủ!", new Color(1f, 0.45f, 0.42f, 1f));
+			return;
+		}
+
+		_isDeletingAccount = true;
+		if (_deletePasswordInput != null) _deletePasswordInput.Editable = false;
+		if (_deleteCancelBtn != null) _deleteCancelBtn.Disabled = true;
+		if (_deleteConfirmBtn != null)
+		{
+			_deleteConfirmBtn.Disabled = true;
+			_deleteConfirmBtn.Text = "Đang xóa...";
+		}
+		SetDeleteStatus("Đang xóa tài khoản và dữ liệu cá nhân...", new Color(1f, 0.88f, 0.42f, 1f));
+
+		try
+		{
+			var res = await api.DeleteAccountAsync(password);
+			if (!IsInstanceValid(this) || !IsInsideTree()) return;
+
+			if (res.Success)
+			{
+				PlayerDataManager.Instance?.ClearOnlineSession();
+				SetDeleteStatus("Tài khoản đã được xóa vĩnh viễn!", new Color(0.48f, 0.96f, 0.68f, 1f));
+				await ToSignal(GetTree().CreateTimer(0.6), SceneTreeTimer.SignalName.Timeout);
+				if (!IsInstanceValid(this) || !IsInsideTree()) return;
+				Visible = false;
+				GetTree().ChangeSceneToFile("res://scenes/ui/login_screen.tscn");
+			}
+			else
+			{
+				SetDeleteStatus(
+					string.IsNullOrWhiteSpace(res.Message) ? "Không thể xóa tài khoản lúc này!" : res.Message,
+					new Color(1f, 0.45f, 0.42f, 1f));
+			}
+		}
+		finally
+		{
+			_isDeletingAccount = false;
+			if (IsInstanceValid(_deletePasswordInput)) _deletePasswordInput.Editable = true;
+			if (IsInstanceValid(_deleteCancelBtn)) _deleteCancelBtn.Disabled = false;
+			if (IsInstanceValid(_deleteConfirmBtn))
+			{
+				_deleteConfirmBtn.Disabled = false;
+				_deleteConfirmBtn.Text = "Xác nhận xóa";
+			}
+		}
+	}
+
+	private void SetDeleteStatus(string text, Color color)
+	{
+		if (!IsInstanceValid(_deleteStatusLabel)) return;
+		_deleteStatusLabel.Text = text;
+		_deleteStatusLabel.AddThemeColorOverride("font_color", color);
+	}
+
+	private static StyleBoxFlat CreateActionBtnStyle(Color bg, Color border) => new()
+	{
+		BgColor = bg,
+		BorderWidthLeft = 2,
+		BorderWidthTop = 2,
+		BorderWidthRight = 2,
+		BorderWidthBottom = 2,
+		BorderColor = border,
+		CornerRadiusTopLeft = 12,
+		CornerRadiusTopRight = 12,
+		CornerRadiusBottomRight = 12,
+		CornerRadiusBottomLeft = 12
+	};
 
 	private static StyleBoxFlat CreateSwitchStyle(Color bg) => new()
 	{

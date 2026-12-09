@@ -58,6 +58,9 @@ public class CharacterProfile
     public int Damage { get; set; }
     public int Health { get; set; }
     public int Defense { get; set; }
+    public int DamageLevel { get; set; } = 0;
+    public int HealthLevel { get; set; } = 0;
+    public int DefenseLevel { get; set; } = 0;
     public int Price { get; set; }
     public CurrencyType Currency { get; set; } = CurrencyType.Gold;
     public int AltPrice { get; set; } = 0;
@@ -109,11 +112,22 @@ public partial class PlayerDataManager : Node
     public const int TicketPriceRau = 10;
     public const int GachaPityLimit = 50;
     public const int GachaMilestoneMax = 30;
+    public const int DamagePerUpgradeLevel = 5;
+    public const int HealthPerUpgradeLevel = 10;
+    public const int DefensePerUpgradeLevel = 5;
+    public const int MaxCombatStatValue = 100;
     public static readonly int[] GachaMilestoneTargets = { 1, 5, 10, 15, 30 };
 
     public string PlayerName { get; private set; } = DefaultPlayerName;
     public string PlayerId { get; private set; } = DefaultPlayerId;
+    public string ServerUserId { get; private set; } = string.Empty;
     public bool IsOnlineSession { get; private set; } = false;
+    public bool HasServerBootstrap { get; private set; } = false;
+    public BootstrapDataDto ServerBootstrap { get; private set; }
+    public int EffectiveTicketPriceGold { get; private set; } = TicketPriceGold;
+    public int EffectiveTicketPriceRau { get; private set; } = TicketPriceRau;
+    public int EffectiveGachaPityLimit { get; private set; } = GachaPityLimit;
+    public int EffectiveRankRequiredLevel { get; private set; } = RankRequiredLevel;
     public int AvatarStyleIndex { get; private set; } = 0;
     public int PlayerLevel { get; private set; } = 12;
     public int PlayerExp { get; private set; } = 1450;
@@ -142,7 +156,7 @@ public partial class PlayerDataManager : Node
     public bool HasReceivedBattleBoostersGift { get; private set; } = false;
     public int RenameCardCount => GetItemQuantity(RenameCardItemId);
 
-    public bool IsRankedUnlocked => PlayerLevel >= RankRequiredLevel;
+    public bool IsRankedUnlocked => PlayerLevel >= EffectiveRankRequiredLevel;
     public PlayMatchType SelectedPlayType { get; private set; } = PlayMatchType.Normal;
     public TeamMode SelectedTeamMode { get; private set; } = TeamMode.Solo1v1;
     public string SelectedMapId { get; private set; } = "map_cho_dau_moi";
@@ -156,6 +170,11 @@ public partial class PlayerDataManager : Node
 
     public bool CustomUnlimitedRedRadish => CustomStartingRedRadish < 0;
     public bool CustomUnlimitedWhiteRadish => CustomStartingWhiteRadish < 0;
+
+    /// <summary>
+    /// Tạm đóng tính năng Nạp tiền trong app cho bản v1.0 CH Play (chờ tích hợp Google Play Billing).
+    /// </summary>
+    public static bool IsTopUpEnabled { get; } = false;
 
     /// <summary>
     /// Chỉ số tab Nạp tiền trong shop_screen (0=Nhân vật, 1=Vật phẩm, 2=Trang phục, 3=Chợ phiên, 4=Nạp tiền).
@@ -188,8 +207,10 @@ public partial class PlayerDataManager : Node
     public int[] ActiveMatchCharacterIndices { get; set; } = new[] { 0 };
     public string[] ActiveMatchItemIds { get; set; } = System.Array.Empty<string>();
     public string ActiveMatchScenePath { get; set; } = "res://scenes/gameplay/map_01_market_village.tscn";
+    public string ActiveServerMatchId { get; set; } = string.Empty;
 
     private CharacterProfile[] _characters;
+    private readonly Dictionary<int, BootstrapCharacterDto> _serverCharacterCatalog = new();
     private readonly Dictionary<string, int> _itemQuantities = new();
     private readonly List<string> _recentItemIds = new();
     private readonly HashSet<string> _unlockedExtraSkins = new();
@@ -429,9 +450,12 @@ public partial class PlayerDataManager : Node
         if (character == null || !character.IsUnlocked) return false;
         if (!TrySpendCurrency(CurrencyType.Gold, totalCost)) return false;
 
-        character.Damage = Mathf.Min(100, character.Damage + Mathf.Max(0, addDamage));
+        character.Damage = Mathf.Min(MaxCombatStatValue, character.Damage + Mathf.Max(0, addDamage));
         character.Health += Mathf.Max(0, addHealth);
-        character.Defense = Mathf.Min(100, character.Defense + Mathf.Max(0, addDefense));
+        character.Defense = Mathf.Min(MaxCombatStatValue, character.Defense + Mathf.Max(0, addDefense));
+        character.DamageLevel += Mathf.Max(0, addDamage) / DamagePerUpgradeLevel;
+        character.HealthLevel += Mathf.Max(0, addHealth) / HealthPerUpgradeLevel;
+        character.DefenseLevel += Mathf.Max(0, addDefense) / DefensePerUpgradeLevel;
         SaveToDisk();
         return true;
     }
@@ -456,6 +480,11 @@ public partial class PlayerDataManager : Node
         EquippedShopSkinId = EquippedSkinIndex == 1 ? "hat_pink" : "outfit_default";
         EmitSignal(SignalName.InventoryChanged);
         SaveToDisk();
+
+        if (IsOnlineSession && ApiClient.Instance != null)
+        {
+            _ = ApiClient.Instance.EquipSkinAsync(EquippedShopSkinId);
+        }
     }
 
     public int ConsumePendingShopTabIndex(int fallbackTab = 0)
@@ -701,6 +730,11 @@ public partial class PlayerDataManager : Node
 
         EmitSignal(SignalName.InventoryChanged);
         SaveToDisk();
+
+        if (IsOnlineSession && ApiClient.Instance != null)
+        {
+            _ = ApiClient.Instance.EquipSkinAsync(EquippedShopSkinId);
+        }
         return true;
     }
 
@@ -720,6 +754,7 @@ public partial class PlayerDataManager : Node
 
     public bool TryTopUpCurrency(int gainCoins, int gainRau)
     {
+        if (!IsTopUpEnabled || IsOnlineSession) return false;
         if (gainCoins <= 0 && gainRau <= 0) return false;
 
         long nextCoins = (long)Coins + Mathf.Max(0, gainCoins);
@@ -1318,9 +1353,10 @@ public partial class PlayerDataManager : Node
 
     public bool CanClaimSeasonReward(int rankIndex)
     {
+        int reachedTier = Mathf.Max(CurrentSeasonRankIndex, HighestRankIndex);
         return rankIndex >= 0
             && rankIndex < GameCatalog.RankTiers.Length
-            && rankIndex <= CurrentSeasonRankIndex
+            && rankIndex <= reachedTier
             && !_claimedSeasonRankRewards.Contains(rankIndex);
     }
 
@@ -1417,6 +1453,148 @@ public partial class PlayerDataManager : Node
     public void ClearOnlineSession()
     {
         IsOnlineSession = false;
+        ServerUserId = string.Empty;
+    }
+
+    public void ApplyServerBootstrap(BootstrapDataDto dto)
+    {
+        if (dto == null) return;
+
+        ServerBootstrap = dto;
+        HasServerBootstrap = true;
+        GameCatalog.ApplyServerBootstrap(dto);
+
+        if (dto.Config != null)
+        {
+            if (TryReadConfigInt(dto.Config, "gacha_ticket_price_coins", out int ticketCoins) && ticketCoins > 0)
+            {
+                EffectiveTicketPriceGold = ticketCoins;
+            }
+            if (TryReadConfigInt(dto.Config, "gacha_ticket_price_rau", out int ticketRau) && ticketRau > 0)
+            {
+                EffectiveTicketPriceRau = ticketRau;
+            }
+            if (TryReadConfigInt(dto.Config, "gacha_pity_limit", out int pityLimit) && pityLimit > 0)
+            {
+                EffectiveGachaPityLimit = pityLimit;
+            }
+            if (TryReadConfigInt(dto.Config, "rank_required_level", out int rankReqLv) && rankReqLv > 0)
+            {
+                EffectiveRankRequiredLevel = rankReqLv;
+            }
+        }
+
+        _serverCharacterCatalog.Clear();
+        if (dto.Catalog?.Characters != null)
+        {
+            foreach (var c in dto.Catalog.Characters)
+            {
+                if (c == null) continue;
+                _serverCharacterCatalog[c.Id] = c;
+            }
+
+            if (_characters != null)
+            {
+                ApplyCharacterCatalogTemplate(_characters, reapplyUpgradeLevels: IsOnlineSession);
+            }
+        }
+    }
+
+    private void ApplyCharacterCatalogTemplate(CharacterProfile[] characters, bool reapplyUpgradeLevels)
+    {
+        if (characters == null || _serverCharacterCatalog.Count == 0) return;
+
+        for (int i = 0; i < characters.Length; i++)
+        {
+            var c = characters[i];
+            if (!_serverCharacterCatalog.TryGetValue(c.Id, out var sc)) continue;
+
+            if (!string.IsNullOrWhiteSpace(sc.Name)) c.Name = sc.Name.Trim();
+            if (!string.IsNullOrWhiteSpace(sc.Role)) c.Role = sc.Role.Trim();
+
+            int baseDmg = sc.BaseDamage > 0 ? sc.BaseDamage : c.Damage;
+            int baseHp = sc.BaseHealth > 0 ? sc.BaseHealth : c.Health;
+            int baseDef = sc.BaseDefense >= 0 ? sc.BaseDefense : c.Defense;
+
+            if (reapplyUpgradeLevels)
+            {
+                c.Damage = Mathf.Min(MaxCombatStatValue, baseDmg + Mathf.Max(0, c.DamageLevel) * DamagePerUpgradeLevel);
+                c.Health = baseHp + Mathf.Max(0, c.HealthLevel) * HealthPerUpgradeLevel;
+                c.Defense = Mathf.Min(MaxCombatStatValue, baseDef + Mathf.Max(0, c.DefenseLevel) * DefensePerUpgradeLevel);
+            }
+            else
+            {
+                c.Damage = baseDmg;
+                c.Health = baseHp;
+                c.Defense = baseDef;
+            }
+
+            c.RedRadishCost = Mathf.Max(0, sc.SpawnCostRed);
+            c.WhiteRadishCost = Mathf.Max(0, sc.SpawnCostWhite);
+            if (sc.CooldownMs > 0)
+            {
+                c.DeployCooldownSeconds = sc.CooldownMs / 1000f;
+            }
+
+            if (sc.IsDefault)
+            {
+                c.Price = 0;
+                c.AltPrice = 0;
+            }
+            else if (sc.PriceCoins.HasValue && sc.PriceCoins.Value > 0 && sc.PriceRau.HasValue && sc.PriceRau.Value > 0)
+            {
+                c.Price = sc.PriceCoins.Value;
+                c.Currency = CurrencyType.Gold;
+                c.AltPrice = sc.PriceRau.Value;
+                c.AltCurrency = CurrencyType.Rau;
+            }
+            else if (sc.PriceCoins.HasValue && sc.PriceCoins.Value > 0)
+            {
+                c.Price = sc.PriceCoins.Value;
+                c.Currency = CurrencyType.Gold;
+                c.AltPrice = 0;
+            }
+            else if (sc.PriceRau.HasValue && sc.PriceRau.Value > 0)
+            {
+                c.Price = sc.PriceRau.Value;
+                c.Currency = CurrencyType.Rau;
+                c.AltPrice = 0;
+            }
+        }
+    }
+
+    private static bool TryReadConfigInt(Dictionary<string, JsonElement> map, string key, out int value)
+    {
+        value = 0;
+        if (map == null || !map.TryGetValue(key, out var el)) return false;
+        if (el.ValueKind == JsonValueKind.Number && el.TryGetInt32(out int num))
+        {
+            value = num;
+            return true;
+        }
+        if (el.ValueKind == JsonValueKind.String && int.TryParse(el.GetString(), out int parsed))
+        {
+            value = parsed;
+            return true;
+        }
+        return false;
+    }
+
+    private static bool TryReadConfigBool(Dictionary<string, JsonElement> map, string key, out bool value)
+    {
+        value = false;
+        if (map == null || !map.TryGetValue(key, out var el)) return false;
+        if (el.ValueKind == JsonValueKind.True || el.ValueKind == JsonValueKind.False)
+        {
+            value = el.GetBoolean();
+            return true;
+        }
+        if (el.ValueKind == JsonValueKind.String && bool.TryParse(el.GetString(), out bool parsed))
+        {
+            value = parsed;
+            return true;
+        }
+        return false;
     }
 
     public void ApplyServerRename(string newName, int remainingRenameCards)
@@ -1440,12 +1618,801 @@ public partial class PlayerDataManager : Node
         EmitSignal(SignalName.ProfileChanged, PlayerName, AvatarStyleIndex);
     }
 
+    private void ApplyServerBalance(BalanceDto balance, long? fallbackBalanceAfter = null, CurrencyType? fallbackCurrency = null)
+    {
+        if (balance != null)
+        {
+            Coins = (int)Math.Clamp(balance.Coins, 0L, int.MaxValue);
+            Rau = (int)Math.Clamp(balance.Rau, 0L, int.MaxValue);
+            return;
+        }
+
+        if (fallbackBalanceAfter.HasValue && fallbackCurrency.HasValue)
+        {
+            int nextVal = (int)Math.Clamp(fallbackBalanceAfter.Value, 0L, int.MaxValue);
+            if (fallbackCurrency.Value == CurrencyType.Rau) Rau = nextVal;
+            else Coins = nextVal;
+        }
+    }
+
+    public void ApplyServerCharacterUnlock(BuyCharacterResultDto dto, CurrencyType spentCurrency, bool autoSelect = true)
+    {
+        if (dto == null) return;
+
+        ApplyServerBalance(dto.Balance, dto.BalanceAfter, spentCurrency);
+
+        int unlockedIndex = -1;
+        if (_characters != null)
+        {
+            for (int i = 0; i < _characters.Length; i++)
+            {
+                if (_characters[i].Id != dto.CharacterId) continue;
+                _characters[i].IsUnlocked = true;
+                unlockedIndex = i;
+                break;
+            }
+        }
+
+        if (autoSelect && unlockedIndex >= 0)
+        {
+            SelectedCharacterIndex = unlockedIndex;
+            if (IsOnlineSession && ApiClient.Instance != null)
+            {
+                _ = ApiClient.Instance.SelectCharacterAsync(dto.CharacterId);
+            }
+        }
+
+        SaveToDisk();
+        EmitSignal(SignalName.CurrenciesChanged, Coins, Rau);
+        if (autoSelect && unlockedIndex >= 0)
+        {
+            EmitSignal(SignalName.SelectedCharacterChanged, SelectedCharacterIndex);
+        }
+        EmitSignal(SignalName.InventoryChanged);
+    }
+
+    public void ApplyServerSkinUnlock(BuySkinResultDto dto, CurrencyType spentCurrency, bool autoEquip = true)
+    {
+        if (dto == null || string.IsNullOrWhiteSpace(dto.SkinId)) return;
+
+        ApplyServerBalance(dto.Balance, dto.BalanceAfter, spentCurrency);
+
+        string skinId = dto.SkinId.Trim();
+        if (skinId == "hat_pink") IsHatUnlocked = true;
+        else if (skinId != "outfit_default") _unlockedExtraSkins.Add(skinId);
+
+        if (autoEquip)
+        {
+            EquippedShopSkinId = skinId;
+            if (skinId == "outfit_default") EquippedSkinIndex = 0;
+            else if (skinId == "hat_pink") EquippedSkinIndex = 1;
+
+            if (IsOnlineSession && ApiClient.Instance != null)
+            {
+                _ = ApiClient.Instance.EquipSkinAsync(EquippedShopSkinId);
+            }
+        }
+
+        SaveToDisk();
+        EmitSignal(SignalName.CurrenciesChanged, Coins, Rau);
+        EmitSignal(SignalName.InventoryChanged);
+    }
+
+    public void ApplyServerCharacterUpgrade(UpgradeCharacterResultDto dto)
+    {
+        if (dto == null) return;
+
+        ApplyServerBalance(dto.Balance, dto.BalanceAfter, CurrencyType.Gold);
+
+        if (_characters != null)
+        {
+            for (int i = 0; i < _characters.Length; i++)
+            {
+                if (_characters[i].Id != dto.CharacterId) continue;
+                if (dto.Levels != null)
+                {
+                    _characters[i].DamageLevel = Mathf.Max(0, dto.Levels.DamageLevel);
+                    _characters[i].HealthLevel = Mathf.Max(0, dto.Levels.HealthLevel);
+                    _characters[i].DefenseLevel = Mathf.Max(0, dto.Levels.DefenseLevel);
+                }
+                if (dto.Stats != null)
+                {
+                    _characters[i].Damage = Mathf.Clamp(dto.Stats.Damage, 0, MaxCombatStatValue);
+                    _characters[i].Health = Mathf.Max(1, dto.Stats.Health);
+                    _characters[i].Defense = Mathf.Clamp(dto.Stats.Defense, 0, MaxCombatStatValue);
+                }
+                break;
+            }
+        }
+
+        SaveToDisk();
+        EmitSignal(SignalName.CurrenciesChanged, Coins, Rau);
+    }
+
+    public void ApplyServerOpenGift(OpenGiftResultDto dto, out List<GiftRewardEntry> rewards, out string rewardSummary)
+    {
+        rewards = new List<GiftRewardEntry>();
+        rewardSummary = string.Empty;
+        if (dto == null || string.IsNullOrWhiteSpace(dto.GiftId)) return;
+
+        if (dto.RemainingQuantity > 0)
+        {
+            _itemQuantities[dto.GiftId] = dto.RemainingQuantity;
+        }
+        else
+        {
+            _itemQuantities.Remove(dto.GiftId);
+        }
+
+        var payload = dto.Rewards;
+        if (dto.Balance != null)
+        {
+            ApplyServerBalance(dto.Balance);
+        }
+        else if (payload != null)
+        {
+            Coins += Mathf.Max(0, payload.Coins);
+            Rau += Mathf.Max(0, payload.Rau);
+        }
+
+        var summaryParts = new List<string>();
+        if (payload != null)
+        {
+            if (payload.Coins > 0)
+            {
+                rewards.Add(new GiftRewardEntry
+                {
+                    Name = "Vàng Chợ",
+                    AmountText = $"+{payload.Coins:N0}",
+                    IconPath = "res://assets/sprites/icons/coin.png",
+                    AccentColor = new Color(1.0f, 0.84f, 0.25f, 1f)
+                });
+                summaryParts.Add($"+{payload.Coins:N0} Vàng");
+            }
+
+            if (payload.Rau > 0)
+            {
+                rewards.Add(new GiftRewardEntry
+                {
+                    Name = "Rau Sạch",
+                    AmountText = $"+{payload.Rau:N0}",
+                    IconPath = "res://assets/sprites/icons/rau.png",
+                    AccentColor = new Color(0.45f, 0.94f, 0.45f, 1f)
+                });
+                summaryParts.Add($"+{payload.Rau:N0} Rau");
+            }
+
+            if (payload.Items != null)
+            {
+                foreach (var item in payload.Items)
+                {
+                    if (item == null || string.IsNullOrWhiteSpace(item.ItemId) || item.Quantity <= 0) continue;
+                    _itemQuantities[item.ItemId] = GetItemQuantity(item.ItemId) + item.Quantity;
+                    RecordRecentItem(item.ItemId);
+
+                    var meta = GameCatalog.FindConsumable(item.ItemId);
+                    string itemName = meta?.Name ?? item.ItemId;
+                    rewards.Add(new GiftRewardEntry
+                    {
+                        Name = itemName,
+                        AmountText = $"x{item.Quantity}",
+                        IconPath = meta?.IconPath ?? "res://assets/sprites/ui/buttons/icon_04_cua_hang_ghe_cho_noi.png",
+                        IconTint = meta?.IconTint ?? Colors.White,
+                        AccentColor = new Color(0.55f, 0.95f, 0.72f, 1f)
+                    });
+                    summaryParts.Add($"x{item.Quantity} {itemName}");
+                }
+            }
+        }
+
+        var giftMeta = GameCatalog.FindGiftBag(dto.GiftId);
+        string bagName = giftMeta?.Name ?? "Túi Quà";
+        rewardSummary = summaryParts.Count > 0
+            ? $"Đã mở {bagName}: {string.Join(" · ", summaryParts)}!"
+            : $"Đã mở {bagName}!";
+
+        SaveToDisk();
+        EmitSignal(SignalName.CurrenciesChanged, Coins, Rau);
+        EmitSignal(SignalName.InventoryChanged);
+    }
+
+    public void ApplyServerGachaStatus(GachaStatusDto dto)
+    {
+        if (dto == null) return;
+
+        if (dto.TicketPrice != null)
+        {
+            if (dto.TicketPrice.Coins > 0) EffectiveTicketPriceGold = dto.TicketPrice.Coins;
+            if (dto.TicketPrice.Rau > 0) EffectiveTicketPriceRau = dto.TicketPrice.Rau;
+        }
+
+        if (dto.Banner != null)
+        {
+            if (dto.Banner.PityMax > 0) EffectiveGachaPityLimit = dto.Banner.PityMax;
+
+            if (dto.Banner.Milestones != null)
+            {
+                _claimedGachaMilestones.Clear();
+                foreach (var m in dto.Banner.Milestones)
+                {
+                    if (m != null && m.Claimed)
+                    {
+                        _claimedGachaMilestones.Add(m.PullsRequired);
+                    }
+                }
+            }
+        }
+
+        if (dto.PlayerState != null)
+        {
+            GachaTickets = Mathf.Max(0, dto.PlayerState.GachaTickets);
+            GachaPityCount = Mathf.Max(0, dto.PlayerState.PityCount);
+            GachaMilestoneProgress = Mathf.Max(0, dto.PlayerState.MilestoneProgress);
+            ApplyServerBalance(dto.PlayerState.Balance);
+        }
+
+        SaveToDisk();
+        EmitSignal(SignalName.CurrenciesChanged, Coins, Rau);
+        EmitSignal(SignalName.GachaStateChanged, GachaTickets, GachaPityCount);
+    }
+
+    public void ApplyServerBuyGachaTickets(BuyGachaTicketsResultDto dto, CurrencyType spentCurrency)
+    {
+        if (dto == null) return;
+
+        ApplyServerBalance(dto.Balance, dto.BalanceAfter, spentCurrency);
+        if (dto.GachaTickets > 0 || !dto.AlreadyProcessed)
+        {
+            GachaTickets = Mathf.Max(0, dto.GachaTickets);
+        }
+
+        RecordRecentItem("res_gacha_ticket");
+        SaveToDisk();
+        EmitSignal(SignalName.CurrenciesChanged, Coins, Rau);
+        EmitSignal(SignalName.GachaStateChanged, GachaTickets, GachaPityCount);
+    }
+
+    public List<GachaRewardResult> ApplyServerGachaPull(GachaPullResultDto dto)
+    {
+        var visualResults = new List<GachaRewardResult>();
+        if (dto == null) return visualResults;
+
+        LastAutoClaimedMilestones.Clear();
+
+        if (dto.PlayerState != null)
+        {
+            GachaTickets = Mathf.Max(0, dto.PlayerState.GachaTickets);
+            GachaPityCount = Mathf.Max(0, dto.PlayerState.PityCount);
+            GachaMilestoneProgress = Mathf.Max(0, dto.PlayerState.MilestoneProgress);
+            ApplyServerBalance(dto.PlayerState.Balance);
+        }
+
+        if (dto.Results != null)
+        {
+            foreach (var r in dto.Results)
+            {
+                if (r == null) continue;
+                GachaRarity rarity = ParseGachaRarity(r.Rarity);
+                string type = (r.RewardType ?? string.Empty).Trim().ToLowerInvariant();
+                string noteSuffix = r.TriggeredPity ? " · Bảo hiểm Pity!" : string.Empty;
+
+                if (type == "coins")
+                {
+                    visualResults.Add(new GachaRewardResult
+                    {
+                        Name = "Vàng Chợ",
+                        AmountText = $"+{r.Amount:N0}",
+                        IconPath = "res://assets/sprites/icons/coin.png",
+                        Rarity = rarity,
+                        Note = (rarity >= GachaRarity.Uncommon ? "Gói Vàng lớn" : "Tài nguyên") + noteSuffix
+                    });
+                }
+                else if (type == "rau")
+                {
+                    visualResults.Add(new GachaRewardResult
+                    {
+                        Name = "Rau Sạch",
+                        AmountText = $"+{r.Amount:N0}",
+                        IconPath = "res://assets/sprites/icons/rau.png",
+                        Rarity = rarity,
+                        Note = (rarity >= GachaRarity.Uncommon ? "Gói Rau lớn" : "Tài nguyên") + noteSuffix
+                    });
+                }
+                else if (type == "gacha_ticket")
+                {
+                    RecordRecentItem("res_gacha_ticket");
+                    visualResults.Add(new GachaRewardResult
+                    {
+                        Name = "Vé Rương May Mắn",
+                        AmountText = $"x{r.Amount}",
+                        IconPath = "res://assets/sprites/icons/ticket.png",
+                        Rarity = rarity,
+                        Note = $"Hoàn thêm {r.Amount} Vé" + noteSuffix
+                    });
+                }
+                else if (type == "character")
+                {
+                    CharacterProfile matchedChar = null;
+                    if (int.TryParse(r.RewardRef, out int charId) && _characters != null)
+                    {
+                        foreach (var c in _characters)
+                        {
+                            if (c.Id == charId)
+                            {
+                                matchedChar = c;
+                                if (!r.IsDuplicate) c.IsUnlocked = true;
+                                break;
+                            }
+                        }
+                    }
+
+                    if (r.IsDuplicate)
+                    {
+                        visualResults.Add(new GachaRewardResult
+                        {
+                            Name = matchedChar != null ? $"{matchedChar.Name} (Trùng)" : "Vàng Quy Đổi",
+                            AmountText = $"+{r.ConvertedToCoins:N0} Vàng",
+                            IconPath = "res://assets/sprites/icons/coin.png",
+                            Rarity = rarity,
+                            Note = "Đã sở hữu · Quy đổi Vàng" + noteSuffix
+                        });
+                    }
+                    else
+                    {
+                        visualResults.Add(new GachaRewardResult
+                        {
+                            Name = matchedChar?.Name ?? $"Nhân vật #{r.RewardRef}",
+                            AmountText = "Mở khóa",
+                            IconPath = "res://assets/sprites/icons/avatar_character.png",
+                            IconTint = matchedChar?.Tint ?? Colors.White,
+                            Rarity = rarity,
+                            Note = (matchedChar != null ? $"Nhân vật mới ({matchedChar.Role})" : "Nhân vật mới") + noteSuffix
+                        });
+                    }
+                }
+                else if (type == "skin")
+                {
+                    string skinId = r.RewardRef ?? string.Empty;
+                    SkinItemMeta skinMeta = FindSkinMeta(skinId);
+                    if (!r.IsDuplicate && !string.IsNullOrWhiteSpace(skinId))
+                    {
+                        if (skinId == "hat_pink") IsHatUnlocked = true;
+                        else if (skinId != "outfit_default") _unlockedExtraSkins.Add(skinId);
+                    }
+
+                    if (r.IsDuplicate)
+                    {
+                        visualResults.Add(new GachaRewardResult
+                        {
+                            Name = skinMeta != null ? $"{skinMeta.Name} (Trùng)" : "Vàng Quy Đổi",
+                            AmountText = $"+{r.ConvertedToCoins:N0} Vàng",
+                            IconPath = "res://assets/sprites/icons/coin.png",
+                            Rarity = rarity,
+                            Note = "Đã sở hữu · Quy đổi Vàng" + noteSuffix
+                        });
+                    }
+                    else
+                    {
+                        visualResults.Add(new GachaRewardResult
+                        {
+                            Name = skinMeta?.Name ?? skinId,
+                            AmountText = "Mở khóa",
+                            IconPath = skinMeta?.IconPath ?? "res://assets/sprites/icons/ao_dai.png",
+                            IconTint = skinMeta?.IconTint ?? Colors.White,
+                            Rarity = rarity,
+                            Note = "Trang phục hiếm" + noteSuffix
+                        });
+                    }
+                }
+                else
+                {
+                    // item / gift_bag
+                    string itemId = r.RewardRef ?? string.Empty;
+                    int qty = Mathf.Max(1, r.Amount);
+                    if (!string.IsNullOrWhiteSpace(itemId))
+                    {
+                        _itemQuantities[itemId] = GetItemQuantity(itemId) + qty;
+                        RecordRecentItem(itemId);
+                    }
+
+                    var giftMeta = GameCatalog.FindGiftBag(itemId);
+                    var consMeta = GameCatalog.FindConsumable(itemId);
+                    visualResults.Add(new GachaRewardResult
+                    {
+                        Name = giftMeta?.Name ?? consMeta?.Name ?? itemId,
+                        AmountText = $"x{qty}",
+                        IconPath = giftMeta?.IconPath ?? consMeta?.IconPath ?? "res://assets/sprites/ui/buttons/icon_04_cua_hang_ghe_cho_noi.png",
+                        IconTint = giftMeta?.IconTint ?? consMeta?.IconTint ?? Colors.White,
+                        Rarity = rarity,
+                        Note = (giftMeta != null ? "Mở trong Túi đồ -> Túi quà" : (consMeta?.Summary ?? "Vật phẩm")) + noteSuffix
+                    });
+                }
+            }
+        }
+
+        SaveToDisk();
+        EmitSignal(SignalName.CurrenciesChanged, Coins, Rau);
+        EmitSignal(SignalName.InventoryChanged);
+        EmitSignal(SignalName.GachaStateChanged, GachaTickets, GachaPityCount);
+        return visualResults;
+    }
+
+    public GachaRewardResult ApplyServerClaimGachaMilestone(ClaimGachaMilestoneResultDto dto)
+    {
+        if (dto == null) return null;
+
+        _claimedGachaMilestones.Add(dto.PullsRequired);
+
+        if (dto.PlayerState != null)
+        {
+            GachaTickets = Mathf.Max(0, dto.PlayerState.GachaTickets);
+            ApplyServerBalance(dto.PlayerState.Balance);
+        }
+
+        var rw = dto.Reward;
+        GachaRewardResult result;
+        if (rw != null && !string.IsNullOrWhiteSpace(rw.ItemId) && (rw.Amount ?? 0) > 0)
+        {
+            int qty = rw.Amount.Value;
+            _itemQuantities[rw.ItemId] = GetItemQuantity(rw.ItemId) + qty;
+            RecordRecentItem(rw.ItemId);
+            var consMeta = GameCatalog.FindConsumable(rw.ItemId);
+            var giftMeta = GameCatalog.FindGiftBag(rw.ItemId);
+            result = new GachaRewardResult
+            {
+                Name = giftMeta?.Name ?? consMeta?.Name ?? rw.ItemId,
+                AmountText = $"x{qty}",
+                IconPath = giftMeta?.IconPath ?? consMeta?.IconPath ?? "res://assets/sprites/icons/social/emotion.png",
+                IconTint = giftMeta?.IconTint ?? consMeta?.IconTint ?? Colors.White,
+                Rarity = GachaRarity.Uncommon,
+                Note = $"Quà mốc {dto.PullsRequired} lượt"
+            };
+        }
+        else if (rw != null && (rw.GachaTickets ?? 0) > 0)
+        {
+            RecordRecentItem("res_gacha_ticket");
+            result = new GachaRewardResult
+            {
+                Name = "Vé Rương May Mắn",
+                AmountText = $"x{rw.GachaTickets.Value}",
+                IconPath = "res://assets/sprites/icons/ticket.png",
+                Rarity = GachaRarity.Rare,
+                Note = $"Quà mốc {dto.PullsRequired} lượt"
+            };
+        }
+        else if (rw != null && (rw.Rau ?? 0) > 0 && (rw.Coins ?? 0) <= 0)
+        {
+            result = new GachaRewardResult
+            {
+                Name = "Rau Sạch",
+                AmountText = $"+{rw.Rau.Value:N0}",
+                IconPath = "res://assets/sprites/icons/rau.png",
+                Rarity = GachaRarity.Rare,
+                Note = $"Quà mốc {dto.PullsRequired} lượt"
+            };
+        }
+        else
+        {
+            int coinsVal = rw?.Coins ?? 0;
+            int rauVal = rw?.Rau ?? 0;
+            string amountText = coinsVal > 0 && rauVal > 0
+                ? $"+{coinsVal:N0} Vàng · +{rauVal:N0} Rau"
+                : $"+{coinsVal:N0}";
+            result = new GachaRewardResult
+            {
+                Name = dto.PullsRequired >= 30 ? "Lộc Lớn Chợ Phiên" : "Vàng Chợ",
+                AmountText = amountText,
+                IconPath = "res://assets/sprites/icons/coin.png",
+                Rarity = dto.PullsRequired >= 30 ? GachaRarity.Epic : GachaRarity.Common,
+                Note = $"Quà mốc {dto.PullsRequired} lượt"
+            };
+        }
+
+        SaveToDisk();
+        EmitSignal(SignalName.CurrenciesChanged, Coins, Rau);
+        EmitSignal(SignalName.InventoryChanged);
+        EmitSignal(SignalName.GachaStateChanged, GachaTickets, GachaPityCount);
+        return result;
+    }
+
+    public static MarketTradeListing MapServerMarketListing(MarketListingDto dto)
+    {
+        if (dto == null) return null;
+
+        TradeAssetType sellerGiveType = ParseTradeAssetType(dto.GiveType);
+        TradeAssetType sellerReceiveType = ParseTradeAssetType(dto.ReceiveType);
+
+        if (dto.IsMine)
+        {
+            return new MarketTradeListing
+            {
+                Id = dto.Id,
+                SellerName = "Sạp của bạn",
+                IsPlayerOwned = true,
+                GiveType = sellerGiveType,
+                GiveItemId = dto.GiveItemId,
+                GiveAmount = dto.GiveAmount,
+                ReceiveType = sellerReceiveType,
+                ReceiveItemId = dto.ReceiveItemId,
+                ReceiveAmount = dto.ReceiveAmount
+            };
+        }
+
+        // Góc nhìn người mua trên ShopScreen: Give = bạn phải đưa (seller.receive), Receive = bạn nhận về (seller.give)
+        return new MarketTradeListing
+        {
+            Id = dto.Id,
+            SellerName = string.IsNullOrWhiteSpace(dto.SellerName) ? "Tiểu thương" : dto.SellerName.Trim(),
+            IsPlayerOwned = false,
+            GiveType = sellerReceiveType,
+            GiveItemId = dto.ReceiveItemId,
+            GiveAmount = dto.ReceiveAmount,
+            ReceiveType = sellerGiveType,
+            ReceiveItemId = dto.GiveItemId,
+            ReceiveAmount = dto.GiveAmount
+        };
+    }
+
+    public void ApplyServerMarketListingCreated(MarketListingDto created)
+    {
+        if (created == null) return;
+
+        ApplyLocalAssetDelta(created.GiveType, created.GiveItemId, -Mathf.Max(0, created.GiveAmount));
+        SaveToDisk();
+        EmitSignal(SignalName.CurrenciesChanged, Coins, Rau);
+        EmitSignal(SignalName.InventoryChanged);
+    }
+
+    public void ApplyServerMarketListingCancelled(CancelMarketListingResultDto result)
+    {
+        if (result?.Refunded == null) return;
+
+        ApplyLocalAssetDelta(result.Refunded.Type, result.Refunded.ItemId, Mathf.Max(0, result.Refunded.Amount));
+        SaveToDisk();
+        EmitSignal(SignalName.CurrenciesChanged, Coins, Rau);
+        EmitSignal(SignalName.InventoryChanged);
+    }
+
+    public void ApplyServerMarketListingBought(BuyMarketListingResultDto result)
+    {
+        if (result == null) return;
+
+        if (result.BuyerBalance != null)
+        {
+            ApplyServerBalance(result.BuyerBalance);
+        }
+
+        if (result.Paid != null && string.Equals(result.Paid.Type, "Item", StringComparison.OrdinalIgnoreCase))
+        {
+            ApplyLocalAssetDelta(result.Paid.Type, result.Paid.ItemId, -Mathf.Max(0, result.Paid.Amount));
+        }
+
+        if (result.Received != null && string.Equals(result.Received.Type, "Item", StringComparison.OrdinalIgnoreCase))
+        {
+            ApplyLocalAssetDelta(result.Received.Type, result.Received.ItemId, Mathf.Max(0, result.Received.Amount));
+        }
+
+        SaveToDisk();
+        EmitSignal(SignalName.CurrenciesChanged, Coins, Rau);
+        EmitSignal(SignalName.InventoryChanged);
+    }
+
+    private void ApplyLocalAssetDelta(string assetType, string itemId, int delta)
+    {
+        if (delta == 0) return;
+        TradeAssetType type = ParseTradeAssetType(assetType);
+        switch (type)
+        {
+            case TradeAssetType.Gold:
+                Coins = Mathf.Max(0, Coins + delta);
+                break;
+            case TradeAssetType.Rau:
+                Rau = Mathf.Max(0, Rau + delta);
+                break;
+            case TradeAssetType.Item:
+                if (string.IsNullOrWhiteSpace(itemId)) return;
+                int next = GetItemQuantity(itemId) + delta;
+                if (next <= 0) _itemQuantities.Remove(itemId);
+                else
+                {
+                    _itemQuantities[itemId] = next;
+                    if (delta > 0) RecordRecentItem(itemId);
+                }
+                break;
+        }
+    }
+
+    private static TradeAssetType ParseTradeAssetType(string raw)
+    {
+        if (string.Equals(raw, "Gold", StringComparison.OrdinalIgnoreCase)) return TradeAssetType.Gold;
+        if (string.Equals(raw, "Rau", StringComparison.OrdinalIgnoreCase)) return TradeAssetType.Rau;
+        return TradeAssetType.Item;
+    }
+
+    private static GachaRarity ParseGachaRarity(string raw)
+    {
+        if (Enum.TryParse<GachaRarity>(raw, ignoreCase: true, out var parsed))
+        {
+            return parsed;
+        }
+        return GachaRarity.Common;
+    }
+
+    private static SkinItemMeta FindSkinMeta(string skinId)
+    {
+        if (string.IsNullOrWhiteSpace(skinId)) return null;
+        foreach (var s in GameCatalog.Skins)
+        {
+            if (string.Equals(s.Id, skinId, StringComparison.Ordinal)) return s;
+        }
+        return null;
+    }
+
+    public void ApplyServerClaimSeasonReward(ClaimSeasonRewardResultDto dto, out string rewardSummary)
+    {
+        rewardSummary = string.Empty;
+        if (dto == null) return;
+
+        _claimedSeasonRankRewards.Add(dto.Tier);
+
+        if (dto.PlayerState != null)
+        {
+            GachaTickets = Mathf.Max(0, dto.PlayerState.GachaTickets);
+            ApplyServerBalance(dto.PlayerState.Balance);
+        }
+
+        var parts = new List<string>(3);
+        if (dto.Reward != null)
+        {
+            if (dto.Reward.Coins > 0) parts.Add($"+{dto.Reward.Coins:N0} Vàng");
+            if (dto.Reward.Rau > 0) parts.Add($"+{dto.Reward.Rau:N0} Rau");
+            if (dto.Reward.GachaTickets > 0)
+            {
+                RecordRecentItem("res_gacha_ticket");
+                parts.Add($"+{dto.Reward.GachaTickets} Vé");
+            }
+        }
+        rewardSummary = string.Join(" · ", parts);
+
+        SaveToDisk();
+        EmitSignal(SignalName.CurrenciesChanged, Coins, Rau);
+        if ((dto.Reward?.GachaTickets ?? 0) > 0)
+        {
+            EmitSignal(SignalName.GachaStateChanged, GachaTickets, GachaPityCount);
+        }
+        EmitSignal(SignalName.SeasonRewardsChanged);
+    }
+
+    public void BuildServerMatchStartPayload(
+        out int[] characterIds,
+        out string[] battleItemIds,
+        out Dictionary<string, object> customConfig)
+    {
+        var charIds = new List<int>();
+        if (_characters != null && ActiveMatchCharacterIndices != null)
+        {
+            foreach (int idx in ActiveMatchCharacterIndices)
+            {
+                if (idx >= 0 && idx < _characters.Length && _characters[idx].IsUnlocked && !charIds.Contains(_characters[idx].Id))
+                {
+                    charIds.Add(_characters[idx].Id);
+                }
+            }
+        }
+        if (charIds.Count == 0)
+        {
+            int fallbackId = ActiveCharacter?.Id ?? 0;
+            charIds.Add(fallbackId);
+        }
+        characterIds = charIds.ToArray();
+
+        var items = new List<string>();
+        if (ActiveMatchItemIds != null)
+        {
+            foreach (string id in ActiveMatchItemIds)
+            {
+                if (string.IsNullOrWhiteSpace(id) || items.Contains(id)) continue;
+                if (id == RenameCardItemId || id.StartsWith("gift_", StringComparison.OrdinalIgnoreCase)) continue;
+                if (GetItemQuantity(id) >= 1)
+                {
+                    items.Add(id);
+                }
+            }
+        }
+        battleItemIds = items.ToArray();
+
+        customConfig = SelectedPlayType == PlayMatchType.Custom
+            ? new Dictionary<string, object>
+            {
+                ["spectatorCount"] = CustomSpectatorCount,
+                ["matchMinutes"] = CustomMatchMinutes,
+                ["startingRedRadish"] = CustomStartingRedRadish,
+                ["startingWhiteRadish"] = CustomStartingWhiteRadish,
+                ["allowConsumables"] = CustomAllowConsumables,
+                ["isPrivate"] = CustomIsPrivate
+            }
+            : null;
+    }
+
+    public void ApplyServerMatchStarted(StartMatchResultDto dto)
+    {
+        if (dto == null) return;
+        ActiveServerMatchId = dto.MatchId ?? string.Empty;
+
+        bool inventoryChanged = false;
+        if (dto.Loadout?.ItemIds != null)
+        {
+            foreach (string itemId in dto.Loadout.ItemIds)
+            {
+                if (string.IsNullOrWhiteSpace(itemId)) continue;
+                int next = GetItemQuantity(itemId) - 1;
+                if (next <= 0) _itemQuantities.Remove(itemId);
+                else _itemQuantities[itemId] = next;
+                inventoryChanged = true;
+            }
+        }
+
+        if (inventoryChanged)
+        {
+            SaveToDisk();
+            EmitSignal(SignalName.InventoryChanged);
+        }
+    }
+
+    public void ApplyServerMatchFinished(FinishMatchResultDto dto)
+    {
+        ActiveServerMatchId = string.Empty;
+        if (dto == null) return;
+
+        ApplyServerBalance(dto.Balance);
+
+        if (dto.Progression != null)
+        {
+            PlayerLevel = Mathf.Max(1, dto.Progression.Level);
+            PlayerExp = Mathf.Max(0, dto.Progression.Exp);
+            CurrentSeasonRankIndex = Mathf.Clamp(dto.Progression.RankTier, 0, 6);
+            CurrentRankPoints = Mathf.Max(0, dto.Progression.RankPoints);
+            HighestRankIndex = Mathf.Clamp(Mathf.Max(dto.Progression.HighestRankTier, CurrentSeasonRankIndex), 0, 6);
+        }
+
+        if (!string.Equals(dto.PlayType, "Custom", StringComparison.OrdinalIgnoreCase))
+        {
+            TotalMatches++;
+            if (string.Equals(dto.Result, "win", StringComparison.OrdinalIgnoreCase))
+            {
+                TotalWins++;
+            }
+        }
+
+        SaveToDisk();
+        EmitSignal(SignalName.CurrenciesChanged, Coins, Rau);
+        EmitSignal(SignalName.ProfileChanged, PlayerName, AvatarStyleIndex);
+        EmitSignal(SignalName.SeasonRewardsChanged);
+    }
+
+    public static FriendMeta MapServerFriendPeer(FriendPeerDto dto)
+    {
+        if (dto == null) return null;
+        return new FriendMeta
+        {
+            Id = dto.PlayerId ?? string.Empty,
+            PlayerCode = !string.IsNullOrWhiteSpace(dto.PlayerCode) ? dto.PlayerCode : dto.PlayerId,
+            Name = !string.IsNullOrWhiteSpace(dto.DisplayName) ? dto.DisplayName.Trim() : "Tiểu thương",
+            Level = Mathf.Max(1, dto.Level),
+            RankTier = Mathf.Clamp(dto.RankTier, 0, 6),
+            RelationshipStatus = !string.IsNullOrWhiteSpace(dto.RelationshipStatus) ? dto.RelationshipStatus : (dto.Status ?? "none"),
+            IsOnline = true,
+            IsInMatch = false
+        };
+    }
+
     public void ApplyServerProfile(FullProfileDataDto dto)
     {
         if (dto?.Profile == null) return;
 
         var p = dto.Profile;
         IsOnlineSession = true;
+        ServerUserId = !string.IsNullOrWhiteSpace(p.Id) ? p.Id.Trim() : (dto.User?.Id ?? string.Empty);
 
         PlayerId = !string.IsNullOrWhiteSpace(p.PlayerCode) ? p.PlayerCode.Trim() : DefaultPlayerId;
         PlayerName = !string.IsNullOrWhiteSpace(p.DisplayName) ? p.DisplayName.Trim() : DefaultPlayerName;
@@ -1461,8 +2428,9 @@ public partial class PlayerDataManager : Node
         TotalMatches = Mathf.Max(0, p.TotalMatches);
         TotalWins = Mathf.Clamp(p.TotalWins, 0, TotalMatches);
 
-        // Đồng bộ danh sách nhân vật đã mở & chỉ số nâng cấp từ server
+        // Đồng bộ danh sách nhân vật đã mở & chỉ số nâng cấp từ server (khớp Backend: +5 DMG / +10 HP / +5 DEF mỗi cấp)
         _characters = CreateDefaultCharacters();
+        ApplyCharacterCatalogTemplate(_characters, reapplyUpgradeLevels: false);
         for (int i = 0; i < _characters.Length; i++)
         {
             _characters[i].IsUnlocked = _characters[i].Id == 0;
@@ -1474,10 +2442,16 @@ public partial class PlayerDataManager : Node
                 for (int i = 0; i < _characters.Length; i++)
                 {
                     if (_characters[i].Id != owned.CharacterId) continue;
+                    int dmgLv = Mathf.Max(0, owned.DamageLevel);
+                    int hpLv = Mathf.Max(0, owned.HealthLevel);
+                    int defLv = Mathf.Max(0, owned.DefenseLevel);
                     _characters[i].IsUnlocked = true;
-                    _characters[i].Damage += Mathf.Max(0, owned.DamageLevel) * 2;
-                    _characters[i].Health += Mathf.Max(0, owned.HealthLevel) * 15;
-                    _characters[i].Defense += Mathf.Max(0, owned.DefenseLevel) * 2;
+                    _characters[i].DamageLevel = dmgLv;
+                    _characters[i].HealthLevel = hpLv;
+                    _characters[i].DefenseLevel = defLv;
+                    _characters[i].Damage = Mathf.Min(MaxCombatStatValue, _characters[i].Damage + dmgLv * DamagePerUpgradeLevel);
+                    _characters[i].Health += hpLv * HealthPerUpgradeLevel;
+                    _characters[i].Defense = Mathf.Min(MaxCombatStatValue, _characters[i].Defense + defLv * DefensePerUpgradeLevel);
                     break;
                 }
             }
@@ -1522,7 +2496,7 @@ public partial class PlayerDataManager : Node
             }
         }
 
-        // Đồng bộ cấu hình chế độ chơi gần nhất
+        // Đồng bộ cấu hình chế độ chơi gần nhất (bao gồm customConfig)
         if (dto.MatchPreferences != null)
         {
             if (Enum.TryParse<PlayMatchType>(dto.MatchPreferences.PlayType, true, out var pt))
@@ -1540,6 +2514,34 @@ public partial class PlayerDataManager : Node
             {
                 SelectedBotDifficulty = diff;
             }
+
+            var customCfg = dto.MatchPreferences.CustomConfig;
+            if (customCfg != null)
+            {
+                if (TryReadConfigInt(customCfg, "spectatorCount", out int spec))
+                    CustomSpectatorCount = GameCatalog.NormalizeSpectatorCount(spec);
+                if (TryReadConfigInt(customCfg, "matchMinutes", out int mins))
+                    CustomMatchMinutes = mins <= 0 ? 0 : Mathf.Clamp(mins, 1, 99);
+                if (TryReadConfigInt(customCfg, "startingRedRadish", out int red))
+                    CustomStartingRedRadish = red < 0 ? -1 : Mathf.Clamp(red, 0, 999);
+                if (TryReadConfigInt(customCfg, "startingWhiteRadish", out int white))
+                    CustomStartingWhiteRadish = white < 0 ? -1 : Mathf.Clamp(white, 0, 999);
+                if (TryReadConfigBool(customCfg, "allowConsumables", out bool allowCons))
+                    CustomAllowConsumables = allowCons;
+                if (TryReadConfigBool(customCfg, "isPrivate", out bool isPriv))
+                    CustomIsPrivate = isPriv;
+            }
+        }
+
+        // Đồng bộ quà nhận một lần từ server
+        if (dto.OneTimeClaims != null)
+        {
+            var claims = new HashSet<string>(dto.OneTimeClaims, StringComparer.OrdinalIgnoreCase);
+            HasClaimedStarterShopGift = claims.Contains("starter_shop_gift");
+            HasReceivedInventoryStarterGift = claims.Contains("inventory_starter_gift") || HasReceivedInventoryStarterGift;
+            HasReceivedLuckBagGift = claims.Contains("luck_bag_gift") || HasReceivedLuckBagGift;
+            HasReceivedRenameCardGift = claims.Contains("rename_card_gift") || HasReceivedRenameCardGift;
+            HasReceivedBattleBoostersGift = claims.Contains("battle_boosters_gift") || HasReceivedBattleBoostersGift;
         }
 
         // Đồng bộ mốc thưởng Rank đã nhận

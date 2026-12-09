@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using Godot;
 using MarketMobile.Core;
 using MarketMobile.Gameplay;
@@ -113,6 +115,11 @@ public partial class MatchLoadingScreen : Control
 		{
 			_tipBtn.Text = MarketTips[0];
 			_tipBtn.Pressed += CycleNextTip;
+		}
+
+		if (_data != null && _data.IsOnlineSession && ApiClient.Instance != null)
+		{
+			_ = RegisterServerMatchStartAsync();
 		}
 
 		SetupMapBackground(map);
@@ -693,6 +700,46 @@ public partial class MatchLoadingScreen : Control
 	{
 		_currentTipIndex = (_currentTipIndex + 1) % MarketTips.Length;
 		if (_tipBtn != null) _tipBtn.Text = MarketTips[_currentTipIndex];
+	}
+
+	private async Task RegisterServerMatchStartAsync()
+	{
+		var api = ApiClient.Instance;
+		if (api == null || _data == null) return;
+
+		_data.ActiveServerMatchId = string.Empty;
+		_data.BuildServerMatchStartPayload(out int[] charIds, out string[] itemIds, out var customCfg);
+
+		var res = await api.StartMatchAsync(
+			_data.SelectedPlayType,
+			_data.SelectedTeamMode,
+			_data.SelectedMapId,
+			_data.SelectedBotDifficulty,
+			charIds,
+			itemIds,
+			customCfg);
+
+		if ((!res.Success || res.Data == null) && res.StatusCode == 400 && itemIds.Length > 0)
+		{
+			res = await api.StartMatchAsync(
+				_data.SelectedPlayType,
+				_data.SelectedTeamMode,
+				_data.SelectedMapId,
+				_data.SelectedBotDifficulty,
+				charIds,
+				Array.Empty<string>(),
+				customCfg);
+		}
+
+		if (res.Success && res.Data != null)
+		{
+			_data.ApplyServerMatchStarted(res.Data);
+			GD.Print($"[MatchLoadingScreen] Đã ghi nhận trận trên server: matchId={res.Data.MatchId}");
+		}
+		else
+		{
+			GD.PushWarning($"[MatchLoadingScreen] Không gọi được /api/matches/start: {res.Message}");
+		}
 	}
 
 	private void PlayIntroAnimation()

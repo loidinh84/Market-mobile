@@ -271,6 +271,7 @@ public partial class LobbyScreen : Control
 
 	private void OnAddCurrencyPressed()
 	{
+		if (!PlayerDataManager.IsTopUpEnabled) return;
 		if (_data != null)
 		{
 			_data.PendingShopTabIndex = PlayerDataManager.ShopTabTopUpIndex; // Mở thẳng tab Nạp tiền
