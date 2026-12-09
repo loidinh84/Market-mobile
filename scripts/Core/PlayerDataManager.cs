@@ -172,17 +172,7 @@ public partial class PlayerDataManager : Node
     public bool CustomUnlimitedWhiteRadish => CustomStartingWhiteRadish < 0;
 
     /// <summary>
-    /// Tạm đóng tính năng Nạp tiền trong app cho bản v1.0 CH Play (chờ tích hợp Google Play Billing).
-    /// </summary>
-    public static bool IsTopUpEnabled { get; } = false;
-
-    /// <summary>
-    /// Chỉ số tab Nạp tiền trong shop_screen (0=Nhân vật, 1=Vật phẩm, 2=Trang phục, 3=Chợ phiên, 4=Nạp tiền).
-    /// </summary>
-    public const int ShopTabTopUpIndex = 4;
-
-    /// <summary>
-    /// Tab đích tạm thời khi chuyển sang shop_screen (ví dụ 4 = Nạp tiền khi bấm dấu +).
+    /// Tab đích tạm thời khi chuyển sang shop_screen (0=Nhân vật, 1=Vật phẩm, 2=Trang phục, 3=Chợ phiên).
     /// </summary>
     public int PendingShopTabIndex { get; set; } = -1;
 
@@ -748,21 +738,6 @@ public partial class PlayerDataManager : Node
         int nextCoins = Coins + Mathf.Max(0, gainCoins);
         int nextRau = Rau + Mathf.Max(0, gainRau);
         SetBalances(nextCoins, nextRau, save: true);
-        EmitSignal(SignalName.InventoryChanged);
-        return true;
-    }
-
-    public bool TryTopUpCurrency(int gainCoins, int gainRau)
-    {
-        if (!IsTopUpEnabled || IsOnlineSession) return false;
-        if (gainCoins <= 0 && gainRau <= 0) return false;
-
-        long nextCoins = (long)Coins + Mathf.Max(0, gainCoins);
-        long nextRau = (long)Rau + Mathf.Max(0, gainRau);
-        SetBalances(
-            nextCoins > int.MaxValue ? int.MaxValue : (int)nextCoins,
-            nextRau > int.MaxValue ? int.MaxValue : (int)nextRau,
-            save: true);
         EmitSignal(SignalName.InventoryChanged);
         return true;
     }

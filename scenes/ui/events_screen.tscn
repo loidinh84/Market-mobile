@@ -481,6 +481,7 @@ alignment = 2
 [node name="TicketBar" parent="CurrenciesHBox" unique_id=176101359 instance=ExtResource("3_coinbar")]
 layout_mode = 2
 InitialCoins = 5
+ShowAddButton = true
 CurrencyIcon = ExtResource("7_ticket")
 IconSize = Vector2(56, 46)
 

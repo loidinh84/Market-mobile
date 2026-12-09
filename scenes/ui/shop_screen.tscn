@@ -23,7 +23,6 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/icons/tab_binh_thuong.png" id="21_tab_normal"]
 [ext_resource type="Texture2D" path="res://assets/sprites/icons/tab_hover.png" id="22_tab_hover"]
 [ext_resource type="Texture2D" path="res://assets/sprites/icons/tab_dang_chon_xanh_ngoc.png" id="23_tab_active_teal"]
-[ext_resource type="Texture2D" path="res://assets/sprites/icons/tab_dang_chon_vang_xoai.png" id="24_tab_active_gold"]
 [ext_resource type="Texture2D" path="res://assets/sprites/icons/khung_tien_te_vien_mong.png" id="25_currency_frame"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_confirm_active.png" id="26_confirm_active"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_cancel_active.png" id="27_cancel_active"]
@@ -49,17 +48,6 @@ content_margin_top = 10.0
 content_margin_right = 22.0
 content_margin_bottom = 8.0
 texture = ExtResource("23_tab_active_teal")
-texture_margin_left = 36.0
-texture_margin_top = 34.0
-texture_margin_right = 36.0
-texture_margin_bottom = 14.0
-
-[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_tab_active_gold"]
-content_margin_left = 22.0
-content_margin_top = 10.0
-content_margin_right = 22.0
-content_margin_bottom = 8.0
-texture = ExtResource("24_tab_active_gold")
 texture_margin_left = 36.0
 texture_margin_top = 34.0
 texture_margin_right = 36.0
@@ -454,19 +442,6 @@ theme_override_styles/pressed = SubResource("StyleBoxTexture_tab_active")
 theme_override_styles/hover = SubResource("StyleBoxTexture_tab_hover")
 theme_override_styles/focus = SubResource("StyleBoxEmpty_transparent")
 text = "Chợ phiên"
-
-[node name="TabTopUp" type="Button" parent="ShopPanel/MainVBox/TabsHeader/TabsMargin/SubTabsHBox" unique_id=1984231756]
-custom_minimum_size = Vector2(225, 74)
-layout_mode = 2
-focus_mode = 0
-mouse_default_cursor_shape = 2
-theme_override_colors/font_color = Color(0.3, 0.17, 0.07, 1)
-theme_override_font_sizes/font_size = 34
-theme_override_styles/normal = SubResource("StyleBoxTexture_tab_inactive")
-theme_override_styles/pressed = SubResource("StyleBoxTexture_tab_active_gold")
-theme_override_styles/hover = SubResource("StyleBoxTexture_tab_hover")
-theme_override_styles/focus = SubResource("StyleBoxEmpty_transparent")
-text = "Nạp"
 
 [node name="TabSeparator" type="ColorRect" parent="ShopPanel/MainVBox/TabsHeader" unique_id=1015288083]
 custom_minimum_size = Vector2(0, 3)
@@ -964,7 +939,8 @@ theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_cancel")
 theme_override_styles/hover = SubResource("StyleBoxFlat_btn_cancel")
 text = "Để sau"
 
-[node name="GoToTopUpBtn" type="Button" parent="InsufficientFundsModal/Center/DialogBox/DialogVBox/ActionsHBox" unique_id=245995794]
+[node name="ActionBtn" type="Button" parent="InsufficientFundsModal/Center/DialogBox/DialogVBox/ActionsHBox" unique_id=245995794]
+visible = false
 custom_minimum_size = Vector2(265, 66)
 layout_mode = 2
 mouse_default_cursor_shape = 2
@@ -973,7 +949,7 @@ theme_override_font_sizes/font_size = 30
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn_orange")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_orange")
 theme_override_styles/hover = SubResource("StyleBoxFlat_btn_orange")
-text = "Nạp tiền"
+text = "Mua Vật phẩm"
 
 [node name="PostTradeModal" type="Control" parent="." unique_id=2144822652]
 visible = false

@@ -501,9 +501,11 @@ public partial class EventsScreen : Control
 		if (_dropRateOkBtn != null) _dropRateOkBtn.Pressed += CloseDropRateModal;
 		ConfigureModalOutsideClick(_dropRateModal, _dropRateBackdrop, _dropRateDialog, CloseDropRateModal);
 
-		if (_ticketBar != null) _ticketBar.AddCoinPressed += () => OpenBuyTicketModal(1);
-		if (_coinBar != null) _coinBar.AddCoinPressed += NavigateToShopExchange;
-		if (_rauBar != null) _rauBar.AddCoinPressed += NavigateToShopExchange;
+		if (_ticketBar != null)
+		{
+			_ticketBar.SetShowAddButton(true);
+			_ticketBar.AddCoinPressed += () => OpenBuyTicketModal(1);
+		}
 
 		if (_roll1Btn != null) _roll1Btn.Pressed += () => OnRollPressed(1, fromHallReward: false);
 		if (_roll10Btn != null) _roll10Btn.Pressed += () => OnRollPressed(10, fromHallReward: false);
@@ -2329,35 +2331,6 @@ public partial class EventsScreen : Control
 		GachaRarity.Uncommon => new Color(0.32f, 0.72f, 1f, 1f),   // Xanh dương sơ cấp
 		_ => new Color(0.38f, 0.88f, 0.48f, 1f)                    // Xanh lá thường
 	};
-
-	private void NavigateToShopExchange()
-	{
-		if (!PlayerDataManager.IsTopUpEnabled)
-		{
-			ShowToast("Tính năng Nạp tiền đang tạm đóng. Chơi trận hoặc mở Túi quà để kiếm thêm Vàng & Rau!");
-			return;
-		}
-		if (_data != null)
-		{
-			_data.PendingShopTabIndex = PlayerDataManager.ShopTabTopUpIndex; // Mở thẳng tab Nạp tiền
-		}
-		if (_shellSidebar != null)
-		{
-			_shellSidebar.SelectTab(3);
-			return;
-		}
-
-		var sidebar = GetNodeOrNull<LeftSidebar>("LeftSidebar");
-		var tabShop = sidebar?.GetNodeOrNull<SidebarTab>("TabsVBox/Tab3_CuaHang");
-		if (tabShop != null)
-		{
-			tabShop.EmitSignal(SidebarTab.SignalName.TabSelected, 3);
-		}
-		else
-		{
-			GetTree().ChangeSceneToFile("res://scenes/ui/shop_screen.tscn");
-		}
-	}
 
 	private Texture2D LoadIcon(string path)
 	{

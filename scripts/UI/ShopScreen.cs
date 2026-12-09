@@ -14,8 +14,7 @@ public partial class ShopScreen : Control
 		Characters = 0,
 		Items = 1,
 		Skins = 2,
-		Market = 3,
-		TopUp = 4
+		Market = 3
 	}
 
 	private enum ShopEntryKind
@@ -23,8 +22,7 @@ public partial class ShopScreen : Control
 		Character,
 		ConsumableItem,
 		Skin,
-		MarketTrade,
-		TopUpPack
+		MarketTrade
 	}
 
 	private sealed class ShopEntry
@@ -37,7 +35,6 @@ public partial class ShopScreen : Control
 		public string Summary { get; init; }
 		public string Description { get; init; }
 		public int Price { get; init; }
-		public string PriceText { get; init; }
 		public string BadgeText { get; init; }
 		public CurrencyType Currency { get; init; } = CurrencyType.Gold;
 		public int AltPrice { get; init; } = 0;
@@ -45,8 +42,6 @@ public partial class ShopScreen : Control
 		public string IconPath { get; init; }
 		public Color IconTint { get; init; } = Colors.White;
 		public int CharacterId { get; init; } = -1;
-		public int GainCoins { get; init; } = 0;
-		public int GainRau { get; init; } = 0;
 		public MarketTradeListing MarketListing { get; init; }
 	}
 
@@ -70,7 +65,6 @@ public partial class ShopScreen : Control
 	private ScrollContainer _scrollContainer;
 
 	private StyleBox _styleTabActive;
-	private StyleBox _styleTabActiveGold;
 	private StyleBox _styleTabInactive;
 	private StyleBox _styleTabHover;
 	private StyleBox _styleTabFocusEmpty;
@@ -133,9 +127,9 @@ public partial class ShopScreen : Control
 	private Label _failCurrentValue;
 	private Label _failMissingValue;
 	private Button _failCloseModalBtn;
-	private Button _failGoTopUpBtn;
+	private Button _failActionBtn;
 	private Tween _failModalTween;
-	private ShopTab _failRedirectTab = ShopTab.TopUp;
+	private ShopTab _failRedirectTab = ShopTab.Items;
 
 	// Post Trade Modal (Chợ phiên)
 	private Control _postModal;
@@ -236,7 +230,6 @@ public partial class ShopScreen : Control
 
 	private static readonly Color ColorActiveText = Colors.White;
 	private static readonly Color ColorActiveTealOutline = new(0.04f, 0.25f, 0.26f, 0.92f);
-	private static readonly Color ColorActiveGoldOutline = new(0.38f, 0.16f, 0.02f, 0.95f);
 	private static readonly Color ColorInactiveText = new(0.30f, 0.17f, 0.07f, 1f);
 	private static readonly Color ColorCurrencyText = new(0.28f, 0.14f, 0.05f, 1f);
 	private static readonly Color ColorGoldText = new(1f, 0.85f, 0.2f, 1f);
@@ -326,8 +319,7 @@ public partial class ShopScreen : Control
 			GetNodeOrNull<Button>("ShopPanel/MainVBox/TabsHeader/TabsMargin/SubTabsHBox/TabChars"),
 			GetNodeOrNull<Button>("ShopPanel/MainVBox/TabsHeader/TabsMargin/SubTabsHBox/TabItems"),
 			GetNodeOrNull<Button>("ShopPanel/MainVBox/TabsHeader/TabsMargin/SubTabsHBox/TabSkins"),
-			GetNodeOrNull<Button>("ShopPanel/MainVBox/TabsHeader/TabsMargin/SubTabsHBox/TabMarket"),
-			GetNodeOrNull<Button>("ShopPanel/MainVBox/TabsHeader/TabsMargin/SubTabsHBox/TabTopUp")
+			GetNodeOrNull<Button>("ShopPanel/MainVBox/TabsHeader/TabsMargin/SubTabsHBox/TabMarket")
 		};
 
 		if (_tabButtons[0] != null) _styleTabActive = _tabButtons[0].GetThemeStylebox("normal");
@@ -336,11 +328,6 @@ public partial class ShopScreen : Control
 			_styleTabInactive = _tabButtons[1].GetThemeStylebox("normal");
 			_styleTabHover = _tabButtons[1].GetThemeStylebox("hover");
 		}
-		if (_tabButtons[4] != null)
-		{
-			_styleTabActiveGold = _tabButtons[4].GetThemeStylebox("pressed");
-		}
-		_styleTabActiveGold ??= _styleTabActive;
 		_styleTabHover ??= _styleTabInactive;
 		_styleTabFocusEmpty = new StyleBoxEmpty();
 
@@ -390,7 +377,7 @@ public partial class ShopScreen : Control
 		_failCurrentValue = GetNodeOrNull<Label>("InsufficientFundsModal/Center/DialogBox/DialogVBox/DetailBox/DetailVBox/CurrentRow/Value");
 		_failMissingValue = GetNodeOrNull<Label>("InsufficientFundsModal/Center/DialogBox/DialogVBox/DetailBox/DetailVBox/MissingRow/Value");
 		_failCloseModalBtn = GetNodeOrNull<Button>("InsufficientFundsModal/Center/DialogBox/DialogVBox/ActionsHBox/CloseModalBtn");
-		_failGoTopUpBtn = GetNodeOrNull<Button>("InsufficientFundsModal/Center/DialogBox/DialogVBox/ActionsHBox/GoToTopUpBtn");
+		_failActionBtn = GetNodeOrNull<Button>("InsufficientFundsModal/Center/DialogBox/DialogVBox/ActionsHBox/ActionBtn");
 		if (_failModal != null) _failModal.Visible = false;
 
 		// Post Trade Modal
@@ -418,32 +405,13 @@ public partial class ShopScreen : Control
 	{
 		if (bar == null) return;
 
+		bar.SetShowAddButton(false);
+
 		var coinLabel = bar.GetNodeOrNull<Label>("HBox/CoinNumber");
 		if (coinLabel != null)
 		{
 			coinLabel.AddThemeColorOverride("font_color", ColorCurrencyText);
 			coinLabel.AddThemeConstantOverride("outline_size", 0);
-		}
-
-		var addBtn = bar.GetNodeOrNull<Button>("HBox/AddCoinBtn");
-		if (addBtn != null)
-		{
-			var normalTex = LoadIcon("res://assets/sprites/icons/nut_cong_binh_thuong.png");
-			var pressedTex = LoadIcon("res://assets/sprites/icons/nut_cong_dang_bam_xanh.png");
-			if (normalTex != null && pressedTex != null)
-			{
-				var styleNormal = new StyleBoxTexture { Texture = normalTex };
-				var styleGreen = new StyleBoxTexture { Texture = pressedTex };
-
-				addBtn.Icon = null;
-				addBtn.Flat = false;
-				addBtn.CustomMinimumSize = new Vector2(42f, 42f);
-				addBtn.AddThemeStyleboxOverride("normal", styleNormal);
-				addBtn.AddThemeStyleboxOverride("hover", styleGreen);
-				addBtn.AddThemeStyleboxOverride("pressed", styleGreen);
-				addBtn.AddThemeStyleboxOverride("hover_pressed", styleGreen);
-				addBtn.AddThemeStyleboxOverride("focus", _styleTabFocusEmpty);
-			}
 		}
 	}
 
@@ -531,17 +499,10 @@ public partial class ShopScreen : Control
 			int tabIdx = i;
 			if (_tabButtons[i] != null)
 			{
-				if (i == (int)ShopTab.TopUp && !PlayerDataManager.IsTopUpEnabled)
-				{
-					_tabButtons[i].Visible = false;
-					continue;
-				}
 				_tabButtons[i].Pressed += () => SwitchTab((ShopTab)tabIdx);
 			}
 		}
 
-		if (_coinBar != null) _coinBar.AddCoinPressed += OnCurrencyTopUpPressed;
-		if (_rauBar != null) _rauBar.AddCoinPressed += OnCurrencyTopUpPressed;
 		if (_postTradeBtn != null) _postTradeBtn.Pressed += OpenPostTradeModal;
 
 		if (_buyCloseBtn != null) _buyCloseBtn.Pressed += CloseBuyModal;
@@ -553,7 +514,7 @@ public partial class ShopScreen : Control
 
 		if (_failCloseBtn != null) _failCloseBtn.Pressed += CloseFailModal;
 		if (_failCloseModalBtn != null) _failCloseModalBtn.Pressed += CloseFailModal;
-		if (_failGoTopUpBtn != null) _failGoTopUpBtn.Pressed += OnGoToRedirectTabClicked;
+		if (_failActionBtn != null) _failActionBtn.Pressed += OnGoToRedirectTabClicked;
 		ConfigureModalOutsideClick(_failModal, _failBackdrop, _failDialogBox, CloseFailModal);
 
 		if (_postCloseBtn != null) _postCloseBtn.Pressed += ClosePostTradeModal;
@@ -590,22 +551,8 @@ public partial class ShopScreen : Control
 		};
 	}
 
-	private void OnCurrencyTopUpPressed()
-	{
-		if (!PlayerDataManager.IsTopUpEnabled)
-		{
-			ShowToast("Tính năng Nạp tiền đang tạm đóng. Chơi trận, mở Túi quà hoặc nhận Thưởng mùa để kiếm Vàng & Rau!");
-			return;
-		}
-		SwitchTab(ShopTab.TopUp);
-	}
-
 	private void SwitchTab(ShopTab tab, bool animate = true)
 	{
-		if (tab == ShopTab.TopUp && !PlayerDataManager.IsTopUpEnabled)
-		{
-			tab = ShopTab.Characters;
-		}
 		_currentTab = tab;
 
 		for (int i = 0; i < _tabButtons.Length; i++)
@@ -614,23 +561,21 @@ public partial class ShopScreen : Control
 			if (btn == null) continue;
 
 			bool isActive = i == (int)tab;
-			bool isTopUp = i == (int)ShopTab.TopUp;
-			var activeStyle = isTopUp ? _styleTabActiveGold : _styleTabActive;
 			var color = isActive ? ColorActiveText : ColorInactiveText;
 
-			if (isActive && activeStyle != null)
+			if (isActive && _styleTabActive != null)
 			{
-				btn.AddThemeStyleboxOverride("normal", activeStyle);
-				btn.AddThemeStyleboxOverride("pressed", activeStyle);
-				btn.AddThemeStyleboxOverride("hover", activeStyle);
-				btn.AddThemeStyleboxOverride("hover_pressed", activeStyle);
+				btn.AddThemeStyleboxOverride("normal", _styleTabActive);
+				btn.AddThemeStyleboxOverride("pressed", _styleTabActive);
+				btn.AddThemeStyleboxOverride("hover", _styleTabActive);
+				btn.AddThemeStyleboxOverride("hover_pressed", _styleTabActive);
 			}
 			else if (_styleTabInactive != null)
 			{
 				btn.AddThemeStyleboxOverride("normal", _styleTabInactive);
 				btn.AddThemeStyleboxOverride("hover", _styleTabHover ?? _styleTabInactive);
-				btn.AddThemeStyleboxOverride("pressed", activeStyle ?? _styleTabInactive);
-				btn.AddThemeStyleboxOverride("hover_pressed", activeStyle ?? _styleTabInactive);
+				btn.AddThemeStyleboxOverride("pressed", _styleTabActive ?? _styleTabInactive);
+				btn.AddThemeStyleboxOverride("hover_pressed", _styleTabActive ?? _styleTabInactive);
 			}
 
 			if (_styleTabFocusEmpty != null)
@@ -642,7 +587,7 @@ public partial class ShopScreen : Control
 			btn.AddThemeColorOverride("font_hover_color", color);
 			btn.AddThemeColorOverride("font_pressed_color", ColorActiveText);
 			btn.AddThemeColorOverride("font_focus_color", color);
-			btn.AddThemeColorOverride("font_outline_color", isTopUp ? ColorActiveGoldOutline : ColorActiveTealOutline);
+			btn.AddThemeColorOverride("font_outline_color", ColorActiveTealOutline);
 			btn.AddThemeConstantOverride("outline_size", isActive ? 4 : 0);
 			btn.AddThemeFontSizeOverride("font_size", isActive ? 36 : 34);
 		}
@@ -770,63 +715,6 @@ public partial class ShopScreen : Control
 					}
 				}
 				break;
-
-			case ShopTab.TopUp:
-				if (!PlayerDataManager.IsTopUpEnabled) break;
-				list.AddRange(new[]
-				{
-					new ShopEntry
-					{
-						Id = "topup_gold_20k", Tab = ShopTab.TopUp, Kind = ShopEntryKind.TopUpPack,
-						Name = "Túi Vàng Nhỏ", Tag = "Nạp Vàng",
-						Summary = "+2,000 Vàng",
-						Description = "Nạp nhanh 2,000 Vàng vào tài khoản để mua vật phẩm hoặc nâng cấp nhân vật.",
-						PriceText = "20,000đ",
-						IconPath = "res://assets/sprites/icons/tui_vang_nho.png", IconTint = Colors.White,
-						GainCoins = 2000
-					},
-					new ShopEntry
-					{
-						Id = "topup_gold_50k", Tab = ShopTab.TopUp, Kind = ShopEntryKind.TopUpPack,
-						Name = "Rương Vàng Chợ", Tag = "Nạp Vàng", BadgeText = "+10%",
-						Summary = "+5,500 Vàng",
-						Description = "Gói nạp phổ biến tặng thêm 10% Vàng cho tiểu thương nâng cấp đội hình.",
-						PriceText = "50,000đ",
-						IconPath = "res://assets/sprites/icons/ruong_vang_cho.png", IconTint = Colors.White,
-						GainCoins = 5500
-					},
-					new ShopEntry
-					{
-						Id = "topup_rau_50k", Tab = ShopTab.TopUp, Kind = ShopEntryKind.TopUpPack,
-						Name = "Giỏ Rau Sạch", Tag = "Nạp Rau",
-						Summary = "+500 Rau",
-						Description = "Nạp ngay 500 Rau sạch để mở khóa nhân vật, trang phục hoặc quay rương.",
-						PriceText = "50,000đ",
-						IconPath = "res://assets/sprites/icons/gio_rau_sach.png", IconTint = Colors.White,
-						GainRau = 500
-					},
-					new ShopEntry
-					{
-						Id = "topup_rau_100k", Tab = ShopTab.TopUp, Kind = ShopEntryKind.TopUpPack,
-						Name = "Vườn Rau Cao Cấp", Tag = "Nạp Rau", BadgeText = "+20%",
-						Summary = "+1,200 Rau",
-						Description = "Ưu đãi tặng thêm 20% Rau sạch, tiết kiệm hơn cho các vật phẩm cao cấp.",
-						PriceText = "100,000đ",
-						IconPath = "res://assets/sprites/icons/vuon_rau_cao_cap.png", IconTint = Colors.White,
-						GainRau = 1200
-					},
-					new ShopEntry
-					{
-						Id = "topup_combo_200k", Tab = ShopTab.TopUp, Kind = ShopEntryKind.TopUpPack,
-						Name = "Combo Đại Gia Chợ", Tag = "Siêu ưu đãi", BadgeText = "HOT",
-						Summary = "+15,000 Vàng · +1,500 Rau",
-						Description = "Gói nạp tổng hợp siêu hời gồm cả Vàng và Rau sạch cho mọi hoạt động trong chợ.",
-						PriceText = "200,000đ",
-						IconPath = "res://assets/sprites/icons/combo_dai_gia_cho.png", IconTint = Colors.White,
-						GainCoins = 15000, GainRau = 1500
-					}
-				});
-				break;
 		}
 		return list;
 	}
@@ -902,7 +790,6 @@ public partial class ShopScreen : Control
 				break;
 			case ShopTab.Items:
 			case ShopTab.Skins:
-			case ShopTab.TopUp:
 				_cardsGrid.Columns = 5;
 				_cardsGrid.AddThemeConstantOverride("h_separation", 16);
 				_cardsGrid.AddThemeConstantOverride("v_separation", 16);
@@ -1115,7 +1002,7 @@ public partial class ShopScreen : Control
 	}
 
 	/// <summary>
-	/// Card nhỏ gọn 5 cột cho Vật phẩm và Nạp tiền tạo từ prefab shop_compact_card.tscn.
+	/// Card nhỏ gọn 5 cột cho Vật phẩm tạo từ prefab shop_compact_card.tscn.
 	/// </summary>
 	private Control CreateCompactTileCard(ShopEntry entry)
 	{
@@ -1161,19 +1048,10 @@ public partial class ShopScreen : Control
 			}
 		}
 
-		if (entry.Kind == ShopEntryKind.TopUpPack)
-		{
-			card.CustomMinimumSize = new Vector2(250, 324);
-		}
-
 		if (card.FindChild("ItemImage", true, false) is TextureRect itemImage)
 		{
 			itemImage.Texture = LoadIcon(entry.IconPath);
 			itemImage.Modulate = entry.IconTint;
-			if (entry.Kind == ShopEntryKind.TopUpPack)
-			{
-				itemImage.CustomMinimumSize = new Vector2(142, 132);
-			}
 		}
 
 		if (card.FindChild("NameLabel", true, false) is Label nameLabel)
@@ -1184,11 +1062,6 @@ public partial class ShopScreen : Control
 		if (card.FindChild("SummaryLabel", true, false) is Label summaryLabel)
 		{
 			summaryLabel.Text = entry.Summary;
-			if (entry.Kind == ShopEntryKind.TopUpPack)
-			{
-				summaryLabel.AddThemeColorOverride("font_color",
-					entry.GainRau > 0 && entry.GainCoins == 0 ? ColorRauText : ColorGoldText);
-			}
 		}
 
 		bool btnDisabled = false;
@@ -1331,17 +1204,6 @@ public partial class ShopScreen : Control
 	private Control BuildEntryActionPill(ShopEntry entry, bool isOwned, bool isEquipped, out bool disabled)
 	{
 		disabled = false;
-
-		if (entry.Kind == ShopEntryKind.TopUpPack)
-		{
-			return InstantiateActionButton(
-				string.IsNullOrEmpty(entry.PriceText) ? "Nạp ngay" : entry.PriceText,
-				null,
-				BtnBgRau,
-				BtnBorderRau,
-				false,
-				() => OnEntryClicked(entry));
-		}
 
 		if (entry.Kind == ShopEntryKind.Skin && isOwned)
 		{
@@ -1542,7 +1404,6 @@ public partial class ShopScreen : Control
 			{
 				ShopEntryKind.Character => "Mở khóa nhân vật",
 				ShopEntryKind.Skin => "Mở khóa trang phục",
-				ShopEntryKind.TopUpPack => "Xác nhận nạp tiền",
 				ShopEntryKind.MarketTrade => "Xác nhận trao đổi",
 				_ => "Xác nhận mua vật phẩm"
 			};
@@ -1580,22 +1441,16 @@ public partial class ShopScreen : Control
 
 		if (_buyPriceTitle != null)
 		{
-			_buyPriceTitle.Text = entry.Kind switch
-			{
-				ShopEntryKind.TopUpPack => "Giá gói nạp:",
-				ShopEntryKind.MarketTrade => "Bạn đưa:",
-				_ => "Tổng thanh toán:"
-			};
+			_buyPriceTitle.Text = entry.Kind == ShopEntryKind.MarketTrade
+				? "Bạn đưa:"
+				: "Tổng thanh toán:";
 		}
 
 		if (_buyConfirmBtn != null)
 		{
-			_buyConfirmBtn.Text = entry.Kind switch
-			{
-				ShopEntryKind.TopUpPack => "Nạp Ngay",
-				ShopEntryKind.MarketTrade => "Trao Đổi",
-				_ => "Mua Ngay"
-			};
+			_buyConfirmBtn.Text = entry.Kind == ShopEntryKind.MarketTrade
+				? "Trao Đổi"
+				: "Mua Ngay";
 		}
 
 		RefreshBuyModalPricing();
@@ -1613,35 +1468,6 @@ public partial class ShopScreen : Control
 	private void RefreshBuyModalPricing()
 	{
 		if (_pendingEntry == null) return;
-
-		if (_pendingEntry.Kind == ShopEntryKind.TopUpPack)
-		{
-			if (_buyPriceCurrencyIcon != null) _buyPriceCurrencyIcon.Visible = false;
-			if (_buyPriceLabel != null)
-			{
-				_buyPriceLabel.Text = string.IsNullOrEmpty(_pendingEntry.PriceText) ? "Miễn phí" : _pendingEntry.PriceText;
-				_buyPriceLabel.AddThemeColorOverride("font_color", ColorModalGoldText);
-			}
-			if (_buyBalanceLabel != null)
-			{
-				int curCoins = _data?.Coins ?? 0;
-				int curRau = _data?.Rau ?? 0;
-				if (_pendingEntry.GainCoins > 0 && _pendingEntry.GainRau > 0)
-				{
-					_buyBalanceLabel.Text = $"Sau nạp: {curCoins + _pendingEntry.GainCoins:N0} Vàng  ·  {curRau + _pendingEntry.GainRau:N0} Rau";
-				}
-				else if (_pendingEntry.GainCoins > 0)
-				{
-					_buyBalanceLabel.Text = $"Hiện có: {curCoins:N0} Vàng  ·  Sau nạp: {curCoins + _pendingEntry.GainCoins:N0} Vàng";
-				}
-				else
-				{
-					_buyBalanceLabel.Text = $"Hiện có: {curRau:N0} Rau  ·  Sau nạp: {curRau + _pendingEntry.GainRau:N0} Rau";
-				}
-				_buyBalanceLabel.AddThemeColorOverride("font_color", ColorModalRauText);
-			}
-			return;
-		}
 
 		if (_pendingEntry.Kind == ShopEntryKind.MarketTrade && _pendingEntry.MarketListing != null)
 		{
@@ -1732,13 +1558,6 @@ public partial class ShopScreen : Control
 		int qty = entry.Kind == ShopEntryKind.ConsumableItem ? _pendingQuantity : 1;
 		int totalPrice = unitPrice * qty;
 
-		if (_data.IsOnlineSession && entry.Kind == ShopEntryKind.TopUpPack)
-		{
-			CloseBuyModal();
-			ShowToast("Tính năng Nạp tiền đang tạm đóng!");
-			return;
-		}
-
 		if (_data.IsOnlineSession
 			&& ApiClient.Instance != null
 			&& (entry.Kind == ShopEntryKind.Character
@@ -1768,11 +1587,6 @@ public partial class ShopScreen : Control
 			case ShopEntryKind.Skin:
 				success = _data.TryBuyShopSkin(entry.Id, activeCurrency, unitPrice);
 				successToast = $"Đã mở khóa và trang bị {entry.Name}!";
-				break;
-
-			case ShopEntryKind.TopUpPack:
-				success = _data.TryTopUpCurrency(entry.GainCoins, entry.GainRau);
-				successToast = $"Nạp thành công: {entry.Summary}!";
 				break;
 
 			case ShopEntryKind.MarketTrade:
@@ -1972,10 +1786,10 @@ public partial class ShopScreen : Control
 		if (_failCostValue != null) _failCostValue.Text = $"{listing.GiveAmount:N0} {itemName}";
 		if (_failCurrentValue != null) _failCurrentValue.Text = $"{owned:N0} {itemName}";
 		if (_failMissingValue != null) _failMissingValue.Text = $"{missing:N0} {itemName}";
-		if (_failGoTopUpBtn != null)
+		if (_failActionBtn != null)
 		{
-			_failGoTopUpBtn.Visible = true;
-			_failGoTopUpBtn.Text = "Mua Vật phẩm";
+			_failActionBtn.Visible = true;
+			_failActionBtn.Text = "Mua Vật phẩm";
 		}
 
 		AnimateModalOpen(_failModal, _failDialogBox, ref _failModalTween);
@@ -1989,17 +1803,15 @@ public partial class ShopScreen : Control
 		int missing = Mathf.Max(0, price - balance);
 		string unit = GetCurrencyName(currency);
 
-		_failRedirectTab = ShopTab.TopUp;
 		if (_failTitleLabel != null) _failTitleLabel.Text = currency == CurrencyType.Rau ? "Không đủ Rau" : "Không đủ Vàng";
 		if (_failMessageLabel != null) _failMessageLabel.Text = message;
 		if (_failCostLabel != null) _failCostLabel.Text = costTitle;
 		if (_failCostValue != null) _failCostValue.Text = $"{price:N0} {unit}";
 		if (_failCurrentValue != null) _failCurrentValue.Text = $"{balance:N0} {unit}";
 		if (_failMissingValue != null) _failMissingValue.Text = $"{missing:N0} {unit}";
-		if (_failGoTopUpBtn != null)
+		if (_failActionBtn != null)
 		{
-			_failGoTopUpBtn.Visible = PlayerDataManager.IsTopUpEnabled && _currentTab != ShopTab.TopUp;
-			_failGoTopUpBtn.Text = "Nạp tiền";
+			_failActionBtn.Visible = false;
 		}
 
 		AnimateModalOpen(_failModal, _failDialogBox, ref _failModalTween);

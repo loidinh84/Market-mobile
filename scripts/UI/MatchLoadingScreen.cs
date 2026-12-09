@@ -117,7 +117,8 @@ public partial class MatchLoadingScreen : Control
 			_tipBtn.Pressed += CycleNextTip;
 		}
 
-		if (_data != null && _data.IsOnlineSession && ApiClient.Instance != null)
+		bool isOnlinePvp = RealtimeMatchClient.Instance != null && RealtimeMatchClient.Instance.IsInOnlinePvpMatch;
+		if (!isOnlinePvp && _data != null && _data.IsOnlineSession && ApiClient.Instance != null)
 		{
 			_ = RegisterServerMatchStartAsync();
 		}
@@ -302,6 +303,42 @@ public partial class MatchLoadingScreen : Control
 		int selfWinRate = _data != null ? Mathf.RoundToInt(_data.WinRatePercent) : 68;
 		int[] selfChars = _data?.ActiveMatchCharacterIndices is { Length: > 0 } ? _data.ActiveMatchCharacterIndices : new[] { 0 };
 		string[] selfItems = _data?.ActiveMatchItemIds ?? System.Array.Empty<string>();
+
+		var rt = RealtimeMatchClient.Instance;
+		if (rt != null && rt.IsInOnlinePvpMatch && rt.ActivePlayers != null && rt.ActivePlayers.Count > 0)
+		{
+			int myTeam = rt.ActiveYourTeam;
+			string selfId = rt.SelfPlayerId ?? string.Empty;
+
+			// Phe bạn (Trái - luôn đưa bản thân lên đầu)
+			_selfCard = CreatePlayerCard(
+				_blueTeamVBox, isBlueTeam: true, isSelf: true,
+				selfName, selfLevel, selfRank, selfWinRate, selfMatches,
+				selfChars, selfItems, loadSpeed: 1.0f);
+
+			foreach (var p in rt.ActivePlayers)
+			{
+				bool isMe = !string.IsNullOrEmpty(selfId) && p.Id == selfId;
+				if (isMe) continue;
+
+				bool sameTeam = p.Team == myTeam;
+				int[] pChars = p.Loadout?.CharacterIds is { Count: > 0 } ? p.Loadout.CharacterIds.ToArray() : new[] { 0 };
+				string[] pItems = p.Loadout?.ItemIds is { Count: > 0 } ? p.Loadout.ItemIds.ToArray() : Array.Empty<string>();
+				CreatePlayerCard(
+					sameTeam ? _blueTeamVBox : _redTeamVBox,
+					isBlueTeam: sameTeam,
+					isSelf: false,
+					string.IsNullOrWhiteSpace(p.DisplayName) ? "Tiểu thương" : p.DisplayName,
+					Mathf.Max(1, p.Level),
+					Mathf.Clamp(p.RankTier, 0, RankIconPaths.Length - 1),
+					50,
+					10,
+					pChars,
+					pItems,
+					loadSpeed: sameTeam ? 1.08f : 1.12f);
+			}
+			return;
+		}
 
 		// Phe bạn (Trái)
 		_selfCard = CreatePlayerCard(

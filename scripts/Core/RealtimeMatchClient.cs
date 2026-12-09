@@ -1,0 +1,916 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.IO;
+using System.Net.WebSockets;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Threading;
+using System.Threading.Tasks;
+using Godot;
+
+namespace MarketMobile.Core;
+
+public sealed class RealtimePlayerLoadoutCharDto
+{
+	public int CharacterId { get; set; }
+	public int DamageLevel { get; set; }
+	public int HealthLevel { get; set; }
+	public int DefenseLevel { get; set; }
+}
+
+public sealed class RealtimePlayerLoadoutDto
+{
+	public List<int> CharacterIds { get; set; } = new();
+	public List<string> ItemIds { get; set; } = new();
+	public string EquippedSkinId { get; set; }
+	public List<RealtimePlayerLoadoutCharDto> Characters { get; set; } = new();
+}
+
+public sealed class RealtimePlayerDto
+{
+	public string Id { get; set; }
+	public string PlayerCode { get; set; }
+	public string DisplayName { get; set; }
+	public int AvatarStyleIndex { get; set; }
+	public int Level { get; set; }
+	public int RankTier { get; set; }
+	public int RankPoints { get; set; }
+	public int Team { get; set; }
+	public bool IsHost { get; set; }
+	public RealtimePlayerLoadoutDto Loadout { get; set; }
+}
+
+public sealed class RealtimeCustomRoomDto
+{
+	public string RoomCode { get; set; }
+	public string HostId { get; set; }
+	public string TeamMode { get; set; }
+	public string MapId { get; set; }
+	public Dictionary<string, JsonElement> CustomConfig { get; set; }
+	public int MaxPlayers { get; set; }
+	public List<RealtimePlayerDto> Members { get; set; } = new();
+}
+
+public sealed class RealtimeCustomInviteDto
+{
+	public string RoomCode { get; set; }
+	public string HostName { get; set; }
+	public string HostCode { get; set; }
+	public string TeamMode { get; set; }
+	public string MapId { get; set; }
+}
+
+public sealed class RealtimeBattleActionDto
+{
+	public string RoomId { get; set; }
+	public int Seq { get; set; }
+	public string SenderId { get; set; }
+	public int SenderTeam { get; set; }
+	public string Action { get; set; }
+	public JsonElement Data { get; set; }
+	public long ServerTime { get; set; }
+}
+
+public sealed class RealtimeBattleEndedDto
+{
+	public string RoomId { get; set; }
+	public string MatchId { get; set; }
+	public string PlayType { get; set; }
+	public int Team { get; set; }
+	public int? WinnerTeam { get; set; }
+	public string Result { get; set; }
+	public string Reason { get; set; }
+	public string Message { get; set; }
+	public MatchRewardsDto Rewards { get; set; }
+	public MatchProgressionDto Progression { get; set; }
+	public BalanceDto Balance { get; set; }
+
+	public FinishMatchResultDto ToFinishMatchResultDto() => new()
+	{
+		MatchId = MatchId,
+		PlayType = PlayType,
+		Result = Result,
+		Rewards = Rewards,
+		Progression = Progression,
+		Balance = Balance
+	};
+}
+
+/// <summary>
+/// Autoload quản lý 1 đường ống WebSocket duy nhất (/ws) tới Market-backend cho:
+/// - Tìm trận thời gian thực (1v1 / 2v2, Thường / Xếp hạng) & Ready Check
+/// - Phòng Custom & Mời bạn bè trực tuyến
+/// - Chuẩn bị đội hình (Pre-Match Prep) & Chuyển tiếp thao tác PvP trong trận (0 query DB)
+/// Tất cả event được đưa về Main Thread của Godot qua ConcurrentQueue trong _Process().
+/// </summary>
+public partial class RealtimeMatchClient : Node
+{
+	public static RealtimeMatchClient Instance { get; private set; }
+
+	private static readonly JsonSerializerOptions JsonOptions = new()
+	{
+		PropertyNameCaseInsensitive = true,
+		PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+		DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+	};
+
+	private readonly ConcurrentQueue<(string Type, JsonElement Payload)> _incomingQueue = new();
+	private readonly ConcurrentQueue<string> _queuedOutbound = new();
+	private readonly SemaphoreSlim _sendLock = new(1, 1);
+
+	private ClientWebSocket _ws;
+	private CancellationTokenSource _cts;
+	private bool _shouldStayConnected = false;
+	private bool _kickedByAnotherDevice = false;
+	private float _reconnectTimer = 0f;
+	private int _reconnectAttempt = 0;
+
+	public bool IsSocketConnected => _ws != null && _ws.State == WebSocketState.Open;
+	public bool IsConnecting { get; private set; }
+	public string SelfPlayerId { get; private set; } = string.Empty;
+	public int OnlineCount { get; private set; }
+
+	// Trạng thái Ready Check hiện tại
+	public string ActivePendingId { get; private set; } = string.Empty;
+	public PlayMatchType PendingPlayType { get; private set; } = PlayMatchType.Normal;
+	public TeamMode PendingTeamMode { get; private set; } = TeamMode.Solo1v1;
+	public string PendingMapId { get; private set; } = "map_cho_dau_moi";
+	public int PendingYourTeam { get; private set; } = 1;
+	public int PendingTimeoutSeconds { get; private set; } = 15;
+	public List<RealtimePlayerDto> PendingPlayers { get; private set; } = new();
+
+	// Trạng thái Custom Room hiện tại
+	public RealtimeCustomRoomDto ActiveCustomRoom { get; private set; }
+	public RealtimeCustomInviteDto PendingCustomInvite { get; private set; }
+
+	// Trạng thái Phòng Trận Đấu PvP hiện tại
+	public string ActiveRoomId { get; private set; } = string.Empty;
+	public string ActiveMatchId { get; private set; } = string.Empty;
+	public PlayMatchType ActivePlayType { get; private set; } = PlayMatchType.Normal;
+	public TeamMode ActiveTeamMode { get; private set; } = TeamMode.Solo1v1;
+	public string ActiveMapId { get; private set; } = "map_cho_dau_moi";
+	public int ActiveYourTeam { get; private set; } = 1;
+	public int ActivePrepTimeoutSeconds { get; private set; } = 35;
+	public string ActiveBattlePhase { get; private set; } = string.Empty;
+	public Dictionary<string, JsonElement> ActiveCustomConfig { get; private set; }
+	public List<RealtimePlayerDto> ActivePlayers { get; private set; } = new();
+	public RealtimeBattleEndedDto LastBattleEnded { get; private set; }
+
+	public bool HasActiveBattle => !string.IsNullOrEmpty(ActiveRoomId);
+	public bool IsInOnlinePvpMatch => HasActiveBattle && ActivePlayType != PlayMatchType.Bot;
+
+	// Main-thread events
+	public event Action<bool> ConnectionStateChanged;
+	public event Action<string> ServerErrorReceived;
+	public event Action<string> KickedReceived;
+	public event Action<PlayMatchType, TeamMode, string, int> QueueJoined;
+	public event Action QueueCancelled;
+	public event Action<string, PlayMatchType, TeamMode, string, int, int, List<RealtimePlayerDto>> MatchFoundReceived;
+	public event Action<string, int, int> MatchAcceptProgress;
+	public event Action<string, string, bool> MatchCancelled;
+	public event Action<RealtimeCustomRoomDto> CustomRoomUpdated;
+	public event Action CustomRoomLeft;
+	public event Action<RealtimeCustomInviteDto> CustomInviteReceived;
+	public event Action<string> CustomInviteSent;
+	public event Action<string, string, PlayMatchType, TeamMode, string, int, int, List<RealtimePlayerDto>> BattleCreated;
+	public event Action<string, string, int, int> BattleLoadoutProgress;
+	public event Action<string, string, List<RealtimePlayerDto>> BattleStarted;
+	public event Action<RealtimeBattleActionDto> BattleActionReceived;
+	public event Action<string, int> BattlePlayerDisconnected;
+	public event Action<string> BattlePlayerReconnected;
+	public event Action<RealtimeBattleEndedDto> BattleEnded;
+	public event Action<string> BattleError;
+
+	public override void _EnterTree()
+	{
+		Instance = this;
+	}
+
+	public override void _ExitTree()
+	{
+		Disconnect();
+		if (Instance == this)
+		{
+			Instance = null;
+		}
+		_sendLock.Dispose();
+	}
+
+	public override void _Process(double delta)
+	{
+		int processed = 0;
+		while (processed < 64 && _incomingQueue.TryDequeue(out var msg))
+		{
+			processed++;
+			DispatchMainThreadMessage(msg.Type, msg.Payload);
+		}
+
+		if (_shouldStayConnected && !_kickedByAnotherDevice && !IsSocketConnected && !IsConnecting)
+		{
+			var api = ApiClient.Instance;
+			if (api != null && !string.IsNullOrWhiteSpace(api.AccessToken))
+			{
+				_reconnectTimer -= (float)delta;
+				if (_reconnectTimer <= 0f)
+				{
+					_ = ConnectInternalAsync();
+				}
+			}
+		}
+	}
+
+	public void ConnectIfLoggedIn()
+	{
+		var api = ApiClient.Instance;
+		if (api == null || string.IsNullOrWhiteSpace(api.AccessToken)) return;
+
+		_shouldStayConnected = true;
+		_kickedByAnotherDevice = false;
+
+		if (IsSocketConnected || IsConnecting) return;
+		_reconnectTimer = 0f;
+		_ = ConnectInternalAsync();
+	}
+
+	public void Disconnect()
+	{
+		_shouldStayConnected = false;
+		_kickedByAnotherDevice = false;
+		IsConnecting = false;
+
+		while (_queuedOutbound.TryDequeue(out _)) { }
+		ClearAllRealtimeState();
+
+		var oldCts = _cts;
+		_cts = null;
+		try { oldCts?.Cancel(); } catch { }
+		try { oldCts?.Dispose(); } catch { }
+
+		var oldWs = _ws;
+		_ws = null;
+		if (oldWs != null)
+		{
+			try
+			{
+				if (oldWs.State == WebSocketState.Open || oldWs.State == WebSocketState.CloseReceived)
+				{
+					_ = oldWs.CloseAsync(WebSocketCloseStatus.NormalClosure, "Client disconnect", CancellationToken.None);
+				}
+			}
+			catch { }
+			try { oldWs.Dispose(); } catch { }
+		}
+	}
+
+	public void ClearBattleState()
+	{
+		ActiveRoomId = string.Empty;
+		ActiveMatchId = string.Empty;
+		ActiveBattlePhase = string.Empty;
+		ActiveCustomConfig = null;
+		ActivePlayers = new List<RealtimePlayerDto>();
+		ActivePendingId = string.Empty;
+		PendingPlayers = new List<RealtimePlayerDto>();
+	}
+
+	public void ClearAllRealtimeState()
+	{
+		ClearBattleState();
+		ActiveCustomRoom = null;
+		PendingCustomInvite = null;
+		LastBattleEnded = null;
+	}
+
+	public void DismissPendingCustomInvite()
+	{
+		PendingCustomInvite = null;
+	}
+
+	public void SendQueueJoin(PlayMatchType playType, TeamMode teamMode, string mapId)
+	{
+		ConnectIfLoggedIn();
+		SendMessage("queue_join", new
+		{
+			playType = FormatPlayType(playType),
+			teamMode = FormatTeamMode(teamMode),
+			mapId = string.IsNullOrWhiteSpace(mapId) ? "map_cho_dau_moi" : mapId
+		});
+	}
+
+	public void SendQueueCancel()
+	{
+		SendMessage("queue_cancel", new { });
+	}
+
+	public void SendMatchAccept(string pendingId = null)
+	{
+		string id = string.IsNullOrWhiteSpace(pendingId) ? ActivePendingId : pendingId;
+		SendMessage("match_accept", new { pendingId = id });
+	}
+
+	public void SendMatchDecline(string pendingId = null)
+	{
+		string id = string.IsNullOrWhiteSpace(pendingId) ? ActivePendingId : pendingId;
+		SendMessage("match_decline", new { pendingId = id });
+	}
+
+	public void SendCustomCreate(TeamMode teamMode, string mapId, Dictionary<string, object> customConfig = null)
+	{
+		ConnectIfLoggedIn();
+		SendMessage("custom_create", new
+		{
+			teamMode = FormatTeamMode(teamMode),
+			mapId = string.IsNullOrWhiteSpace(mapId) ? "map_cho_dau_moi" : mapId,
+			customConfig = customConfig ?? new Dictionary<string, object>()
+		});
+	}
+
+	public void SendCustomJoin(string roomCode)
+	{
+		if (string.IsNullOrWhiteSpace(roomCode)) return;
+		ConnectIfLoggedIn();
+		PendingCustomInvite = null;
+		SendMessage("custom_join", new { roomCode = roomCode.Trim().ToUpperInvariant() });
+	}
+
+	public void SendCustomSwitchTeam()
+	{
+		SendMessage("custom_switch_team", new { });
+	}
+
+	public void SendCustomInvite(string targetPlayerId)
+	{
+		if (string.IsNullOrWhiteSpace(targetPlayerId)) return;
+		ConnectIfLoggedIn();
+		SendMessage("custom_invite", new { targetPlayerId = targetPlayerId.Trim() });
+	}
+
+	public void SendCustomLeave()
+	{
+		SendMessage("custom_leave", new { });
+	}
+
+	public void SendCustomStart()
+	{
+		SendMessage("custom_start", new { });
+	}
+
+	public void SendBattleLoadoutReady(int[] characterIds, string[] itemIds)
+	{
+		SendMessage("battle_loadout_ready", new
+		{
+			characterIds = characterIds ?? Array.Empty<int>(),
+			itemIds = itemIds ?? Array.Empty<string>()
+		});
+	}
+
+	public void SendBattleAction(string action, object data = null)
+	{
+		if (!IsInOnlinePvpMatch || string.IsNullOrWhiteSpace(action)) return;
+		SendMessage("battle_action", new
+		{
+			action,
+			data = data ?? new { }
+		});
+	}
+
+	public void SendBattleFinishReport(int? winnerTeam, string result = null)
+	{
+		if (!IsInOnlinePvpMatch) return;
+		SendMessage("battle_finish_report", new
+		{
+			winnerTeam,
+			result
+		});
+	}
+
+	public void SendBattleForfeit()
+	{
+		if (!HasActiveBattle) return;
+		SendMessage("battle_forfeit", new { });
+	}
+
+	private void SendMessage(string type, object payload)
+	{
+		string json = JsonSerializer.Serialize(new { type, payload }, JsonOptions);
+		if (!IsSocketConnected)
+		{
+			if (_shouldStayConnected)
+			{
+				_queuedOutbound.Enqueue(json);
+				if (!IsConnecting) _ = ConnectInternalAsync();
+			}
+			return;
+		}
+		_ = SendRawJsonAsync(json);
+	}
+
+	private async Task SendRawJsonAsync(string json)
+	{
+		var socket = _ws;
+		if (socket == null || socket.State != WebSocketState.Open) return;
+
+		byte[] bytes = Encoding.UTF8.GetBytes(json);
+		await _sendLock.WaitAsync();
+		try
+		{
+			if (_ws != null && _ws.State == WebSocketState.Open)
+			{
+				await _ws.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, CancellationToken.None);
+			}
+		}
+		catch (Exception ex)
+		{
+			GD.PushWarning($"[RealtimeMatchClient] Lỗi gửi WS: {ex.Message}");
+		}
+		finally
+		{
+			_sendLock.Release();
+		}
+	}
+
+	private async Task ConnectInternalAsync()
+	{
+		if (IsConnecting || IsSocketConnected) return;
+
+		var api = ApiClient.Instance;
+		if (api == null || string.IsNullOrWhiteSpace(api.AccessToken)) return;
+
+		IsConnecting = true;
+		var socket = new ClientWebSocket();
+		socket.Options.KeepAliveInterval = TimeSpan.FromSeconds(25);
+		var cts = new CancellationTokenSource();
+
+		try
+		{
+			string wsUrl = BuildWebSocketUrl(api.BaseUrl, api.AccessToken);
+			using var connectCts = CancellationTokenSource.CreateLinkedTokenSource(cts.Token);
+			connectCts.CancelAfter(TimeSpan.FromSeconds(20));
+
+			await socket.ConnectAsync(new Uri(wsUrl), connectCts.Token);
+
+			_ws = socket;
+			_cts = cts;
+			IsConnecting = false;
+			_reconnectAttempt = 0;
+
+			_incomingQueue.Enqueue(("_ws_connected", default));
+
+			// Đẩy các lệnh đang chờ trong hàng đợi gửi
+			while (_queuedOutbound.TryDequeue(out string pendingJson))
+			{
+				await SendRawJsonAsync(pendingJson);
+			}
+
+			// Nếu vừa mất mạng giữa trận rồi kết nối lại -> xin đồng bộ lại phòng trận
+			if (HasActiveBattle)
+			{
+				string rejoinJson = JsonSerializer.Serialize(new { type = "battle_rejoin", payload = new { } }, JsonOptions);
+				await SendRawJsonAsync(rejoinJson);
+			}
+
+			_ = Task.Run(() => ReceiveLoopAsync(socket, cts.Token));
+		}
+		catch (Exception ex)
+		{
+			IsConnecting = false;
+			try { socket.Dispose(); } catch { }
+			try { cts.Dispose(); } catch { }
+
+			_reconnectAttempt = Mathf.Min(_reconnectAttempt + 1, 4);
+			_reconnectTimer = _reconnectAttempt switch
+			{
+				1 => 3f,
+				2 => 5f,
+				3 => 8f,
+				_ => 12f
+			};
+			GD.PushWarning($"[RealtimeMatchClient] Kết nối WS thất bại (thử lại sau {_reconnectTimer:0}s): {ex.Message}");
+		}
+	}
+
+	private async Task ReceiveLoopAsync(ClientWebSocket socket, CancellationToken ct)
+	{
+		byte[] buffer = new byte[8192];
+		int closeCode = 0;
+
+		try
+		{
+			while (!ct.IsCancellationRequested && socket.State == WebSocketState.Open)
+			{
+				using var ms = new MemoryStream();
+				WebSocketReceiveResult result;
+				do
+				{
+					result = await socket.ReceiveAsync(new ArraySegment<byte>(buffer), ct);
+					if (result.MessageType == WebSocketMessageType.Close)
+					{
+						closeCode = (int)(result.CloseStatus ?? 0);
+						break;
+					}
+					if (result.Count > 0)
+					{
+						ms.Write(buffer, 0, result.Count);
+					}
+				}
+				while (!result.EndOfMessage);
+
+				if (result.MessageType == WebSocketMessageType.Close)
+				{
+					break;
+				}
+
+				if (result.MessageType == WebSocketMessageType.Text && ms.Length > 0)
+				{
+					string text = Encoding.UTF8.GetString(ms.ToArray());
+					try
+					{
+						using var doc = JsonDocument.Parse(text);
+						var root = doc.RootElement;
+						if (root.TryGetProperty("type", out var typeProp) && typeProp.ValueKind == JsonValueKind.String)
+						{
+							string type = typeProp.GetString() ?? string.Empty;
+							JsonElement payload = root.TryGetProperty("payload", out var payloadProp)
+								? payloadProp.Clone()
+								: default;
+							_incomingQueue.Enqueue((type, payload));
+						}
+					}
+					catch (Exception parseEx)
+					{
+						GD.PushWarning($"[RealtimeMatchClient] Lỗi đọc JSON WS: {parseEx.Message}");
+					}
+				}
+			}
+		}
+		catch (OperationCanceledException) { }
+		catch (Exception ex)
+		{
+			GD.PushWarning($"[RealtimeMatchClient] Ngắt kết nối WS: {ex.Message}");
+		}
+		finally
+		{
+			if (socket.CloseStatus.HasValue)
+			{
+				closeCode = (int)socket.CloseStatus.Value;
+			}
+			if (ReferenceEquals(_ws, socket))
+			{
+				_ws = null;
+			}
+			try { socket.Dispose(); } catch { }
+
+			string disconnectPayload = JsonSerializer.Serialize(new { closeCode }, JsonOptions);
+			using var doc = JsonDocument.Parse(disconnectPayload);
+			_incomingQueue.Enqueue(("_ws_disconnected", doc.RootElement.Clone()));
+		}
+	}
+
+	private void DispatchMainThreadMessage(string type, JsonElement payload)
+	{
+		switch (type)
+		{
+			case "_ws_connected":
+				ConnectionStateChanged?.Invoke(true);
+				break;
+
+			case "_ws_disconnected":
+			{
+				int closeCode = GetInt(payload, "closeCode", 0);
+				ConnectionStateChanged?.Invoke(false);
+
+				if (closeCode == 4002 || closeCode == 4003)
+				{
+					_kickedByAnotherDevice = true;
+					_shouldStayConnected = false;
+				}
+				else if (closeCode == 4001 && _shouldStayConnected)
+				{
+					// AccessToken hết hạn -> làm mới token qua ApiClient trước khi nối lại WS
+					_reconnectTimer = 4f;
+					_ = RefreshAccessTokenBeforeReconnectAsync();
+				}
+				else if (_shouldStayConnected)
+				{
+					_reconnectAttempt = Mathf.Min(_reconnectAttempt + 1, 4);
+					_reconnectTimer = _reconnectAttempt <= 1 ? 2.5f : 5f;
+				}
+				break;
+			}
+
+			case "connected":
+			{
+				OnlineCount = GetInt(payload, "onlineCount", 1);
+				if (payload.ValueKind == JsonValueKind.Object && payload.TryGetProperty("player", out var pEl))
+				{
+					SelfPlayerId = GetString(pEl, "id");
+				}
+				GD.Print($"[RealtimeMatchClient] Đã kết nối WebSocket thành công! Online: {OnlineCount}");
+				break;
+			}
+
+			case "kicked":
+			{
+				_kickedByAnotherDevice = true;
+				_shouldStayConnected = false;
+				string reason = GetString(payload, "reason", "Tài khoản đang đăng nhập ở thiết bị khác!");
+				KickedReceived?.Invoke(reason);
+				ServerErrorReceived?.Invoke(reason);
+				break;
+			}
+
+			case "error":
+			{
+				string msg = GetString(payload, "message", "Đã xảy ra lỗi kết nối!");
+				ServerErrorReceived?.Invoke(msg);
+				break;
+			}
+
+			case "queue_joined":
+			{
+				var playType = ParsePlayType(GetString(payload, "playType"));
+				var teamMode = ParseTeamMode(GetString(payload, "teamMode"));
+				string mapId = GetString(payload, "mapId", "map_cho_dau_moi");
+				int queueSize = GetInt(payload, "queueSize", 1);
+				QueueJoined?.Invoke(playType, teamMode, mapId, queueSize);
+				break;
+			}
+
+			case "queue_cancelled":
+				QueueCancelled?.Invoke();
+				break;
+
+			case "match_found":
+			{
+				ActivePendingId = GetString(payload, "pendingId");
+				PendingPlayType = ParsePlayType(GetString(payload, "playType"));
+				PendingTeamMode = ParseTeamMode(GetString(payload, "teamMode"));
+				PendingMapId = GetString(payload, "mapId", "map_cho_dau_moi");
+				PendingYourTeam = GetInt(payload, "yourTeam", 1);
+				PendingTimeoutSeconds = GetInt(payload, "timeoutSeconds", 15);
+				PendingPlayers = DeserializeProp<List<RealtimePlayerDto>>(payload, "players") ?? new List<RealtimePlayerDto>();
+				MatchFoundReceived?.Invoke(ActivePendingId, PendingPlayType, PendingTeamMode, PendingMapId, PendingYourTeam, PendingTimeoutSeconds, PendingPlayers);
+				break;
+			}
+
+			case "match_accept_progress":
+			{
+				string pendingId = GetString(payload, "pendingId");
+				int accepted = GetInt(payload, "acceptedCount", 0);
+				int total = GetInt(payload, "totalCount", 2);
+				MatchAcceptProgress?.Invoke(pendingId, accepted, total);
+				break;
+			}
+
+			case "match_cancelled":
+			{
+				string pendingId = GetString(payload, "pendingId");
+				string reason = GetString(payload, "reason", "Trận đấu đã bị hủy!");
+				bool declinedByMe = GetBool(payload, "declinedByMe", false);
+				ActivePendingId = string.Empty;
+				PendingPlayers = new List<RealtimePlayerDto>();
+				MatchCancelled?.Invoke(pendingId, reason, declinedByMe);
+				break;
+			}
+
+			case "custom_room_updated":
+			{
+				var room = DeserializeSelf<RealtimeCustomRoomDto>(payload);
+				ActiveCustomRoom = room;
+				if (room != null) CustomRoomUpdated?.Invoke(room);
+				break;
+			}
+
+			case "custom_left":
+				ActiveCustomRoom = null;
+				CustomRoomLeft?.Invoke();
+				break;
+
+			case "custom_invite_received":
+			{
+				var invite = DeserializeSelf<RealtimeCustomInviteDto>(payload);
+				PendingCustomInvite = invite;
+				if (invite != null) CustomInviteReceived?.Invoke(invite);
+				break;
+			}
+
+			case "custom_invite_sent":
+				CustomInviteSent?.Invoke(GetString(payload, "targetPlayerId"));
+				break;
+
+			case "battle_created":
+			{
+				ActiveCustomRoom = null;
+				ActivePendingId = string.Empty;
+				PendingPlayers = new List<RealtimePlayerDto>();
+				LastBattleEnded = null;
+
+				ActiveRoomId = GetString(payload, "roomId");
+				ActiveMatchId = GetString(payload, "matchId");
+				ActivePlayType = ParsePlayType(GetString(payload, "playType"));
+				ActiveTeamMode = ParseTeamMode(GetString(payload, "teamMode"));
+				ActiveMapId = GetString(payload, "mapId", "map_cho_dau_moi");
+				ActiveYourTeam = GetInt(payload, "yourTeam", 1);
+				ActivePrepTimeoutSeconds = GetInt(payload, "prepTimeoutSeconds", 35);
+				ActiveBattlePhase = "prep";
+				ActiveCustomConfig = DeserializeProp<Dictionary<string, JsonElement>>(payload, "customConfig");
+				ActivePlayers = DeserializeProp<List<RealtimePlayerDto>>(payload, "players") ?? new List<RealtimePlayerDto>();
+
+				var data = PlayerDataManager.Instance;
+				if (data != null)
+				{
+					data.ActiveServerMatchId = ActiveMatchId;
+					data.SetMatchConfiguration(ActivePlayType, ActiveTeamMode, ActiveMapId, data.SelectedBotDifficulty,
+						data.CustomSpectatorCount, data.CustomMatchMinutes, data.CustomStartingRedRadish,
+						data.CustomStartingWhiteRadish, data.CustomAllowConsumables, data.CustomIsPrivate);
+				}
+
+				BattleCreated?.Invoke(ActiveRoomId, ActiveMatchId, ActivePlayType, ActiveTeamMode, ActiveMapId, ActiveYourTeam, ActivePrepTimeoutSeconds, ActivePlayers);
+				break;
+			}
+
+			case "battle_loadout_progress":
+			{
+				string roomId = GetString(payload, "roomId");
+				string playerId = GetString(payload, "playerId");
+				int readyCount = GetInt(payload, "readyCount", 0);
+				int totalCount = GetInt(payload, "totalCount", 2);
+				BattleLoadoutProgress?.Invoke(roomId, playerId, readyCount, totalCount);
+				break;
+			}
+
+			case "battle_start":
+			{
+				ActiveRoomId = GetString(payload, "roomId", ActiveRoomId);
+				ActiveMatchId = GetString(payload, "matchId", ActiveMatchId);
+				ActiveYourTeam = GetInt(payload, "yourTeam", ActiveYourTeam);
+				ActiveBattlePhase = "playing";
+				var players = DeserializeProp<List<RealtimePlayerDto>>(payload, "players");
+				if (players != null && players.Count > 0)
+				{
+					ActivePlayers = players;
+				}
+				BattleStarted?.Invoke(ActiveRoomId, ActiveMatchId, ActivePlayers);
+				break;
+			}
+
+			case "battle_action":
+			{
+				var actionDto = DeserializeSelf<RealtimeBattleActionDto>(payload);
+				if (actionDto != null)
+				{
+					BattleActionReceived?.Invoke(actionDto);
+				}
+				break;
+			}
+
+			case "battle_player_disconnected":
+				BattlePlayerDisconnected?.Invoke(GetString(payload, "playerId"), GetInt(payload, "graceSeconds", 15));
+				break;
+
+			case "battle_player_reconnected":
+				BattlePlayerReconnected?.Invoke(GetString(payload, "playerId"));
+				break;
+
+			case "battle_ended":
+			{
+				var endedDto = DeserializeSelf<RealtimeBattleEndedDto>(payload);
+				ActiveBattlePhase = "ended";
+				LastBattleEnded = endedDto;
+				if (endedDto != null)
+				{
+					BattleEnded?.Invoke(endedDto);
+				}
+				break;
+			}
+
+			case "battle_error":
+			{
+				string msg = GetString(payload, "message", "Không thể khởi tạo phòng trận đấu!");
+				ClearBattleState();
+				BattleError?.Invoke(msg);
+				ServerErrorReceived?.Invoke(msg);
+				break;
+			}
+
+			case "battle_rejoin_result":
+			{
+				bool inBattle = GetBool(payload, "inBattle", false);
+				if (!inBattle)
+				{
+					ClearBattleState();
+				}
+				else
+				{
+					ActiveBattlePhase = GetString(payload, "phase", ActiveBattlePhase);
+					var players = DeserializeProp<List<RealtimePlayerDto>>(payload, "players");
+					if (players != null && players.Count > 0) ActivePlayers = players;
+				}
+				break;
+			}
+		}
+	}
+
+	private async Task RefreshAccessTokenBeforeReconnectAsync()
+	{
+		var api = ApiClient.Instance;
+		if (api == null) return;
+		try
+		{
+			await api.GetFullProfileAsync();
+		}
+		catch { }
+	}
+
+	private static string BuildWebSocketUrl(string baseUrl, string accessToken)
+	{
+		string trimmed = (baseUrl ?? ApiClient.DefaultBaseUrl).Trim().TrimEnd('/');
+		string wsBase;
+		if (trimmed.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+		{
+			wsBase = "wss://" + trimmed.Substring("https://".Length);
+		}
+		else if (trimmed.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+		{
+			wsBase = "ws://" + trimmed.Substring("http://".Length);
+		}
+		else
+		{
+			wsBase = "wss://" + trimmed;
+		}
+		return $"{wsBase}/ws?token={Uri.EscapeDataString(accessToken)}";
+	}
+
+	public static string FormatPlayType(PlayMatchType playType) => playType switch
+	{
+		PlayMatchType.Ranked => "Ranked",
+		PlayMatchType.Bot => "Bot",
+		PlayMatchType.Custom => "Custom",
+		_ => "Normal"
+	};
+
+	public static string FormatTeamMode(TeamMode teamMode) =>
+		teamMode == TeamMode.Duo2v2 ? "2v2" : "1v1";
+
+	public static PlayMatchType ParsePlayType(string raw) => raw switch
+	{
+		"Ranked" => PlayMatchType.Ranked,
+		"Bot" => PlayMatchType.Bot,
+		"Custom" => PlayMatchType.Custom,
+		_ => PlayMatchType.Normal
+	};
+
+	public static TeamMode ParseTeamMode(string raw) =>
+		string.Equals(raw, "2v2", StringComparison.OrdinalIgnoreCase)
+			? TeamMode.Duo2v2
+			: TeamMode.Solo1v1;
+
+	private static string GetString(JsonElement obj, string prop, string fallback = "")
+	{
+		if (obj.ValueKind == JsonValueKind.Object && obj.TryGetProperty(prop, out var el) && el.ValueKind == JsonValueKind.String)
+		{
+			return el.GetString() ?? fallback;
+		}
+		return fallback;
+	}
+
+	private static int GetInt(JsonElement obj, string prop, int fallback = 0)
+	{
+		if (obj.ValueKind == JsonValueKind.Object && obj.TryGetProperty(prop, out var el) && el.ValueKind == JsonValueKind.Number && el.TryGetInt32(out int val))
+		{
+			return val;
+		}
+		return fallback;
+	}
+
+	private static bool GetBool(JsonElement obj, string prop, bool fallback = false)
+	{
+		if (obj.ValueKind == JsonValueKind.Object && obj.TryGetProperty(prop, out var el) && (el.ValueKind == JsonValueKind.True || el.ValueKind == JsonValueKind.False))
+		{
+			return el.GetBoolean();
+		}
+		return fallback;
+	}
+
+	private static T DeserializeProp<T>(JsonElement obj, string prop)
+	{
+		if (obj.ValueKind == JsonValueKind.Object && obj.TryGetProperty(prop, out var el) && el.ValueKind != JsonValueKind.Null && el.ValueKind != JsonValueKind.Undefined)
+		{
+			try { return JsonSerializer.Deserialize<T>(el.GetRawText(), JsonOptions); }
+			catch { return default; }
+		}
+		return default;
+	}
+
+	private static T DeserializeSelf<T>(JsonElement obj)
+	{
+		if (obj.ValueKind == JsonValueKind.Object || obj.ValueKind == JsonValueKind.Array)
+		{
+			try { return JsonSerializer.Deserialize<T>(obj.GetRawText(), JsonOptions); }
+			catch { return default; }
+		}
+		return default;
+	}
+}

@@ -621,15 +621,7 @@ public partial class SettingsPanel : Control
 			}
 			else if (_selectedEntry.Category == BagCategory.Resources)
 			{
-				if (!PlayerDataManager.IsTopUpEnabled)
-				{
-					_detailActionBtn.Visible = false;
-				}
-				else
-				{
-					_detailActionBtn.Text = "Nạp thêm ở Cửa hàng";
-					ApplyBtnStyle(_detailActionBtn, _styleActionSecondary, Colors.White);
-				}
+				_detailActionBtn.Visible = false;
 			}
 			else
 			{
@@ -679,11 +671,7 @@ public partial class SettingsPanel : Control
 		{
 			EmitSignal(SignalName.GoToEventsRequested);
 		}
-		else if (_selectedEntry.Category == BagCategory.Resources)
-		{
-			EmitSignal(SignalName.GoToShopRequested, PlayerDataManager.ShopTabTopUpIndex);
-		}
-		else
+		else if (_selectedEntry.Category != BagCategory.Resources)
 		{
 			EmitSignal(SignalName.GoToShopRequested, 1);
 		}

@@ -346,38 +346,6 @@ corner_radius_top_right = 14
 corner_radius_bottom_right = 14
 corner_radius_bottom_left = 14
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_shop"]
-content_margin_left = 24.0
-content_margin_top = 10.0
-content_margin_right = 24.0
-content_margin_bottom = 10.0
-bg_color = Color(0.9, 0.55, 0.15, 1)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(1, 0.9, 0.6, 1)
-corner_radius_top_left = 10
-corner_radius_top_right = 10
-corner_radius_bottom_right = 10
-corner_radius_bottom_left = 10
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_shop_pressed"]
-content_margin_left = 24.0
-content_margin_top = 10.0
-content_margin_right = 24.0
-content_margin_bottom = 10.0
-bg_color = Color(0.7, 0.4, 0.1, 1)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.9, 0.8, 0.5, 1)
-corner_radius_top_left = 14
-corner_radius_top_right = 14
-corner_radius_bottom_right = 14
-corner_radius_bottom_left = 14
-
 [node name="CharacterScreen" type="Control" unique_id=364955856]
 layout_mode = 3
 anchors_preset = 15
@@ -1503,14 +1471,3 @@ theme_override_styles/normal = SubResource("StyleBoxFlat_btn_cancel")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_cancel")
 theme_override_styles/hover = SubResource("StyleBoxFlat_btn_cancel")
 text = "Để sau"
-
-[node name="GoToShopBtn" type="Button" parent="InsufficientFundsModal/Center/DialogBox/DialogVBox/ActionsHBox" unique_id=-2061521671]
-custom_minimum_size = Vector2(250, 62)
-layout_mode = 2
-mouse_default_cursor_shape = 2
-theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_font_sizes/font_size = 28
-theme_override_styles/normal = SubResource("StyleBoxFlat_btn_shop")
-theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_shop_pressed")
-theme_override_styles/hover = SubResource("StyleBoxFlat_btn_shop")
-text = "Đến Cửa Hàng"

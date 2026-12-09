@@ -21,6 +21,7 @@ public partial class LobbyMatchmakingController : Node
 	public delegate void PenaltyEndedEventHandler();
 
 	public bool IsSearching { get; private set; }
+	public bool IsOnlineMode { get; private set; }
 	public bool IsInPenalty => _penaltyRemaining > 0f;
 	public int PenaltySecondsRemaining => Mathf.Max(0, Mathf.CeilToInt(_penaltyRemaining));
 	public PlayMatchType ActivePlayType { get; private set; } = PlayMatchType.Normal;
@@ -64,7 +65,7 @@ public partial class LobbyMatchmakingController : Node
 			EmitSignal(SignalName.MatchmakingTick, _lastReportedSecond);
 		}
 
-		if (_elapsed >= _targetDuration)
+		if (!IsOnlineMode && _elapsed >= _targetDuration)
 		{
 			IsSearching = false;
 			EmitSignal(SignalName.MatchmakingStateChanged, false);
@@ -75,6 +76,7 @@ public partial class LobbyMatchmakingController : Node
 	public void StartSearch(PlayMatchType playType, TeamMode teamMode, string mapId)
 	{
 		if (IsInPenalty) return;
+		IsOnlineMode = false;
 		ActivePlayType = playType;
 		ActiveTeamMode = teamMode;
 		ActiveMapId = string.IsNullOrEmpty(mapId) ? "map_cho_dau_moi" : mapId;
@@ -87,12 +89,44 @@ public partial class LobbyMatchmakingController : Node
 		EmitSignal(SignalName.MatchmakingTick, 0);
 	}
 
-	public void CancelSearch()
+	public void StartOnlineSearch(PlayMatchType playType, TeamMode teamMode, string mapId)
+	{
+		if (IsInPenalty) return;
+		IsOnlineMode = true;
+		ActivePlayType = playType;
+		ActiveTeamMode = teamMode;
+		ActiveMapId = string.IsNullOrEmpty(mapId) ? "map_cho_dau_moi" : mapId;
+		_elapsed = 0f;
+		_lastReportedSecond = 0;
+		IsSearching = true;
+
+		RealtimeMatchClient.Instance?.SendQueueJoin(playType, teamMode, ActiveMapId);
+		EmitSignal(SignalName.MatchmakingStateChanged, true);
+		EmitSignal(SignalName.MatchmakingTick, 0);
+	}
+
+	public void StopSearchFromServer()
 	{
 		if (!IsSearching) return;
 		IsSearching = false;
+		IsOnlineMode = false;
 		_elapsed = 0f;
 		_lastReportedSecond = 0;
+		EmitSignal(SignalName.MatchmakingStateChanged, false);
+	}
+
+	public void CancelSearch()
+	{
+		if (!IsSearching) return;
+		bool wasOnline = IsOnlineMode;
+		IsSearching = false;
+		IsOnlineMode = false;
+		_elapsed = 0f;
+		_lastReportedSecond = 0;
+		if (wasOnline)
+		{
+			RealtimeMatchClient.Instance?.SendQueueCancel();
+		}
 		EmitSignal(SignalName.MatchmakingStateChanged, false);
 	}
 
