@@ -19,6 +19,7 @@ config/icon="res://icon.svg"
 
 ApiClient="*res://scripts/Core/ApiClient.cs"
 PlayerDataManager="*res://scripts/Core/PlayerDataManager.cs"
+RealtimeMatchClient="*res://scripts/Core/RealtimeMatchClient.cs"
 
 [display]
 

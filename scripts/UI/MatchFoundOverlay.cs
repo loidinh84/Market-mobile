@@ -70,6 +70,9 @@ public partial class MatchFoundOverlay : Control
 	private TeamMode _teamMode;
 	private string _mapId;
 	private bool _isActive = false;
+	private bool _isOnlineMode = false;
+	private string _onlinePendingId = string.Empty;
+	private List<RealtimePlayerDto> _onlinePlayers = new();
 	private bool _selfReady = false;
 	private float _remainingSeconds = AcceptDurationSeconds;
 	private float _elapsed = 0f;
@@ -147,7 +150,25 @@ public partial class MatchFoundOverlay : Control
 
 	public override void _ExitTree()
 	{
+		UnsubscribeRealtime();
 		_doorTween?.Kill();
+	}
+
+	private void SubscribeRealtime()
+	{
+		UnsubscribeRealtime();
+		var rt = RealtimeMatchClient.Instance;
+		if (rt == null) return;
+		rt.MatchAcceptProgress += OnRealtimeAcceptProgress;
+		rt.MatchCancelled += OnRealtimeMatchCancelled;
+	}
+
+	private void UnsubscribeRealtime()
+	{
+		var rt = RealtimeMatchClient.Instance;
+		if (rt == null) return;
+		rt.MatchAcceptProgress -= OnRealtimeAcceptProgress;
+		rt.MatchCancelled -= OnRealtimeMatchCancelled;
 	}
 
 	public override void _Process(double delta)
@@ -172,6 +193,11 @@ public partial class MatchFoundOverlay : Control
 
 		if (_timerProgress != null) _timerProgress.Value = _remainingSeconds;
 		if (_timerLabel != null) _timerLabel.Text = $"{Mathf.CeilToInt(_remainingSeconds)}s";
+
+		if (_isOnlineMode)
+		{
+			return;
+		}
 
 		bool allReady = true;
 		for (int i = 0; i < _slots.Count; i++)
@@ -198,6 +224,11 @@ public partial class MatchFoundOverlay : Control
 
 	public void OpenForMatch(PlayMatchType playType, TeamMode teamMode, string mapId)
 	{
+		_isOnlineMode = false;
+		_onlinePendingId = string.Empty;
+		_onlinePlayers = new List<RealtimePlayerDto>();
+		UnsubscribeRealtime();
+
 		_playType = playType;
 		_teamMode = teamMode;
 		_mapId = string.IsNullOrEmpty(mapId) ? "map_cho_dau_moi" : mapId;
@@ -234,6 +265,101 @@ public partial class MatchFoundOverlay : Control
 		Visible = true;
 		CallDeferred(CanvasItem.MethodName.MoveToFront);
 		PlayDoorOpenAnimation();
+	}
+
+	public void OpenForOnlineMatch(
+		string pendingId,
+		PlayMatchType playType,
+		TeamMode teamMode,
+		string mapId,
+		int timeoutSeconds,
+		List<RealtimePlayerDto> players)
+	{
+		_isOnlineMode = true;
+		_onlinePendingId = pendingId ?? string.Empty;
+		_onlinePlayers = players ?? new List<RealtimePlayerDto>();
+		SubscribeRealtime();
+
+		_playType = playType;
+		_teamMode = teamMode;
+		_mapId = string.IsNullOrEmpty(mapId) ? "map_cho_dau_moi" : mapId;
+		float duration = Mathf.Max(5f, timeoutSeconds);
+		_remainingSeconds = duration;
+		_elapsed = 0f;
+		_selfReady = false;
+		_isActive = true;
+
+		var map = GameCatalog.FindMap(_mapId);
+		bool isRanked = _playType == PlayMatchType.Ranked;
+		ApplyModeVisuals(isRanked);
+
+		if (_subLabel != null)
+		{
+			_subLabel.Text = $"{GameCatalog.GetPlayTypeShortLabel(_playType)} · {GameCatalog.GetTeamModeLabel(_teamMode)} · {map?.Name}";
+		}
+
+		if (_timerProgress != null)
+		{
+			_timerProgress.MaxValue = duration;
+			_timerProgress.Value = duration;
+		}
+		if (_timerLabel != null) _timerLabel.Text = $"{Mathf.CeilToInt(duration)}s";
+
+		if (_readyBtn != null)
+		{
+			_readyBtn.Disabled = false;
+			_readyBtn.Text = "Sẵn sàng";
+			_readyBtn.Modulate = Colors.White;
+		}
+
+		BuildPlayerSlots();
+
+		Visible = true;
+		CallDeferred(CanvasItem.MethodName.MoveToFront);
+		PlayDoorOpenAnimation();
+	}
+
+	public void CloseFromServerBattleCreated()
+	{
+		UnsubscribeRealtime();
+		_isActive = false;
+		_isOnlineMode = false;
+		_doorTween?.Kill();
+		Visible = false;
+	}
+
+	private void OnRealtimeAcceptProgress(string pendingId, int acceptedCount, int totalCount)
+	{
+		if (!_isActive || !_isOnlineMode) return;
+		if (!string.IsNullOrEmpty(_onlinePendingId) && pendingId != _onlinePendingId) return;
+
+		int marked = 0;
+		for (int i = 0; i < _slots.Count; i++)
+		{
+			if (_slots[i].IsReady) marked++;
+		}
+		for (int i = 0; i < _slots.Count && marked < acceptedCount; i++)
+		{
+			if (!_slots[i].IsReady)
+			{
+				SetSlotReady(_slots[i], true);
+				marked++;
+			}
+		}
+
+		if (_subLabel != null)
+		{
+			_subLabel.Text = $"Đã xác nhận {acceptedCount}/{totalCount} người chơi...";
+		}
+	}
+
+	private void OnRealtimeMatchCancelled(string pendingId, string reason, bool declinedByMe)
+	{
+		if (!_isActive || !_isOnlineMode) return;
+		UnsubscribeRealtime();
+		_isActive = false;
+		_isOnlineMode = false;
+		CloseAnimated(() => EmitSignal(SignalName.MatchDeclined, declinedByMe));
 	}
 
 	private void ApplyModeVisuals(bool isRanked)
@@ -390,14 +516,28 @@ public partial class MatchFoundOverlay : Control
 			child.QueueFree();
 		}
 
-		int totalPlayers = _teamMode == TeamMode.Duo2v2 ? 4 : 2;
+		int totalPlayers = _isOnlineMode && _onlinePlayers.Count > 0
+			? _onlinePlayers.Count
+			: (_teamMode == TeamMode.Duo2v2 ? 4 : 2);
 		bool isRanked = _playType == PlayMatchType.Ranked;
 		string[] demoNames = _playType == PlayMatchType.Bot
 			? new[] { "Bạn", "Bot #1", "Bot #2", "Bot #3" }
 			: new[] { "Bạn", "Đối thủ 1", "Đồng đội", "Đối thủ 2" };
+		string selfId = RealtimeMatchClient.Instance?.SelfPlayerId ?? string.Empty;
 
 		for (int i = 0; i < totalPlayers; i++)
 		{
+			string displayName;
+			if (_isOnlineMode && i < _onlinePlayers.Count)
+			{
+				var p = _onlinePlayers[i];
+				bool isMe = !string.IsNullOrEmpty(selfId) && p.Id == selfId;
+				displayName = isMe ? $"{p.DisplayName} (Bạn)" : p.DisplayName;
+			}
+			else
+			{
+				displayName = i < demoNames.Length ? demoNames[i] : $"Người chơi {i + 1}";
+			}
 			var card = new PanelContainer
 			{
 				CustomMinimumSize = new Vector2(totalPlayers == 4 ? 168 : 230, 175),
@@ -431,7 +571,7 @@ public partial class MatchFoundOverlay : Control
 
 			var nameLbl = new Label
 			{
-				Text = i < demoNames.Length ? demoNames[i] : $"Người chơi {i + 1}",
+				Text = displayName,
 				HorizontalAlignment = HorizontalAlignment.Center,
 				ClipText = true
 			};
@@ -471,7 +611,19 @@ public partial class MatchFoundOverlay : Control
 		if (!_isActive || _selfReady) return;
 		_selfReady = true;
 
-		if (_slots.Count > 0) SetSlotReady(_slots[0], true);
+		if (_isOnlineMode)
+		{
+			string selfId = RealtimeMatchClient.Instance?.SelfPlayerId ?? string.Empty;
+			int selfIdx = _onlinePlayers.FindIndex(p => !string.IsNullOrEmpty(selfId) && p.Id == selfId);
+			if (selfIdx >= 0 && selfIdx < _slots.Count) SetSlotReady(_slots[selfIdx], true);
+			else if (_slots.Count > 0) SetSlotReady(_slots[0], true);
+
+			RealtimeMatchClient.Instance?.SendMatchAccept(_onlinePendingId);
+		}
+		else if (_slots.Count > 0)
+		{
+			SetSlotReady(_slots[0], true);
+		}
 
 		if (_readyBtn != null)
 		{

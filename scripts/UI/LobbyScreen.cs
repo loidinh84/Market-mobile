@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Godot;
 using MarketMobile.Core;
 using MarketMobile.Utils;
@@ -41,6 +42,28 @@ public partial class LobbyScreen : Control
 	private Label _startSubLabel;
 	private LobbyMatchmakingController _matchmaking;
 	private PlayerDataManager _data;
+	private RealtimeMatchClient _realtime;
+
+	private PanelContainer _lobbyToastPanel;
+	private Label _lobbyToastLabel;
+	private Tween _lobbyToastTween;
+
+	private Control _customRoomModal;
+	private Label _customRoomTitleLabel;
+	private Label _customRoomCodeLabel;
+	private Control _customJoinBox;
+	private LineEdit _customJoinCodeInput;
+	private Control _customRoomLobbyBox;
+	private VBoxContainer _customTeam1VBox;
+	private VBoxContainer _customTeam2VBox;
+	private Button _customStartBtn;
+	private Label _customRoomHintLabel;
+
+	private PanelContainer _customInviteBanner;
+	private Label _customInviteLabel;
+	private string _pendingInviteCode = string.Empty;
+
+	private static readonly Font LobbyOrcishFont = GD.Load<Font>("res://assets/fonts/FZ-Orcish.ttf");
 
 	private static readonly Texture2D TexLobbyTeamSlot = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/mode_1vs1.png");
 	private static readonly Texture2D TexLobbyStyleNormal = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/mode_style_play.png");
@@ -192,9 +215,6 @@ public partial class LobbyScreen : Control
 			}
 		}
 
-		if (_coinBar != null) _coinBar.AddCoinPressed += OnAddCurrencyPressed;
-		if (_rauBar != null) _rauBar.AddCoinPressed += OnAddCurrencyPressed;
-
 		// Gắn hiệu ứng nhún (bounce) và tắt hover cho toàn bộ các nút bấm
 		UIButtonHelper.AttachToAllButtons(this);
 		if (openSocialBtn != null && _chatBox != null)
@@ -232,10 +252,28 @@ public partial class LobbyScreen : Control
 
 		// Khởi tạo ngầm màn hình Nhân vật & Cửa hàng ở các frame kế tiếp để chuyển tab tức thì
 		PrewarmEmbeddedScreensAsync();
+
+		// Kết nối WebSocket Realtime PvP khi đang ở phiên đăng nhập online
+		_realtime = RealtimeMatchClient.Instance ?? GetNodeOrNull<RealtimeMatchClient>("/root/RealtimeMatchClient");
+		if (_realtime != null && _data != null && _data.IsOnlineSession)
+		{
+			BindRealtimeEvents();
+			_realtime.ConnectIfLoggedIn();
+			if (_realtime.PendingCustomInvite != null)
+			{
+				OnRealtimeCustomInviteReceived(_realtime.PendingCustomInvite);
+			}
+			else if (_realtime.ActiveCustomRoom != null)
+			{
+				OnRealtimeCustomRoomUpdated(_realtime.ActiveCustomRoom);
+			}
+		}
 	}
 
 	public override void _ExitTree()
 	{
+		UnbindRealtimeEvents();
+		_lobbyToastTween?.Kill();
 		_tabContentTween?.Kill();
 		if (_leftSidebar != null)
 		{
@@ -267,23 +305,6 @@ public partial class LobbyScreen : Control
 	{
 		_coinBar?.SetCoins(coins, animate: true);
 		_rauBar?.SetCoins(rau, animate: true);
-	}
-
-	private void OnAddCurrencyPressed()
-	{
-		if (!PlayerDataManager.IsTopUpEnabled) return;
-		if (_data != null)
-		{
-			_data.PendingShopTabIndex = PlayerDataManager.ShopTabTopUpIndex; // Mở thẳng tab Nạp tiền
-		}
-		if (_leftSidebar != null)
-		{
-			_leftSidebar.SelectTab(3);
-		}
-		else if (_sidebarTabs != null && _sidebarTabs.Length > 3 && _sidebarTabs[3] != null)
-		{
-			_sidebarTabs[3].EmitSignal(SidebarTab.SignalName.TabSelected, 3);
-		}
 	}
 
 	private void UpdateLobbyLayout()
@@ -495,6 +516,24 @@ public partial class LobbyScreen : Control
 		var playType = _data != null ? _data.SelectedPlayType : PlayMatchType.Normal;
 		var teamMode = _data != null ? _data.SelectedTeamMode : TeamMode.Solo1v1;
 		string mapId = _data != null ? _data.SelectedMapId : "map_cho_dau_moi";
+
+		bool useOnlinePvp = _data != null && _data.IsOnlineSession && _realtime != null && playType != PlayMatchType.Bot;
+		if (useOnlinePvp)
+		{
+			if (playType == PlayMatchType.Ranked && !_data.IsRankedUnlocked)
+			{
+				ShowLobbyToast($"Chế độ Xếp hạng yêu cầu đạt cấp {PlayerDataManager.RankRequiredLevel}!");
+				return;
+			}
+			if (playType == PlayMatchType.Custom)
+			{
+				OpenCustomRoomModal();
+				return;
+			}
+			_matchmaking.StartOnlineSearch(playType, teamMode, mapId);
+			return;
+		}
+
 		_matchmaking.StartSearch(playType, teamMode, mapId);
 	}
 
@@ -924,6 +963,7 @@ public partial class LobbyScreen : Control
 
 	private async void OnLogoutPressed()
 	{
+		_realtime?.Disconnect();
 		var api = ApiClient.Instance ?? GetNodeOrNull<ApiClient>("/root/ApiClient");
 		if (api != null)
 		{
@@ -932,5 +972,574 @@ public partial class LobbyScreen : Control
 		_data?.ClearOnlineSession();
 		if (!IsInstanceValid(this) || !IsInsideTree()) return;
 		GetTree().ChangeSceneToFile("res://scenes/ui/login_screen.tscn");
+	}
+
+	private void BindRealtimeEvents()
+	{
+		if (_realtime == null) return;
+		UnbindRealtimeEvents();
+		_realtime.MatchFoundReceived += OnRealtimeMatchFound;
+		_realtime.MatchCancelled += OnRealtimeMatchCancelled;
+		_realtime.BattleCreated += OnRealtimeBattleCreated;
+		_realtime.CustomRoomUpdated += OnRealtimeCustomRoomUpdated;
+		_realtime.CustomRoomLeft += OnRealtimeCustomRoomLeft;
+		_realtime.CustomInviteReceived += OnRealtimeCustomInviteReceived;
+		_realtime.ServerErrorReceived += OnRealtimeServerError;
+	}
+
+	private void UnbindRealtimeEvents()
+	{
+		if (_realtime == null) return;
+		_realtime.MatchFoundReceived -= OnRealtimeMatchFound;
+		_realtime.MatchCancelled -= OnRealtimeMatchCancelled;
+		_realtime.BattleCreated -= OnRealtimeBattleCreated;
+		_realtime.CustomRoomUpdated -= OnRealtimeCustomRoomUpdated;
+		_realtime.CustomRoomLeft -= OnRealtimeCustomRoomLeft;
+		_realtime.CustomInviteReceived -= OnRealtimeCustomInviteReceived;
+		_realtime.ServerErrorReceived -= OnRealtimeServerError;
+	}
+
+	private void OnRealtimeMatchFound(
+		string pendingId,
+		PlayMatchType playType,
+		TeamMode teamMode,
+		string mapId,
+		int yourTeam,
+		int timeoutSeconds,
+		List<RealtimePlayerDto> players)
+	{
+		_matchmaking?.StopSearchFromServer();
+		if (!IsInstanceValid(_matchFoundOverlay))
+		{
+			var host = _modalOverlayHost ?? (Control)this;
+			var packed = GD.Load<PackedScene>(MatchFoundOverlayScenePath);
+			_matchFoundOverlay = packed?.Instantiate<MatchFoundOverlay>();
+			if (_matchFoundOverlay != null)
+			{
+				_matchFoundOverlay.AllPlayersReady += OnAllPlayersReady;
+				_matchFoundOverlay.MatchDeclined += OnMatchDeclined;
+				host.AddChild(_matchFoundOverlay);
+			}
+		}
+		_matchFoundOverlay?.OpenForOnlineMatch(pendingId, playType, teamMode, mapId, timeoutSeconds, players);
+	}
+
+	private void OnRealtimeMatchCancelled(string pendingId, string reason, bool declinedByMe)
+	{
+		if (!string.IsNullOrWhiteSpace(reason))
+		{
+			ShowLobbyToast(reason);
+		}
+	}
+
+	private void OnRealtimeBattleCreated(
+		string roomId,
+		string matchId,
+		PlayMatchType playType,
+		TeamMode teamMode,
+		string mapId,
+		int yourTeam,
+		int prepTimeoutSeconds,
+		List<RealtimePlayerDto> players)
+	{
+		_matchmaking?.StopSearchFromServer();
+		_matchFoundOverlay?.CloseFromServerBattleCreated();
+		if (_customRoomModal != null) _customRoomModal.Visible = false;
+		if (_customInviteBanner != null) _customInviteBanner.Visible = false;
+		if (!IsInstanceValid(this) || !IsInsideTree()) return;
+		GetTree().ChangeSceneToFile(PreMatchPrepScenePath);
+	}
+
+	private void OnRealtimeCustomRoomUpdated(RealtimeCustomRoomDto room)
+	{
+		EnsureCustomRoomModal();
+		if (_customRoomModal != null)
+		{
+			_customRoomModal.Visible = true;
+			_customRoomModal.MoveToFront();
+		}
+		RefreshCustomRoomModal(room);
+	}
+
+	private void OnRealtimeCustomRoomLeft()
+	{
+		if (_customRoomModal != null && _customRoomModal.Visible)
+		{
+			RefreshCustomRoomModal(null);
+		}
+	}
+
+	private void OnRealtimeCustomInviteReceived(RealtimeCustomInviteDto invite)
+	{
+		if (invite == null) return;
+		_pendingInviteCode = invite.RoomCode ?? string.Empty;
+		EnsureCustomInviteBanner();
+		if (_customInviteLabel != null)
+		{
+			var map = GameCatalog.FindMap(invite.MapId);
+			_customInviteLabel.Text = $"{invite.HostName} mời vào Phòng Custom ({invite.RoomCode}) · {invite.TeamMode} · {map?.Name ?? invite.MapId}";
+		}
+		if (_customInviteBanner != null)
+		{
+			_customInviteBanner.Visible = true;
+			_customInviteBanner.MoveToFront();
+		}
+	}
+
+	private void OnRealtimeServerError(string message)
+	{
+		if (_matchmaking != null && _matchmaking.IsSearching && _matchmaking.IsOnlineMode)
+		{
+			_matchmaking.StopSearchFromServer();
+		}
+		if (!string.IsNullOrWhiteSpace(message))
+		{
+			ShowLobbyToast(message);
+		}
+	}
+
+	private void ShowLobbyToast(string message)
+	{
+		if (string.IsNullOrWhiteSpace(message)) return;
+		if (_lobbyToastPanel == null)
+		{
+			var host = _modalOverlayHost ?? (Control)this;
+			_lobbyToastPanel = new PanelContainer
+			{
+				Name = "RealtimeToastPanel",
+				MouseFilter = MouseFilterEnum.Ignore,
+				Visible = false
+			};
+			_lobbyToastPanel.SetAnchorsPreset(LayoutPreset.CenterTop);
+			_lobbyToastPanel.OffsetLeft = -340f;
+			_lobbyToastPanel.OffsetRight = 340f;
+			_lobbyToastPanel.OffsetTop = 26f;
+			_lobbyToastPanel.OffsetBottom = 86f;
+			_lobbyToastPanel.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+			{
+				BgColor = new Color(0.12f, 0.08f, 0.22f, 0.94f),
+				BorderWidthLeft = 2,
+				BorderWidthTop = 2,
+				BorderWidthRight = 2,
+				BorderWidthBottom = 2,
+				BorderColor = new Color(1f, 0.80f, 0.34f, 0.95f),
+				CornerRadiusTopLeft = 14,
+				CornerRadiusTopRight = 14,
+				CornerRadiusBottomRight = 14,
+				CornerRadiusBottomLeft = 14,
+				ContentMarginLeft = 20,
+				ContentMarginRight = 20,
+				ContentMarginTop = 10,
+				ContentMarginBottom = 10
+			});
+
+			_lobbyToastLabel = new Label
+			{
+				HorizontalAlignment = HorizontalAlignment.Center,
+				VerticalAlignment = VerticalAlignment.Center,
+				AutowrapMode = TextServer.AutowrapMode.WordSmart,
+				MouseFilter = MouseFilterEnum.Ignore
+			};
+			if (LobbyOrcishFont != null) _lobbyToastLabel.AddThemeFontOverride("font", LobbyOrcishFont);
+			_lobbyToastLabel.AddThemeFontSizeOverride("font_size", 24);
+			_lobbyToastLabel.AddThemeColorOverride("font_color", new Color(1f, 0.95f, 0.82f, 1f));
+			_lobbyToastPanel.AddChild(_lobbyToastLabel);
+			host.AddChild(_lobbyToastPanel);
+		}
+
+		_lobbyToastLabel.Text = message;
+		_lobbyToastPanel.Visible = true;
+		_lobbyToastPanel.Modulate = Colors.White;
+		_lobbyToastPanel.MoveToFront();
+
+		_lobbyToastTween?.Kill();
+		_lobbyToastTween = CreateTween();
+		_lobbyToastTween.TweenInterval(2.6f);
+		_lobbyToastTween.TweenProperty(_lobbyToastPanel, "modulate:a", 0f, 0.32f);
+		_lobbyToastTween.TweenCallback(Callable.From(() =>
+		{
+			if (IsInstanceValid(_lobbyToastPanel)) _lobbyToastPanel.Visible = false;
+		}));
+	}
+
+	private void EnsureCustomInviteBanner()
+	{
+		if (_customInviteBanner != null) return;
+		var host = _modalOverlayHost ?? (Control)this;
+
+		_customInviteBanner = new PanelContainer
+		{
+			Name = "CustomInviteBanner",
+			Visible = false
+		};
+		_customInviteBanner.SetAnchorsPreset(LayoutPreset.CenterTop);
+		_customInviteBanner.OffsetLeft = -440f;
+		_customInviteBanner.OffsetRight = 440f;
+		_customInviteBanner.OffsetTop = 98f;
+		_customInviteBanner.OffsetBottom = 178f;
+		_customInviteBanner.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+		{
+			BgColor = new Color(0.10f, 0.22f, 0.26f, 0.96f),
+			BorderWidthLeft = 3,
+			BorderWidthTop = 3,
+			BorderWidthRight = 3,
+			BorderWidthBottom = 3,
+			BorderColor = new Color(0.42f, 0.94f, 0.72f, 1f),
+			CornerRadiusTopLeft = 16,
+			CornerRadiusTopRight = 16,
+			CornerRadiusBottomRight = 16,
+			CornerRadiusBottomLeft = 16,
+			ContentMarginLeft = 18,
+			ContentMarginRight = 18,
+			ContentMarginTop = 10,
+			ContentMarginBottom = 10
+		});
+
+		var hbox = new HBoxContainer();
+		hbox.AddThemeConstantOverride("separation", 12);
+		_customInviteBanner.AddChild(hbox);
+
+		_customInviteLabel = new Label
+		{
+			SizeFlagsHorizontal = SizeFlags.ExpandFill,
+			VerticalAlignment = VerticalAlignment.Center,
+			AutowrapMode = TextServer.AutowrapMode.WordSmart
+		};
+		if (LobbyOrcishFont != null) _customInviteLabel.AddThemeFontOverride("font", LobbyOrcishFont);
+		_customInviteLabel.AddThemeFontSizeOverride("font_size", 22);
+		_customInviteLabel.AddThemeColorOverride("font_color", Colors.White);
+		hbox.AddChild(_customInviteLabel);
+
+		var joinBtn = MakeRealtimeButton("Tham gia", new Color(0.16f, 0.66f, 0.40f, 1f), new Vector2(140, 48));
+		joinBtn.Pressed += () =>
+		{
+			_customInviteBanner.Visible = false;
+			if (!string.IsNullOrWhiteSpace(_pendingInviteCode))
+			{
+				_realtime?.SendCustomJoin(_pendingInviteCode);
+			}
+		};
+		hbox.AddChild(joinBtn);
+
+		var dismissBtn = MakeRealtimeButton("Bỏ qua", new Color(0.56f, 0.22f, 0.24f, 1f), new Vector2(120, 48));
+		dismissBtn.Pressed += () =>
+		{
+			_customInviteBanner.Visible = false;
+			_realtime?.DismissPendingCustomInvite();
+		};
+		hbox.AddChild(dismissBtn);
+
+		host.AddChild(_customInviteBanner);
+	}
+
+	private void OpenCustomRoomModal()
+	{
+		EnsureCustomRoomModal();
+		RefreshCustomRoomModal(_realtime?.ActiveCustomRoom);
+		if (_customRoomModal != null)
+		{
+			_customRoomModal.Visible = true;
+			_customRoomModal.MoveToFront();
+		}
+	}
+
+	private void EnsureCustomRoomModal()
+	{
+		if (_customRoomModal != null) return;
+		var host = _modalOverlayHost ?? (Control)this;
+
+		_customRoomModal = new Control
+		{
+			Name = "CustomRoomModal",
+			Visible = false
+		};
+		_customRoomModal.SetAnchorsPreset(LayoutPreset.FullRect);
+
+		var backdrop = new ColorRect { Color = new Color(0.03f, 0.04f, 0.09f, 0.72f) };
+		backdrop.SetAnchorsPreset(LayoutPreset.FullRect);
+		_customRoomModal.AddChild(backdrop);
+
+		var center = new CenterContainer();
+		center.SetAnchorsPreset(LayoutPreset.FullRect);
+		_customRoomModal.AddChild(center);
+
+		var card = new PanelContainer { CustomMinimumSize = new Vector2(820, 520) };
+		card.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+		{
+			BgColor = new Color(0.14f, 0.11f, 0.22f, 0.98f),
+			BorderWidthLeft = 3,
+			BorderWidthTop = 3,
+			BorderWidthRight = 3,
+			BorderWidthBottom = 3,
+			BorderColor = new Color(0.95f, 0.78f, 0.34f, 0.95f),
+			CornerRadiusTopLeft = 20,
+			CornerRadiusTopRight = 20,
+			CornerRadiusBottomRight = 20,
+			CornerRadiusBottomLeft = 20,
+			ContentMarginLeft = 26,
+			ContentMarginRight = 26,
+			ContentMarginTop = 22,
+			ContentMarginBottom = 22
+		});
+		center.AddChild(card);
+
+		var rootVBox = new VBoxContainer();
+		rootVBox.AddThemeConstantOverride("separation", 16);
+		card.AddChild(rootVBox);
+
+		var headerRow = new HBoxContainer();
+		rootVBox.AddChild(headerRow);
+
+		_customRoomTitleLabel = new Label
+		{
+			Text = "Phòng Tùy Chỉnh (Custom)",
+			SizeFlagsHorizontal = SizeFlags.ExpandFill
+		};
+		if (LobbyOrcishFont != null) _customRoomTitleLabel.AddThemeFontOverride("font", LobbyOrcishFont);
+		_customRoomTitleLabel.AddThemeFontSizeOverride("font_size", 34);
+		_customRoomTitleLabel.AddThemeColorOverride("font_color", new Color(1f, 0.92f, 0.54f, 1f));
+		headerRow.AddChild(_customRoomTitleLabel);
+
+		var closeBtn = MakeRealtimeButton("Đóng", new Color(0.56f, 0.22f, 0.24f, 1f), new Vector2(110, 46));
+		closeBtn.Pressed += () => _customRoomModal.Visible = false;
+		headerRow.AddChild(closeBtn);
+
+		// Khung Tạo phòng / Nhập mã phòng (khi chưa ở trong phòng)
+		var joinVBox = new VBoxContainer();
+		joinVBox.AddThemeConstantOverride("separation", 18);
+		_customJoinBox = joinVBox;
+		rootVBox.AddChild(joinVBox);
+
+		var createBtn = MakeRealtimeButton("Tạo Phòng Custom Mới", new Color(0.16f, 0.62f, 0.40f, 1f), new Vector2(0, 62));
+		createBtn.Pressed += () =>
+		{
+			var teamMode = _data != null ? _data.SelectedTeamMode : TeamMode.Solo1v1;
+			string mapId = _data != null ? _data.SelectedMapId : "map_cho_dau_moi";
+			Dictionary<string, object> customCfg = null;
+			_data?.BuildServerMatchStartPayload(out _, out _, out customCfg);
+			_realtime?.SendCustomCreate(teamMode, mapId, customCfg);
+		};
+		joinVBox.AddChild(createBtn);
+
+		var joinRow = new HBoxContainer();
+		joinRow.AddThemeConstantOverride("separation", 12);
+		joinVBox.AddChild(joinRow);
+
+		_customJoinCodeInput = new LineEdit
+		{
+			PlaceholderText = "Nhập mã phòng 6 ký tự (VD: A7K9P2)",
+			SizeFlagsHorizontal = SizeFlags.ExpandFill,
+			CustomMinimumSize = new Vector2(0, 56),
+			MaxLength = 8
+		};
+		if (LobbyOrcishFont != null) _customJoinCodeInput.AddThemeFontOverride("font", LobbyOrcishFont);
+		_customJoinCodeInput.AddThemeFontSizeOverride("font_size", 26);
+		joinRow.AddChild(_customJoinCodeInput);
+
+		var joinByCodeBtn = MakeRealtimeButton("Vào Phòng", new Color(0.22f, 0.50f, 0.84f, 1f), new Vector2(180, 56));
+		joinByCodeBtn.Pressed += () =>
+		{
+			string code = _customJoinCodeInput?.Text?.Trim();
+			if (string.IsNullOrEmpty(code))
+			{
+				ShowLobbyToast("Hãy nhập mã phòng trước!");
+				return;
+			}
+			_realtime?.SendCustomJoin(code);
+		};
+		joinRow.AddChild(joinByCodeBtn);
+
+		// Khung Phòng chờ trực tiếp (khi đã vào phòng)
+		var lobbyVBox = new VBoxContainer { Visible = false, SizeFlagsVertical = SizeFlags.ExpandFill };
+		lobbyVBox.AddThemeConstantOverride("separation", 14);
+		_customRoomLobbyBox = lobbyVBox;
+		rootVBox.AddChild(lobbyVBox);
+
+		_customRoomCodeLabel = new Label
+		{
+			HorizontalAlignment = HorizontalAlignment.Center
+		};
+		if (LobbyOrcishFont != null) _customRoomCodeLabel.AddThemeFontOverride("font", LobbyOrcishFont);
+		_customRoomCodeLabel.AddThemeFontSizeOverride("font_size", 30);
+		_customRoomCodeLabel.AddThemeColorOverride("font_color", new Color(0.48f, 0.98f, 0.76f, 1f));
+		lobbyVBox.AddChild(_customRoomCodeLabel);
+
+		var teamsRow = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
+		teamsRow.AddThemeConstantOverride("separation", 18);
+		lobbyVBox.AddChild(teamsRow);
+
+		_customTeam1VBox = CreateTeamColumn(teamsRow, "Đội Xanh (Team 1)", new Color(0.26f, 0.62f, 0.98f, 0.9f));
+		_customTeam2VBox = CreateTeamColumn(teamsRow, "Đội Đỏ (Team 2)", new Color(0.94f, 0.36f, 0.36f, 0.9f));
+
+		_customRoomHintLabel = new Label
+		{
+			HorizontalAlignment = HorizontalAlignment.Center
+		};
+		if (LobbyOrcishFont != null) _customRoomHintLabel.AddThemeFontOverride("font", LobbyOrcishFont);
+		_customRoomHintLabel.AddThemeFontSizeOverride("font_size", 22);
+		_customRoomHintLabel.AddThemeColorOverride("font_color", new Color(0.88f, 0.86f, 0.96f, 0.9f));
+		lobbyVBox.AddChild(_customRoomHintLabel);
+
+		var actionsRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+		actionsRow.AddThemeConstantOverride("separation", 16);
+		lobbyVBox.AddChild(actionsRow);
+
+		var switchBtn = MakeRealtimeButton("Đổi đội", new Color(0.26f, 0.50f, 0.84f, 1f), new Vector2(180, 56));
+		switchBtn.Pressed += () => _realtime?.SendCustomSwitchTeam();
+		actionsRow.AddChild(switchBtn);
+
+		var leaveBtn = MakeRealtimeButton("Rời phòng", new Color(0.68f, 0.22f, 0.24f, 1f), new Vector2(180, 56));
+		leaveBtn.Pressed += () => _realtime?.SendCustomLeave();
+		actionsRow.AddChild(leaveBtn);
+
+		_customStartBtn = MakeRealtimeButton("Bắt đầu trận", new Color(0.16f, 0.68f, 0.38f, 1f), new Vector2(220, 56));
+		_customStartBtn.Pressed += () => _realtime?.SendCustomStart();
+		actionsRow.AddChild(_customStartBtn);
+
+		host.AddChild(_customRoomModal);
+	}
+
+	private void RefreshCustomRoomModal(RealtimeCustomRoomDto room)
+	{
+		if (_customJoinBox == null || _customRoomLobbyBox == null) return;
+
+		bool inRoom = room != null && !string.IsNullOrEmpty(room.RoomCode);
+		_customJoinBox.Visible = !inRoom;
+		_customRoomLobbyBox.Visible = inRoom;
+		if (!inRoom) return;
+
+		var map = GameCatalog.FindMap(room.MapId);
+		if (_customRoomCodeLabel != null)
+		{
+			_customRoomCodeLabel.Text = $"Mã phòng: {room.RoomCode}  ·  {room.TeamMode}  ·  {map?.Name ?? room.MapId}";
+		}
+
+		ClearContainer(_customTeam1VBox);
+		ClearContainer(_customTeam2VBox);
+
+		int team1Count = 0;
+		int team2Count = 0;
+		string selfId = _realtime?.SelfPlayerId ?? string.Empty;
+
+		if (room.Members != null)
+		{
+			foreach (var m in room.Members)
+			{
+				bool isTeam1 = m.Team == 1;
+				if (isTeam1) team1Count++;
+				else team2Count++;
+
+				var targetBox = isTeam1 ? _customTeam1VBox : _customTeam2VBox;
+				string hostTag = m.IsHost ? " [Chủ phòng]" : "";
+				string meTag = !string.IsNullOrEmpty(selfId) && m.Id == selfId ? " (Bạn)" : "";
+				var rowLbl = new Label
+				{
+					Text = $"• {m.DisplayName}{meTag}{hostTag}  (Lv.{m.Level})"
+				};
+				if (LobbyOrcishFont != null) rowLbl.AddThemeFontOverride("font", LobbyOrcishFont);
+				rowLbl.AddThemeFontSizeOverride("font_size", 24);
+				rowLbl.AddThemeColorOverride("font_color", Colors.White);
+				targetBox?.AddChild(rowLbl);
+			}
+		}
+
+		bool isHost = !string.IsNullOrEmpty(selfId) && room.HostId == selfId;
+		bool canStart = isHost && team1Count >= 1 && team2Count >= 1;
+		if (_customStartBtn != null)
+		{
+			_customStartBtn.Visible = isHost;
+			_customStartBtn.Disabled = !canStart;
+		}
+		if (_customRoomHintLabel != null)
+		{
+			_customRoomHintLabel.Text = canStart
+				? "Đã đủ 2 đội — Chủ phòng có thể bấm Bắt đầu trận!"
+				: (isHost
+					? "Gửi mã phòng cho bạn bè hoặc bấm Đổi đội để mỗi bên có ít nhất 1 người."
+					: "Đang chờ Chủ phòng bắt đầu trận...");
+		}
+	}
+
+	private static VBoxContainer CreateTeamColumn(HBoxContainer parent, string title, Color borderColor)
+	{
+		var panel = new PanelContainer
+		{
+			SizeFlagsHorizontal = SizeFlags.ExpandFill,
+			SizeFlagsVertical = SizeFlags.ExpandFill
+		};
+		panel.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+		{
+			BgColor = new Color(0.08f, 0.09f, 0.16f, 0.85f),
+			BorderWidthLeft = 2,
+			BorderWidthTop = 2,
+			BorderWidthRight = 2,
+			BorderWidthBottom = 2,
+			BorderColor = borderColor,
+			CornerRadiusTopLeft = 14,
+			CornerRadiusTopRight = 14,
+			CornerRadiusBottomRight = 14,
+			CornerRadiusBottomLeft = 14,
+			ContentMarginLeft = 16,
+			ContentMarginRight = 16,
+			ContentMarginTop = 12,
+			ContentMarginBottom = 12
+		});
+
+		var outer = new VBoxContainer();
+		outer.AddThemeConstantOverride("separation", 10);
+		panel.AddChild(outer);
+
+		var header = new Label { Text = title };
+		if (LobbyOrcishFont != null) header.AddThemeFontOverride("font", LobbyOrcishFont);
+		header.AddThemeFontSizeOverride("font_size", 26);
+		header.AddThemeColorOverride("font_color", borderColor);
+		outer.AddChild(header);
+
+		var membersVBox = new VBoxContainer();
+		membersVBox.AddThemeConstantOverride("separation", 8);
+		outer.AddChild(membersVBox);
+
+		parent.AddChild(panel);
+		return membersVBox;
+	}
+
+	private static Button MakeRealtimeButton(string text, Color bgColor, Vector2 minSize)
+	{
+		var btn = new Button
+		{
+			Text = text,
+			CustomMinimumSize = minSize,
+			FocusMode = FocusModeEnum.None,
+			MouseDefaultCursorShape = CursorShape.PointingHand
+		};
+		if (LobbyOrcishFont != null) btn.AddThemeFontOverride("font", LobbyOrcishFont);
+		btn.AddThemeFontSizeOverride("font_size", 24);
+		btn.AddThemeColorOverride("font_color", Colors.White);
+
+		var style = new StyleBoxFlat
+		{
+			BgColor = bgColor,
+			CornerRadiusTopLeft = 12,
+			CornerRadiusTopRight = 12,
+			CornerRadiusBottomRight = 12,
+			CornerRadiusBottomLeft = 12,
+			ContentMarginLeft = 16,
+			ContentMarginRight = 16,
+			ContentMarginTop = 8,
+			ContentMarginBottom = 8
+		};
+		btn.AddThemeStyleboxOverride("normal", style);
+		btn.AddThemeStyleboxOverride("hover", style);
+		btn.AddThemeStyleboxOverride("pressed", style);
+		return btn;
+	}
+
+	private static void ClearContainer(Node container)
+	{
+		if (container == null) return;
+		foreach (Node child in container.GetChildren())
+		{
+			child.QueueFree();
+		}
 	}
 }
