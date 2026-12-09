@@ -1698,6 +1698,28 @@ public partial class PlayerDataManager : Node
         EmitSignal(SignalName.InventoryChanged);
     }
 
+    public void ApplyServerItemBought(BuyItemResultDto dto, CurrencyType spentCurrency)
+    {
+        if (dto == null || string.IsNullOrWhiteSpace(dto.ItemId)) return;
+
+        ApplyServerBalance(dto.Balance, dto.BalanceAfter, spentCurrency);
+
+        string itemId = dto.ItemId.Trim();
+        if (dto.NewQuantity > 0)
+        {
+            _itemQuantities[itemId] = dto.NewQuantity;
+        }
+        else if (dto.QuantityAdded > 0)
+        {
+            _itemQuantities[itemId] = GetItemQuantity(itemId) + dto.QuantityAdded;
+        }
+        RecordRecentItem(itemId);
+
+        SaveToDisk();
+        EmitSignal(SignalName.CurrenciesChanged, Coins, Rau);
+        EmitSignal(SignalName.InventoryChanged);
+    }
+
     public void ApplyServerCharacterUpgrade(UpgradeCharacterResultDto dto)
     {
         if (dto == null) return;

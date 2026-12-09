@@ -1732,29 +1732,21 @@ public partial class ShopScreen : Control
 		int qty = entry.Kind == ShopEntryKind.ConsumableItem ? _pendingQuantity : 1;
 		int totalPrice = unitPrice * qty;
 
-		if (_data.IsOnlineSession)
+		if (_data.IsOnlineSession && entry.Kind == ShopEntryKind.TopUpPack)
 		{
-			if (entry.Kind == ShopEntryKind.TopUpPack)
-			{
-				CloseBuyModal();
-				ShowToast("Tính năng Nạp tiền đang tạm đóng!");
-				return;
-			}
-			if (entry.Kind == ShopEntryKind.ConsumableItem)
-			{
-				CloseBuyModal();
-				ShowToast("Mua vật phẩm tiêu hao sẽ mở ở bản cập nhật sau — hiện nhận qua Túi quà, Quay thưởng hoặc Chợ phiên!");
-				return;
-			}
+			CloseBuyModal();
+			ShowToast("Tính năng Nạp tiền đang tạm đóng!");
+			return;
 		}
 
 		if (_data.IsOnlineSession
 			&& ApiClient.Instance != null
 			&& (entry.Kind == ShopEntryKind.Character
 				|| entry.Kind == ShopEntryKind.Skin
+				|| entry.Kind == ShopEntryKind.ConsumableItem
 				|| (entry.Kind == ShopEntryKind.MarketTrade && entry.MarketListing != null)))
 		{
-			_ = ConfirmServerShopPurchaseAsync(entry, activeCurrency, unitPrice);
+			_ = ConfirmServerShopPurchaseAsync(entry, activeCurrency, unitPrice, qty);
 			return;
 		}
 
@@ -1813,7 +1805,7 @@ public partial class ShopScreen : Control
 		}
 	}
 
-	private async Task ConfirmServerShopPurchaseAsync(ShopEntry entry, CurrencyType activeCurrency, int unitPrice)
+	private async Task ConfirmServerShopPurchaseAsync(ShopEntry entry, CurrencyType activeCurrency, int unitPrice, int qty = 1)
 	{
 		var api = ApiClient.Instance;
 		if (api == null || _data == null) return;
@@ -1880,6 +1872,30 @@ public partial class ShopScreen : Control
 					{
 						_ = RefreshProfileFromServerAsync();
 					}
+				}
+			}
+			else if (entry.Kind == ShopEntryKind.ConsumableItem)
+			{
+				int totalPrice = unitPrice * qty;
+				var res = await api.BuyItemAsync(entry.Id, activeCurrency, qty);
+				if (!IsInstanceValid(this) || !IsInsideTree()) return;
+
+				CloseBuyModal();
+				if (res.Success && res.Data != null)
+				{
+					_data.ApplyServerItemBought(res.Data, activeCurrency);
+					RebuildGrid(animate: false);
+					ShowToast($"Đã mua {entry.Name} x{qty} (Đang có: x{_data.GetItemQuantity(entry.Id)})");
+				}
+				else if (res.StatusCode == 400)
+				{
+					await RefreshProfileFromServerAsync();
+					if (!IsInstanceValid(this) || !IsInsideTree()) return;
+					OpenFailModal(totalPrice, res.Message, activeCurrency, "Tổng thanh toán:");
+				}
+				else
+				{
+					ShowToast(string.IsNullOrWhiteSpace(res.Message) ? "Không thể mua vật phẩm lúc này!" : res.Message);
 				}
 			}
 			else if (entry.Kind == ShopEntryKind.MarketTrade && entry.MarketListing != null)
