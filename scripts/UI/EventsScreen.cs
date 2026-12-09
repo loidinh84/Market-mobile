@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using Godot;
 using MarketMobile.Core;
 using MarketMobile.Utils;
@@ -153,6 +154,7 @@ public partial class EventsScreen : Control
 	private Tween _hallFadeTween;
 	private Tween _openChestLingerTween;
 	private bool _isRolling = false;
+	private bool _isGachaApiBusy = false;
 	private bool _isInHallRewardMode = false;
 	private bool _cutsceneFinalized = true;
 	private int _lastTransitionFrame = -1;
@@ -185,6 +187,12 @@ public partial class EventsScreen : Control
 			_data.CurrenciesChanged += OnSharedCurrenciesChanged;
 			_data.GachaStateChanged += OnGachaStateChanged;
 			SyncAllBalancesAndPity(animate: false);
+
+			if (_data.IsOnlineSession)
+			{
+				if (_resetMilestonesBtn != null) _resetMilestonesBtn.Visible = false;
+				_ = SyncGachaStatusFromServerAsync();
+			}
 		}
 
 		_localSidebar = GetNodeOrNull<LeftSidebar>("LeftSidebar");
@@ -661,7 +669,7 @@ public partial class EventsScreen : Control
 
 	private void OnMilestoneClicked(int milestoneTurns)
 	{
-		if (_data == null || _isRolling) return;
+		if (_data == null || _isRolling || _isGachaApiBusy) return;
 
 		if (_data.IsGachaMilestoneClaimed(milestoneTurns))
 		{
@@ -676,6 +684,12 @@ public partial class EventsScreen : Control
 			return;
 		}
 
+		if (_data.IsOnlineSession && ApiClient.Instance != null)
+		{
+			_ = ClaimGachaMilestoneOnlineAsync(milestoneTurns);
+			return;
+		}
+
 		var reward = _data.TryClaimGachaMilestone(milestoneTurns);
 		if (reward != null)
 		{
@@ -686,6 +700,55 @@ public partial class EventsScreen : Control
 				ShowToast("Đã nhận đủ mốc thưởng — tự động bắt đầu vòng mới!");
 			}
 			OpenRewardModal(new List<GachaRewardResult> { reward }, allowMysteryFlip: false, title: $"Quà Mốc {milestoneTurns} Lượt");
+		}
+	}
+
+	private async Task SyncGachaStatusFromServerAsync()
+	{
+		var api = ApiClient.Instance;
+		if (api == null || _data == null) return;
+
+		var res = await api.GetGachaStatusAsync();
+		if (!IsInstanceValid(this) || !IsInsideTree()) return;
+		if (res.Success && res.Data != null)
+		{
+			_data.ApplyServerGachaStatus(res.Data);
+			SyncAllBalancesAndPity(animate: false);
+		}
+	}
+
+	private async Task ClaimGachaMilestoneOnlineAsync(int milestoneTurns)
+	{
+		var api = ApiClient.Instance;
+		if (api == null || _data == null) return;
+
+		_isGachaApiBusy = true;
+		try
+		{
+			var res = await api.ClaimGachaMilestoneAsync(milestoneTurns);
+			if (!IsInstanceValid(this) || !IsInsideTree()) return;
+
+			if (res.Success && res.Data != null)
+			{
+				var reward = _data.ApplyServerClaimGachaMilestone(res.Data);
+				UpdateMilestonesUI();
+				if (reward != null)
+				{
+					OpenRewardModal(new List<GachaRewardResult> { reward }, allowMysteryFlip: false, title: $"Quà Mốc {milestoneTurns} Lượt");
+				}
+			}
+			else
+			{
+				ShowToast(string.IsNullOrWhiteSpace(res.Message) ? "Không thể nhận quà mốc lúc này!" : res.Message);
+				if (res.StatusCode == 409)
+				{
+					_ = SyncGachaStatusFromServerAsync();
+				}
+			}
+		}
+		finally
+		{
+			_isGachaApiBusy = false;
 		}
 	}
 
@@ -1195,7 +1258,7 @@ public partial class EventsScreen : Control
 
 	private void OnRollPressed(int count, bool fromHallReward = false)
 	{
-		if (_isRolling || _data == null) return;
+		if (_isRolling || _isGachaApiBusy || _data == null) return;
 
 		if (_data.GachaTickets < count)
 		{
@@ -1205,9 +1268,62 @@ public partial class EventsScreen : Control
 			return;
 		}
 
+		if (_data.IsOnlineSession && ApiClient.Instance != null)
+		{
+			_ = ExecuteServerGachaPullAsync(count, fromHallReward);
+			return;
+		}
+
 		var rewards = _data.TryExecuteGachaRoll(count);
 		if (rewards == null || rewards.Count == 0) return;
 
+		StartGachaCutsceneWithRewards(rewards, fromHallReward);
+	}
+
+	private async Task ExecuteServerGachaPullAsync(int count, bool fromHallReward)
+	{
+		var api = ApiClient.Instance;
+		if (api == null || _data == null) return;
+
+		_isGachaApiBusy = true;
+		_isRolling = true;
+		SetRollButtonsDisabled(true);
+
+		try
+		{
+			var res = await api.PullGachaAsync(count);
+			if (!IsInstanceValid(this) || !IsInsideTree()) return;
+
+			if (!res.Success || res.Data == null)
+			{
+				_isRolling = false;
+				SetRollButtonsDisabled(false);
+				ShowToast(string.IsNullOrWhiteSpace(res.Message) ? "Không thể mở rương lúc này!" : res.Message);
+				if (res.StatusCode == 400)
+				{
+					_ = SyncGachaStatusFromServerAsync();
+				}
+				return;
+			}
+
+			var rewards = _data.ApplyServerGachaPull(res.Data);
+			if (rewards == null || rewards.Count == 0)
+			{
+				_isRolling = false;
+				SetRollButtonsDisabled(false);
+				return;
+			}
+
+			StartGachaCutsceneWithRewards(rewards, fromHallReward);
+		}
+		finally
+		{
+			_isGachaApiBusy = false;
+		}
+	}
+
+	private void StartGachaCutsceneWithRewards(List<GachaRewardResult> rewards, bool fromHallReward)
+	{
 		GachaRarity highestRarity = GachaRarity.Common;
 		foreach (var r in rewards)
 		{
@@ -1215,7 +1331,7 @@ public partial class EventsScreen : Control
 		}
 
 		_queuedMilestoneRewards.Clear();
-		if (_data.LastAutoClaimedMilestones.Count > 0)
+		if (_data != null && _data.LastAutoClaimedMilestones.Count > 0)
 		{
 			_queuedMilestoneRewards.AddRange(_data.LastAutoClaimedMilestones);
 		}
@@ -1660,6 +1776,10 @@ public partial class EventsScreen : Control
 		RefreshBuyTicketUI(syncInputText: true);
 	}
 
+	private int GetTicketPriceGold() => _data?.EffectiveTicketPriceGold ?? PlayerDataManager.TicketPriceGold;
+	private int GetTicketPriceRau() => _data?.EffectiveTicketPriceRau ?? PlayerDataManager.TicketPriceRau;
+	private int GetMaxTicketBuyPerRequest() => (_data?.IsOnlineSession ?? false) ? 100 : int.MaxValue;
+
 	private void SetMaxTicketQtyByCurrency(CurrencyType currency)
 	{
 		if (_data == null)
@@ -1668,18 +1788,20 @@ public partial class EventsScreen : Control
 			return;
 		}
 
+		int unitPrice = currency == CurrencyType.Rau ? GetTicketPriceRau() : GetTicketPriceGold();
 		int maxAffordable = currency == CurrencyType.Rau
-			? _data.Rau / PlayerDataManager.TicketPriceRau
-			: _data.Coins / PlayerDataManager.TicketPriceGold;
+			? _data.Rau / System.Math.Max(1, unitPrice)
+			: _data.Coins / System.Math.Max(1, unitPrice);
+		int capped = System.Math.Min(maxAffordable, GetMaxTicketBuyPerRequest());
 
-		if (maxAffordable <= 0)
+		if (capped <= 0)
 		{
 			string unit = currency == CurrencyType.Rau ? "Rau" : "Vàng";
 			ShowToast($"Chưa đủ {unit} để đổi thêm 1 Vé!");
 			return;
 		}
 
-		SetTicketQty(maxAffordable);
+		SetTicketQty(capped);
 	}
 
 	private void OnBuyTicketQtyTextChanged(string newText)
@@ -1700,9 +1822,10 @@ public partial class EventsScreen : Control
 
 		if (string.IsNullOrEmpty(digits)) return;
 
+		long maxAllowed = GetMaxTicketBuyPerRequest();
 		if (long.TryParse(digits, out long parsed))
 		{
-			long clampedLong = System.Math.Clamp(parsed, 1L, int.MaxValue);
+			long clampedLong = System.Math.Clamp(parsed, 1L, maxAllowed);
 			_buyTicketQty = (int)clampedLong;
 			if (clampedLong != parsed)
 			{
@@ -1713,7 +1836,7 @@ public partial class EventsScreen : Control
 		}
 		else
 		{
-			_buyTicketQty = int.MaxValue;
+			_buyTicketQty = (int)maxAllowed;
 			_buyTicketQtyInput.Text = _buyTicketQty.ToString();
 			_buyTicketQtyInput.CaretColumn = _buyTicketQtyInput.Text.Length;
 			RefreshBuyTicketUI(syncInputText: false);
@@ -1728,22 +1851,27 @@ public partial class EventsScreen : Control
 			SetTicketQty(_buyTicketQty);
 			return;
 		}
-		SetTicketQty((int)System.Math.Min(parsed, int.MaxValue));
+		SetTicketQty((int)System.Math.Min(parsed, GetMaxTicketBuyPerRequest()));
 	}
 
 	private void RefreshBuyTicketUI(bool syncInputText = true)
 	{
-		long goldCostLong = (long)_buyTicketQty * PlayerDataManager.TicketPriceGold;
-		long rauCostLong = (long)_buyTicketQty * PlayerDataManager.TicketPriceRau;
-		int maxByGold = _data != null ? _data.Coins / PlayerDataManager.TicketPriceGold : 0;
-		int maxByRau = _data != null ? _data.Rau / PlayerDataManager.TicketPriceRau : 0;
+		int goldUnit = GetTicketPriceGold();
+		int rauUnit = GetTicketPriceRau();
+		int maxPerReq = GetMaxTicketBuyPerRequest();
+		if (_buyTicketQty > maxPerReq) _buyTicketQty = maxPerReq;
+
+		long goldCostLong = (long)_buyTicketQty * goldUnit;
+		long rauCostLong = (long)_buyTicketQty * rauUnit;
+		int maxByGold = _data != null ? System.Math.Min(_data.Coins / System.Math.Max(1, goldUnit), maxPerReq) : 0;
+		int maxByRau = _data != null ? System.Math.Min(_data.Rau / System.Math.Max(1, rauUnit), maxPerReq) : 0;
 
 		if (syncInputText && _buyTicketQtyInput != null)
 		{
 			_buyTicketQtyInput.Text = _buyTicketQty.ToString();
 		}
 		if (_buyTicketMinusBtn != null) _buyTicketMinusBtn.Disabled = _buyTicketQty <= 1;
-		if (_buyTicketPlusBtn != null) _buyTicketPlusBtn.Disabled = false;
+		if (_buyTicketPlusBtn != null) _buyTicketPlusBtn.Disabled = _buyTicketQty >= maxPerReq;
 
 		if (_maxByGoldBtn != null)
 		{
@@ -1759,12 +1887,12 @@ public partial class EventsScreen : Control
 		if (_buyWithGoldBtn != null)
 		{
 			_buyWithGoldBtn.Text = $"{goldCostLong:N0} Vàng";
-			_buyWithGoldBtn.Disabled = _data == null || goldCostLong > _data.Coins;
+			_buyWithGoldBtn.Disabled = _isGachaApiBusy || _data == null || goldCostLong > _data.Coins;
 		}
 		if (_buyWithRauBtn != null)
 		{
 			_buyWithRauBtn.Text = $"{rauCostLong:N0} Rau";
-			_buyWithRauBtn.Disabled = _data == null || rauCostLong > _data.Rau;
+			_buyWithRauBtn.Disabled = _isGachaApiBusy || _data == null || rauCostLong > _data.Rau;
 		}
 		if (_buyTicketBalanceLabel != null && _data != null)
 		{
@@ -1774,7 +1902,15 @@ public partial class EventsScreen : Control
 
 	private void ConfirmBuyTickets(CurrencyType currency)
 	{
-		if (_data == null) return;
+		if (_data == null || _isGachaApiBusy) return;
+
+		if (_data.IsOnlineSession && ApiClient.Instance != null)
+		{
+			int qty = System.Math.Clamp(_buyTicketQty, 1, 100);
+			_ = BuyGachaTicketsOnlineAsync(currency, qty);
+			return;
+		}
+
 		if (_data.TryBuyGachaTickets(_buyTicketQty, currency))
 		{
 			CloseBuyTicketModal();
@@ -1784,6 +1920,39 @@ public partial class EventsScreen : Control
 		{
 			string unit = currency == CurrencyType.Rau ? "Rau" : "Vàng";
 			ShowToast($"Không đủ {unit} để đổi {_buyTicketQty} Vé!");
+		}
+	}
+
+	private async Task BuyGachaTicketsOnlineAsync(CurrencyType currency, int quantity)
+	{
+		var api = ApiClient.Instance;
+		if (api == null || _data == null) return;
+
+		_isGachaApiBusy = true;
+		RefreshBuyTicketUI(syncInputText: false);
+		try
+		{
+			var res = await api.BuyGachaTicketsAsync(currency, quantity);
+			if (!IsInstanceValid(this) || !IsInsideTree()) return;
+
+			if (res.Success && res.Data != null)
+			{
+				_data.ApplyServerBuyGachaTickets(res.Data, currency);
+				CloseBuyTicketModal();
+				ShowToast($"Đã đổi thành công +{quantity} Vé Rương May Mắn!");
+			}
+			else
+			{
+				ShowToast(string.IsNullOrWhiteSpace(res.Message) ? "Không thể đổi vé lúc này!" : res.Message);
+			}
+		}
+		finally
+		{
+			_isGachaApiBusy = false;
+			if (IsInstanceValid(this) && IsInsideTree())
+			{
+				RefreshBuyTicketUI(syncInputText: false);
+			}
 		}
 	}
 
@@ -2163,6 +2332,11 @@ public partial class EventsScreen : Control
 
 	private void NavigateToShopExchange()
 	{
+		if (!PlayerDataManager.IsTopUpEnabled)
+		{
+			ShowToast("Tính năng Nạp tiền đang tạm đóng. Chơi trận hoặc mở Túi quà để kiếm thêm Vàng & Rau!");
+			return;
+		}
 		if (_data != null)
 		{
 			_data.PendingShopTabIndex = PlayerDataManager.ShopTabTopUpIndex; // Mở thẳng tab Nạp tiền

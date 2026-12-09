@@ -59,6 +59,11 @@ public sealed class AuthResponseDataDto
 	public PlayerProfileDto Player { get; set; }
 }
 
+public sealed class DeleteAccountResultDto
+{
+	public bool Deleted { get; set; }
+}
+
 public sealed class PlayerCharacterStateDto
 {
 	public int CharacterId { get; set; }
@@ -113,10 +118,455 @@ public sealed class SelectCharacterResultDto
 	public int SelectedCharacterId { get; set; }
 }
 
+public sealed class EquipSkinResultDto
+{
+	public string EquippedSkinId { get; set; }
+}
+
+public sealed class BalanceDto
+{
+	public long Coins { get; set; }
+	public long Rau { get; set; }
+}
+
+public sealed class BuyCharacterResultDto
+{
+	public bool AlreadyProcessed { get; set; }
+	public int CharacterId { get; set; }
+	public string UnlockedAt { get; set; }
+	public string TransactionId { get; set; }
+	public BalanceDto Balance { get; set; }
+	public long? BalanceAfter { get; set; }
+}
+
+public sealed class BuySkinResultDto
+{
+	public bool AlreadyProcessed { get; set; }
+	public string SkinId { get; set; }
+	public string AcquiredAt { get; set; }
+	public string TransactionId { get; set; }
+	public BalanceDto Balance { get; set; }
+	public long? BalanceAfter { get; set; }
+}
+
+public sealed class CharacterLevelsDto
+{
+	public int DamageLevel { get; set; }
+	public int HealthLevel { get; set; }
+	public int DefenseLevel { get; set; }
+}
+
+public sealed class CharacterStatsDto
+{
+	public int Damage { get; set; }
+	public int Health { get; set; }
+	public int Defense { get; set; }
+}
+
+public sealed class UpgradeCharacterResultDto
+{
+	public bool AlreadyProcessed { get; set; }
+	public int CharacterId { get; set; }
+	public CharacterLevelsDto Levels { get; set; }
+	public CharacterStatsDto Stats { get; set; }
+	public int TotalCost { get; set; }
+	public string TransactionId { get; set; }
+	public BalanceDto Balance { get; set; }
+	public long? BalanceAfter { get; set; }
+}
+
+public sealed class GiftRewardItemDto
+{
+	public string ItemId { get; set; }
+	public int Quantity { get; set; }
+}
+
+public sealed class GiftRewardsPayloadDto
+{
+	public int Coins { get; set; }
+	public int Rau { get; set; }
+	public List<GiftRewardItemDto> Items { get; set; } = new();
+}
+
+public sealed class OpenGiftResultDto
+{
+	public bool AlreadyProcessed { get; set; }
+	public string GiftId { get; set; }
+	public int RemainingQuantity { get; set; }
+	public GiftRewardsPayloadDto Rewards { get; set; }
+	public BalanceDto Balance { get; set; }
+}
+
+public sealed class PaginationDto
+{
+	public int Page { get; set; }
+	public int Limit { get; set; }
+	public int Total { get; set; }
+	public int TotalPages { get; set; }
+	public bool HasMore { get; set; }
+}
+
+public sealed class GachaTicketPriceDto
+{
+	public int Coins { get; set; }
+	public int Rau { get; set; }
+}
+
+public sealed class GachaBannerRewardDto
+{
+	public int Id { get; set; }
+	public string Rarity { get; set; }
+	public string RewardType { get; set; }
+	public string RewardRef { get; set; }
+	public int Amount { get; set; }
+	public double DropRatePercent { get; set; }
+}
+
+public sealed class GachaMilestoneRewardDto
+{
+	public int? Coins { get; set; }
+	public int? Rau { get; set; }
+	public int? GachaTickets { get; set; }
+	public string ItemId { get; set; }
+	public int? Amount { get; set; }
+}
+
+public sealed class GachaBannerMilestoneDto
+{
+	public int PullsRequired { get; set; }
+	public GachaMilestoneRewardDto Reward { get; set; }
+	public bool Claimed { get; set; }
+}
+
+public sealed class GachaBannerDto
+{
+	public int Id { get; set; }
+	public string Name { get; set; }
+	public int PityMax { get; set; }
+	public int MilestoneTarget { get; set; }
+	public List<GachaBannerRewardDto> Rewards { get; set; } = new();
+	public List<GachaBannerMilestoneDto> Milestones { get; set; } = new();
+}
+
+public sealed class GachaPlayerStateDto
+{
+	public int GachaTickets { get; set; }
+	public int PityCount { get; set; }
+	public int MilestoneProgress { get; set; }
+	public BalanceDto Balance { get; set; }
+}
+
+public sealed class GachaStatusDto
+{
+	public GachaBannerDto Banner { get; set; }
+	public GachaTicketPriceDto TicketPrice { get; set; }
+	public GachaPlayerStateDto PlayerState { get; set; }
+}
+
+public sealed class BuyGachaTicketsResultDto
+{
+	public bool AlreadyProcessed { get; set; }
+	public int Quantity { get; set; }
+	public int TotalCost { get; set; }
+	public string Currency { get; set; }
+	public int GachaTickets { get; set; }
+	public string TransactionId { get; set; }
+	public BalanceDto Balance { get; set; }
+	public long? BalanceAfter { get; set; }
+}
+
+public sealed class GachaPullItemDto
+{
+	public int RewardId { get; set; }
+	public string Rarity { get; set; }
+	public string RewardType { get; set; }
+	public string RewardRef { get; set; }
+	public int Amount { get; set; }
+	public int PityBefore { get; set; }
+	public bool TriggeredPity { get; set; }
+	public bool IsDuplicate { get; set; }
+	public int ConvertedToCoins { get; set; }
+}
+
+public sealed class GachaPullResultDto
+{
+	public bool AlreadyProcessed { get; set; }
+	public string BatchId { get; set; }
+	public int BannerId { get; set; }
+	public int Count { get; set; }
+	public List<GachaPullItemDto> Results { get; set; } = new();
+	public GachaPlayerStateDto PlayerState { get; set; }
+}
+
+public sealed class ClaimGachaMilestoneResultDto
+{
+	public int BannerId { get; set; }
+	public int PullsRequired { get; set; }
+	public GachaMilestoneRewardDto Reward { get; set; }
+	public GachaPlayerStateDto PlayerState { get; set; }
+}
+
+public sealed class MarketListingDto
+{
+	public string Id { get; set; }
+	public string SellerId { get; set; }
+	public string SellerName { get; set; }
+	public bool IsMine { get; set; }
+	public string GiveType { get; set; }
+	public string GiveItemId { get; set; }
+	public int GiveAmount { get; set; }
+	public string ReceiveType { get; set; }
+	public string ReceiveItemId { get; set; }
+	public int ReceiveAmount { get; set; }
+	public string Status { get; set; }
+	public string CreatedAt { get; set; }
+}
+
+public sealed class MarketListingsPageDto
+{
+	public List<MarketListingDto> Items { get; set; } = new();
+	public PaginationDto Pagination { get; set; }
+}
+
+public sealed class MarketAssetDeltaDto
+{
+	public string Type { get; set; }
+	public string ItemId { get; set; }
+	public int Amount { get; set; }
+}
+
+public sealed class CancelMarketListingResultDto
+{
+	public string ListingId { get; set; }
+	public string Status { get; set; }
+	public MarketAssetDeltaDto Refunded { get; set; }
+}
+
+public sealed class BuyMarketListingResultDto
+{
+	public string ListingId { get; set; }
+	public string Status { get; set; }
+	public string CompletedAt { get; set; }
+	public MarketAssetDeltaDto Paid { get; set; }
+	public MarketAssetDeltaDto Received { get; set; }
+	public BalanceDto BuyerBalance { get; set; }
+}
+
+public sealed class SeasonSummaryDto
+{
+	public int Id { get; set; }
+	public string Name { get; set; }
+	public string StartsAt { get; set; }
+	public string EndsAt { get; set; }
+}
+
+public sealed class LeaderboardEntryDto
+{
+	public int Rank { get; set; }
+	public string PlayerId { get; set; }
+	public string PlayerCode { get; set; }
+	public string DisplayName { get; set; }
+	public int AvatarStyleIndex { get; set; }
+	public int Level { get; set; }
+	public int RankTier { get; set; }
+	public int RankPoints { get; set; }
+	public int TotalMatches { get; set; }
+	public int TotalWins { get; set; }
+	public double WinRatePercent { get; set; }
+	public bool IsMe { get; set; }
+}
+
+public sealed class MyStandingDto
+{
+	public int? Rank { get; set; }
+	public string PlayerCode { get; set; }
+	public string DisplayName { get; set; }
+	public int RankTier { get; set; }
+	public int RankPoints { get; set; }
+	public int HighestRankTier { get; set; }
+}
+
+public sealed class LeaderboardPageDto
+{
+	public SeasonSummaryDto Season { get; set; }
+	public List<LeaderboardEntryDto> Items { get; set; } = new();
+	public MyStandingDto MyStanding { get; set; }
+	public PaginationDto Pagination { get; set; }
+}
+
+public sealed class SeasonRewardPayloadDto
+{
+	public int Coins { get; set; }
+	public int Rau { get; set; }
+	public int GachaTickets { get; set; }
+}
+
+public sealed class ClaimSeasonRewardResultDto
+{
+	public int SeasonId { get; set; }
+	public int Tier { get; set; }
+	public string TierName { get; set; }
+	public SeasonRewardPayloadDto Reward { get; set; }
+	public GachaPlayerStateDto PlayerState { get; set; }
+}
+
+public sealed class MatchLoadoutDto
+{
+	public List<int> CharacterIds { get; set; } = new();
+	public List<string> ItemIds { get; set; } = new();
+}
+
+public sealed class StartMatchResultDto
+{
+	public string MatchId { get; set; }
+	public string PlayType { get; set; }
+	public string TeamMode { get; set; }
+	public string MapId { get; set; }
+	public string BotDifficulty { get; set; }
+	public int? SeasonId { get; set; }
+	public string StartedAt { get; set; }
+	public MatchLoadoutDto Loadout { get; set; }
+}
+
+public sealed class MatchRewardsDto
+{
+	public int CoinsDelta { get; set; }
+	public int RauDelta { get; set; }
+	public int ExpDelta { get; set; }
+	public int RpDelta { get; set; }
+}
+
+public sealed class MatchProgressionDto
+{
+	public int Level { get; set; }
+	public bool LeveledUp { get; set; }
+	public int Exp { get; set; }
+	public int ExpToNextLevel { get; set; }
+	public int RankTier { get; set; }
+	public int RankPoints { get; set; }
+	public int HighestRankTier { get; set; }
+}
+
+public sealed class FinishMatchResultDto
+{
+	public string MatchId { get; set; }
+	public string PlayType { get; set; }
+	public string Result { get; set; }
+	public string EndedAt { get; set; }
+	public MatchRewardsDto Rewards { get; set; }
+	public MatchProgressionDto Progression { get; set; }
+	public BalanceDto Balance { get; set; }
+}
+
+public sealed class FriendPeerDto
+{
+	public string PlayerId { get; set; }
+	public string PlayerCode { get; set; }
+	public string DisplayName { get; set; }
+	public int AvatarStyleIndex { get; set; }
+	public int Level { get; set; }
+	public int RankTier { get; set; }
+	public int RankPoints { get; set; }
+	public string Status { get; set; }
+	public string RelationshipStatus { get; set; }
+	public string CreatedAt { get; set; }
+	public string RespondedAt { get; set; }
+}
+
+public sealed class FriendsOverviewDto
+{
+	public List<FriendPeerDto> Friends { get; set; } = new();
+	public List<FriendPeerDto> IncomingRequests { get; set; } = new();
+	public List<FriendPeerDto> OutgoingRequests { get; set; } = new();
+	public List<FriendPeerDto> Blocked { get; set; } = new();
+}
+
+public sealed class FriendActionResultDto
+{
+	public string TargetPlayerId { get; set; }
+	public string Status { get; set; }
+	public bool AutoAccepted { get; set; }
+	public bool Removed { get; set; }
+	public string RespondedAt { get; set; }
+}
+
+public sealed class BootstrapSeasonDto
+{
+	public int Id { get; set; }
+	public string Name { get; set; }
+	public string StartAt { get; set; }
+	public string EndsAt { get; set; }
+}
+
+public sealed class BootstrapCharacterDto
+{
+	public int Id { get; set; }
+	public string Code { get; set; }
+	public string Name { get; set; }
+	public string Role { get; set; }
+	public int BaseDamage { get; set; }
+	public int BaseHealth { get; set; }
+	public int BaseDefense { get; set; }
+	public int SpawnCostRed { get; set; }
+	public int SpawnCostWhite { get; set; }
+	public int CooldownMs { get; set; }
+	public int? PriceCoins { get; set; }
+	public int? PriceRau { get; set; }
+	public bool IsDefault { get; set; }
+}
+
+public sealed class BootstrapSkinDto
+{
+	public string Id { get; set; }
+	public string Name { get; set; }
+	public int? PriceCoins { get; set; }
+	public int? PriceRau { get; set; }
+	public bool IsDefault { get; set; }
+}
+
+public sealed class BootstrapItemDto
+{
+	public string Id { get; set; }
+	public string Name { get; set; }
+	public string Kind { get; set; }
+	public string Description { get; set; }
+	public int SortOrder { get; set; }
+}
+
+public sealed class BootstrapMapDto
+{
+	public string Id { get; set; }
+	public string Name { get; set; }
+	public bool AllowInRanked { get; set; }
+	public bool IsComingSoon { get; set; }
+	public int SortOrder { get; set; }
+}
+
+public sealed class BootstrapRankTierDto
+{
+	public int Tier { get; set; }
+	public string Name { get; set; }
+	public int MinRp { get; set; }
+	public int RewardCoins { get; set; }
+	public int RewardRau { get; set; }
+	public int RewardGachaTickets { get; set; }
+}
+
+public sealed class BootstrapCatalogDto
+{
+	public List<BootstrapCharacterDto> Characters { get; set; } = new();
+	public List<BootstrapSkinDto> Skins { get; set; } = new();
+	public List<BootstrapItemDto> Items { get; set; } = new();
+	public List<BootstrapMapDto> Maps { get; set; } = new();
+	public List<BootstrapRankTierDto> RankTiers { get; set; } = new();
+}
+
 public sealed class BootstrapDataDto
 {
 	public string ServerTime { get; set; }
-	public Dictionary<string, JsonElement> Config { get; set; }
+	public Dictionary<string, JsonElement> Config { get; set; } = new();
+	public BootstrapSeasonDto CurrentSeason { get; set; }
+	public BootstrapCatalogDto Catalog { get; set; }
 }
 
 /// <summary>
@@ -127,8 +577,18 @@ public partial class ApiClient : Node
 {
 	public static ApiClient Instance { get; private set; }
 
-	public const string DefaultBaseUrl = "http://127.0.0.1:3000";
+	public const string ProductionBaseUrl = "https://clash-of-turf.onrender.com";
+	public const string LocalBaseUrl = "http://127.0.0.1:3000";
+	public const string DefaultBaseUrl = ProductionBaseUrl;
+	public const int DefaultRequestTimeoutSeconds = 55;
+	private const int CurrentUrlConfigVersion = 2;
 	private const string SessionFilePath = "user://auth_session.json";
+
+	/// <summary>
+	/// Chỉ cho phép cấu hình URL máy chủ tùy chỉnh ở bản Debug (Godot Editor / test nội bộ).
+	/// Bản Release phát hành CH Play luôn khóa cứng về máy chủ Cloud chính thức.
+	/// </summary>
+	public static bool AllowCustomServerConfig => OS.IsDebugBuild();
 
 	private static readonly JsonSerializerOptions JsonOptions = new()
 	{
@@ -139,7 +599,7 @@ public partial class ApiClient : Node
 
 	private readonly HttpClient _http = new()
 	{
-		Timeout = TimeSpan.FromSeconds(10)
+		Timeout = Timeout.InfiniteTimeSpan
 	};
 
 	private readonly SemaphoreSlim _refreshLock = new(1, 1);
@@ -150,11 +610,13 @@ public partial class ApiClient : Node
 	public string CurrentUserId { get; private set; } = string.Empty;
 	public string CurrentUsername { get; private set; } = string.Empty;
 	public string LastUsername { get; private set; } = string.Empty;
+	public BootstrapDataDto LastBootstrap { get; private set; }
 
 	public bool HasSavedSession => !string.IsNullOrWhiteSpace(RefreshToken) || !string.IsNullOrWhiteSpace(AccessToken);
 
 	private sealed class AuthSessionDto
 	{
+		public int UrlConfigVersion { get; set; } = CurrentUrlConfigVersion;
 		public string BaseUrl { get; set; } = DefaultBaseUrl;
 		public string AccessToken { get; set; } = string.Empty;
 		public string RefreshToken { get; set; } = string.Empty;
@@ -196,15 +658,26 @@ public partial class ApiClient : Node
 
 	public void SetBaseUrl(string url)
 	{
+		if (!AllowCustomServerConfig) return;
 		string cleaned = NormalizeBaseUrl(url);
 		if (string.IsNullOrEmpty(cleaned)) return;
 		BaseUrl = cleaned;
 		SaveSessionToDisk();
 	}
 
-	public void ClearSession()
+	public void ResetToProductionUrl()
 	{
-		if (!string.IsNullOrWhiteSpace(CurrentUsername))
+		BaseUrl = ProductionBaseUrl;
+		SaveSessionToDisk();
+	}
+
+	public void ClearSession(bool forgetLastUsername = false)
+	{
+		if (forgetLastUsername)
+		{
+			LastUsername = string.Empty;
+		}
+		else if (!string.IsNullOrWhiteSpace(CurrentUsername))
 		{
 			LastUsername = CurrentUsername;
 		}
@@ -215,12 +688,17 @@ public partial class ApiClient : Node
 		SaveSessionToDisk();
 	}
 
-	public Task<ApiResult<BootstrapDataDto>> GetBootstrapAsync()
+	public async Task<ApiResult<BootstrapDataDto>> GetBootstrapAsync(int timeoutSeconds = DefaultRequestTimeoutSeconds)
 	{
-		return SendRawAsync<BootstrapDataDto>(HttpMethod.Get, "/api/system/bootstrap", null, withAuth: false);
+		var res = await SendRawAsync<BootstrapDataDto>(HttpMethod.Get, "/api/system/bootstrap", null, withAuth: false, timeoutSeconds: timeoutSeconds);
+		if (res.Success && res.Data != null)
+		{
+			LastBootstrap = res.Data;
+		}
+		return res;
 	}
 
-	public Task<ApiResult<BootstrapDataDto>> ProbeServerAsync(string candidateUrl)
+	public Task<ApiResult<BootstrapDataDto>> ProbeServerAsync(string candidateUrl, int timeoutSeconds = 45)
 	{
 		string cleaned = NormalizeBaseUrl(candidateUrl);
 		if (string.IsNullOrEmpty(cleaned))
@@ -233,7 +711,7 @@ public partial class ApiClient : Node
 				Message = "Địa chỉ máy chủ không hợp lệ!"
 			});
 		}
-		return SendRawAsync<BootstrapDataDto>(HttpMethod.Get, "/api/system/bootstrap", null, withAuth: false, baseUrlOverride: cleaned);
+		return SendRawAsync<BootstrapDataDto>(HttpMethod.Get, "/api/system/bootstrap", null, withAuth: false, baseUrlOverride: cleaned, timeoutSeconds: timeoutSeconds);
 	}
 
 	public async Task<ApiResult<AuthResponseDataDto>> RegisterAsync(string username, string password, string displayName = null)
@@ -283,6 +761,20 @@ public partial class ApiClient : Node
 		}
 	}
 
+	public async Task<ApiResult<DeleteAccountResultDto>> DeleteAccountAsync(string password)
+	{
+		var res = await SendAuthorizedAsync<DeleteAccountResultDto>(
+			HttpMethod.Delete,
+			"/api/auth/account",
+			new { password });
+
+		if (res.Success)
+		{
+			ClearSession(forgetLastUsername: true);
+		}
+		return res;
+	}
+
 	public Task<ApiResult<FullProfileDataDto>> GetFullProfileAsync()
 	{
 		return SendAuthorizedAsync<FullProfileDataDto>(HttpMethod.Get, "/api/player/profile", null);
@@ -296,6 +788,212 @@ public partial class ApiClient : Node
 	public Task<ApiResult<SelectCharacterResultDto>> SelectCharacterAsync(int characterId)
 	{
 		return SendAuthorizedAsync<SelectCharacterResultDto>(HttpMethod.Patch, "/api/player/selected-character", new { characterId });
+	}
+
+	public Task<ApiResult<EquipSkinResultDto>> EquipSkinAsync(string skinId)
+	{
+		return SendAuthorizedAsync<EquipSkinResultDto>(HttpMethod.Patch, "/api/player/equipped-skin", new { skinId });
+	}
+
+	public Task<ApiResult<BuyCharacterResultDto>> BuyCharacterAsync(int characterId, CurrencyType currency, string idempotencyKey = null)
+	{
+		string currencyCode = currency == CurrencyType.Rau ? "rau" : "coins";
+		string key = string.IsNullOrWhiteSpace(idempotencyKey) ? Guid.NewGuid().ToString("N") : idempotencyKey;
+		return SendAuthorizedAsync<BuyCharacterResultDto>(
+			HttpMethod.Post,
+			"/api/shop/buy-character",
+			new { characterId, currency = currencyCode },
+			idempotencyKey: key);
+	}
+
+	public Task<ApiResult<BuySkinResultDto>> BuySkinAsync(string skinId, CurrencyType currency, string idempotencyKey = null)
+	{
+		string currencyCode = currency == CurrencyType.Rau ? "rau" : "coins";
+		string key = string.IsNullOrWhiteSpace(idempotencyKey) ? Guid.NewGuid().ToString("N") : idempotencyKey;
+		return SendAuthorizedAsync<BuySkinResultDto>(
+			HttpMethod.Post,
+			"/api/shop/buy-skin",
+			new { skinId, currency = currencyCode },
+			idempotencyKey: key);
+	}
+
+	public Task<ApiResult<UpgradeCharacterResultDto>> UpgradeCharacterStatsAsync(
+		int characterId,
+		int addDamageLevels,
+		int addHealthLevels,
+		int addDefenseLevels,
+		string idempotencyKey = null)
+	{
+		string key = string.IsNullOrWhiteSpace(idempotencyKey) ? Guid.NewGuid().ToString("N") : idempotencyKey;
+		return SendAuthorizedAsync<UpgradeCharacterResultDto>(
+			HttpMethod.Post,
+			$"/api/characters/{characterId}/upgrade",
+			new { addDamageLevels, addHealthLevels, addDefenseLevels },
+			idempotencyKey: key);
+	}
+
+	public Task<ApiResult<OpenGiftResultDto>> OpenGiftAsync(string giftId, string idempotencyKey = null)
+	{
+		string key = string.IsNullOrWhiteSpace(idempotencyKey) ? Guid.NewGuid().ToString("N") : idempotencyKey;
+		return SendAuthorizedAsync<OpenGiftResultDto>(
+			HttpMethod.Post,
+			"/api/inventory/open-gift",
+			new { giftId },
+			idempotencyKey: key);
+	}
+
+	public Task<ApiResult<GachaStatusDto>> GetGachaStatusAsync()
+	{
+		return SendAuthorizedAsync<GachaStatusDto>(HttpMethod.Get, "/api/gacha/status", null);
+	}
+
+	public Task<ApiResult<BuyGachaTicketsResultDto>> BuyGachaTicketsAsync(CurrencyType currency, int quantity, string idempotencyKey = null)
+	{
+		string currencyCode = currency == CurrencyType.Rau ? "rau" : "coins";
+		string key = string.IsNullOrWhiteSpace(idempotencyKey) ? Guid.NewGuid().ToString("N") : idempotencyKey;
+		return SendAuthorizedAsync<BuyGachaTicketsResultDto>(
+			HttpMethod.Post,
+			"/api/gacha/buy-tickets",
+			new { currency = currencyCode, quantity },
+			idempotencyKey: key);
+	}
+
+	public Task<ApiResult<GachaPullResultDto>> PullGachaAsync(int count, string idempotencyKey = null)
+	{
+		string key = string.IsNullOrWhiteSpace(idempotencyKey) ? Guid.NewGuid().ToString("N") : idempotencyKey;
+		return SendAuthorizedAsync<GachaPullResultDto>(
+			HttpMethod.Post,
+			"/api/gacha/pull",
+			new { count },
+			idempotencyKey: key);
+	}
+
+	public Task<ApiResult<ClaimGachaMilestoneResultDto>> ClaimGachaMilestoneAsync(int pullsRequired)
+	{
+		return SendAuthorizedAsync<ClaimGachaMilestoneResultDto>(
+			HttpMethod.Post,
+			"/api/gacha/claim-milestone",
+			new { pullsRequired });
+	}
+
+	public Task<ApiResult<MarketListingsPageDto>> GetMarketListingsAsync(bool onlyMine = false, int page = 1, int limit = 50)
+	{
+		string query = $"/api/market/listings?page={Math.Max(1, page)}&limit={Math.Clamp(limit, 1, 50)}";
+		if (onlyMine) query += "&mine=true";
+		return SendAuthorizedAsync<MarketListingsPageDto>(HttpMethod.Get, query, null);
+	}
+
+	public Task<ApiResult<MarketListingDto>> CreateMarketListingAsync(
+		TradeAssetType giveType,
+		string giveItemId,
+		int giveAmount,
+		TradeAssetType receiveType,
+		string receiveItemId,
+		int receiveAmount)
+	{
+		var body = new Dictionary<string, object>
+		{
+			["giveType"] = giveType.ToString(),
+			["giveAmount"] = giveAmount,
+			["receiveType"] = receiveType.ToString(),
+			["receiveAmount"] = receiveAmount
+		};
+		if (giveType == TradeAssetType.Item && !string.IsNullOrWhiteSpace(giveItemId))
+		{
+			body["giveItemId"] = giveItemId;
+		}
+		if (receiveType == TradeAssetType.Item && !string.IsNullOrWhiteSpace(receiveItemId))
+		{
+			body["receiveItemId"] = receiveItemId;
+		}
+		return SendAuthorizedAsync<MarketListingDto>(HttpMethod.Post, "/api/market/listings", body);
+	}
+
+	public Task<ApiResult<CancelMarketListingResultDto>> CancelMarketListingAsync(string listingId)
+	{
+		return SendAuthorizedAsync<CancelMarketListingResultDto>(HttpMethod.Delete, $"/api/market/listings/{listingId}", null);
+	}
+
+	public Task<ApiResult<BuyMarketListingResultDto>> BuyMarketListingAsync(string listingId)
+	{
+		return SendAuthorizedAsync<BuyMarketListingResultDto>(HttpMethod.Post, $"/api/market/listings/{listingId}/buy", null);
+	}
+
+	public Task<ApiResult<LeaderboardPageDto>> GetSeasonLeaderboardAsync(int page = 1, int limit = 20)
+	{
+		string path = $"/api/seasons/leaderboard?page={Math.Max(1, page)}&limit={Math.Clamp(limit, 1, 50)}";
+		return SendAuthorizedAsync<LeaderboardPageDto>(HttpMethod.Get, path, null);
+	}
+
+	public Task<ApiResult<ClaimSeasonRewardResultDto>> ClaimSeasonRewardAsync(int tier)
+	{
+		return SendAuthorizedAsync<ClaimSeasonRewardResultDto>(HttpMethod.Post, "/api/seasons/claim-reward", new { tier });
+	}
+
+	public Task<ApiResult<StartMatchResultDto>> StartMatchAsync(
+		PlayMatchType playType,
+		TeamMode teamMode,
+		string mapId,
+		BotDifficulty botDifficulty,
+		int[] characterIds,
+		string[] itemIds = null,
+		Dictionary<string, object> customConfig = null)
+	{
+		var body = new Dictionary<string, object>
+		{
+			["playType"] = playType.ToString(),
+			["teamMode"] = teamMode == TeamMode.Duo2v2 ? "2v2" : "1v1",
+			["mapId"] = string.IsNullOrWhiteSpace(mapId) ? "map_cho_dau_moi" : mapId,
+			["characterIds"] = characterIds ?? new[] { 0 },
+			["itemIds"] = itemIds ?? Array.Empty<string>()
+		};
+		if (playType == PlayMatchType.Bot)
+		{
+			body["botDifficulty"] = botDifficulty.ToString();
+		}
+		if (playType == PlayMatchType.Custom && customConfig != null)
+		{
+			body["customConfig"] = customConfig;
+		}
+		return SendAuthorizedAsync<StartMatchResultDto>(HttpMethod.Post, "/api/matches/start", body);
+	}
+
+	public Task<ApiResult<FinishMatchResultDto>> FinishMatchAsync(string matchId, string result)
+	{
+		return SendAuthorizedAsync<FinishMatchResultDto>(HttpMethod.Post, $"/api/matches/{matchId}/finish", new { result });
+	}
+
+	public Task<ApiResult<FriendsOverviewDto>> GetFriendsOverviewAsync()
+	{
+		return SendAuthorizedAsync<FriendsOverviewDto>(HttpMethod.Get, "/api/friends", null);
+	}
+
+	public Task<ApiResult<List<FriendPeerDto>>> SearchPlayersAsync(string query, int limit = 20)
+	{
+		string encoded = Uri.EscapeDataString((query ?? string.Empty).Trim());
+		string path = $"/api/friends/search?q={encoded}&limit={Math.Clamp(limit, 1, 30)}";
+		return SendAuthorizedAsync<List<FriendPeerDto>>(HttpMethod.Get, path, null);
+	}
+
+	public Task<ApiResult<FriendActionResultDto>> SendFriendRequestAsync(string targetPlayerId)
+	{
+		return SendAuthorizedAsync<FriendActionResultDto>(HttpMethod.Post, "/api/friends/request", new { targetPlayerId });
+	}
+
+	public Task<ApiResult<FriendActionResultDto>> RespondFriendRequestAsync(string targetPlayerId, bool accept)
+	{
+		string action = accept ? "accept" : "reject";
+		return SendAuthorizedAsync<FriendActionResultDto>(HttpMethod.Post, $"/api/friends/{targetPlayerId}/respond", new { action });
+	}
+
+	public Task<ApiResult<FriendActionResultDto>> BlockPlayerAsync(string targetPlayerId)
+	{
+		return SendAuthorizedAsync<FriendActionResultDto>(HttpMethod.Post, $"/api/friends/{targetPlayerId}/block", null);
+	}
+
+	public Task<ApiResult<FriendActionResultDto>> RemoveFriendshipAsync(string targetPlayerId)
+	{
+		return SendAuthorizedAsync<FriendActionResultDto>(HttpMethod.Delete, $"/api/friends/{targetPlayerId}", null);
 	}
 
 	public Task<ApiResult<MatchPreferencesDto>> UpdateMatchPreferencesAsync(
@@ -349,7 +1047,12 @@ public partial class ApiClient : Node
 		}
 	}
 
-	private async Task<ApiResult<T>> SendAuthorizedAsync<T>(HttpMethod method, string path, object body)
+	private async Task<ApiResult<T>> SendAuthorizedAsync<T>(
+		HttpMethod method,
+		string path,
+		object body,
+		int timeoutSeconds = DefaultRequestTimeoutSeconds,
+		string idempotencyKey = null)
 	{
 		if (string.IsNullOrWhiteSpace(AccessToken) && !string.IsNullOrWhiteSpace(RefreshToken))
 		{
@@ -365,25 +1068,39 @@ public partial class ApiClient : Node
 			}
 		}
 
-		var res = await SendRawAsync<T>(method, path, body, withAuth: true);
+		var res = await SendRawAsync<T>(method, path, body, withAuth: true, timeoutSeconds: timeoutSeconds, idempotencyKey: idempotencyKey);
 		if (res.StatusCode == 401 && !string.IsNullOrWhiteSpace(RefreshToken))
 		{
 			bool refreshed = await TryRefreshTokenAsync();
 			if (refreshed)
 			{
-				res = await SendRawAsync<T>(method, path, body, withAuth: true);
+				res = await SendRawAsync<T>(method, path, body, withAuth: true, timeoutSeconds: timeoutSeconds, idempotencyKey: idempotencyKey);
 			}
 		}
 		return res;
 	}
 
-	private async Task<ApiResult<T>> SendRawAsync<T>(HttpMethod method, string path, object body, bool withAuth, string baseUrlOverride = null)
+	private async Task<ApiResult<T>> SendRawAsync<T>(
+		HttpMethod method,
+		string path,
+		object body,
+		bool withAuth,
+		string baseUrlOverride = null,
+		int timeoutSeconds = DefaultRequestTimeoutSeconds,
+		string idempotencyKey = null)
 	{
-		string effectiveBase = string.IsNullOrWhiteSpace(baseUrlOverride) ? BaseUrl : baseUrlOverride;
+		string effectiveBase = string.IsNullOrWhiteSpace(baseUrlOverride)
+			? (AllowCustomServerConfig ? BaseUrl : ProductionBaseUrl)
+			: baseUrlOverride;
 		string url = effectiveBase.TrimEnd('/') + path;
 		using var request = new HttpRequestMessage(method, url);
 		request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 		request.Headers.UserAgent.ParseAdd($"MarketMobile-Godot/{OS.GetName()}");
+
+		if (!string.IsNullOrWhiteSpace(idempotencyKey))
+		{
+			request.Headers.TryAddWithoutValidation("Idempotency-Key", idempotencyKey.Trim());
+		}
 
 		if (withAuth && !string.IsNullOrWhiteSpace(AccessToken))
 		{
@@ -398,9 +1115,10 @@ public partial class ApiClient : Node
 
 		try
 		{
-			using HttpResponseMessage response = await _http.SendAsync(request);
+			using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(Math.Max(5, timeoutSeconds)));
+			using HttpResponseMessage response = await _http.SendAsync(request, cts.Token);
 			int statusCode = (int)response.StatusCode;
-			string rawText = await response.Content.ReadAsStringAsync();
+			string rawText = await response.Content.ReadAsStringAsync(cts.Token);
 
 			ApiEnvelope<T> envelope = null;
 			if (!string.IsNullOrWhiteSpace(rawText))
@@ -441,7 +1159,9 @@ public partial class ApiClient : Node
 				Success = false,
 				StatusCode = 0,
 				IsNetworkError = true,
-				Message = $"Hết thời gian kết nối tới máy chủ ({effectiveBase})."
+				Message = AllowCustomServerConfig
+					? $"Hết thời gian kết nối tới máy chủ ({effectiveBase})."
+					: "Máy chủ phản hồi chậm hoặc đang khởi động, vui lòng thử lại sau giây lát!"
 			};
 		}
 		catch (HttpRequestException ex)
@@ -452,7 +1172,9 @@ public partial class ApiClient : Node
 				Success = false,
 				StatusCode = 0,
 				IsNetworkError = true,
-				Message = $"Không kết nối được tới máy chủ ({effectiveBase}). Kiểm tra BE đang chạy hoặc đổi IP Wi-Fi."
+				Message = AllowCustomServerConfig
+					? $"Không kết nối được tới máy chủ ({effectiveBase}). Kiểm tra kết nối mạng hoặc đổi địa chỉ máy chủ."
+					: "Không kết nối được tới máy chủ. Vui lòng kiểm tra kết nối Internet và thử lại!"
 			};
 		}
 		catch (Exception ex)
@@ -489,6 +1211,7 @@ public partial class ApiClient : Node
 			(int)HttpStatusCode.Unauthorized => "Phiên đăng nhập không hợp lệ hoặc đã hết hạn!",
 			(int)HttpStatusCode.Forbidden => "Tài khoản không có quyền thực hiện thao tác này!",
 			(int)HttpStatusCode.Conflict => "Dữ liệu đã tồn tại!",
+			(int)HttpStatusCode.TooManyRequests => "Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút!",
 			_ => $"Lỗi máy chủ (HTTP {statusCode})."
 		};
 	}
@@ -516,14 +1239,23 @@ public partial class ApiClient : Node
 		if (!trimmed.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
 			&& !trimmed.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
 		{
-			trimmed = "http://" + trimmed;
+			bool looksLocal = trimmed.StartsWith("localhost", StringComparison.OrdinalIgnoreCase)
+				|| trimmed.StartsWith("127.", StringComparison.Ordinal)
+				|| trimmed.StartsWith("192.168.", StringComparison.Ordinal)
+				|| trimmed.StartsWith("10.", StringComparison.Ordinal)
+				|| trimmed.StartsWith("172.", StringComparison.Ordinal);
+			trimmed = (looksLocal ? "http://" : "https://") + trimmed;
 		}
 		return trimmed;
 	}
 
 	private void LoadSessionFromDisk()
 	{
-		if (!FileAccess.FileExists(SessionFilePath)) return;
+		if (!FileAccess.FileExists(SessionFilePath))
+		{
+			BaseUrl = ProductionBaseUrl;
+			return;
+		}
 		try
 		{
 			using var file = FileAccess.Open(SessionFilePath, FileAccess.ModeFlags.Read);
@@ -533,13 +1265,33 @@ public partial class ApiClient : Node
 			var dto = JsonSerializer.Deserialize<AuthSessionDto>(json, JsonOptions);
 			if (dto == null) return;
 
-			string normalized = NormalizeBaseUrl(dto.BaseUrl);
-			BaseUrl = string.IsNullOrEmpty(normalized) ? DefaultBaseUrl : normalized;
+			bool migratedUrl = false;
+			if (!AllowCustomServerConfig)
+			{
+				BaseUrl = ProductionBaseUrl;
+			}
+			else if (dto.UrlConfigVersion < CurrentUrlConfigVersion)
+			{
+				// Di trú 1 lần từ cấu hình local/LAN cũ sang máy chủ Cloud Render mặc định
+				BaseUrl = ProductionBaseUrl;
+				migratedUrl = true;
+			}
+			else
+			{
+				string normalized = NormalizeBaseUrl(dto.BaseUrl);
+				BaseUrl = string.IsNullOrEmpty(normalized) ? ProductionBaseUrl : normalized;
+			}
+
 			AccessToken = dto.AccessToken ?? string.Empty;
 			RefreshToken = dto.RefreshToken ?? string.Empty;
 			CurrentUserId = dto.UserId ?? string.Empty;
 			CurrentUsername = dto.Username ?? string.Empty;
 			LastUsername = !string.IsNullOrWhiteSpace(dto.LastUsername) ? dto.LastUsername : CurrentUsername;
+
+			if (migratedUrl)
+			{
+				SaveSessionToDisk();
+			}
 		}
 		catch (Exception ex)
 		{
@@ -553,7 +1305,8 @@ public partial class ApiClient : Node
 		{
 			var dto = new AuthSessionDto
 			{
-				BaseUrl = BaseUrl,
+				UrlConfigVersion = CurrentUrlConfigVersion,
+				BaseUrl = AllowCustomServerConfig ? BaseUrl : ProductionBaseUrl,
 				AccessToken = AccessToken,
 				RefreshToken = RefreshToken,
 				UserId = CurrentUserId,

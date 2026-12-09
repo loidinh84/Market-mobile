@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using Godot;
 
 namespace MarketMobile.Core;
@@ -78,9 +79,15 @@ public sealed class GiftBagMeta
 public sealed class FriendMeta
 {
 	public string Id { get; init; }
+	public string PlayerCode { get; init; }
 	public string Name { get; init; }
+	public int Level { get; init; } = 1;
+	public int RankTier { get; init; } = 0;
+	public string RelationshipStatus { get; init; } = "none";
 	public bool IsOnline { get; init; } = true;
 	public bool IsInMatch { get; init; } = false;
+
+	public string DisplayCode => !string.IsNullOrWhiteSpace(PlayerCode) ? PlayerCode : Id;
 }
 
 public sealed class StickerMeta
@@ -550,9 +557,127 @@ public static class GameCatalog
 		return null;
 	}
 
-	public const int CurrentSeasonNumber = 1;
-	public const string CurrentSeasonName = "Mùa 1";
-	public static readonly DateTime Season1EndDateUtc = new(2026, 12, 24, 23, 59, 59, DateTimeKind.Utc);
+	public static int CurrentSeasonNumber { get; private set; } = 1;
+	public static string CurrentSeasonName { get; private set; } = "Mùa 1";
+	public static DateTime Season1EndDateUtc { get; private set; } = new(2026, 12, 24, 23, 59, 59, DateTimeKind.Utc);
+
+	public static void ApplyServerBootstrap(BootstrapDataDto dto)
+	{
+		if (dto == null) return;
+
+		if (dto.CurrentSeason != null)
+		{
+			if (dto.CurrentSeason.Id > 0)
+			{
+				CurrentSeasonNumber = dto.CurrentSeason.Id;
+			}
+			if (!string.IsNullOrWhiteSpace(dto.CurrentSeason.Name))
+			{
+				CurrentSeasonName = dto.CurrentSeason.Name.Trim();
+			}
+			if (!string.IsNullOrWhiteSpace(dto.CurrentSeason.EndsAt)
+				&& DateTime.TryParse(
+					dto.CurrentSeason.EndsAt,
+					CultureInfo.InvariantCulture,
+					DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal,
+					out DateTime parsedEnd))
+			{
+				Season1EndDateUtc = parsedEnd;
+			}
+		}
+
+		if (dto.Catalog == null) return;
+
+		if (dto.Catalog.RankTiers != null)
+		{
+			foreach (var rt in dto.Catalog.RankTiers)
+			{
+				if (rt == null || rt.Tier < 0 || rt.Tier >= RankTiers.Length) continue;
+				var existing = RankTiers[rt.Tier];
+				RankTiers[rt.Tier] = new RankTierMeta
+				{
+					Index = rt.Tier,
+					Name = !string.IsNullOrWhiteSpace(rt.Name) ? rt.Name.Trim() : existing.Name,
+					MinRp = Mathf.Max(0, rt.MinRp),
+					IconPath = existing.IconPath,
+					AccentColor = existing.AccentColor,
+					RewardGold = Mathf.Max(0, rt.RewardCoins),
+					RewardRau = Mathf.Max(0, rt.RewardRau),
+					RewardTickets = Mathf.Max(0, rt.RewardGachaTickets)
+				};
+			}
+		}
+
+		if (dto.Catalog.Skins != null)
+		{
+			foreach (var sk in dto.Catalog.Skins)
+			{
+				if (sk == null || string.IsNullOrWhiteSpace(sk.Id)) continue;
+				for (int i = 0; i < Skins.Length; i++)
+				{
+					if (!string.Equals(Skins[i].Id, sk.Id, StringComparison.Ordinal)) continue;
+					var existing = Skins[i];
+					int price = existing.Price;
+					CurrencyType currency = existing.Currency;
+					if (sk.IsDefault)
+					{
+						price = 0;
+						currency = CurrencyType.Gold;
+					}
+					else if (sk.PriceRau.HasValue && sk.PriceRau.Value > 0 && (!sk.PriceCoins.HasValue || sk.PriceCoins.Value <= 0))
+					{
+						price = sk.PriceRau.Value;
+						currency = CurrencyType.Rau;
+					}
+					else if (sk.PriceCoins.HasValue && sk.PriceCoins.Value > 0)
+					{
+						price = sk.PriceCoins.Value;
+						currency = CurrencyType.Gold;
+					}
+
+					Skins[i] = new SkinItemMeta
+					{
+						Id = existing.Id,
+						Name = !string.IsNullOrWhiteSpace(sk.Name) ? sk.Name.Trim() : existing.Name,
+						Tag = existing.Tag,
+						Summary = existing.Summary,
+						Description = existing.Description,
+						Price = price,
+						Currency = currency,
+						IconPath = existing.IconPath,
+						IconTint = existing.IconTint
+					};
+					break;
+				}
+			}
+		}
+
+		if (dto.Catalog.Maps != null)
+		{
+			foreach (var mp in dto.Catalog.Maps)
+			{
+				if (mp == null || string.IsNullOrWhiteSpace(mp.Id)) continue;
+				for (int i = 0; i < Maps.Length; i++)
+				{
+					if (!string.Equals(Maps[i].Id, mp.Id, StringComparison.Ordinal)) continue;
+					var existing = Maps[i];
+					Maps[i] = new MapMeta
+					{
+						Id = existing.Id,
+						Name = !string.IsNullOrWhiteSpace(mp.Name) ? mp.Name.Trim() : existing.Name,
+						Subtitle = existing.Subtitle,
+						TexturePath = existing.TexturePath,
+						ScenePath = existing.ScenePath,
+						BannerTint = existing.BannerTint,
+						TitleColor = existing.TitleColor,
+						AllowInRanked = mp.AllowInRanked,
+						IsComingSoon = mp.IsComingSoon
+					};
+					break;
+				}
+			}
+		}
+	}
 
 	public static int GetSeasonDaysRemaining()
 	{

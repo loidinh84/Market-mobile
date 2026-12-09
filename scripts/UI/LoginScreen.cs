@@ -37,6 +37,7 @@ public partial class LoginScreen : Control
 	private Label _serverModalStatusLabel;
 	private Button _serverTestBtn;
 	private Button _serverSaveBtn;
+	private Button _serverCloudPresetBtn;
 	private Button _serverUsbPresetBtn;
 
 	// StyleBox mẫu để tô viền đỏ khi ô nhập sai & khôi phục lại ngay khi gõ
@@ -86,7 +87,10 @@ public partial class LoginScreen : Control
 		PrepareInputStyles();
 		ConfigureBaseInputs();
 		BuildDynamicFormUi();
-		BuildServerConfigUi();
+		if (ApiClient.AllowCustomServerConfig)
+		{
+			BuildServerConfigUi();
+		}
 
 		_loginButton.Pressed += OnLoginButtonPressed;
 		_registerButton.Pressed += OnRegisterButtonPressed;
@@ -621,7 +625,7 @@ public partial class LoginScreen : Control
 
 		var hintLabel = new Label
 		{
-			Text = "• Dùng Wi-Fi cùng mạng laptop: nhập http://<IP-Laptop>:3000 (không bị mất khi Remote Deploy)\n• Dùng cáp USB: nhập http://127.0.0.1:3000 (cần chạy lại adb reverse sau mỗi lần Deploy)",
+			Text = "• Cloud (Mặc định): https://clash-of-turf.onrender.com (chơi qua 4G/Wi-Fi mọi nơi)\n• Dev nội bộ: http://<IP-Laptop>:3000 (Wi-Fi LAN) hoặc http://127.0.0.1:3000 (USB adb reverse)",
 			AutowrapMode = TextServer.AutowrapMode.WordSmart
 		};
 		hintLabel.AddThemeFontSizeOverride("font_size", 21);
@@ -630,7 +634,7 @@ public partial class LoginScreen : Control
 
 		_serverUrlInput = new LineEdit
 		{
-			PlaceholderText = "VD: http://192.168.1.5:3000",
+			PlaceholderText = "VD: https://clash-of-turf.onrender.com",
 			CustomMinimumSize = new Vector2(0, 62),
 			VirtualKeyboardType = LineEdit.VirtualKeyboardTypeEnum.Url
 		};
@@ -660,12 +664,20 @@ public partial class LoginScreen : Control
 		var actionsRow = new HBoxContainer();
 		actionsRow.AddThemeConstantOverride("separation", 12);
 
-		_serverUsbPresetBtn = CreateModalButton("USB (127.0.0.1)", new Color(0.24f, 0.28f, 0.38f, 1f), Colors.White);
+		_serverCloudPresetBtn = CreateModalButton("Cloud (Render)", new Color(0.28f, 0.42f, 0.72f, 1f), Colors.White);
+		_serverCloudPresetBtn.Pressed += () =>
+		{
+			_serverUrlInput.Text = ApiClient.ProductionBaseUrl;
+			UpdateClearButtonVisibility(_serverUrlInput, _clearServerUrlBtn);
+			SetModalStatus("Đã điền địa chỉ máy chủ Cloud Render.", ColorInfo);
+		};
+
+		_serverUsbPresetBtn = CreateModalButton("Local (127.0.0.1)", new Color(0.24f, 0.28f, 0.38f, 1f), Colors.White);
 		_serverUsbPresetBtn.Pressed += () =>
 		{
-			_serverUrlInput.Text = ApiClient.DefaultBaseUrl;
+			_serverUrlInput.Text = ApiClient.LocalBaseUrl;
 			UpdateClearButtonVisibility(_serverUrlInput, _clearServerUrlBtn);
-			SetModalStatus("Đã điền địa chỉ USB mặc định.", ColorInfo);
+			SetModalStatus("Đã điền địa chỉ Local mặc định.", ColorInfo);
 		};
 
 		_serverTestBtn = CreateModalButton("Kiểm tra", new Color(0.25f, 0.52f, 0.78f, 1f), Colors.White);
@@ -674,6 +686,7 @@ public partial class LoginScreen : Control
 		_serverSaveBtn = CreateModalButton("Lưu & Đóng", new Color(0.32f, 0.80f, 0.58f, 1f), ColorDarkText);
 		_serverSaveBtn.Pressed += OnSaveServerUrlPressed;
 
+		actionsRow.AddChild(_serverCloudPresetBtn);
 		actionsRow.AddChild(_serverUsbPresetBtn);
 		actionsRow.AddChild(_serverTestBtn);
 		actionsRow.AddChild(_serverSaveBtn);
@@ -897,6 +910,11 @@ public partial class LoginScreen : Control
 		var res = await api.GetBootstrapAsync();
 		if (!IsInstanceValid(this) || !IsInsideTree()) return;
 
+		if (res.Success && res.Data != null)
+		{
+			var data = PlayerDataManager.Instance ?? GetNodeOrNull<PlayerDataManager>("/root/PlayerDataManager");
+			data?.ApplyServerBootstrap(res.Data);
+		}
 		SetServerDotColor(res.Success ? ColorDotOnline : ColorDotOffline);
 	}
 
@@ -1026,7 +1044,7 @@ public partial class LoginScreen : Control
 			if (loginRes.IsNetworkError)
 			{
 				SetServerDotColor(ColorDotOffline);
-				SetBusy(false, "Không kết nối được máy chủ! Bấm 'Máy chủ ⚙' góc trên phải để kiểm tra hoặc đổi IP Wi-Fi.", ColorError);
+				SetBusy(false, FormatNetworkErrorMessage(loginRes.Message), ColorError);
 			}
 			else
 			{
@@ -1085,7 +1103,7 @@ public partial class LoginScreen : Control
 			if (regRes.IsNetworkError)
 			{
 				SetServerDotColor(ColorDotOffline);
-				SetBusy(false, "Không kết nối được máy chủ! Bấm 'Máy chủ ⚙' góc trên phải để kiểm tra hoặc đổi IP Wi-Fi.", ColorError);
+				SetBusy(false, FormatNetworkErrorMessage(regRes.Message), ColorError);
 			}
 			else
 			{
@@ -1099,8 +1117,37 @@ public partial class LoginScreen : Control
 		await FetchProfileAndEnterLobbyAsync(api);
 	}
 
+	private static string FormatNetworkErrorMessage(string fallbackMessage)
+	{
+		if (ApiClient.AllowCustomServerConfig)
+		{
+			return "Không kết nối được máy chủ! Bấm 'Máy chủ ⚙' góc trên phải để kiểm tra hoặc đổi địa chỉ.";
+		}
+		return string.IsNullOrWhiteSpace(fallbackMessage)
+			? "Không kết nối được tới máy chủ! Vui lòng kiểm tra Internet và thử lại."
+			: fallbackMessage;
+	}
+
 	private async Task FetchProfileAndEnterLobbyAsync(ApiClient api)
 	{
+		var data = PlayerDataManager.Instance ?? GetNodeOrNull<PlayerDataManager>("/root/PlayerDataManager");
+		if (data != null && !data.HasServerBootstrap)
+		{
+			if (api.LastBootstrap != null)
+			{
+				data.ApplyServerBootstrap(api.LastBootstrap);
+			}
+			else
+			{
+				var bootRes = await api.GetBootstrapAsync();
+				if (!IsInstanceValid(this) || !IsInsideTree()) return;
+				if (bootRes.Success && bootRes.Data != null)
+				{
+					data.ApplyServerBootstrap(bootRes.Data);
+				}
+			}
+		}
+
 		ShowStatus("Đang tải hồ sơ tiểu thương...", ColorInfo);
 		var profileRes = await api.GetFullProfileAsync();
 		if (!IsInstanceValid(this) || !IsInsideTree()) return;
@@ -1111,7 +1158,6 @@ public partial class LoginScreen : Control
 			return;
 		}
 
-		var data = PlayerDataManager.Instance ?? GetNodeOrNull<PlayerDataManager>("/root/PlayerDataManager");
 		data?.ApplyServerProfile(profileRes.Data);
 
 		ShowStatus($"Đăng nhập thành công! Chào mừng {data?.PlayerName}!", ColorSuccess);

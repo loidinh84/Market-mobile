@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Godot;
 using MarketMobile.Core;
 
@@ -41,6 +42,8 @@ public partial class FriendsScreen : Control
 
     private int _currentTab;
     private string _pendingDeleteId;
+    private bool _isOnlineMode;
+    private bool _isFriendApiBusy;
 
     private const float TabStepY = 134f; // TabHeight (118) + Separation (16)
 
@@ -55,6 +58,10 @@ public partial class FriendsScreen : Control
     private readonly List<(string Id, string Name)> _friendRequests = GameCatalog.SampleFriendRequests
         .Select(r => (r.Id, r.Name))
         .ToList();
+
+    private readonly List<FriendMeta> _onlineSearchResults = new();
+    private readonly Dictionary<string, string> _playerCodeById = new();
+    private readonly HashSet<string> _outgoingRequestIds = new();
 
     public override void _Ready()
     {
@@ -117,10 +124,23 @@ public partial class FriendsScreen : Control
 
         if (_confirmDeleteOverlay != null) _confirmDeleteOverlay.Visible = false;
 
+        _isOnlineMode = (PlayerDataManager.Instance?.IsOnlineSession ?? false) && ApiClient.Instance != null;
+        if (_isOnlineMode)
+        {
+            _friends.Clear();
+            _friendRequests.Clear();
+            _searchablePlayers.Clear();
+        }
+
         SwitchTab(0, false);
         RebuildFriendsList();
         RefreshSearch();
         RebuildRequestsList();
+
+        if (_isOnlineMode)
+        {
+            _ = LoadServerFriendsOverviewAsync();
+        }
     }
 
     private void AnimateHoverBg(ColorRect hoverBg, bool show)
@@ -240,6 +260,19 @@ public partial class FriendsScreen : Control
 
     private void RefreshSearch()
     {
+        if (_isOnlineMode)
+        {
+            string q = (_searchInput?.Text ?? string.Empty).Trim();
+            if (string.IsNullOrEmpty(q))
+            {
+                _onlineSearchResults.Clear();
+                RenderOnlineSearchResults("Nhập tên hoặc mã 6 số để tìm người chơi!");
+                return;
+            }
+            _ = SearchPlayersOnlineAsync(q);
+            return;
+        }
+
         ClearChildren(_resultVBox);
         string query = (_searchInput?.Text ?? string.Empty).Trim();
 
@@ -258,6 +291,96 @@ public partial class FriendsScreen : Control
             item.Setup(id, name, _friends.Any(f => f.Id == id));
             item.AddFriendRequested += OnAddFriendRequested;
         }
+    }
+
+    private void RenderOnlineSearchResults(string emptyText = "Không tìm thấy người chơi phù hợp.")
+    {
+        ClearChildren(_resultVBox);
+        if (_findEmptyLabel != null)
+        {
+            _findEmptyLabel.Text = emptyText;
+            _findEmptyLabel.Visible = _onlineSearchResults.Count == 0;
+        }
+        if (_resultVBox == null || _findFriendItemScene == null) return;
+
+        foreach (var p in _onlineSearchResults)
+        {
+            bool isFriend = p.RelationshipStatus == "accepted" || _friends.Any(f => f.Id == p.Id);
+            bool isSent = p.RelationshipStatus == "pending_sent" || _outgoingRequestIds.Contains(p.Id);
+            string btnText = isFriend ? "Đã kết bạn" : (isSent ? "Đã gửi" : "Kết bạn");
+
+            var item = _findFriendItemScene.Instantiate<FindFriendItem>();
+            _resultVBox.AddChild(item);
+            item.Setup(p.Id, p.Name, isFriend, displayCode: p.DisplayCode, customButtonText: btnText, disableButton: isFriend || isSent);
+            item.AddFriendRequested += OnAddFriendRequested;
+        }
+    }
+
+    private async Task LoadServerFriendsOverviewAsync()
+    {
+        var api = ApiClient.Instance;
+        if (api == null) return;
+
+        var res = await api.GetFriendsOverviewAsync();
+        if (!IsInstanceValid(this) || !IsInsideTree()) return;
+        if (!res.Success || res.Data == null) return;
+
+        _friends.Clear();
+        _friendRequests.Clear();
+        _outgoingRequestIds.Clear();
+
+        if (res.Data.Friends != null)
+        {
+            foreach (var f in res.Data.Friends)
+            {
+                var mapped = PlayerDataManager.MapServerFriendPeer(f);
+                if (mapped == null) continue;
+                _playerCodeById[mapped.Id] = mapped.DisplayCode;
+                _friends.Add((mapped.Id, mapped.Name));
+            }
+        }
+        if (res.Data.IncomingRequests != null)
+        {
+            foreach (var r in res.Data.IncomingRequests)
+            {
+                var mapped = PlayerDataManager.MapServerFriendPeer(r);
+                if (mapped == null) continue;
+                _playerCodeById[mapped.Id] = mapped.DisplayCode;
+                _friendRequests.Add((mapped.Id, mapped.Name));
+            }
+        }
+        if (res.Data.OutgoingRequests != null)
+        {
+            foreach (var o in res.Data.OutgoingRequests)
+            {
+                if (!string.IsNullOrWhiteSpace(o?.PlayerId)) _outgoingRequestIds.Add(o.PlayerId);
+            }
+        }
+
+        RebuildFriendsList();
+        RebuildRequestsList();
+        if (_currentTab == 1) RenderOnlineSearchResults();
+    }
+
+    private async Task SearchPlayersOnlineAsync(string query)
+    {
+        var api = ApiClient.Instance;
+        if (api == null) return;
+
+        RenderOnlineSearchResults("Đang tìm người chơi...");
+        var res = await api.SearchPlayersAsync(query);
+        if (!IsInstanceValid(this) || !IsInsideTree()) return;
+
+        _onlineSearchResults.Clear();
+        if (res.Success && res.Data != null)
+        {
+            foreach (var dto in res.Data)
+            {
+                var mapped = PlayerDataManager.MapServerFriendPeer(dto);
+                if (mapped != null) _onlineSearchResults.Add(mapped);
+            }
+        }
+        RenderOnlineSearchResults();
     }
 
     private void RebuildRequestsList()
@@ -286,6 +409,12 @@ public partial class FriendsScreen : Control
 
     private void OnRequestAccepted(string playerId)
     {
+        if (_isOnlineMode)
+        {
+            if (!_isFriendApiBusy) _ = RespondRequestOnlineAsync(playerId, accept: true);
+            return;
+        }
+
         int idx = _friendRequests.FindIndex(r => r.Id == playerId);
         if (idx < 0) return;
 
@@ -302,6 +431,12 @@ public partial class FriendsScreen : Control
 
     private void OnRequestDeclined(string playerId)
     {
+        if (_isOnlineMode)
+        {
+            if (!_isFriendApiBusy) _ = RespondRequestOnlineAsync(playerId, accept: false);
+            return;
+        }
+
         int idx = _friendRequests.FindIndex(r => r.Id == playerId);
         if (idx < 0) return;
 
@@ -311,6 +446,12 @@ public partial class FriendsScreen : Control
 
     private void OnAddFriendRequested(string playerId)
     {
+        if (_isOnlineMode)
+        {
+            if (!_isFriendApiBusy) _ = SendFriendRequestOnlineAsync(playerId);
+            return;
+        }
+
         var player = _searchablePlayers.FirstOrDefault(p => p.Id == playerId);
         if (string.IsNullOrEmpty(player.Id)) return;
 
@@ -333,16 +474,83 @@ public partial class FriendsScreen : Control
 
     private void OnConfirmDeletePressed()
     {
-        if (!string.IsNullOrEmpty(_pendingDeleteId))
+        string targetId = _pendingDeleteId;
+        CloseDeleteDialog();
+        if (string.IsNullOrEmpty(targetId)) return;
+
+        if (_isOnlineMode)
         {
-            int idx = _friends.FindIndex(f => f.Id == _pendingDeleteId);
-            if (idx >= 0)
+            if (!_isFriendApiBusy) _ = RemoveFriendOnlineAsync(targetId);
+            return;
+        }
+
+        int idx = _friends.FindIndex(f => f.Id == targetId);
+        if (idx >= 0)
+        {
+            _friends.RemoveAt(idx);
+            RebuildFriendsList();
+        }
+    }
+
+    private async Task SendFriendRequestOnlineAsync(string targetPlayerId)
+    {
+        var api = ApiClient.Instance;
+        if (api == null) return;
+        _isFriendApiBusy = true;
+        try
+        {
+            var res = await api.SendFriendRequestAsync(targetPlayerId);
+            if (!IsInstanceValid(this) || !IsInsideTree()) return;
+            if (res.Success)
             {
-                _friends.RemoveAt(idx);
-                RebuildFriendsList();
+                _outgoingRequestIds.Add(targetPlayerId);
+                await LoadServerFriendsOverviewAsync();
             }
         }
-        CloseDeleteDialog();
+        finally
+        {
+            _isFriendApiBusy = false;
+        }
+    }
+
+    private async Task RespondRequestOnlineAsync(string targetPlayerId, bool accept)
+    {
+        var api = ApiClient.Instance;
+        if (api == null) return;
+        _isFriendApiBusy = true;
+        try
+        {
+            var res = await api.RespondFriendRequestAsync(targetPlayerId, accept);
+            if (!IsInstanceValid(this) || !IsInsideTree()) return;
+            if (res.Success)
+            {
+                await LoadServerFriendsOverviewAsync();
+            }
+        }
+        finally
+        {
+            _isFriendApiBusy = false;
+        }
+    }
+
+    private async Task RemoveFriendOnlineAsync(string targetPlayerId)
+    {
+        var api = ApiClient.Instance;
+        if (api == null) return;
+        _isFriendApiBusy = true;
+        try
+        {
+            var res = await api.RemoveFriendshipAsync(targetPlayerId);
+            if (!IsInstanceValid(this) || !IsInsideTree()) return;
+            if (res.Success)
+            {
+                await LoadServerFriendsOverviewAsync();
+            }
+        }
+        finally
+        {
+            _isFriendApiBusy = false;
+        }
     }
 
     private void CloseDeleteDialog()

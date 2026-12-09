@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Godot;
 using MarketMobile.Core;
 using MarketMobile.Utils;
@@ -23,7 +24,8 @@ public partial class LobbySocialDrawer : Control
 		FriendsHub,
 		FriendsList,
 		RequestsList,
-		AddFriend
+		AddFriend,
+		BlockedList
 	}
 
 	private enum GestureAxis
@@ -145,6 +147,12 @@ public partial class LobbySocialDrawer : Control
 
 	private readonly List<FriendMeta> _friends = new();
 	private readonly List<FriendMeta> _requests = new();
+	private readonly List<FriendMeta> _blockedPlayers = new();
+	private readonly List<FriendMeta> _serverSearchResults = new();
+	private readonly HashSet<string> _outgoingRequestIds = new();
+	private bool _isFriendsApiBusy = false;
+	private bool _isSearchingOnline = false;
+	private string _onlineSearchStatus = string.Empty;
 	private readonly Dictionary<string, ChatThread> _threads = new();
 	private readonly List<string> _threadOrder = new();
 	private readonly List<(string ChannelTag, string Sender, string Text)> _recentFeed = new();
@@ -279,6 +287,16 @@ public partial class LobbySocialDrawer : Control
 
 		UIButtonHelper.AttachToAllButtons(this);
 		RefreshAllDrawerUI();
+
+		if (IsOnlineFriendsMode())
+		{
+			_ = RefreshServerFriendsOverviewAsync();
+		}
+	}
+
+	private static bool IsOnlineFriendsMode()
+	{
+		return (PlayerDataManager.Instance?.IsOnlineSession ?? false) && ApiClient.Instance != null;
 	}
 
 	public override void _ExitTree()
@@ -646,10 +664,14 @@ public partial class LobbySocialDrawer : Control
 	private void InitSampleData()
 	{
 		_friends.Clear();
-		_friends.AddRange(GameCatalog.SampleFriends);
-
 		_requests.Clear();
-		_requests.AddRange(GameCatalog.SampleFriendRequests);
+		_blockedPlayers.Clear();
+
+		if (!IsOnlineFriendsMode())
+		{
+			_friends.AddRange(GameCatalog.SampleFriends);
+			_requests.AddRange(GameCatalog.SampleFriendRequests);
+		}
 
 		_threads.Clear();
 		_threadOrder.Clear();
@@ -768,11 +790,14 @@ public partial class LobbySocialDrawer : Control
 		if (_closeModalBtn != null) _closeModalBtn.Pressed += CloseSocialModal;
 		if (_backModalBtn != null) _backModalBtn.Pressed += () => SwitchSocialModalMode(SocialModalMode.FriendsHub);
 
-		if (_searchBtn != null) _searchBtn.Pressed += RebuildSocialModalBody;
+		if (_searchBtn != null) _searchBtn.Pressed += OnSearchFriendsTriggered;
 		if (_searchInput != null)
 		{
-			_searchInput.TextChanged += (_) => RebuildSocialModalBody();
-			_searchInput.TextSubmitted += (_) => RebuildSocialModalBody();
+			_searchInput.TextChanged += (_) =>
+			{
+				if (!IsOnlineFriendsMode()) RebuildSocialModalBody();
+			};
+			_searchInput.TextSubmitted += (_) => OnSearchFriendsTriggered();
 		}
 
 		if (_sendBtn != null) _sendBtn.Pressed += OnSendPressed;
@@ -1865,6 +1890,11 @@ public partial class LobbySocialDrawer : Control
 		SwitchSocialModalMode(mode);
 		if (_socialModal == null) return;
 
+		if (IsOnlineFriendsMode())
+		{
+			_ = RefreshServerFriendsOverviewAsync();
+		}
+
 		_socialModal.Visible = true;
 		_socialModal.MoveToFront();
 		if (_socialModalBackdrop != null) _socialModalBackdrop.Modulate = new Color(1, 1, 1, 0);
@@ -1915,13 +1945,16 @@ public partial class LobbySocialDrawer : Control
 				SocialModalMode.FriendsList => "Danh Sách Bạn Bè",
 				SocialModalMode.RequestsList => "Yêu Cầu Kết Bạn",
 				SocialModalMode.AddFriend => "Tìm Bạn Bè",
+				SocialModalMode.BlockedList => "Danh Sách Đã Chặn",
 				_ => "Bạn Bè"
 			};
 		}
 
 		if (_backModalBtn != null)
 		{
-			_backModalBtn.Visible = mode == SocialModalMode.FriendsList || mode == SocialModalMode.RequestsList;
+			_backModalBtn.Visible = mode == SocialModalMode.FriendsList
+				|| mode == SocialModalMode.RequestsList
+				|| mode == SocialModalMode.BlockedList;
 		}
 		if (_searchRow != null)
 		{
@@ -1941,23 +1974,44 @@ public partial class LobbySocialDrawer : Control
 			case SocialModalMode.FriendsHub:
 				AddHubMenuRow("Yêu Cầu Kết Bạn", TexSocialRequest, _requests.Count, () => SwitchSocialModalMode(SocialModalMode.RequestsList));
 				AddHubMenuRow("Danh Sách Bạn Bè", TexSocialGroup, 0, () => SwitchSocialModalMode(SocialModalMode.FriendsList), $"({_friends.Count})");
+				if (IsOnlineFriendsMode())
+				{
+					AddHubMenuRow("Người Đã Chặn", TexSocialGroup, 0, () => SwitchSocialModalMode(SocialModalMode.BlockedList), $"({_blockedPlayers.Count})");
+				}
 				break;
 
 			case SocialModalMode.FriendsList:
-				foreach (var friend in _friends)
+				if (_friends.Count == 0)
 				{
-					AddFriendManageCard(friend);
+					AddModalEmptyHint("Chưa có bạn bè nào — hãy vào mục Tìm Bạn Bè để kết bạn!");
+				}
+				else
+				{
+					foreach (var friend in _friends)
+					{
+						AddFriendManageCard(friend);
+					}
+				}
+				break;
+
+			case SocialModalMode.BlockedList:
+				if (_blockedPlayers.Count == 0)
+				{
+					AddModalEmptyHint("Bạn chưa chặn người chơi nào.");
+				}
+				else
+				{
+					foreach (var blocked in _blockedPlayers.ToArray())
+					{
+						AddBlockedPlayerCard(blocked);
+					}
 				}
 				break;
 
 			case SocialModalMode.RequestsList:
 				if (_requests.Count == 0)
 				{
-					var emptyLbl = new Label { Text = "Không có lời mời kết bạn nào.", HorizontalAlignment = HorizontalAlignment.Center };
-					emptyLbl.AddThemeFontOverride("font", OrcishFont);
-					emptyLbl.AddThemeFontSizeOverride("font_size", 36);
-					emptyLbl.AddThemeColorOverride("font_color", new Color(0.42f, 0.34f, 0.28f, 0.9f));
-					_modalContentVBox.AddChild(emptyLbl);
+					AddModalEmptyHint("Không có lời mời kết bạn nào.");
 				}
 				else
 				{
@@ -1969,6 +2023,29 @@ public partial class LobbySocialDrawer : Control
 				break;
 
 			case SocialModalMode.AddFriend:
+				if (IsOnlineFriendsMode())
+				{
+					if (_isSearchingOnline)
+					{
+						AddModalEmptyHint("Đang tìm người chơi...");
+					}
+					else if (_serverSearchResults.Count == 0)
+					{
+						string hint = !string.IsNullOrWhiteSpace(_onlineSearchStatus)
+							? _onlineSearchStatus
+							: "Nhập tên hoặc mã 6 số rồi bấm Tìm để tìm người chơi!";
+						AddModalEmptyHint(hint);
+					}
+					else
+					{
+						foreach (var player in _serverSearchResults)
+						{
+							AddFindPlayerCard(player);
+						}
+					}
+					break;
+				}
+
 				string q = (_searchInput?.Text ?? string.Empty).Trim();
 				var matches = GameCatalog.SearchablePlayers
 					.Where(p => string.IsNullOrEmpty(q) || p.Name.Contains(q, StringComparison.OrdinalIgnoreCase) || p.Id.Contains(q, StringComparison.OrdinalIgnoreCase))
@@ -1976,11 +2053,7 @@ public partial class LobbySocialDrawer : Control
 
 				if (matches.Count == 0)
 				{
-					var emptyLbl = new Label { Text = "Không tìm thấy người chơi phù hợp.", HorizontalAlignment = HorizontalAlignment.Center };
-					emptyLbl.AddThemeFontOverride("font", OrcishFont);
-					emptyLbl.AddThemeFontSizeOverride("font_size", 36);
-					emptyLbl.AddThemeColorOverride("font_color", new Color(0.42f, 0.34f, 0.28f, 0.9f));
-					_modalContentVBox.AddChild(emptyLbl);
+					AddModalEmptyHint("Không tìm thấy người chơi phù hợp.");
 				}
 				else
 				{
@@ -2067,18 +2140,45 @@ public partial class LobbySocialDrawer : Control
 		_modalContentVBox.AddChild(holder);
 	}
 
+	private void AddModalEmptyHint(string message)
+	{
+		var emptyLbl = new Label
+		{
+			Text = message,
+			HorizontalAlignment = HorizontalAlignment.Center,
+			AutowrapMode = TextServer.AutowrapMode.WordSmart
+		};
+		emptyLbl.AddThemeFontOverride("font", OrcishFont);
+		emptyLbl.AddThemeFontSizeOverride("font_size", 34);
+		emptyLbl.AddThemeColorOverride("font_color", new Color(0.42f, 0.34f, 0.28f, 0.9f));
+		_modalContentVBox.AddChild(emptyLbl);
+	}
+
 	private void AddFriendManageCard(FriendMeta friend)
 	{
 		var (card, row) = CreateFriendCardScaffold(friend);
 
-		var chatBtn = CreatePillButton("Nhắn tin", _btnBlue, Colors.White, 170);
-		chatBtn.Pressed += () =>
+		if (IsOnlineFriendsMode())
 		{
-			if (_suppressClickAfterDrag) return;
-			CloseSocialModal();
-			SelectThread(friend.Id);
-		};
-		row.AddChild(chatBtn);
+			var blockBtn = CreatePillButton("Chặn", _btnMuted, Colors.White, 118);
+			blockBtn.Pressed += () =>
+			{
+				if (_suppressClickAfterDrag || _isFriendsApiBusy) return;
+				_ = BlockPlayerOnlineAsync(friend.Id);
+			};
+			row.AddChild(blockBtn);
+		}
+		else
+		{
+			var chatBtn = CreatePillButton("Nhắn tin", _btnBlue, Colors.White, 170);
+			chatBtn.Pressed += () =>
+			{
+				if (_suppressClickAfterDrag) return;
+				CloseSocialModal();
+				SelectThread(friend.Id);
+			};
+			row.AddChild(chatBtn);
+		}
 
 		var delBtn = CreatePillButton("Xóa", _btnRed, Colors.White, 116);
 		delBtn.Pressed += () =>
@@ -2091,16 +2191,37 @@ public partial class LobbySocialDrawer : Control
 		_modalContentVBox.AddChild(card);
 	}
 
+	private void AddBlockedPlayerCard(FriendMeta blocked)
+	{
+		var (card, row) = CreateFriendCardScaffold(blocked);
+		var unblockBtn = CreatePillButton("Bỏ chặn", _btnBlue, Colors.White, 168);
+		unblockBtn.Pressed += () =>
+		{
+			if (_suppressClickAfterDrag || _isFriendsApiBusy) return;
+			_ = RemoveFriendOnlineAsync(blocked.Id);
+		};
+		row.AddChild(unblockBtn);
+		_modalContentVBox.AddChild(card);
+	}
+
 	private void AddFindPlayerCard(FriendMeta player)
 	{
 		var (card, row) = CreateFriendCardScaffold(player);
-		bool alreadyFriend = _friends.Any(f => f.Id == player.Id);
+		bool alreadyFriend = player.RelationshipStatus == "accepted" || _friends.Any(f => f.Id == player.Id);
+		bool alreadySent = player.RelationshipStatus == "pending_sent" || _outgoingRequestIds.Contains(player.Id);
+		bool disabled = alreadyFriend || alreadySent;
+		string btnLabel = alreadyFriend ? "Đã kết bạn" : (alreadySent ? "Đã gửi" : "Kết bạn");
 
-		var addBtn = CreatePillButton(alreadyFriend ? "Đã kết bạn" : "Kết bạn", alreadyFriend ? _btnMuted : _btnGreen, Colors.White, 194);
-		addBtn.Disabled = alreadyFriend;
+		var addBtn = CreatePillButton(btnLabel, disabled ? _btnMuted : _btnGreen, Colors.White, 194);
+		addBtn.Disabled = disabled;
 		addBtn.Pressed += () =>
 		{
 			if (_suppressClickAfterDrag) return;
+			if (IsOnlineFriendsMode())
+			{
+				if (!_isFriendsApiBusy) _ = SendFriendRequestOnlineAsync(player.Id);
+				return;
+			}
 			if (!_friends.Any(f => f.Id == player.Id))
 			{
 				_friends.Insert(0, player);
@@ -2122,6 +2243,11 @@ public partial class LobbySocialDrawer : Control
 		acceptBtn.Pressed += () =>
 		{
 			if (_suppressClickAfterDrag) return;
+			if (IsOnlineFriendsMode())
+			{
+				if (!_isFriendsApiBusy) _ = RespondRequestOnlineAsync(req.Id, accept: true);
+				return;
+			}
 			_requests.RemoveAll(r => r.Id == req.Id);
 			if (!_friends.Any(f => f.Id == req.Id))
 			{
@@ -2138,6 +2264,11 @@ public partial class LobbySocialDrawer : Control
 		declineBtn.Pressed += () =>
 		{
 			if (_suppressClickAfterDrag) return;
+			if (IsOnlineFriendsMode())
+			{
+				if (!_isFriendsApiBusy) _ = RespondRequestOnlineAsync(req.Id, accept: false);
+				return;
+			}
 			_requests.RemoveAll(r => r.Id == req.Id);
 			RefreshAllDrawerUI();
 			RebuildSocialModalBody();
@@ -2170,14 +2301,211 @@ public partial class LobbySocialDrawer : Control
 		info.AddChild(nameLbl);
 
 		Color stColor = !friend.IsOnline ? new Color(0.45f, 0.42f, 0.40f, 1f) : friend.IsInMatch ? new Color(0.76f, 0.46f, 0.06f, 1f) : new Color(0.12f, 0.54f, 0.28f, 1f);
-		string stTxt = !friend.IsOnline ? "Ngoại tuyến" : friend.IsInMatch ? "Đang trong trận" : "Trực tuyến";
-		var subLbl = new Label { Text = $"ID: {friend.Id} · {stTxt}", MouseFilter = MouseFilterEnum.Ignore };
+		string stTxt = IsOnlineFriendsMode()
+			? $"Cấp {friend.Level} · {GameCatalog.GetRankTier(friend.RankTier).Name}"
+			: (!friend.IsOnline ? "Ngoại tuyến" : friend.IsInMatch ? "Đang trong trận" : "Trực tuyến");
+		var subLbl = new Label { Text = $"ID: {friend.DisplayCode} · {stTxt}", MouseFilter = MouseFilterEnum.Ignore };
 		subLbl.AddThemeFontOverride("font", OrcishFont);
 		subLbl.AddThemeFontSizeOverride("font_size", 28);
 		subLbl.AddThemeColorOverride("font_color", stColor);
 		info.AddChild(subLbl);
 
 		return (card, row);
+	}
+
+	private void OnSearchFriendsTriggered()
+	{
+		if (!IsOnlineFriendsMode())
+		{
+			RebuildSocialModalBody();
+			return;
+		}
+		string q = (_searchInput?.Text ?? string.Empty).Trim();
+		if (string.IsNullOrEmpty(q))
+		{
+			_serverSearchResults.Clear();
+			_onlineSearchStatus = "Nhập tên hoặc mã 6 số rồi bấm Tìm để tìm người chơi!";
+			RebuildSocialModalBody();
+			return;
+		}
+		_ = SearchPlayersOnlineAsync(q);
+	}
+
+	private async Task RefreshServerFriendsOverviewAsync()
+	{
+		var api = ApiClient.Instance;
+		if (api == null) return;
+
+		var res = await api.GetFriendsOverviewAsync();
+		if (!IsInstanceValid(this) || !IsInsideTree()) return;
+		if (!res.Success || res.Data == null) return;
+
+		_friends.Clear();
+		_requests.Clear();
+		_blockedPlayers.Clear();
+		_outgoingRequestIds.Clear();
+
+		if (res.Data.Friends != null)
+		{
+			foreach (var f in res.Data.Friends)
+			{
+				var mapped = PlayerDataManager.MapServerFriendPeer(f);
+				if (mapped != null) _friends.Add(mapped);
+			}
+		}
+		if (res.Data.IncomingRequests != null)
+		{
+			foreach (var r in res.Data.IncomingRequests)
+			{
+				var mapped = PlayerDataManager.MapServerFriendPeer(r);
+				if (mapped != null) _requests.Add(mapped);
+			}
+		}
+		if (res.Data.OutgoingRequests != null)
+		{
+			foreach (var o in res.Data.OutgoingRequests)
+			{
+				if (!string.IsNullOrWhiteSpace(o?.PlayerId)) _outgoingRequestIds.Add(o.PlayerId);
+			}
+		}
+		if (res.Data.Blocked != null)
+		{
+			foreach (var b in res.Data.Blocked)
+			{
+				var mapped = PlayerDataManager.MapServerFriendPeer(b);
+				if (mapped != null) _blockedPlayers.Add(mapped);
+			}
+		}
+
+		RefreshAllDrawerUI();
+		if (_socialModal != null && _socialModal.Visible)
+		{
+			RebuildSocialModalBody();
+		}
+		EmitSignal(SignalName.PreviewUpdated);
+	}
+
+	private async Task SearchPlayersOnlineAsync(string query)
+	{
+		var api = ApiClient.Instance;
+		if (api == null) return;
+
+		_isSearchingOnline = true;
+		_onlineSearchStatus = string.Empty;
+		RebuildSocialModalBody();
+
+		try
+		{
+			var res = await api.SearchPlayersAsync(query);
+			if (!IsInstanceValid(this) || !IsInsideTree()) return;
+
+			_serverSearchResults.Clear();
+			if (res.Success && res.Data != null)
+			{
+				foreach (var dto in res.Data)
+				{
+					var mapped = PlayerDataManager.MapServerFriendPeer(dto);
+					if (mapped != null) _serverSearchResults.Add(mapped);
+				}
+				if (_serverSearchResults.Count == 0)
+				{
+					_onlineSearchStatus = "Không tìm thấy người chơi phù hợp.";
+				}
+			}
+			else
+			{
+				_onlineSearchStatus = string.IsNullOrWhiteSpace(res.Message) ? "Lỗi tìm kiếm người chơi." : res.Message;
+			}
+		}
+		finally
+		{
+			_isSearchingOnline = false;
+			if (IsInstanceValid(this) && IsInsideTree())
+			{
+				RebuildSocialModalBody();
+			}
+		}
+	}
+
+	private async Task SendFriendRequestOnlineAsync(string targetPlayerId)
+	{
+		var api = ApiClient.Instance;
+		if (api == null) return;
+		_isFriendsApiBusy = true;
+		try
+		{
+			var res = await api.SendFriendRequestAsync(targetPlayerId);
+			if (!IsInstanceValid(this) || !IsInsideTree()) return;
+			if (res.Success)
+			{
+				_outgoingRequestIds.Add(targetPlayerId);
+				await RefreshServerFriendsOverviewAsync();
+			}
+		}
+		finally
+		{
+			_isFriendsApiBusy = false;
+		}
+	}
+
+	private async Task RespondRequestOnlineAsync(string targetPlayerId, bool accept)
+	{
+		var api = ApiClient.Instance;
+		if (api == null) return;
+		_isFriendsApiBusy = true;
+		try
+		{
+			var res = await api.RespondFriendRequestAsync(targetPlayerId, accept);
+			if (!IsInstanceValid(this) || !IsInsideTree()) return;
+			if (res.Success)
+			{
+				await RefreshServerFriendsOverviewAsync();
+			}
+		}
+		finally
+		{
+			_isFriendsApiBusy = false;
+		}
+	}
+
+	private async Task BlockPlayerOnlineAsync(string targetPlayerId)
+	{
+		var api = ApiClient.Instance;
+		if (api == null) return;
+		_isFriendsApiBusy = true;
+		try
+		{
+			var res = await api.BlockPlayerAsync(targetPlayerId);
+			if (!IsInstanceValid(this) || !IsInsideTree()) return;
+			if (res.Success)
+			{
+				await RefreshServerFriendsOverviewAsync();
+			}
+		}
+		finally
+		{
+			_isFriendsApiBusy = false;
+		}
+	}
+
+	private async Task RemoveFriendOnlineAsync(string targetPlayerId)
+	{
+		var api = ApiClient.Instance;
+		if (api == null) return;
+		_isFriendsApiBusy = true;
+		try
+		{
+			var res = await api.RemoveFriendshipAsync(targetPlayerId);
+			if (!IsInstanceValid(this) || !IsInsideTree()) return;
+			if (res.Success)
+			{
+				await RefreshServerFriendsOverviewAsync();
+			}
+		}
+		finally
+		{
+			_isFriendsApiBusy = false;
+		}
 	}
 
 	private Control BuildAvatarWithDot(FriendMeta friend, int sizePx)
@@ -2283,6 +2611,12 @@ public partial class LobbySocialDrawer : Control
 		if (isConversation)
 		{
 			DeleteConversation(targetId);
+			return;
+		}
+
+		if (IsOnlineFriendsMode())
+		{
+			if (!_isFriendsApiBusy) _ = RemoveFriendOnlineAsync(targetId);
 			return;
 		}
 

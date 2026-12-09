@@ -42,10 +42,17 @@ public partial class LoadingScreen : Control
 
 		if (api != null)
 		{
-			var bootRes = await api.GetBootstrapAsync();
+			var bootTask = api.GetBootstrapAsync();
+			_ = NotifyIfSlowColdStartAsync(bootTask);
+
+			var bootRes = await bootTask;
 			if (!IsInstanceValid(this) || !IsInsideTree()) return;
 
-			if (!bootRes.Success && bootRes.IsNetworkError)
+			if (bootRes.Success && bootRes.Data != null)
+			{
+				data?.ApplyServerBootstrap(bootRes.Data);
+			}
+			else if (bootRes.IsNetworkError)
 			{
 				SetStatus("Chưa kết nối được máy chủ, đang mở màn đăng nhập...");
 				AnimateProgressTo(100.0, 0.65);
@@ -82,6 +89,14 @@ public partial class LoadingScreen : Control
 		await ToSignal(GetTree().CreateTimer(0.60), SceneTreeTimer.SignalName.Timeout);
 		if (!IsInstanceValid(this) || !IsInsideTree()) return;
 		GetTree().ChangeSceneToFile("res://scenes/ui/login_screen.tscn");
+	}
+
+	private async Task NotifyIfSlowColdStartAsync(Task bootTask)
+	{
+		await ToSignal(GetTree().CreateTimer(3.5), SceneTreeTimer.SignalName.Timeout);
+		if (!IsInstanceValid(this) || !IsInsideTree() || bootTask.IsCompleted) return;
+		SetStatus("Máy chủ đang khởi động, vui lòng đợi giây lát...");
+		AnimateProgressTo(55.0, 6.0);
 	}
 
 	private void SetStatus(string text)

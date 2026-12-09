@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using Godot;
 using MarketMobile.Core;
 using MarketMobile.Utils;
@@ -83,6 +84,7 @@ public partial class SettingsPanel : Control
 	private BagEntry _selectedEntry;
 	private Tween _giftAnimTween;
 	private bool _canDismissGiftModal = false;
+	private bool _isOpeningGift = false;
 
 	private StyleBoxFlat _styleFilterActive;
 	private StyleBoxFlat _styleFilterInactive;
@@ -605,6 +607,7 @@ public partial class SettingsPanel : Control
 
 		if (_detailActionBtn != null)
 		{
+			_detailActionBtn.Visible = true;
 			_detailActionBtn.Disabled = false;
 			if (_selectedEntry.Category == BagCategory.GiftBags)
 			{
@@ -618,8 +621,15 @@ public partial class SettingsPanel : Control
 			}
 			else if (_selectedEntry.Category == BagCategory.Resources)
 			{
-				_detailActionBtn.Text = "Nạp thêm ở Cửa hàng";
-				ApplyBtnStyle(_detailActionBtn, _styleActionSecondary, Colors.White);
+				if (!PlayerDataManager.IsTopUpEnabled)
+				{
+					_detailActionBtn.Visible = false;
+				}
+				else
+				{
+					_detailActionBtn.Text = "Nạp thêm ở Cửa hàng";
+					ApplyBtnStyle(_detailActionBtn, _styleActionSecondary, Colors.White);
+				}
 			}
 			else
 			{
@@ -647,11 +657,19 @@ public partial class SettingsPanel : Control
 
 		if (_selectedEntry.Category == BagCategory.GiftBags)
 		{
+			if (_isOpeningGift) return;
+			var openedGiftId = _selectedEntry.Id;
 			var openedBagName = _selectedEntry.Name;
 			var openedIconPath = _selectedEntry.IconPath;
 			var openedIconTint = _selectedEntry.IconTint;
 
-			if (_data != null && _data.TryOpenGiftBag(_selectedEntry.Id, out var rewards, out _))
+			if (_data != null && _data.IsOnlineSession && ApiClient.Instance != null)
+			{
+				_ = OpenGiftOnlineAsync(openedGiftId, openedBagName, openedIconPath, openedIconTint);
+				return;
+			}
+
+			if (_data != null && _data.TryOpenGiftBag(openedGiftId, out var rewards, out _))
 			{
 				RebuildGrid();
 				PlayGiftRewardAnimation(openedBagName, openedIconPath, openedIconTint, rewards);
@@ -668,6 +686,51 @@ public partial class SettingsPanel : Control
 		else
 		{
 			EmitSignal(SignalName.GoToShopRequested, 1);
+		}
+	}
+
+	private async Task OpenGiftOnlineAsync(string giftId, string bagName, string iconPath, Color iconTint)
+	{
+		var api = ApiClient.Instance;
+		if (api == null || _data == null) return;
+
+		_isOpeningGift = true;
+		if (_detailActionBtn != null)
+		{
+			_detailActionBtn.Disabled = true;
+			_detailActionBtn.Text = "Đang mở túi quà...";
+		}
+
+		try
+		{
+			var res = await api.OpenGiftAsync(giftId);
+			if (!IsInstanceValid(this) || !IsInsideTree()) return;
+
+			if (res.Success && res.Data != null)
+			{
+				_data.ApplyServerOpenGift(res.Data, out var rewards, out _);
+				RebuildGrid();
+				PlayGiftRewardAnimation(bagName, iconPath, iconTint, rewards);
+			}
+			else if (_detailQtyLabel != null)
+			{
+				_detailQtyLabel.Text = string.IsNullOrWhiteSpace(res.Message)
+					? "Không thể mở túi quà lúc này!"
+					: res.Message;
+				_detailQtyLabel.AddThemeColorOverride("font_color", new Color(1.0f, 0.45f, 0.42f, 1f));
+			}
+		}
+		finally
+		{
+			_isOpeningGift = false;
+			if (IsInstanceValid(_detailActionBtn))
+			{
+				_detailActionBtn.Disabled = false;
+				if (_selectedEntry?.Category == BagCategory.GiftBags)
+				{
+					_detailActionBtn.Text = "Mở Túi Quà";
+				}
+			}
 		}
 	}
 

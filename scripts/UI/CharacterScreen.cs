@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using Godot;
 using MarketMobile.Core;
 using MarketMobile.Utils;
@@ -91,6 +92,7 @@ public partial class CharacterScreen : Control
     private CharacterProfile[] _characters;
     private PlayerDataManager _data;
     private int _selectedCharIndex = 0;
+    private bool _isApiBusy = false;
 
     // Character UI nodes
     private Label _nameValueLabel;
@@ -742,8 +744,15 @@ public partial class CharacterScreen : Control
 
     private void OnBuyCurrentCharacterClicked()
     {
+        if (_isApiBusy) return;
         var character = _characters[_selectedCharIndex];
         if (character.IsUnlocked) return;
+
+        if (_data != null && _data.IsOnlineSession && ApiClient.Instance != null)
+        {
+            _ = BuyCurrentCharacterOnlineAsync(_selectedCharIndex, character);
+            return;
+        }
 
         bool unlocked = _data != null
             ? _data.TryUnlockCharacter(_selectedCharIndex)
@@ -752,39 +761,108 @@ public partial class CharacterScreen : Control
         if (unlocked)
         {
             character.IsUnlocked = true;
+            PlayCharacterUnlockedEffects(_selectedCharIndex, character);
+        }
+        else
+        {
+            // Không đủ tiền -> Mở modal cảnh báo đúng loại tiền tệ & nhân vật
+            string unit = GetCurrencyName(character.Currency);
+            OpenFailModal(
+                character.Price,
+                $"Bạn không có đủ {unit} để mở khóa nhân vật {character.Name}!",
+                character.Currency,
+                "Giá mở khóa:"
+            );
+        }
+    }
 
-            // Hiệu ứng mở khóa hoành tráng:
-            // 1. Ổ khóa lớn bung to và mờ dần
-            if (_charBigLockIcon != null)
+    private async Task BuyCurrentCharacterOnlineAsync(int charIndex, CharacterProfile character)
+    {
+        var api = ApiClient.Instance;
+        if (api == null || _data == null) return;
+
+        _isApiBusy = true;
+        string originalBtnText = _charBuyBtn?.Text ?? "Mở khóa";
+        if (_charBuyBtn != null)
+        {
+            _charBuyBtn.Disabled = true;
+            _charBuyBtn.Text = "Đang xử lý...";
+        }
+
+        try
+        {
+            var res = await api.BuyCharacterAsync(character.Id, character.Currency);
+            if (!IsInstanceValid(this) || !IsInsideTree()) return;
+
+            if (res.Success && res.Data != null)
             {
-                _charBigLockIcon.PivotOffset = _charBigLockIcon.Size / 2f;
-                var lockTween = _charBigLockIcon.CreateTween().SetParallel(true);
-                lockTween.TweenProperty(_charBigLockIcon, "scale", new Vector2(1.4f, 1.4f), 0.22f)
-                    .SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
-                lockTween.TweenProperty(_charBigLockIcon, "modulate:a", 0.0f, 0.22f)
-                    .SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
+                _data.ApplyServerCharacterUnlock(res.Data, character.Currency, autoSelect: true);
+                PlayCharacterUnlockedEffects(charIndex, _characters[charIndex]);
             }
-
-            // 2. Overlay mờ biến mất
-            if (_charLockedOverlay != null)
+            else
             {
-                var overlayTween = _charLockedOverlay.CreateTween();
-                overlayTween.TweenProperty(_charLockedOverlay, "modulate:a", 0.0f, 0.25f)
-                    .SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
-                overlayTween.Chain().TweenCallback(Callable.From(() =>
+                if (res.StatusCode == 400)
                 {
-                    _charLockedOverlay.Visible = false;
-                    _charLockedOverlay.Modulate = new Color(1, 1, 1, 1);
-                    if (_charBigLockIcon != null)
-                    {
-                        _charBigLockIcon.Scale = Vector2.One;
-                        _charBigLockIcon.Modulate = new Color(1, 1, 1, 1f);
-                    }
-                }));
+                    await RefreshProfileFromServerAsync();
+                    if (!IsInstanceValid(this) || !IsInsideTree()) return;
+                }
+                OpenFailModal(
+                    character.Price,
+                    string.IsNullOrWhiteSpace(res.Message)
+                        ? $"Không thể mở khóa nhân vật {character.Name}!"
+                        : res.Message,
+                    character.Currency,
+                    "Giá mở khóa:"
+                );
             }
+        }
+        finally
+        {
+            _isApiBusy = false;
+            if (IsInstanceValid(_charBuyBtn))
+            {
+                _charBuyBtn.Disabled = false;
+                _charBuyBtn.Text = originalBtnText;
+            }
+        }
+    }
 
-            // 3. Ổ khóa trên avatar biến mất & avatar sáng 100%
-            var avatarLock = _avatarLocks[_selectedCharIndex];
+    private void PlayCharacterUnlockedEffects(int charIndex, CharacterProfile character)
+    {
+        // Hiệu ứng mở khóa hoành tráng:
+        // 1. Ổ khóa lớn bung to và mờ dần
+        if (_charBigLockIcon != null)
+        {
+            _charBigLockIcon.PivotOffset = _charBigLockIcon.Size / 2f;
+            var lockTween = _charBigLockIcon.CreateTween().SetParallel(true);
+            lockTween.TweenProperty(_charBigLockIcon, "scale", new Vector2(1.4f, 1.4f), 0.22f)
+                .SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+            lockTween.TweenProperty(_charBigLockIcon, "modulate:a", 0.0f, 0.22f)
+                .SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
+        }
+
+        // 2. Overlay mờ biến mất
+        if (_charLockedOverlay != null)
+        {
+            var overlayTween = _charLockedOverlay.CreateTween();
+            overlayTween.TweenProperty(_charLockedOverlay, "modulate:a", 0.0f, 0.25f)
+                .SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+            overlayTween.Chain().TweenCallback(Callable.From(() =>
+            {
+                _charLockedOverlay.Visible = false;
+                _charLockedOverlay.Modulate = new Color(1, 1, 1, 1);
+                if (_charBigLockIcon != null)
+                {
+                    _charBigLockIcon.Scale = Vector2.One;
+                    _charBigLockIcon.Modulate = new Color(1, 1, 1, 1f);
+                }
+            }));
+        }
+
+        // 3. Ổ khóa trên avatar biến mất & avatar sáng 100%
+        if (charIndex >= 0 && charIndex < _avatarLocks.Count)
+        {
+            var avatarLock = _avatarLocks[charIndex];
             if (avatarLock != null)
             {
                 avatarLock.PivotOffset = avatarLock.Size / 2f;
@@ -798,35 +876,27 @@ public partial class CharacterScreen : Control
                     avatarLock.Modulate = new Color(1, 1, 1, 1);
                 }));
             }
+        }
 
-            var avatarIcon = _avatarIcons[_selectedCharIndex];
+        if (charIndex >= 0 && charIndex < _avatarIcons.Count)
+        {
+            var avatarIcon = _avatarIcons[charIndex];
             if (avatarIcon != null)
             {
                 var iconTween = avatarIcon.CreateTween();
                 iconTween.TweenProperty(avatarIcon, "modulate", new Color(1, 1, 1, 1), 0.25f);
             }
-
-            // 4. Nhân vật trên sân khấu sáng rực rỡ
-            if (_characterDisplay != null)
-            {
-                var displayTween = _characterDisplay.CreateTween();
-                displayTween.TweenProperty(_characterDisplay, "modulate", CharacterVisualCatalog.GetEffectiveTint(character), 0.25f);
-            }
-
-            // 5. Bật nút nâng cấp
-            if (_upgradeBtn != null) _upgradeBtn.Disabled = false;
         }
-        else
+
+        // 4. Nhân vật trên sân khấu sáng rực rỡ
+        if (_characterDisplay != null && charIndex == _selectedCharIndex)
         {
-            // Không đủ tiền -> Mở modal cảnh báo đúng loại tiền tệ & nhân vật
-            string unit = GetCurrencyName(character.Currency);
-            OpenFailModal(
-                character.Price,
-                $"Bạn không có đủ {unit} để mở khóa nhân vật {character.Name}!",
-                character.Currency,
-                "Giá mở khóa:"
-            );
+            var displayTween = _characterDisplay.CreateTween();
+            displayTween.TweenProperty(_characterDisplay, "modulate", CharacterVisualCatalog.GetEffectiveTint(character), 0.25f);
         }
+
+        // 5. Bật nút nâng cấp
+        if (_upgradeBtn != null && charIndex == _selectedCharIndex) _upgradeBtn.Disabled = false;
     }
 
     private void OnOutfitCardClicked()
@@ -890,43 +960,21 @@ public partial class CharacterScreen : Control
 
     private void ConfirmQuickBuy()
     {
+        if (_isApiBusy) return;
+
+        if (_data != null && _data.IsOnlineSession && ApiClient.Instance != null)
+        {
+            _ = BuyHatOnlineAsync();
+            return;
+        }
+
         bool unlocked = _data != null
             ? _data.TryUnlockHat(HatUnlockPrice)
             : TrySpendCoinsLocal(HatUnlockPrice);
 
         if (unlocked)
         {
-            _isHatUnlocked = true;
-            _equippedSkinIndex = 1;
-
-            CloseQuickBuyModal();
-
-            // Hiệu ứng mở khóa hoành tráng trên thẻ Nón hồng:
-            // 1. Ổ khóa nảy bung lên và tan biến (fade out)
-            if (_lockIcon != null)
-            {
-                _lockIcon.PivotOffset = _lockIcon.Size / 2f;
-                var lockTween = _lockIcon.CreateTween().SetParallel(true);
-                lockTween.TweenProperty(_lockIcon, "scale", new Vector2(1.5f, 1.5f), 0.22f)
-                    .SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
-                lockTween.TweenProperty(_lockIcon, "modulate:a", 0.0f, 0.22f)
-                    .SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
-                lockTween.Chain().TweenCallback(Callable.From(() =>
-                {
-                    _lockIcon.Visible = false;
-                }));
-            }
-
-            // 2. Chiếc nón sáng rực rỡ từ 50% lên 100% full màu
-            if (_hatTexture != null)
-            {
-                var hatTween = _hatTexture.CreateTween();
-                hatTween.TweenProperty(_hatTexture, "modulate", new Color(1f, 1f, 1f, 1f), 0.25f)
-                    .SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
-            }
-
-            // 3. Tự động khoác lên người: gán viền active cho CardHat
-            ApplySkinCardSelection();
+            PlayHatUnlockedEffects();
         }
         else
         {
@@ -939,6 +987,93 @@ public partial class CharacterScreen : Control
                 "Giá mở khóa:"
             );
         }
+    }
+
+    private async Task BuyHatOnlineAsync()
+    {
+        var api = ApiClient.Instance;
+        if (api == null || _data == null) return;
+
+        _isApiBusy = true;
+        string originalBtnText = _modalBuyBtn?.Text ?? "Mua Ngay";
+        if (_modalBuyBtn != null)
+        {
+            _modalBuyBtn.Disabled = true;
+            _modalBuyBtn.Text = "Đang xử lý...";
+        }
+
+        try
+        {
+            var res = await api.BuySkinAsync("hat_pink", CurrencyType.Gold);
+            if (!IsInstanceValid(this) || !IsInsideTree()) return;
+
+            if (res.Success && res.Data != null)
+            {
+                _data.ApplyServerSkinUnlock(res.Data, CurrencyType.Gold, autoEquip: true);
+                PlayHatUnlockedEffects();
+            }
+            else
+            {
+                CloseQuickBuyModal();
+                if (res.StatusCode == 400)
+                {
+                    await RefreshProfileFromServerAsync();
+                    if (!IsInstanceValid(this) || !IsInsideTree()) return;
+                }
+                OpenFailModal(
+                    HatUnlockPrice,
+                    string.IsNullOrWhiteSpace(res.Message)
+                        ? "Không thể mở khóa trang phục Nón Hoa Hồng!"
+                        : res.Message,
+                    CurrencyType.Gold,
+                    "Giá mở khóa:"
+                );
+            }
+        }
+        finally
+        {
+            _isApiBusy = false;
+            if (IsInstanceValid(_modalBuyBtn))
+            {
+                _modalBuyBtn.Disabled = false;
+                _modalBuyBtn.Text = originalBtnText;
+            }
+        }
+    }
+
+    private void PlayHatUnlockedEffects()
+    {
+        _isHatUnlocked = true;
+        _equippedSkinIndex = 1;
+
+        CloseQuickBuyModal();
+
+        // Hiệu ứng mở khóa hoành tráng trên thẻ Nón hồng:
+        // 1. Ổ khóa nảy bung lên và tan biến (fade out)
+        if (_lockIcon != null)
+        {
+            _lockIcon.PivotOffset = _lockIcon.Size / 2f;
+            var lockTween = _lockIcon.CreateTween().SetParallel(true);
+            lockTween.TweenProperty(_lockIcon, "scale", new Vector2(1.5f, 1.5f), 0.22f)
+                .SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+            lockTween.TweenProperty(_lockIcon, "modulate:a", 0.0f, 0.22f)
+                .SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
+            lockTween.Chain().TweenCallback(Callable.From(() =>
+            {
+                _lockIcon.Visible = false;
+            }));
+        }
+
+        // 2. Chiếc nón sáng rực rỡ từ 50% lên 100% full màu
+        if (_hatTexture != null)
+        {
+            var hatTween = _hatTexture.CreateTween();
+            hatTween.TweenProperty(_hatTexture, "modulate", new Color(1f, 1f, 1f, 1f), 0.25f)
+                .SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+        }
+
+        // 3. Tự động khoác lên người: gán viền active cho CardHat
+        ApplySkinCardSelection();
     }
 
     private void OpenFailModal(int price, string message, CurrencyType currency = CurrencyType.Gold, string costTitle = "Giá mở khóa:")
@@ -955,6 +1090,7 @@ public partial class CharacterScreen : Control
         if (_failCostValue != null) _failCostValue.Text = $"{price:N0} {unit}";
         if (_failCurrentValue != null) _failCurrentValue.Text = $"{balance:N0} {unit}";
         if (_failMissingValue != null) _failMissingValue.Text = $"{missing:N0} {unit}";
+        if (_failGoToShopBtn != null) _failGoToShopBtn.Visible = PlayerDataManager.IsTopUpEnabled;
 
         AnimateModalOpen(_failModal, _failDialogBox, ref _failModalTween);
     }
@@ -1030,6 +1166,7 @@ public partial class CharacterScreen : Control
 
     private void NavigateToShopTab()
     {
+        if (!PlayerDataManager.IsTopUpEnabled) return;
         if (_data != null)
         {
             _data.PendingShopTabIndex = PlayerDataManager.ShopTabTopUpIndex; // Mở thẳng tab Nạp tiền khi bấm + hoặc Đến Cửa Hàng
@@ -1364,7 +1501,21 @@ public partial class CharacterScreen : Control
 
     private void ExecuteConfirmUpgrade()
     {
+        if (_isApiBusy) return;
         int totalCost = CalculateTotalCost();
+
+        if (_data != null && _data.IsOnlineSession && ApiClient.Instance != null)
+        {
+            var character = _characters[_selectedCharIndex];
+            int addDmgLevels = _bonusDamage / PlayerDataManager.DamagePerUpgradeLevel;
+            int addHpLevels = _bonusHealth / PlayerDataManager.HealthPerUpgradeLevel;
+            int addDefLevels = _bonusDefense / PlayerDataManager.DefensePerUpgradeLevel;
+            if (addDmgLevels + addHpLevels + addDefLevels <= 0) return;
+
+            _ = ConfirmUpgradeOnlineAsync(_selectedCharIndex, character.Id, addDmgLevels, addHpLevels, addDefLevels, totalCost);
+            return;
+        }
+
         bool upgraded = _data != null
             ? _data.TryUpgradeStats(_selectedCharIndex, _bonusDamage, _bonusHealth, _bonusDefense, totalCost)
             : TrySpendCoinsLocal(totalCost);
@@ -1380,6 +1531,92 @@ public partial class CharacterScreen : Control
             return;
         }
 
+        FinishUpgradeUiAfterSuccess();
+    }
+
+    private async Task ConfirmUpgradeOnlineAsync(
+        int charIndex,
+        int characterId,
+        int addDamageLevels,
+        int addHealthLevels,
+        int addDefenseLevels,
+        int totalCost)
+    {
+        var api = ApiClient.Instance;
+        if (api == null || _data == null) return;
+
+        _isApiBusy = true;
+        if (_upgradeBtn != null)
+        {
+            _upgradeBtn.Disabled = true;
+            _upgradeBtn.Text = "Đang nâng cấp...";
+        }
+
+        try
+        {
+            var res = await api.UpgradeCharacterStatsAsync(
+                characterId,
+                addDamageLevels,
+                addHealthLevels,
+                addDefenseLevels);
+            if (!IsInstanceValid(this) || !IsInsideTree()) return;
+
+            if (res.Success && res.Data != null)
+            {
+                _data.ApplyServerCharacterUpgrade(res.Data);
+                if (charIndex == _selectedCharIndex)
+                {
+                    FinishUpgradeUiAfterSuccess();
+                }
+            }
+            else
+            {
+                if (_upgradeBtn != null)
+                {
+                    _upgradeBtn.Text = "Xác nhận";
+                    ApplyBtnStyle(_confirmBtnStyle);
+                }
+                if (res.StatusCode == 400)
+                {
+                    await RefreshProfileFromServerAsync();
+                    if (!IsInstanceValid(this) || !IsInsideTree()) return;
+                }
+                OpenFailModal(
+                    totalCost,
+                    string.IsNullOrWhiteSpace(res.Message)
+                        ? "Không thể nâng cấp chỉ số lúc này!"
+                        : res.Message,
+                    CurrencyType.Gold,
+                    "Chi phí nâng cấp:"
+                );
+            }
+        }
+        finally
+        {
+            _isApiBusy = false;
+            if (IsInstanceValid(_upgradeBtn))
+            {
+                _upgradeBtn.Disabled = !_characters[_selectedCharIndex].IsUnlocked;
+            }
+        }
+    }
+
+    private async Task RefreshProfileFromServerAsync()
+    {
+        var api = ApiClient.Instance;
+        if (api == null || _data == null) return;
+        var profileRes = await api.GetFullProfileAsync();
+        if (!IsInstanceValid(this) || !IsInsideTree()) return;
+        if (profileRes.Success && profileRes.Data?.Profile != null)
+        {
+            _data.ApplyServerProfile(profileRes.Data);
+            _playerCoins = _data.Coins;
+            _playerRau = _data.Rau;
+        }
+    }
+
+    private void FinishUpgradeUiAfterSuccess()
+    {
         if (_data != null)
         {
             _currentDamage = _characters[_selectedCharIndex].Damage;

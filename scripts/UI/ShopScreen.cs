@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using Godot;
 using MarketMobile.Core;
 using MarketMobile.Utils;
@@ -157,6 +158,9 @@ public partial class ShopScreen : Control
 	private readonly List<(TradeAssetType Type, string ItemId, string Label)> _wantTargets = new();
 	private int _postOfferQty = 1;
 	private int _postWantAmount = 200;
+	private readonly List<MarketTradeListing> _serverMarketListings = new();
+	private bool _isLoadingServerMarket = false;
+	private bool _isMarketActionBusy = false;
 
 	private readonly Dictionary<Control, Vector2> _modalBaseScales = new();
 	private ShopTab _currentTab = ShopTab.Characters;
@@ -164,6 +168,7 @@ public partial class ShopScreen : Control
 	private int _pendingQuantity = 1;
 	private CurrencyType _pendingUnlockCurrency = CurrencyType.Gold;
 	private int _pendingUnlockPrice = 0;
+	private bool _isPurchaseBusy = false;
 	private LeftSidebar _shellSidebar;
 
 	/// <summary>
@@ -526,12 +531,17 @@ public partial class ShopScreen : Control
 			int tabIdx = i;
 			if (_tabButtons[i] != null)
 			{
+				if (i == (int)ShopTab.TopUp && !PlayerDataManager.IsTopUpEnabled)
+				{
+					_tabButtons[i].Visible = false;
+					continue;
+				}
 				_tabButtons[i].Pressed += () => SwitchTab((ShopTab)tabIdx);
 			}
 		}
 
-		if (_coinBar != null) _coinBar.AddCoinPressed += () => SwitchTab(ShopTab.TopUp);
-		if (_rauBar != null) _rauBar.AddCoinPressed += () => SwitchTab(ShopTab.TopUp);
+		if (_coinBar != null) _coinBar.AddCoinPressed += OnCurrencyTopUpPressed;
+		if (_rauBar != null) _rauBar.AddCoinPressed += OnCurrencyTopUpPressed;
 		if (_postTradeBtn != null) _postTradeBtn.Pressed += OpenPostTradeModal;
 
 		if (_buyCloseBtn != null) _buyCloseBtn.Pressed += CloseBuyModal;
@@ -580,8 +590,22 @@ public partial class ShopScreen : Control
 		};
 	}
 
+	private void OnCurrencyTopUpPressed()
+	{
+		if (!PlayerDataManager.IsTopUpEnabled)
+		{
+			ShowToast("Tính năng Nạp tiền đang tạm đóng. Chơi trận, mở Túi quà hoặc nhận Thưởng mùa để kiếm Vàng & Rau!");
+			return;
+		}
+		SwitchTab(ShopTab.TopUp);
+	}
+
 	private void SwitchTab(ShopTab tab, bool animate = true)
 	{
+		if (tab == ShopTab.TopUp && !PlayerDataManager.IsTopUpEnabled)
+		{
+			tab = ShopTab.Characters;
+		}
 		_currentTab = tab;
 
 		for (int i = 0; i < _tabButtons.Length; i++)
@@ -631,6 +655,11 @@ public partial class ShopScreen : Control
 		if (_scrollContainer != null)
 		{
 			_scrollContainer.ScrollVertical = 0;
+		}
+
+		if (tab == ShopTab.Market && _data != null && _data.IsOnlineSession && ApiClient.Instance != null)
+		{
+			_ = LoadServerMarketListingsAsync();
 		}
 
 		RebuildGrid(animate);
@@ -709,20 +738,41 @@ public partial class ShopScreen : Control
 				break;
 
 			case ShopTab.Market:
-				if (_data != null)
+				if (_data != null && _data.IsOnlineSession)
 				{
-					foreach (var ownedListing in _data.PlayerMarketListings)
+					foreach (var serverListing in _serverMarketListings)
 					{
-						list.Add(WrapMarketEntry(ownedListing));
+						if (serverListing.IsPlayerOwned)
+						{
+							list.Add(WrapMarketEntry(serverListing));
+						}
+					}
+					foreach (var serverListing in _serverMarketListings)
+					{
+						if (!serverListing.IsPlayerOwned)
+						{
+							list.Add(WrapMarketEntry(serverListing));
+						}
 					}
 				}
-				foreach (var communityListing in CreateCommunityListings())
+				else
 				{
-					list.Add(WrapMarketEntry(communityListing));
+					if (_data != null)
+					{
+						foreach (var ownedListing in _data.PlayerMarketListings)
+						{
+							list.Add(WrapMarketEntry(ownedListing));
+						}
+					}
+					foreach (var communityListing in CreateCommunityListings())
+					{
+						list.Add(WrapMarketEntry(communityListing));
+					}
 				}
 				break;
 
 			case ShopTab.TopUp:
+				if (!PlayerDataManager.IsTopUpEnabled) break;
 				list.AddRange(new[]
 				{
 					new ShopEntry
@@ -877,6 +927,23 @@ public partial class ShopScreen : Control
 		}
 
 		var entries = BuildCatalogForTab(_currentTab);
+		if (entries.Count == 0 && _currentTab == ShopTab.Market && _data != null && _data.IsOnlineSession)
+		{
+			_cardsGrid.Columns = 1;
+			var emptyLabel = new Label
+			{
+				Text = _isLoadingServerMarket
+					? "Đang tải các sạp hàng trên Chợ phiên..."
+					: "Chưa có sạp hàng nào đang mở — bấm 'Đăng bán' phía trên để mở sạp đầu tiên!",
+				HorizontalAlignment = HorizontalAlignment.Center,
+				AutowrapMode = TextServer.AutowrapMode.WordSmart,
+				CustomMinimumSize = new Vector2(820, 120),
+				SizeFlagsHorizontal = SizeFlags.ExpandFill
+			};
+			emptyLabel.AddThemeFontSizeOverride("font_size", 28);
+			emptyLabel.AddThemeColorOverride("font_color", new Color(0.95f, 0.90f, 0.78f, 0.92f));
+			_cardsGrid.AddChild(emptyLabel);
+		}
 		foreach (var entry in entries)
 		{
 			Control card = entry.Kind switch
@@ -1441,6 +1508,14 @@ public partial class ShopScreen : Control
 
 		if (entry.Kind == ShopEntryKind.MarketTrade && entry.MarketListing != null && entry.MarketListing.IsPlayerOwned)
 		{
+			if (_data != null && _data.IsOnlineSession && ApiClient.Instance != null)
+			{
+				if (!_isMarketActionBusy)
+				{
+					_ = CancelServerMarketListingAsync(entry.MarketListing.Id);
+				}
+				return;
+			}
 			if (_data != null && _data.TryCancelPlayerMarketListing(entry.MarketListing.Id))
 			{
 				ShowToast("Đã thu hồi vật phẩm về túi đồ!");
@@ -1649,13 +1724,40 @@ public partial class ShopScreen : Control
 
 	private void ConfirmPendingPurchase()
 	{
-		if (_pendingEntry == null || _data == null) return;
+		if (_isPurchaseBusy || _pendingEntry == null || _data == null) return;
 
 		var entry = _pendingEntry;
 		CurrencyType activeCurrency = entry.Kind == ShopEntryKind.Character ? _pendingUnlockCurrency : entry.Currency;
 		int unitPrice = entry.Kind == ShopEntryKind.Character ? _pendingUnlockPrice : entry.Price;
 		int qty = entry.Kind == ShopEntryKind.ConsumableItem ? _pendingQuantity : 1;
 		int totalPrice = unitPrice * qty;
+
+		if (_data.IsOnlineSession)
+		{
+			if (entry.Kind == ShopEntryKind.TopUpPack)
+			{
+				CloseBuyModal();
+				ShowToast("Tính năng Nạp tiền đang tạm đóng!");
+				return;
+			}
+			if (entry.Kind == ShopEntryKind.ConsumableItem)
+			{
+				CloseBuyModal();
+				ShowToast("Mua vật phẩm tiêu hao sẽ mở ở bản cập nhật sau — hiện nhận qua Túi quà, Quay thưởng hoặc Chợ phiên!");
+				return;
+			}
+		}
+
+		if (_data.IsOnlineSession
+			&& ApiClient.Instance != null
+			&& (entry.Kind == ShopEntryKind.Character
+				|| entry.Kind == ShopEntryKind.Skin
+				|| (entry.Kind == ShopEntryKind.MarketTrade && entry.MarketListing != null)))
+		{
+			_ = ConfirmServerShopPurchaseAsync(entry, activeCurrency, unitPrice);
+			return;
+		}
+
 		bool success = false;
 		string successToast = "";
 
@@ -1711,6 +1813,127 @@ public partial class ShopScreen : Control
 		}
 	}
 
+	private async Task ConfirmServerShopPurchaseAsync(ShopEntry entry, CurrencyType activeCurrency, int unitPrice)
+	{
+		var api = ApiClient.Instance;
+		if (api == null || _data == null) return;
+
+		_isPurchaseBusy = true;
+		string originalBtnText = _buyConfirmBtn?.Text ?? "Mua Ngay";
+		if (_buyConfirmBtn != null)
+		{
+			_buyConfirmBtn.Disabled = true;
+			_buyConfirmBtn.Text = "Đang xử lý...";
+		}
+
+		try
+		{
+			if (entry.Kind == ShopEntryKind.Character)
+			{
+				var res = await api.BuyCharacterAsync(entry.CharacterId, activeCurrency);
+				if (!IsInstanceValid(this) || !IsInsideTree()) return;
+
+				CloseBuyModal();
+				if (res.Success && res.Data != null)
+				{
+					_data.ApplyServerCharacterUnlock(res.Data, activeCurrency, autoSelect: true);
+					RebuildGrid(animate: false);
+					ShowToast($"Đã mở khóa và chọn nhân vật {entry.Name}!");
+				}
+				else if (res.StatusCode == 400)
+				{
+					await RefreshProfileFromServerAsync();
+					if (!IsInstanceValid(this) || !IsInsideTree()) return;
+					OpenFailModal(unitPrice, res.Message, activeCurrency, "Tổng thanh toán:");
+				}
+				else
+				{
+					ShowToast(res.Message);
+					if (res.StatusCode == 409)
+					{
+						_ = RefreshProfileFromServerAsync();
+					}
+				}
+			}
+			else if (entry.Kind == ShopEntryKind.Skin)
+			{
+				var res = await api.BuySkinAsync(entry.Id, activeCurrency);
+				if (!IsInstanceValid(this) || !IsInsideTree()) return;
+
+				CloseBuyModal();
+				if (res.Success && res.Data != null)
+				{
+					_data.ApplyServerSkinUnlock(res.Data, activeCurrency, autoEquip: true);
+					RebuildGrid(animate: false);
+					ShowToast($"Đã mở khóa và trang bị {entry.Name}!");
+				}
+				else if (res.StatusCode == 400)
+				{
+					await RefreshProfileFromServerAsync();
+					if (!IsInstanceValid(this) || !IsInsideTree()) return;
+					OpenFailModal(unitPrice, res.Message, activeCurrency, "Tổng thanh toán:");
+				}
+				else
+				{
+					ShowToast(res.Message);
+					if (res.StatusCode == 409)
+					{
+						_ = RefreshProfileFromServerAsync();
+					}
+				}
+			}
+			else if (entry.Kind == ShopEntryKind.MarketTrade && entry.MarketListing != null)
+			{
+				var listing = entry.MarketListing;
+				var res = await api.BuyMarketListingAsync(listing.Id);
+				if (!IsInstanceValid(this) || !IsInsideTree()) return;
+
+				CloseBuyModal();
+				if (res.Success && res.Data != null)
+				{
+					_data.ApplyServerMarketListingBought(res.Data);
+					_serverMarketListings.RemoveAll(x => x.Id == listing.Id);
+					RebuildGrid(animate: false);
+					ShowToast($"Trao đổi thành công với {entry.Name}!");
+				}
+				else if (res.StatusCode == 400 && GetTradeAssetOwned(listing.GiveType, listing.GiveItemId) < listing.GiveAmount)
+				{
+					OpenMarketInsufficientModal(listing);
+				}
+				else
+				{
+					ShowToast(string.IsNullOrWhiteSpace(res.Message) ? "Không thể hoàn tất giao dịch!" : res.Message);
+					if (res.StatusCode == 409 || res.StatusCode == 404)
+					{
+						_ = LoadServerMarketListingsAsync();
+					}
+				}
+			}
+		}
+		finally
+		{
+			_isPurchaseBusy = false;
+			if (IsInstanceValid(_buyConfirmBtn))
+			{
+				_buyConfirmBtn.Disabled = false;
+				_buyConfirmBtn.Text = originalBtnText;
+			}
+		}
+	}
+
+	private async Task RefreshProfileFromServerAsync()
+	{
+		var api = ApiClient.Instance;
+		if (api == null || _data == null) return;
+		var profileRes = await api.GetFullProfileAsync();
+		if (!IsInstanceValid(this) || !IsInsideTree()) return;
+		if (profileRes.Success && profileRes.Data?.Profile != null)
+		{
+			_data.ApplyServerProfile(profileRes.Data);
+			RebuildGrid(animate: false);
+		}
+	}
+
 	private void OpenMarketInsufficientModal(MarketTradeListing listing)
 	{
 		if (listing.GiveType == TradeAssetType.Gold || listing.GiveType == TradeAssetType.Rau)
@@ -1759,7 +1982,7 @@ public partial class ShopScreen : Control
 		if (_failMissingValue != null) _failMissingValue.Text = $"{missing:N0} {unit}";
 		if (_failGoTopUpBtn != null)
 		{
-			_failGoTopUpBtn.Visible = _currentTab != ShopTab.TopUp;
+			_failGoTopUpBtn.Visible = PlayerDataManager.IsTopUpEnabled && _currentTab != ShopTab.TopUp;
 			_failGoTopUpBtn.Text = "Nạp tiền";
 		}
 
@@ -1910,7 +2133,7 @@ public partial class ShopScreen : Control
 
 	private void PublishPlayerTrade()
 	{
-		if (_data == null || _offerItemOption == null || _wantOption == null) return;
+		if (_isMarketActionBusy || _data == null || _offerItemOption == null || _wantOption == null) return;
 
 		int offerIdx = _offerItemOption.Selected;
 		int wantIdx = _wantOption.Selected;
@@ -1925,11 +2148,144 @@ public partial class ShopScreen : Control
 			return;
 		}
 
+		if (_data.IsOnlineSession && ApiClient.Instance != null)
+		{
+			_ = PublishServerMarketListingAsync(giveItemId, _postOfferQty, wantTarget.Type, wantTarget.ItemId, _postWantAmount);
+			return;
+		}
+
 		if (_data.TryPostPlayerMarketListing(giveItemId, _postOfferQty, wantTarget.Type, wantTarget.ItemId, _postWantAmount))
 		{
 			ClosePostTradeModal();
 			RebuildGrid(animate: false);
 			ShowToast("Đã đăng sạp lên Chợ phiên!");
+		}
+	}
+
+	private async Task LoadServerMarketListingsAsync()
+	{
+		var api = ApiClient.Instance;
+		if (api == null || _isLoadingServerMarket) return;
+
+		_isLoadingServerMarket = true;
+		if (_currentTab == ShopTab.Market && _serverMarketListings.Count == 0)
+		{
+			RebuildGrid(animate: false);
+		}
+
+		try
+		{
+			var res = await api.GetMarketListingsAsync(onlyMine: false, page: 1, limit: 50);
+			if (!IsInstanceValid(this) || !IsInsideTree()) return;
+
+			if (res.Success && res.Data?.Items != null)
+			{
+				_serverMarketListings.Clear();
+				foreach (var dto in res.Data.Items)
+				{
+					var mapped = PlayerDataManager.MapServerMarketListing(dto);
+					if (mapped != null) _serverMarketListings.Add(mapped);
+				}
+			}
+			else if (!string.IsNullOrWhiteSpace(res.Message))
+			{
+				ShowToast(res.Message);
+			}
+		}
+		finally
+		{
+			_isLoadingServerMarket = false;
+			if (IsInstanceValid(this) && IsInsideTree() && _currentTab == ShopTab.Market)
+			{
+				RebuildGrid(animate: false);
+			}
+		}
+	}
+
+	private async Task PublishServerMarketListingAsync(
+		string giveItemId,
+		int giveAmount,
+		TradeAssetType receiveType,
+		string receiveItemId,
+		int receiveAmount)
+	{
+		var api = ApiClient.Instance;
+		if (api == null || _data == null) return;
+
+		_isMarketActionBusy = true;
+		string originalBtnText = _postPublishBtn?.Text ?? "Đăng sạp";
+		if (_postPublishBtn != null)
+		{
+			_postPublishBtn.Disabled = true;
+			_postPublishBtn.Text = "Đang đăng...";
+		}
+
+		try
+		{
+			var res = await api.CreateMarketListingAsync(
+				TradeAssetType.Item,
+				giveItemId,
+				giveAmount,
+				receiveType,
+				receiveItemId,
+				receiveAmount);
+			if (!IsInstanceValid(this) || !IsInsideTree()) return;
+
+			if (res.Success && res.Data != null)
+			{
+				_data.ApplyServerMarketListingCreated(res.Data);
+				var mapped = PlayerDataManager.MapServerMarketListing(res.Data);
+				if (mapped != null) _serverMarketListings.Insert(0, mapped);
+				ClosePostTradeModal();
+				RebuildGrid(animate: false);
+				ShowToast("Đã đăng sạp lên Chợ phiên!");
+			}
+			else
+			{
+				ShowToast(string.IsNullOrWhiteSpace(res.Message) ? "Không thể đăng sạp lúc này!" : res.Message);
+			}
+		}
+		finally
+		{
+			_isMarketActionBusy = false;
+			if (IsInstanceValid(_postPublishBtn))
+			{
+				_postPublishBtn.Disabled = false;
+				_postPublishBtn.Text = originalBtnText;
+			}
+		}
+	}
+
+	private async Task CancelServerMarketListingAsync(string listingId)
+	{
+		var api = ApiClient.Instance;
+		if (api == null || _data == null || string.IsNullOrWhiteSpace(listingId)) return;
+
+		_isMarketActionBusy = true;
+		try
+		{
+			var res = await api.CancelMarketListingAsync(listingId);
+			if (!IsInstanceValid(this) || !IsInsideTree()) return;
+
+			if (res.Success && res.Data != null)
+			{
+				_data.ApplyServerMarketListingCancelled(res.Data);
+				_serverMarketListings.RemoveAll(x => x.Id == listingId);
+				RebuildGrid(animate: false);
+				ShowToast("Đã thu hồi vật phẩm về túi đồ!");
+			}
+			else
+			{
+				ShowToast(string.IsNullOrWhiteSpace(res.Message) ? "Không thể thu hồi sạp hàng!" : res.Message);
+				if (res.StatusCode == 409 || res.StatusCode == 404)
+				{
+					_ = LoadServerMarketListingsAsync();
+				}
+			}
+		}
+		finally
+		{
+			_isMarketActionBusy = false;
 		}
 	}
 

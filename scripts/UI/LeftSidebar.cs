@@ -95,8 +95,12 @@ public partial class LeftSidebar : Control
             _localSettingsModal = packed?.Instantiate<SettingsModal>();
             if (_localSettingsModal != null)
             {
-                _localSettingsModal.LogoutRequested += () =>
+                _localSettingsModal.LogoutRequested += async () =>
                 {
+                    var api = ApiClient.Instance ?? GetNodeOrNull<ApiClient>("/root/ApiClient");
+                    if (api != null) await api.LogoutAsync();
+                    PlayerDataManager.Instance?.ClearOnlineSession();
+                    if (!IsInstanceValid(this) || !IsInsideTree()) return;
                     GetTree().ChangeSceneToFile("res://scenes/ui/login_screen.tscn");
                 };
                 host.AddChild(_localSettingsModal);
