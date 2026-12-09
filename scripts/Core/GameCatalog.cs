@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Text.Json;
 using Godot;
 
 namespace MarketMobile.Core;
@@ -675,6 +676,45 @@ public static class GameCatalog
 					};
 					break;
 				}
+			}
+		}
+
+		if (dto.Config != null
+			&& dto.Config.TryGetValue("shop_item_prices", out var itemPricesEl)
+			&& itemPricesEl.ValueKind == JsonValueKind.Object)
+		{
+			for (int i = 0; i < Consumables.Length; i++)
+			{
+				var existing = Consumables[i];
+				if (!itemPricesEl.TryGetProperty(existing.Id, out var entryEl) || entryEl.ValueKind != JsonValueKind.Object)
+					continue;
+
+				int price = existing.Price;
+				CurrencyType currency = existing.Currency;
+				if (entryEl.TryGetProperty("rau", out var rauEl) && rauEl.TryGetInt32(out int rauVal) && rauVal > 0)
+				{
+					price = rauVal;
+					currency = CurrencyType.Rau;
+				}
+				else if (entryEl.TryGetProperty("coins", out var coinsEl) && coinsEl.TryGetInt32(out int coinsVal) && coinsVal > 0)
+				{
+					price = coinsVal;
+					currency = CurrencyType.Gold;
+				}
+
+				Consumables[i] = new ConsumableItemMeta
+				{
+					Id = existing.Id,
+					Name = existing.Name,
+					Tag = existing.Tag,
+					Summary = existing.Summary,
+					Description = existing.Description,
+					Price = price,
+					Currency = currency,
+					IconPath = existing.IconPath,
+					IconTint = existing.IconTint,
+					IsConsumable = existing.IsConsumable
+				};
 			}
 		}
 	}

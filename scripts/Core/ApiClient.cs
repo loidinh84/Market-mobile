@@ -149,6 +149,19 @@ public sealed class BuySkinResultDto
 	public long? BalanceAfter { get; set; }
 }
 
+public sealed class BuyItemResultDto
+{
+	public bool AlreadyProcessed { get; set; }
+	public string ItemId { get; set; }
+	public int QuantityAdded { get; set; }
+	public int NewQuantity { get; set; }
+	public int TotalCost { get; set; }
+	public string Currency { get; set; }
+	public string TransactionId { get; set; }
+	public BalanceDto Balance { get; set; }
+	public long? BalanceAfter { get; set; }
+}
+
 public sealed class CharacterLevelsDto
 {
 	public int DamageLevel { get; set; }
@@ -814,6 +827,17 @@ public partial class ApiClient : Node
 			HttpMethod.Post,
 			"/api/shop/buy-skin",
 			new { skinId, currency = currencyCode },
+			idempotencyKey: key);
+	}
+
+	public Task<ApiResult<BuyItemResultDto>> BuyItemAsync(string itemId, CurrencyType currency, int quantity, string idempotencyKey = null)
+	{
+		string currencyCode = currency == CurrencyType.Rau ? "rau" : "coins";
+		string key = string.IsNullOrWhiteSpace(idempotencyKey) ? Guid.NewGuid().ToString("N") : idempotencyKey;
+		return SendAuthorizedAsync<BuyItemResultDto>(
+			HttpMethod.Post,
+			"/api/shop/buy-item",
+			new { itemId, currency = currencyCode, quantity },
 			idempotencyKey: key);
 	}
 
