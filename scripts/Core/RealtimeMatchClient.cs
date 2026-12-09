@@ -116,14 +116,17 @@ public partial class RealtimeMatchClient : Node
 		DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
 	};
 
-	private readonly ConcurrentQueue<(string Type, JsonElement Payload)> _incomingQueue = new();
+	private readonly ConcurrentQueue<(string Type, JsonElement Payload, long ServerTs)> _incomingQueue = new();
 	private readonly ConcurrentQueue<string> _queuedOutbound = new();
+	private readonly Queue<RealtimeBattleActionDto> _pendingBattleActions = new();
 	private readonly SemaphoreSlim _sendLock = new(1, 1);
 
 	private ClientWebSocket _ws;
 	private CancellationTokenSource _cts;
 	private bool _shouldStayConnected = false;
 	private bool _kickedByAnotherDevice = false;
+	private bool _battleSceneAttached = false;
+	private bool _hasClockOffset = false;
 	private float _reconnectTimer = 0f;
 	private int _reconnectAttempt = 0;
 
@@ -131,6 +134,8 @@ public partial class RealtimeMatchClient : Node
 	public bool IsConnecting { get; private set; }
 	public string SelfPlayerId { get; private set; } = string.Empty;
 	public int OnlineCount { get; private set; }
+	public long ServerClockOffsetMs { get; private set; }
+	public long EstimatedServerNowMs => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + ServerClockOffsetMs;
 
 	// Trạng thái Ready Check hiện tại
 	public string ActivePendingId { get; private set; } = string.Empty;
@@ -157,6 +162,8 @@ public partial class RealtimeMatchClient : Node
 	public Dictionary<string, JsonElement> ActiveCustomConfig { get; private set; }
 	public List<RealtimePlayerDto> ActivePlayers { get; private set; } = new();
 	public RealtimeBattleEndedDto LastBattleEnded { get; private set; }
+	public bool HasReceivedBattleGo { get; private set; }
+	public long ServerGoTimeMs { get; private set; }
 
 	public bool HasActiveBattle => !string.IsNullOrEmpty(ActiveRoomId);
 	public bool IsInOnlinePvpMatch => HasActiveBattle && ActivePlayType != PlayMatchType.Bot;
@@ -177,6 +184,8 @@ public partial class RealtimeMatchClient : Node
 	public event Action<string, string, PlayMatchType, TeamMode, string, int, int, List<RealtimePlayerDto>> BattleCreated;
 	public event Action<string, string, int, int> BattleLoadoutProgress;
 	public event Action<string, string, List<RealtimePlayerDto>> BattleStarted;
+	public event Action<string, int, int> BattleLoadProgress;
+	public event Action<string, long> BattleGoReceived;
 	public event Action<RealtimeBattleActionDto> BattleActionReceived;
 	public event Action<string, int> BattlePlayerDisconnected;
 	public event Action<string> BattlePlayerReconnected;
@@ -204,6 +213,15 @@ public partial class RealtimeMatchClient : Node
 		while (processed < 64 && _incomingQueue.TryDequeue(out var msg))
 		{
 			processed++;
+			if (msg.ServerTs > 0)
+			{
+				long localNow = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+				long sampleOffset = msg.ServerTs - localNow;
+				ServerClockOffsetMs = _hasClockOffset
+					? (long)(ServerClockOffsetMs * 0.8 + sampleOffset * 0.2)
+					: sampleOffset;
+				_hasClockOffset = true;
+			}
 			DispatchMainThreadMessage(msg.Type, msg.Payload);
 		}
 
@@ -273,6 +291,31 @@ public partial class RealtimeMatchClient : Node
 		ActivePlayers = new List<RealtimePlayerDto>();
 		ActivePendingId = string.Empty;
 		PendingPlayers = new List<RealtimePlayerDto>();
+		HasReceivedBattleGo = false;
+		ServerGoTimeMs = 0;
+		_battleSceneAttached = false;
+		_pendingBattleActions.Clear();
+	}
+
+	public void SetBattleSceneAttached(bool attached)
+	{
+		_battleSceneAttached = attached;
+	}
+
+	public List<RealtimeBattleActionDto> ConsumePendingBattleActions()
+	{
+		var list = new List<RealtimeBattleActionDto>(_pendingBattleActions.Count);
+		while (_pendingBattleActions.Count > 0)
+		{
+			list.Add(_pendingBattleActions.Dequeue());
+		}
+		return list;
+	}
+
+	public void SendBattleLoaded()
+	{
+		if (!IsInOnlinePvpMatch) return;
+		SendMessage("battle_loaded", new { });
 	}
 
 	public void ClearAllRealtimeState()
@@ -456,7 +499,7 @@ public partial class RealtimeMatchClient : Node
 			IsConnecting = false;
 			_reconnectAttempt = 0;
 
-			_incomingQueue.Enqueue(("_ws_connected", default));
+			_incomingQueue.Enqueue(("_ws_connected", default, 0));
 
 			// Đẩy các lệnh đang chờ trong hàng đợi gửi
 			while (_queuedOutbound.TryDequeue(out string pendingJson))
@@ -535,7 +578,10 @@ public partial class RealtimeMatchClient : Node
 							JsonElement payload = root.TryGetProperty("payload", out var payloadProp)
 								? payloadProp.Clone()
 								: default;
-							_incomingQueue.Enqueue((type, payload));
+							long serverTs = root.TryGetProperty("ts", out var tsProp) && tsProp.ValueKind == JsonValueKind.Number && tsProp.TryGetInt64(out long tsVal)
+								? tsVal
+								: 0;
+							_incomingQueue.Enqueue((type, payload, serverTs));
 						}
 					}
 					catch (Exception parseEx)
@@ -564,7 +610,7 @@ public partial class RealtimeMatchClient : Node
 
 			string disconnectPayload = JsonSerializer.Serialize(new { closeCode }, JsonOptions);
 			using var doc = JsonDocument.Parse(disconnectPayload);
-			_incomingQueue.Enqueue(("_ws_disconnected", doc.RootElement.Clone()));
+			_incomingQueue.Enqueue(("_ws_disconnected", doc.RootElement.Clone(), 0));
 		}
 	}
 
@@ -747,6 +793,10 @@ public partial class RealtimeMatchClient : Node
 				ActiveMatchId = GetString(payload, "matchId", ActiveMatchId);
 				ActiveYourTeam = GetInt(payload, "yourTeam", ActiveYourTeam);
 				ActiveBattlePhase = "playing";
+				HasReceivedBattleGo = false;
+				ServerGoTimeMs = 0;
+				_battleSceneAttached = false;
+				_pendingBattleActions.Clear();
 				var players = DeserializeProp<List<RealtimePlayerDto>>(payload, "players");
 				if (players != null && players.Count > 0)
 				{
@@ -756,12 +806,37 @@ public partial class RealtimeMatchClient : Node
 				break;
 			}
 
+			case "battle_load_progress":
+			{
+				string roomId = GetString(payload, "roomId", ActiveRoomId);
+				int loadedCount = GetInt(payload, "loadedCount", 1);
+				int totalCount = GetInt(payload, "totalCount", 2);
+				BattleLoadProgress?.Invoke(roomId, loadedCount, totalCount);
+				break;
+			}
+
+			case "battle_go":
+			{
+				string roomId = GetString(payload, "roomId", ActiveRoomId);
+				HasReceivedBattleGo = true;
+				ServerGoTimeMs = GetLong(payload, "serverGoTime", EstimatedServerNowMs);
+				BattleGoReceived?.Invoke(roomId, ServerGoTimeMs);
+				break;
+			}
+
 			case "battle_action":
 			{
 				var actionDto = DeserializeSelf<RealtimeBattleActionDto>(payload);
 				if (actionDto != null)
 				{
-					BattleActionReceived?.Invoke(actionDto);
+					if (_battleSceneAttached)
+					{
+						BattleActionReceived?.Invoke(actionDto);
+					}
+					else if (_pendingBattleActions.Count < 64)
+					{
+						_pendingBattleActions.Enqueue(actionDto);
+					}
 				}
 				break;
 			}
@@ -879,6 +954,15 @@ public partial class RealtimeMatchClient : Node
 	private static int GetInt(JsonElement obj, string prop, int fallback = 0)
 	{
 		if (obj.ValueKind == JsonValueKind.Object && obj.TryGetProperty(prop, out var el) && el.ValueKind == JsonValueKind.Number && el.TryGetInt32(out int val))
+		{
+			return val;
+		}
+		return fallback;
+	}
+
+	private static long GetLong(JsonElement obj, string prop, long fallback = 0)
+	{
+		if (obj.ValueKind == JsonValueKind.Object && obj.TryGetProperty(prop, out var el) && el.ValueKind == JsonValueKind.Number && el.TryGetInt64(out long val))
 		{
 			return val;
 		}
