@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://3grx6qpu4mu7"
-path="res://.godot/imported/profile_modal.png-004854033048278f1c73deb8e81a9cd2.ctex"
+uid="uid://c4nk6doqt4h7w"
+path="res://.godot/imported/profile_banner_clean.png-42ea958b359da873dde6aeb6336bdca0.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/ui/profile_modal.png"
-dest_files=["res://.godot/imported/profile_modal.png-004854033048278f1c73deb8e81a9cd2.ctex"]
+source_file="res://assets/sprites/ui/profile/profile_banner_clean.png"
+dest_files=["res://.godot/imported/profile_banner_clean.png-42ea958b359da873dde6aeb6336bdca0.ctex"]
 
 [params]
 

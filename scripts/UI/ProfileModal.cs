@@ -5,7 +5,7 @@ using MarketMobile.Utils;
 namespace MarketMobile.UI;
 
 /// <summary>
-/// Popup Hồ sơ người chơi sử dụng profile_modal.png (khung ngọc-vàng) và profile_scroll.png (cuộn cờ đỏ).
+/// Popup Hồ sơ người chơi sử dụng modal_bamboo_ultraslim.png (khung tre ngọc-vàng) và profile_banner_clean.png (cờ đỏ).
 /// Hiển thị thanh EXP, mức Rank mùa hiện tại và Rank cao nhất từng đạt (7 bậc rank),
 /// kèm đổi tên, sao chép ID và thành tích chiến đấu.
 /// </summary>

@@ -67,8 +67,6 @@ public partial class BattleMatchController : Node
 	private int _enemyMarketStorageLevel = 0;
 	private float _enemyBurstRemaining = 0f;
 	private float _enemyBurstVolleyCd = 0f;
-	private string _lastMatchBaseStats = string.Empty;
-	private string _lastMatchSubtitle = string.Empty;
 	private BattleCamera _camera;
 	private Node2D _entitiesHost;
 	private BattleRadishEconomy _economy;
@@ -296,7 +294,7 @@ public partial class BattleMatchController : Node
 		if (groundLayer != null)
 		{
 			_camera.TargetTileMap = groundLayer;
-			_camera.BoundsPadding = new Vector2(64f, 48f);
+			_camera.BoundsPadding = Vector2.Zero;
 		}
 		_camera.StartFocus = BattleCamera.InitialFocusMode.LeftCenter;
 		_camera.EnableZoom = true;
@@ -516,8 +514,7 @@ public partial class BattleMatchController : Node
 		_hud.DefenseBranchModalClosed += OnDefenseBranchModalClosed;
 		_hud.MinimapWorldRequested += pos => _camera?.PanTo(pos, 0.14f);
 		_hud.EdgeAlertFocusRequested += pos => _camera?.PanTo(pos, 0.36f);
-		_hud.PauseToggled += OnPauseToggled;
-		_hud.RestartRequested += RestartMatch;
+		_hud.SurrenderRequested += SurrenderMatch;
 		_hud.ExitToLobbyRequested += ExitToLobby;
 	}
 
@@ -2015,13 +2012,9 @@ public partial class BattleMatchController : Node
 		// Ghi log đủ 5 chỉ số KPI cân bằng phục vụ playtest (docs/BATTLE_MARKET_DEFENSE_NOTES.md)
 		GD.Print($"[BattleTelemetry] win={victory} duration={elapsedSec}s branch={_allyDefenseBranch}(T{_allyDefenseTier}) " +
 		         $"baseDmgShare={baseSharePct:0.0}% ({_totalBaseDefenseDamageDealt}/{totalDmg}) " +
-		         $"freezeTotal={_totalEnemyFreezeSeconds:0.1}s tienLePerMin={cashPerMin:0.0}");
+		         $"freezeTotal={_totalEnemyFreezeSeconds:0.1}s tienLePerMin={cashPerMin:0.0} | {subtitle}");
 
-		string stats = $"Thời gian: {elapsedSec / 60:00}:{elapsedSec % 60:00}  ·  Địch hạ: {_enemiesDefeatedCount}  ·  Tiền lẻ: {_totalGoldEarned:N0}\n" +
-		               $"Phòng thủ Chợ: {branchLabel}  ·  Tỉ lệ sát thương Chợ: {baseSharePct:0}%";
-		_lastMatchBaseStats = stats;
-		_lastMatchSubtitle = subtitle;
-		_hud?.ShowMatchResult(victory, subtitle, stats);
+		_hud?.ShowMatchResult(victory);
 
 		if (IsOnlinePvp)
 		{
@@ -2038,7 +2031,7 @@ public partial class BattleMatchController : Node
 			string resultStr = isDraw ? "draw" : (victory ? "win" : "lose");
 			string matchId = _data.ActiveServerMatchId;
 			_data.ActiveServerMatchId = string.Empty;
-			_ = FinishServerMatchAsync(matchId, resultStr, victory, subtitle, stats);
+			_ = FinishServerMatchAsync(matchId, resultStr);
 		}
 		else
 		{
@@ -2046,7 +2039,7 @@ public partial class BattleMatchController : Node
 		}
 	}
 
-	private async Task FinishServerMatchAsync(string matchId, string resultStr, bool victory, string subtitle, string baseStats)
+	private async Task FinishServerMatchAsync(string matchId, string resultStr)
 	{
 		var api = ApiClient.Instance;
 		if (api == null || _data == null || string.IsNullOrWhiteSpace(matchId)) return;
@@ -2057,25 +2050,6 @@ public partial class BattleMatchController : Node
 		if (res.Success && res.Data != null)
 		{
 			_data.ApplyServerMatchFinished(res.Data);
-			var rw = res.Data.Rewards;
-			var prog = res.Data.Progression;
-			var parts = new List<string>();
-			if (rw != null)
-			{
-				if (rw.CoinsDelta > 0) parts.Add($"+{rw.CoinsDelta:N0} Vàng");
-				if (rw.ExpDelta > 0) parts.Add($"+{rw.ExpDelta:N0} EXP");
-				if (rw.RpDelta > 0) parts.Add($"+{rw.RpDelta} RP");
-				else if (rw.RpDelta < 0) parts.Add($"{rw.RpDelta} RP");
-			}
-			if (prog != null && prog.LeveledUp)
-			{
-				parts.Add($"Lên cấp {prog.Level}!");
-			}
-			if (parts.Count > 0)
-			{
-				string updatedStats = $"{baseStats}\nPhần thưởng trận: {string.Join(" · ", parts)}";
-				_hud?.ShowMatchResult(victory, subtitle, updatedStats);
-			}
 		}
 		else
 		{
@@ -2099,61 +2073,14 @@ public partial class BattleMatchController : Node
 			white, _economy.MaxWhiteRadish, whiteProg, _economy.WhiteRemainingSeconds, _economy.UnlimitedWhiteRadish, _economy.WhiteSpeedMultiplier > 1.05f);
 	}
 
-	private void OnPauseToggled(bool paused)
+	private void SurrenderMatch()
 	{
+		if (_matchEnded) return;
 		if (IsOnlinePvp)
 		{
-			// Trong trận PvP trực tuyến không tạm dừng đồng hồ mô phỏng của server
-			_isPaused = false;
-			if (_economy != null) _economy.IsPaused = _matchEnded;
-			return;
+			_realtime.SendBattleForfeit();
 		}
-		_isPaused = paused;
-		if (_economy != null) _economy.IsPaused = paused || _matchEnded;
-	}
-
-	private void RestartMatch()
-	{
-		if (IsOnlinePvp)
-		{
-			ExitToLobby();
-			return;
-		}
-
-		if (!_matchEnded && _data != null && _data.IsOnlineSession && ApiClient.Instance != null && !string.IsNullOrWhiteSpace(_data.ActiveServerMatchId))
-		{
-			string abandonedId = _data.ActiveServerMatchId;
-			_data.ActiveServerMatchId = string.Empty;
-			_ = ApiClient.Instance.FinishMatchAsync(abandonedId, "left");
-		}
-
-		StartNewMatchState();
-		SnapCameraToAllyBase();
-
-		if (_data != null && _data.IsOnlineSession && ApiClient.Instance != null)
-		{
-			_ = StartFreshServerMatchForRestartAsync();
-		}
-	}
-
-	private async Task StartFreshServerMatchForRestartAsync()
-	{
-		var api = ApiClient.Instance;
-		if (api == null || _data == null) return;
-
-		_data.BuildServerMatchStartPayload(out int[] charIds, out _, out var customCfg);
-		var res = await api.StartMatchAsync(
-			_data.SelectedPlayType,
-			_data.SelectedTeamMode,
-			_data.SelectedMapId,
-			_data.SelectedBotDifficulty,
-			charIds,
-			Array.Empty<string>(),
-			customCfg);
-		if (res.Success && res.Data != null)
-		{
-			_data.ApplyServerMatchStarted(res.Data);
-		}
+		EndMatch(victory: false, "Bạn đã đầu hàng trận đấu.");
 	}
 
 	private void ExitToLobby()
@@ -2490,18 +2417,6 @@ public partial class BattleMatchController : Node
 		if (ended == null) return;
 
 		bool victory = string.Equals(ended.Result, "win", StringComparison.OrdinalIgnoreCase);
-		bool isDraw = string.Equals(ended.Result, "draw", StringComparison.OrdinalIgnoreCase);
-
-		string subtitle = !string.IsNullOrEmpty(_lastMatchSubtitle)
-			? _lastMatchSubtitle
-			: ended.Reason switch
-			{
-				"forfeit" => victory ? "Đối thủ đã đầu hàng — bạn giành chiến thắng!" : "Bạn đã rời trận đấu!",
-				"disconnect" => victory ? "Đối thủ mất kết nối — bạn giành chiến thắng!" : "Trận đấu kết thúc do mất kết nối!",
-				_ => isDraw
-					? "Trận đấu kết thúc với tỉ số hòa!"
-					: (victory ? "Chiến thắng! Bạn đã làm chủ phiên chợ!" : "Thất bại — hẹn đối thủ ở trận tái đấu!")
-			};
 
 		if (!_matchEnded)
 		{
@@ -2509,32 +2424,10 @@ public partial class BattleMatchController : Node
 			_pausedByBranchPicker = false;
 			if (_economy != null) _economy.IsPaused = true;
 			_hud?.HideDefenseBranchPicker();
-
-			float elapsedSecF = Mathf.Max(1f, _matchDurationTotal - _matchTimeRemaining);
-			int elapsedSec = Mathf.RoundToInt(elapsedSecF);
-			_lastMatchBaseStats = $"Thời gian: {elapsedSec / 60:00}:{elapsedSec % 60:00}  ·  Địch hạ: {_enemiesDefeatedCount}  ·  Tiền lẻ: {_totalGoldEarned:N0}";
 		}
 
 		_data?.ApplyServerMatchFinished(ended.ToFinishMatchResultDto());
-
-		var parts = new List<string>();
-		if (ended.Rewards != null)
-		{
-			if (ended.Rewards.CoinsDelta > 0) parts.Add($"+{ended.Rewards.CoinsDelta:N0} Vàng");
-			if (ended.Rewards.ExpDelta > 0) parts.Add($"+{ended.Rewards.ExpDelta:N0} EXP");
-			if (ended.Rewards.RpDelta > 0) parts.Add($"+{ended.Rewards.RpDelta} RP");
-			else if (ended.Rewards.RpDelta < 0) parts.Add($"{ended.Rewards.RpDelta} RP");
-		}
-		if (ended.Progression != null && ended.Progression.LeveledUp)
-		{
-			parts.Add($"Lên cấp {ended.Progression.Level}!");
-		}
-
-		string finalStats = parts.Count > 0
-			? $"{_lastMatchBaseStats}\nPhần thưởng trận: {string.Join(" · ", parts)}"
-			: _lastMatchBaseStats;
-
-		_hud?.ShowMatchResult(victory, subtitle, finalStats);
+		_hud?.ShowMatchResult(victory);
 		_realtime?.ClearBattleState();
 	}
 

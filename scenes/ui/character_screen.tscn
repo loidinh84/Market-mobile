@@ -1151,10 +1151,10 @@ layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -620.0
-offset_top = 42.0
-offset_right = -80.0
-offset_bottom = 120.0
+offset_left = -740.0
+offset_top = 36.0
+offset_right = -40.0
+offset_bottom = 106.0
 grow_horizontal = 0
 theme_override_constants/separation = 20
 alignment = 2
@@ -1165,7 +1165,6 @@ layout_mode = 2
 [node name="RauBar" parent="CurrenciesHBox" unique_id=1718561003 instance=ExtResource("13_coinbar")]
 layout_mode = 2
 CurrencyIcon = ExtResource("14_rau")
-IconSize = Vector2(48, 48)
 
 [node name="QuickBuyModal" type="Control" parent="." unique_id=-2061521795]
 visible = false

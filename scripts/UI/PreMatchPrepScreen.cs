@@ -14,29 +14,69 @@ public partial class PreMatchPrepScreen : Control
 	private const int TotalItemSlots = 4;
 	private const int UnlockedItemSlots = 3;
 	private const int MinWarehouseCharCells = 6;
+	private const int SquadSlotSize = 116;
 
 	private static readonly Font OrcishFont = GD.Load<Font>("res://assets/fonts/FZ-Orcish.ttf");
 	private static readonly Texture2D TexAvatar = GD.Load<Texture2D>("res://assets/sprites/icons/avatar_character.png");
-	private static readonly Texture2D TexLock = GD.Load<Texture2D>("res://assets/sprites/icons/locked.png");
 	private static readonly Texture2D TexCheck = GD.Load<Texture2D>("res://assets/sprites/icons/check.svg");
-	private static readonly Texture2D TexCloseX = GD.Load<Texture2D>("res://assets/sprites/icons/close_x.svg");
+
+	// Prep-screen UI textures
+	private static readonly Texture2D TexHeroCardUnlocked = GD.Load<Texture2D>("res://assets/sprites/ui/prep-screen/04_CardsAndSlots/card_hero_unlocked_gold.png");
+	private static readonly Texture2D TexHeroCardLocked = GD.Load<Texture2D>("res://assets/sprites/ui/prep-screen/04_CardsAndSlots/card_hero_locked_gray.png");
+	private static readonly Texture2D TexHeroCardEmpty = GD.Load<Texture2D>("res://assets/sprites/ui/prep-screen/04_CardsAndSlots/card_hero_empty_cream.png");
+	private static readonly Texture2D TexItemCardCream = GD.Load<Texture2D>("res://assets/sprites/ui/prep-screen/04_CardsAndSlots/card_item_cream.png");
+	private static readonly Texture2D TexSlotUnlocked = GD.Load<Texture2D>("res://assets/sprites/ui/prep-screen/04_CardsAndSlots/slot_square_unlocked.png");
+	private static readonly Texture2D TexSlotLocked = GD.Load<Texture2D>("res://assets/sprites/ui/prep-screen/04_CardsAndSlots/slot_square_locked.png");
+	private static readonly Texture2D TexBadgePlusGold = GD.Load<Texture2D>("res://assets/sprites/ui/prep-screen/04_CardsAndSlots/badge_plus_gold.png");
+	private static readonly Texture2D TexLockSilver = GD.Load<Texture2D>("res://assets/sprites/ui/prep-screen/04_CardsAndSlots/icon_lock_silver.png");
 
 	private TextureRect _mapBgFallback;
 	private SubViewportContainer _mapBgViewportContainer;
 	private SubViewport _mapBgViewport;
-	private Label _subLabel;
+
+	// Top HUD
+	private Label _modeHeaderLabel;
 	private Label _timerLabel;
-	private VBoxContainer _charSlotsVBox;
-	private PanelContainer _centerWarehouse;
-	private ScrollContainer _charsScroll;
+	private Label _opponentStatusLabel;
+
+	// Left Drawer
+	private Button _tabCharsBtn;
+	private Button _tabItemsBtn;
+	private PanelContainer _leftDrawerPanel;
+	private ScrollContainer _drawerScroll;
+	private VBoxContainer _drawerVBox;
+	private VBoxContainer _charsSection;
 	private GridContainer _charsGrid;
-	private ScrollContainer _itemsScroll;
+	private VBoxContainer _itemsSection;
 	private GridContainer _itemsGrid;
-	private VBoxContainer _itemSlotsVBox;
-	private PanelContainer _teammatePanel;
-	private HBoxContainer _teammatesHBox;
+	private Panel _statusDot;
 	private Label _teamStatusLabel;
+
+	// Right Squad Panel
+	private HBoxContainer _charSlotsHBox;
+	private HBoxContainer _itemSlotsHBox;
+	private PanelContainer _teammateBadgePill;
+	private Label _teammateBadgeLabel;
+	private PanelContainer _teammateDuoPanel;
+	private HBoxContainer _teammatesHBox;
 	private Button _lockInBtn;
+	private Label _lockBtnLabel;
+	private TextureRect _lockSparkleIcon;
+
+	// Cached styles from scene / textures
+	private StyleBox _styleTabActive;
+	private StyleBox _styleTabInactive;
+	private StyleBoxEmpty _styleFocusEmpty;
+	private StyleBoxTexture _styleHeroUnlocked;
+	private StyleBoxTexture _styleHeroEquipped;
+	private StyleBoxTexture _styleHeroLocked;
+	private StyleBoxTexture _styleHeroEmpty;
+	private StyleBoxTexture _styleItemNormal;
+	private StyleBoxTexture _styleItemEquipped;
+	private StyleBoxTexture _styleSlotUnlockedNormal;
+	private StyleBoxTexture _styleSlotUnlockedHighlight;
+	private StyleBoxTexture _styleSlotUnlockedHovered;
+	private StyleBoxTexture _styleSlotLocked;
 
 	private PlayerDataManager _data;
 	private RealtimeMatchClient _realtime;
@@ -46,6 +86,7 @@ public partial class PreMatchPrepScreen : Control
 	private PlayMatchType _playType = PlayMatchType.Normal;
 	private TeamMode _teamMode = TeamMode.Solo1v1;
 	private string _mapId = "map_cho_dau_moi";
+	private int _activeLeftTab = 0; // 0: Nhân vật, 1: Vật phẩm
 
 	private readonly int[] _charSlots = new int[UnlockedCharSlots];
 	private readonly string[] _itemSlots = new string[UnlockedItemSlots];
@@ -73,27 +114,48 @@ public partial class PreMatchPrepScreen : Control
 		_mapBgFallback = GetNodeOrNull<TextureRect>("MapBgFallback");
 		_mapBgViewportContainer = GetNodeOrNull<SubViewportContainer>("MapBgViewportContainer");
 		_mapBgViewport = GetNodeOrNull<SubViewport>("MapBgViewportContainer/MapBgViewport");
-		_subLabel = GetNodeOrNull<Label>("MainVBox/HeaderPanel/HBox/SubLabel");
-		_timerLabel = GetNodeOrNull<Label>("MainVBox/HeaderPanel/HBox/TimerLabel");
-		_charSlotsVBox = GetNodeOrNull<VBoxContainer>("MainVBox/BodyMargin/ThreeColsHBox/LeftSlotsPanel/VBox/CharSlotsVBox");
-		_centerWarehouse = GetNodeOrNull<PanelContainer>("MainVBox/BodyMargin/ThreeColsHBox/CenterHost/CenterVBox/CenterWarehouse");
-		_charsScroll = GetNodeOrNull<ScrollContainer>("MainVBox/BodyMargin/ThreeColsHBox/CenterHost/CenterVBox/CenterWarehouse/InnerBoard/SplitHBox/CharsCol/CharsScroll");
-		_charsGrid = GetNodeOrNull<GridContainer>("MainVBox/BodyMargin/ThreeColsHBox/CenterHost/CenterVBox/CenterWarehouse/InnerBoard/SplitHBox/CharsCol/CharsScroll/CharsGrid");
-		_itemsScroll = GetNodeOrNull<ScrollContainer>("MainVBox/BodyMargin/ThreeColsHBox/CenterHost/CenterVBox/CenterWarehouse/InnerBoard/SplitHBox/ItemsCol/ItemsScroll");
-		_itemsGrid = GetNodeOrNull<GridContainer>("MainVBox/BodyMargin/ThreeColsHBox/CenterHost/CenterVBox/CenterWarehouse/InnerBoard/SplitHBox/ItemsCol/ItemsScroll/ItemsGrid");
-		_itemSlotsVBox = GetNodeOrNull<VBoxContainer>("MainVBox/BodyMargin/ThreeColsHBox/RightSlotsPanel/VBox/ItemSlotsVBox");
-		_teammatePanel = GetNodeOrNull<PanelContainer>("MainVBox/BodyMargin/ThreeColsHBox/CenterHost/CenterVBox/TeammatePanel");
-		_teammatesHBox = GetNodeOrNull<HBoxContainer>("MainVBox/BodyMargin/ThreeColsHBox/CenterHost/CenterVBox/TeammatePanel/VBox/TeammatesHBox");
-		_teamStatusLabel = GetNodeOrNull<Label>("MainVBox/FooterPanel/FooterRow/TeamStatusLabel");
-		_lockInBtn = GetNodeOrNull<Button>("MainVBox/FooterPanel/FooterRow/LockInBtn");
 
+		// Top HUD
+		_modeHeaderLabel = GetNodeOrNull<Label>("TopHud/ModeHeaderRibbon/ModeHeaderLabel");
+		_timerLabel = GetNodeOrNull<Label>("TopHud/TimerBadge/HBox/TimerLabel");
+		_opponentStatusLabel = GetNodeOrNull<Label>("TopHud/OpponentStatusPill/OpponentStatusLabel");
+
+		// Left Drawer
+		_tabCharsBtn = GetNodeOrNull<Button>("ContentRoot/LeftColumn/TabsMargin/LeftTabsRow/TabCharsBtn");
+		_tabItemsBtn = GetNodeOrNull<Button>("ContentRoot/LeftColumn/TabsMargin/LeftTabsRow/TabItemsBtn");
+		_leftDrawerPanel = GetNodeOrNull<PanelContainer>("ContentRoot/LeftColumn/LeftDrawerPanel");
+		_drawerScroll = GetNodeOrNull<ScrollContainer>("ContentRoot/LeftColumn/LeftDrawerPanel/DrawerScroll");
+		_drawerVBox = GetNodeOrNull<VBoxContainer>("ContentRoot/LeftColumn/LeftDrawerPanel/DrawerScroll/DrawerVBox");
+		_charsSection = GetNodeOrNull<VBoxContainer>("ContentRoot/LeftColumn/LeftDrawerPanel/DrawerScroll/DrawerVBox/CharsSection");
+		_charsGrid = GetNodeOrNull<GridContainer>("ContentRoot/LeftColumn/LeftDrawerPanel/DrawerScroll/DrawerVBox/CharsSection/CharsGrid");
+		_itemsSection = GetNodeOrNull<VBoxContainer>("ContentRoot/LeftColumn/LeftDrawerPanel/DrawerScroll/DrawerVBox/ItemsSection");
+		_itemsGrid = GetNodeOrNull<GridContainer>("ContentRoot/LeftColumn/LeftDrawerPanel/DrawerScroll/DrawerVBox/ItemsSection/ItemsGrid");
+		_statusDot = GetNodeOrNull<Panel>("ContentRoot/LeftColumn/StatusMargin/StatusRow/StatusPill/HBox/StatusDot");
+		_teamStatusLabel = GetNodeOrNull<Label>("ContentRoot/LeftColumn/StatusMargin/StatusRow/StatusPill/HBox/TeamStatusLabel");
+
+		// Right Squad Panel
+		_charSlotsHBox = GetNodeOrNull<HBoxContainer>("ContentRoot/RightSquadPanel/SquadVBox/SquadBodyMargin/SquadBodyVBox/CharsTrayPanel/VBox/CharSlotsHBox");
+		_itemSlotsHBox = GetNodeOrNull<HBoxContainer>("ContentRoot/RightSquadPanel/SquadVBox/SquadBodyMargin/SquadBodyVBox/ItemsTrayPanel/VBox/ItemSlotsHBox");
+		_teammateBadgePill = GetNodeOrNull<PanelContainer>("ContentRoot/RightSquadPanel/SquadVBox/SquadBodyMargin/SquadBodyVBox/TeammateHost/TeammateBadgePill");
+		_teammateBadgeLabel = GetNodeOrNull<Label>("ContentRoot/RightSquadPanel/SquadVBox/SquadBodyMargin/SquadBodyVBox/TeammateHost/TeammateBadgePill/TeammateBadgeLabel");
+		_teammateDuoPanel = GetNodeOrNull<PanelContainer>("ContentRoot/RightSquadPanel/SquadVBox/SquadBodyMargin/SquadBodyVBox/TeammateHost/TeammateDuoPanel");
+		_teammatesHBox = GetNodeOrNull<HBoxContainer>("ContentRoot/RightSquadPanel/SquadVBox/SquadBodyMargin/SquadBodyVBox/TeammateHost/TeammateDuoPanel/TeammatesHBox");
+		_lockInBtn = GetNodeOrNull<Button>("ContentRoot/RightSquadPanel/SquadVBox/SquadBodyMargin/SquadBodyVBox/LockBtnCenter/LockInBtn");
+		_lockBtnLabel = GetNodeOrNull<Label>("ContentRoot/RightSquadPanel/SquadVBox/SquadBodyMargin/SquadBodyVBox/LockBtnCenter/LockInBtn/BtnHBox/LockBtnLabel");
+		_lockSparkleIcon = GetNodeOrNull<TextureRect>("ContentRoot/RightSquadPanel/SquadVBox/SquadBodyMargin/SquadBodyVBox/LockBtnCenter/LockInBtn/BtnHBox/SparkleIcon");
+
+		InitStyles();
+
+		if (_tabCharsBtn != null) _tabCharsBtn.Pressed += () => SwitchLeftTab(0);
+		if (_tabItemsBtn != null) _tabItemsBtn.Pressed += () => SwitchLeftTab(1);
 		if (_lockInBtn != null) _lockInBtn.Pressed += OnLockInPressed;
 
-		// Cho phép kéo thẻ từ ô 2 bên trả lại bất kỳ vùng nào trong kho giữa để gỡ ra
-		AttachWarehouseDropTarget(_centerWarehouse);
-		AttachWarehouseDropTarget(GetNodeOrNull<Control>("MainVBox/BodyMargin/ThreeColsHBox/CenterHost/CenterVBox/CenterWarehouse/InnerBoard"));
-		AttachWarehouseDropTarget(_charsScroll);
-		AttachWarehouseDropTarget(_itemsScroll);
+		// Cho phép kéo thẻ từ ô đội hình bên phải trả lại kho bên trái để gỡ ra
+		AttachWarehouseDropTarget(_leftDrawerPanel);
+		AttachWarehouseDropTarget(_drawerScroll);
+		AttachWarehouseDropTarget(_drawerVBox);
+		AttachWarehouseDropTarget(_charsSection);
+		AttachWarehouseDropTarget(_itemsSection);
 
 		_data = PlayerDataManager.Instance ?? GetNodeOrNull<PlayerDataManager>("/root/PlayerDataManager");
 		_realtime = RealtimeMatchClient.Instance ?? GetNodeOrNull<RealtimeMatchClient>("/root/RealtimeMatchClient");
@@ -117,7 +179,71 @@ public partial class PreMatchPrepScreen : Control
 
 		SetupMapBackground();
 		InitializePrep();
+		SwitchLeftTab(0);
 		UIButtonHelper.AttachBounceEffect(_lockInBtn, 0.96f);
+	}
+
+	private void InitStyles()
+	{
+		if (_tabCharsBtn != null) _styleTabActive = _tabCharsBtn.GetThemeStylebox("normal");
+		if (_tabItemsBtn != null) _styleTabInactive = _tabItemsBtn.GetThemeStylebox("normal");
+		_styleFocusEmpty = new StyleBoxEmpty();
+
+		_styleHeroUnlocked = MakeNineSlice(TexHeroCardUnlocked, 16, 18, 16, 16, Colors.White);
+		_styleHeroEquipped = MakeNineSlice(TexHeroCardUnlocked, 16, 18, 16, 16, new Color(0.84f, 0.86f, 0.82f, 0.92f));
+		_styleHeroLocked = MakeNineSlice(TexHeroCardLocked, 16, 18, 16, 16, Colors.White);
+		_styleHeroEmpty = MakeNineSlice(TexHeroCardEmpty, 16, 16, 16, 16, Colors.White);
+
+		_styleItemNormal = MakeNineSlice(TexItemCardCream, 16, 16, 16, 16, Colors.White);
+		_styleItemEquipped = MakeNineSlice(TexItemCardCream, 16, 16, 16, 16, new Color(0.86f, 0.94f, 0.88f, 0.92f));
+
+		_styleSlotUnlockedNormal = MakeNineSlice(TexSlotUnlocked, 16, 16, 16, 16, Colors.White);
+		_styleSlotUnlockedHighlight = MakeNineSlice(TexSlotUnlocked, 16, 16, 16, 16, new Color(0.92f, 1.0f, 0.90f, 1f));
+		_styleSlotUnlockedHovered = MakeNineSlice(TexSlotUnlocked, 16, 16, 16, 16, new Color(1.06f, 0.98f, 0.78f, 1f));
+		_styleSlotLocked = MakeNineSlice(TexSlotLocked, 16, 16, 16, 16, Colors.White);
+	}
+
+	private static StyleBoxTexture MakeNineSlice(Texture2D tex, float left, float top, float right, float bottom, Color modulate) => new()
+	{
+		Texture = tex,
+		TextureMarginLeft = left,
+		TextureMarginTop = top,
+		TextureMarginRight = right,
+		TextureMarginBottom = bottom,
+		ModulateColor = modulate
+	};
+
+	private void SwitchLeftTab(int tabIndex)
+	{
+		_activeLeftTab = tabIndex;
+		ApplyLeftTabVisual(_tabCharsBtn, tabIndex == 0);
+		ApplyLeftTabVisual(_tabItemsBtn, tabIndex == 1);
+
+		if (_charsSection != null) _charsSection.Visible = tabIndex == 0;
+		if (_itemsSection != null) _itemsSection.Visible = tabIndex == 1;
+
+		if (_drawerScroll != null)
+		{
+			_drawerScroll.ScrollVertical = 0;
+		}
+	}
+
+	private void ApplyLeftTabVisual(Button btn, bool active)
+	{
+		if (btn == null) return;
+		var style = active ? _styleTabActive : _styleTabInactive;
+		if (style != null)
+		{
+			btn.AddThemeStyleboxOverride("normal", style);
+			btn.AddThemeStyleboxOverride("hover", style);
+			btn.AddThemeStyleboxOverride("pressed", _styleTabActive ?? style);
+			btn.AddThemeStyleboxOverride("focus", _styleFocusEmpty);
+		}
+		btn.AddThemeColorOverride("font_color", active ? Colors.White : new Color(0.92f, 0.96f, 0.96f, 0.96f));
+		btn.AddThemeColorOverride("font_hover_color", Colors.White);
+		btn.AddThemeColorOverride("font_outline_color", active
+			? new Color(0.32f, 0.15f, 0.02f, 0.92f)
+			: new Color(0.04f, 0.16f, 0.18f, 0.90f));
 	}
 
 	public override void _ExitTree()
@@ -129,7 +255,6 @@ public partial class PreMatchPrepScreen : Control
 			_realtime.BattleEnded -= OnRealtimeBattleEndedDuringPrep;
 		}
 	}
-
 	public override void _Notification(int what)
 	{
 		if (what == NotificationDragEnd)
@@ -152,7 +277,7 @@ public partial class PreMatchPrepScreen : Control
 			_timerLabel.Text = $"{sec}s";
 			_timerLabel.AddThemeColorOverride("font_color", sec <= 10
 				? new Color(1f, 0.38f, 0.34f, 1f)
-				: new Color(1f, 0.88f, 0.40f, 1f));
+				: new Color(1f, 0.84f, 0.28f, 1f));
 		}
 
 		if (_isOnlinePvp)
@@ -271,14 +396,14 @@ public partial class PreMatchPrepScreen : Control
 		_isActive = true;
 
 		var map = GameCatalog.FindMap(_mapId);
-		if (_subLabel != null)
+		if (_modeHeaderLabel != null)
 		{
-			_subLabel.Text = $"· {GameCatalog.GetPlayTypeShortLabel(_playType)} · {GameCatalog.GetTeamModeLabel(_teamMode)} · {map?.Name}";
+			_modeHeaderLabel.Text = $"Chuẩn bị · {GameCatalog.GetPlayTypeShortLabel(_playType)} · {GameCatalog.GetTeamModeLabel(_teamMode)} · {map?.Name}";
 		}
 		if (_timerLabel != null)
 		{
 			_timerLabel.Text = $"{Mathf.CeilToInt(initialPrepSec)}s";
-			_timerLabel.AddThemeColorOverride("font_color", new Color(1f, 0.88f, 0.40f, 1f));
+			_timerLabel.AddThemeColorOverride("font_color", new Color(1f, 0.84f, 0.28f, 1f));
 		}
 
 		RefreshAllPrepVisuals();
@@ -324,8 +449,8 @@ public partial class PreMatchPrepScreen : Control
 	private void RebuildCharSlots()
 	{
 		_charSlotButtons.Clear();
-		if (_charSlotsVBox == null) return;
-		foreach (Node child in _charSlotsVBox.GetChildren()) child.QueueFree();
+		if (_charSlotsHBox == null) return;
+		foreach (Node child in _charSlotsHBox.GetChildren()) child.QueueFree();
 
 		var chars = _data?.Characters ?? PlayerDataManager.CreateDefaultCharacters();
 		for (int i = 0; i < TotalCharSlots; i++)
@@ -336,7 +461,9 @@ public partial class PreMatchPrepScreen : Control
 
 			var slotBtn = new Button
 			{
-				SizeFlagsVertical = SizeFlags.ExpandFill,
+				CustomMinimumSize = new Vector2(SquadSlotSize, SquadSlotSize),
+				SizeFlagsHorizontal = SizeFlags.ShrinkBegin,
+				SizeFlagsVertical = SizeFlags.ShrinkCenter,
 				FocusMode = FocusModeEnum.None,
 				Disabled = isLockedSlot || _selfLocked,
 				MouseDefaultCursorShape = (!isLockedSlot && assignedChar >= 0) ? CursorShape.PointingHand : CursorShape.Arrow
@@ -355,13 +482,13 @@ public partial class PreMatchPrepScreen : Control
 
 			if (isLockedSlot)
 			{
-				AddCenteredLockIcon(slotBtn, 30);
+				AddCenteredLockIcon(slotBtn, 38, 44);
 			}
 			else if (assignedChar >= 0 && assignedChar < chars.Length)
 			{
 				var ch = chars[assignedChar];
 				var portraitTex = CharacterVisualCatalog.GetPortraitTexture(ch.Id) ?? TexAvatar;
-				BuildCompactSlotContent(slotBtn, portraitTex, CharacterVisualCatalog.GetEffectiveTint(ch), ch.Name, isCharacter: true);
+				BuildSquadSlotContent(slotBtn, portraitTex, CharacterVisualCatalog.GetEffectiveTint(ch));
 
 				slotBtn.Pressed += () =>
 				{
@@ -372,10 +499,10 @@ public partial class PreMatchPrepScreen : Control
 			}
 			else
 			{
-				AddEmptyPlusGlyph(slotBtn);
+				AddEmptySlotPlusBadge(slotBtn);
 			}
 
-			_charSlotsVBox.AddChild(slotBtn);
+			_charSlotsHBox.AddChild(slotBtn);
 			_charSlotButtons.Add(slotBtn);
 
 			if (_justPlacedSlotKind == "char" && _justPlacedSlotIndex == slotIdx)
@@ -388,8 +515,8 @@ public partial class PreMatchPrepScreen : Control
 	private void RebuildItemSlots()
 	{
 		_itemSlotButtons.Clear();
-		if (_itemSlotsVBox == null) return;
-		foreach (Node child in _itemSlotsVBox.GetChildren()) child.QueueFree();
+		if (_itemSlotsHBox == null) return;
+		foreach (Node child in _itemSlotsHBox.GetChildren()) child.QueueFree();
 
 		for (int i = 0; i < TotalItemSlots; i++)
 		{
@@ -400,7 +527,9 @@ public partial class PreMatchPrepScreen : Control
 
 			var slotBtn = new Button
 			{
-				SizeFlagsVertical = SizeFlags.ExpandFill,
+				CustomMinimumSize = new Vector2(SquadSlotSize, SquadSlotSize),
+				SizeFlagsHorizontal = SizeFlags.ShrinkBegin,
+				SizeFlagsVertical = SizeFlags.ShrinkCenter,
 				FocusMode = FocusModeEnum.None,
 				Disabled = isLockedSlot || _selfLocked,
 				MouseDefaultCursorShape = (!isLockedSlot && meta != null) ? CursorShape.PointingHand : CursorShape.Arrow
@@ -419,12 +548,12 @@ public partial class PreMatchPrepScreen : Control
 
 			if (isLockedSlot)
 			{
-				AddCenteredLockIcon(slotBtn, 30);
+				AddCenteredLockIcon(slotBtn, 38, 44);
 			}
 			else if (meta != null)
 			{
 				Texture2D tex = !string.IsNullOrEmpty(meta.IconPath) ? GD.Load<Texture2D>(meta.IconPath) : null;
-				BuildCompactSlotContent(slotBtn, tex, meta.IconTint, meta.Name, isCharacter: false);
+				BuildSquadSlotContent(slotBtn, tex, meta.IconTint);
 
 				slotBtn.Pressed += () =>
 				{
@@ -435,10 +564,10 @@ public partial class PreMatchPrepScreen : Control
 			}
 			else
 			{
-				AddEmptyPlusGlyph(slotBtn);
+				AddEmptySlotPlusBadge(slotBtn);
 			}
 
-			_itemSlotsVBox.AddChild(slotBtn);
+			_itemSlotsHBox.AddChild(slotBtn);
 			_itemSlotButtons.Add(slotBtn);
 
 			if (_justPlacedSlotKind == "item" && _justPlacedSlotIndex == slotIdx)
@@ -448,36 +577,19 @@ public partial class PreMatchPrepScreen : Control
 		}
 	}
 
-	private void BuildCompactSlotContent(Button slotBtn, Texture2D iconTex, Color tint, string nameText, bool isCharacter)
+	private void BuildSquadSlotContent(Button slotBtn, Texture2D iconTex, Color tint)
 	{
-		var margin = new MarginContainer { MouseFilter = MouseFilterEnum.Ignore };
-		margin.SetAnchorsPreset(LayoutPreset.FullRect);
-		margin.AddThemeConstantOverride("margin_left", 8);
-		margin.AddThemeConstantOverride("margin_top", 6);
-		margin.AddThemeConstantOverride("margin_right", 8);
-		margin.AddThemeConstantOverride("margin_bottom", 6);
-		slotBtn.AddChild(margin);
-
-		var vbox = new VBoxContainer
-		{
-			Alignment = BoxContainer.AlignmentMode.Center,
-			MouseFilter = MouseFilterEnum.Ignore
-		};
-		vbox.AddThemeConstantOverride("separation", 4);
-		margin.AddChild(vbox);
-
-		var iconBox = new PanelContainer
-		{
-			CustomMinimumSize = new Vector2(54, 54),
-			SizeFlagsHorizontal = SizeFlags.ShrinkCenter,
-			MouseFilter = MouseFilterEnum.Ignore
-		};
-		iconBox.AddThemeStyleboxOverride("panel", MakeMiniTileStyle(isCharacter
-			? new Color(0.24f, 0.56f, 0.78f, 1f)
-			: new Color(0.84f, 0.60f, 0.24f, 1f)));
 		if (iconTex != null)
 		{
-			iconBox.AddChild(new TextureRect
+			var margin = new MarginContainer { MouseFilter = MouseFilterEnum.Ignore };
+			margin.SetAnchorsPreset(LayoutPreset.FullRect);
+			margin.AddThemeConstantOverride("margin_left", 14);
+			margin.AddThemeConstantOverride("margin_top", 14);
+			margin.AddThemeConstantOverride("margin_right", 14);
+			margin.AddThemeConstantOverride("margin_bottom", 14);
+			slotBtn.AddChild(margin);
+
+			margin.AddChild(new TextureRect
 			{
 				Texture = iconTex,
 				Modulate = tint,
@@ -486,60 +598,57 @@ public partial class PreMatchPrepScreen : Control
 				MouseFilter = MouseFilterEnum.Ignore
 			});
 		}
-		vbox.AddChild(iconBox);
 
-		var nameLbl = MakeTextLabel(nameText, new Color(0.18f, 0.13f, 0.10f, 1f), 17, expandFill: true, clip: true);
-		nameLbl.HorizontalAlignment = HorizontalAlignment.Center;
-		vbox.AddChild(nameLbl);
-
-		if (!_selfLocked && TexCloseX != null)
+		if (TexBadgePlusGold != null)
 		{
-			var closeBadge = new TextureRect
+			var badge = new TextureRect
 			{
-				Texture = TexCloseX,
-				Modulate = new Color(0.55f, 0.42f, 0.35f, 0.72f),
-				CustomMinimumSize = new Vector2(16, 16),
+				Texture = TexBadgePlusGold,
+				Modulate = _selfLocked ? new Color(0.85f, 0.85f, 0.85f, 0.7f) : Colors.White,
+				CustomMinimumSize = new Vector2(34, 34),
 				ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
 				StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
 				MouseFilter = MouseFilterEnum.Ignore
 			};
-			closeBadge.SetAnchorsPreset(LayoutPreset.TopRight);
-			closeBadge.OffsetLeft = -22f;
-			closeBadge.OffsetTop = 6f;
-			closeBadge.OffsetRight = -6f;
-			closeBadge.OffsetBottom = 22f;
-			slotBtn.AddChild(closeBadge);
+			badge.SetAnchorsPreset(LayoutPreset.BottomRight);
+			badge.OffsetLeft = -30f;
+			badge.OffsetTop = -30f;
+			badge.OffsetRight = 4f;
+			badge.OffsetBottom = 4f;
+			slotBtn.AddChild(badge);
 		}
 	}
 
-	private static void AddEmptyPlusGlyph(Control host)
+	private static void AddEmptySlotPlusBadge(Control host)
 	{
-		var plus = new Label
-		{
-			Text = "+",
-			HorizontalAlignment = HorizontalAlignment.Center,
-			VerticalAlignment = VerticalAlignment.Center,
-			MouseFilter = MouseFilterEnum.Ignore
-		};
-		plus.SetAnchorsPreset(LayoutPreset.FullRect);
-		if (OrcishFont != null) plus.AddThemeFontOverride("font", OrcishFont);
-		plus.AddThemeFontSizeOverride("font_size", 32);
-		plus.AddThemeColorOverride("font_color", new Color(0.68f, 0.66f, 0.86f, 0.58f));
-		host.AddChild(plus);
-	}
-
-	private static void AddCenteredLockIcon(Control host, float size)
-	{
-		if (TexLock == null) return;
+		if (TexBadgePlusGold == null) return;
 		var center = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore };
 		center.SetAnchorsPreset(LayoutPreset.FullRect);
 		host.AddChild(center);
 
 		center.AddChild(new TextureRect
 		{
-			Texture = TexLock,
-			Modulate = new Color(0.76f, 0.74f, 0.88f, 0.58f),
-			CustomMinimumSize = new Vector2(size, size),
+			Texture = TexBadgePlusGold,
+			Modulate = new Color(1f, 1f, 1f, 0.82f),
+			CustomMinimumSize = new Vector2(44, 44),
+			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+			StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+			MouseFilter = MouseFilterEnum.Ignore
+		});
+	}
+
+	private static void AddCenteredLockIcon(Control host, float width, float height, Color? tint = null)
+	{
+		if (TexLockSilver == null) return;
+		var center = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore };
+		center.SetAnchorsPreset(LayoutPreset.FullRect);
+		host.AddChild(center);
+
+		center.AddChild(new TextureRect
+		{
+			Texture = TexLockSilver,
+			Modulate = tint ?? new Color(0.92f, 0.96f, 0.98f, 0.88f),
+			CustomMinimumSize = new Vector2(width, height),
 			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
 			StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
 			MouseFilter = MouseFilterEnum.Ignore
@@ -552,13 +661,6 @@ public partial class PreMatchPrepScreen : Control
 		foreach (Node child in _charsGrid.GetChildren()) child.QueueFree();
 
 		var chars = _data?.Characters ?? PlayerDataManager.CreateDefaultCharacters();
-		if (_charsScroll != null)
-		{
-			_charsScroll.VerticalScrollMode = chars.Length > 6
-				? ScrollContainer.ScrollMode.ShowNever
-				: ScrollContainer.ScrollMode.Disabled;
-		}
-
 		for (int i = 0; i < chars.Length; i++)
 		{
 			int idx = i;
@@ -574,7 +676,7 @@ public partial class PreMatchPrepScreen : Control
 				Disabled = !ch.IsUnlocked || _selfLocked,
 				MouseDefaultCursorShape = usable ? CursorShape.PointingHand : CursorShape.Arrow
 			};
-			ApplyWarehouseCardStyle(card, equipped, !ch.IsUnlocked, isCharacter: true);
+			ApplyHeroCardStyle(card, equipped, !ch.IsUnlocked);
 
 			var cardPortrait = CharacterVisualCatalog.GetPortraitTexture(ch.Id) ?? TexAvatar;
 			var cardTint = CharacterVisualCatalog.GetEffectiveTint(ch);
@@ -588,7 +690,7 @@ public partial class PreMatchPrepScreen : Control
 				Callable.From<Vector2, Variant>((_, data) => OnDropBackToWarehouse(data))
 			);
 
-			BuildMinimalCardContent(card, cardPortrait, cardTint, ch.Name, null, equipped, !ch.IsUnlocked, isCharacter: true);
+			BuildHeroCardContent(card, cardPortrait, cardTint, ch.Name, equipped, !ch.IsUnlocked);
 
 			card.Pressed += () =>
 			{
@@ -616,7 +718,8 @@ public partial class PreMatchPrepScreen : Control
 				SizeFlagsHorizontal = SizeFlags.ExpandFill,
 				MouseFilter = MouseFilterEnum.Ignore
 			};
-			emptyCell.AddThemeStyleboxOverride("panel", MakeEmptyWarehouseCellStyle());
+			emptyCell.AddThemeStyleboxOverride("panel", _styleHeroEmpty);
+			AddCenteredLockIcon(emptyCell, 42, 48, new Color(0.54f, 0.45f, 0.36f, 0.46f));
 			_charsGrid.AddChild(emptyCell);
 		}
 	}
@@ -626,11 +729,9 @@ public partial class PreMatchPrepScreen : Control
 		if (_itemsGrid == null) return;
 		foreach (Node child in _itemsGrid.GetChildren()) child.QueueFree();
 
-		int visibleItems = 0;
 		foreach (var item in GameCatalog.Consumables)
 		{
 			if (item.Id == PlayerDataManager.RenameCardItemId) continue;
-			visibleItems++;
 
 			string itemId = item.Id;
 			int owned = _data != null ? _data.GetItemQuantity(itemId) : 0;
@@ -640,13 +741,13 @@ public partial class PreMatchPrepScreen : Control
 
 			var card = new Button
 			{
-				CustomMinimumSize = new Vector2(0, 134),
+				CustomMinimumSize = new Vector2(0, 138),
 				SizeFlagsHorizontal = SizeFlags.ExpandFill,
 				FocusMode = FocusModeEnum.None,
 				Disabled = _selfLocked,
 				MouseDefaultCursorShape = usable ? CursorShape.PointingHand : CursorShape.Arrow
 			};
-			ApplyWarehouseCardStyle(card, equipped, false, isCharacter: false);
+			ApplyItemCardStyle(card, equipped);
 
 			card.SetDragForwarding(
 				usable
@@ -659,7 +760,7 @@ public partial class PreMatchPrepScreen : Control
 			);
 
 			string qtyBadge = owned > 0 ? $"x{owned}" : null;
-			BuildMinimalCardContent(card, tex, item.IconTint, item.Name, qtyBadge, equipped, false, isCharacter: false);
+			BuildItemCardContent(card, tex, item.IconTint, item.Name, qtyBadge, equipped);
 
 			card.Pressed += () =>
 			{
@@ -678,87 +779,68 @@ public partial class PreMatchPrepScreen : Control
 
 			_itemsGrid.AddChild(card);
 		}
-
-		if (_itemsScroll != null)
-		{
-			_itemsScroll.VerticalScrollMode = visibleItems > 6
-				? ScrollContainer.ScrollMode.ShowNever
-				: ScrollContainer.ScrollMode.Disabled;
-		}
 	}
 
-	private static void BuildMinimalCardContent(
+	private static void BuildHeroCardContent(
 		Control host,
-		Texture2D iconTex,
-		Color iconTint,
+		Texture2D portraitTex,
+		Color portraitTint,
 		string title,
-		string qtyBadge,
 		bool equipped,
-		bool locked,
-		bool isCharacter)
+		bool locked)
 	{
-		var margin = new MarginContainer { MouseFilter = MouseFilterEnum.Ignore };
-		margin.SetAnchorsPreset(LayoutPreset.FullRect);
-		margin.AddThemeConstantOverride("margin_left", 6);
-		margin.AddThemeConstantOverride("margin_top", 6);
-		margin.AddThemeConstantOverride("margin_right", 6);
-		margin.AddThemeConstantOverride("margin_bottom", 6);
-		host.AddChild(margin);
-
-		var vbox = new VBoxContainer
+		if (portraitTex != null)
 		{
-			Alignment = BoxContainer.AlignmentMode.Center,
-			MouseFilter = MouseFilterEnum.Ignore
-		};
-		vbox.AddThemeConstantOverride("separation", 4);
-		margin.AddChild(vbox);
-
-		var portraitBox = new PanelContainer
-		{
-			CustomMinimumSize = new Vector2(66, 66),
-			SizeFlagsHorizontal = SizeFlags.ShrinkCenter,
-			MouseFilter = MouseFilterEnum.Ignore
-		};
-		Color frameBorder = locked
-			? new Color(0.55f, 0.52f, 0.48f, 0.65f)
-			: (isCharacter ? new Color(0.28f, 0.44f, 0.72f, 0.9f) : new Color(0.84f, 0.58f, 0.22f, 0.9f));
-		portraitBox.AddThemeStyleboxOverride("panel", MakeMiniTileStyle(frameBorder));
-
-		if (iconTex != null)
-		{
-			portraitBox.AddChild(new TextureRect
+			var portrait = new TextureRect
 			{
-				Texture = iconTex,
+				Texture = portraitTex,
 				Modulate = locked
-					? new Color(0.45f, 0.45f, 0.45f, 0.55f)
-					: (equipped ? new Color(iconTint.R, iconTint.G, iconTint.B, 0.40f) : iconTint),
+					? new Color(0.66f, 0.63f, 0.58f, 0.82f)
+					: (equipped ? new Color(portraitTint.R, portraitTint.G, portraitTint.B, 0.62f) : portraitTint),
 				ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
 				StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
 				MouseFilter = MouseFilterEnum.Ignore
-			});
+			};
+			portrait.SetAnchorsPreset(LayoutPreset.FullRect);
+			portrait.OffsetLeft = 10f;
+			portrait.OffsetTop = 8f;
+			portrait.OffsetRight = -10f;
+			portrait.OffsetBottom = -30f;
+			host.AddChild(portrait);
 		}
-		vbox.AddChild(portraitBox);
 
-		var nameLbl = MakeTextLabel(title, equipped ? new Color(0.48f, 0.44f, 0.39f, 0.72f) : new Color(0.18f, 0.13f, 0.10f, 1f), 20, expandFill: true, clip: true);
+		var nameLbl = MakeOutlinedLabel(
+			title,
+			locked ? new Color(0.92f, 0.90f, 0.86f, 0.92f) : Colors.White,
+			21,
+			expandFill: false,
+			clip: true);
 		nameLbl.HorizontalAlignment = HorizontalAlignment.Center;
-		vbox.AddChild(nameLbl);
+		nameLbl.AddThemeColorOverride("font_outline_color", new Color(0.24f, 0.12f, 0.04f, 0.96f));
+		nameLbl.AddThemeConstantOverride("outline_size", 4);
+		nameLbl.SetAnchorsPreset(LayoutPreset.BottomWide);
+		nameLbl.OffsetLeft = 10f;
+		nameLbl.OffsetTop = -36f;
+		nameLbl.OffsetRight = -10f;
+		nameLbl.OffsetBottom = -6f;
+		host.AddChild(nameLbl);
 
-		if (locked && TexLock != null)
+		if (locked && TexLockSilver != null)
 		{
 			var lockIcon = new TextureRect
 			{
-				Texture = TexLock,
-				Modulate = new Color(0.38f, 0.28f, 0.24f, 0.88f),
-				CustomMinimumSize = new Vector2(20, 20),
+				Texture = TexLockSilver,
+				Modulate = new Color(0.94f, 0.94f, 0.96f, 0.92f),
+				CustomMinimumSize = new Vector2(26, 30),
 				ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
 				StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
 				MouseFilter = MouseFilterEnum.Ignore
 			};
 			lockIcon.SetAnchorsPreset(LayoutPreset.TopRight);
-			lockIcon.OffsetLeft = -25f;
-			lockIcon.OffsetTop = 5f;
-			lockIcon.OffsetRight = -5f;
-			lockIcon.OffsetBottom = 25f;
+			lockIcon.OffsetLeft = -36f;
+			lockIcon.OffsetTop = 10f;
+			lockIcon.OffsetRight = -10f;
+			lockIcon.OffsetBottom = 40f;
 			host.AddChild(lockIcon);
 		}
 		else if (equipped && TexCheck != null)
@@ -766,71 +848,151 @@ public partial class PreMatchPrepScreen : Control
 			var checkIcon = new TextureRect
 			{
 				Texture = TexCheck,
-				Modulate = new Color(0.14f, 0.62f, 0.38f, 1f),
-				CustomMinimumSize = new Vector2(20, 20),
+				Modulate = new Color(0.14f, 0.72f, 0.36f, 1f),
+				CustomMinimumSize = new Vector2(26, 26),
 				ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
 				StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
 				MouseFilter = MouseFilterEnum.Ignore
 			};
 			checkIcon.SetAnchorsPreset(LayoutPreset.TopRight);
-			checkIcon.OffsetLeft = -25f;
-			checkIcon.OffsetTop = 5f;
-			checkIcon.OffsetRight = -5f;
-			checkIcon.OffsetBottom = 25f;
+			checkIcon.OffsetLeft = -36f;
+			checkIcon.OffsetTop = 10f;
+			checkIcon.OffsetRight = -10f;
+			checkIcon.OffsetBottom = 36f;
 			host.AddChild(checkIcon);
 		}
-		else if (!string.IsNullOrEmpty(qtyBadge))
+	}
+
+	private static void BuildItemCardContent(
+		Control host,
+		Texture2D iconTex,
+		Color iconTint,
+		string title,
+		string qtyBadge,
+		bool equipped)
+	{
+		var margin = new MarginContainer { MouseFilter = MouseFilterEnum.Ignore };
+		margin.SetAnchorsPreset(LayoutPreset.FullRect);
+		margin.AddThemeConstantOverride("margin_left", 10);
+		margin.AddThemeConstantOverride("margin_top", 12);
+		margin.AddThemeConstantOverride("margin_right", 10);
+		margin.AddThemeConstantOverride("margin_bottom", 10);
+		host.AddChild(margin);
+
+		var vbox = new VBoxContainer
 		{
-			var qtyLbl = MakeTextLabel(qtyBadge, new Color(0.22f, 0.44f, 0.66f, 0.95f), 15, expandFill: false, clip: false);
+			Alignment = BoxContainer.AlignmentMode.Center,
+			MouseFilter = MouseFilterEnum.Ignore
+		};
+		vbox.AddThemeConstantOverride("separation", 6);
+		margin.AddChild(vbox);
+
+		if (iconTex != null)
+		{
+			vbox.AddChild(new TextureRect
+			{
+				Texture = iconTex,
+				Modulate = equipped ? new Color(iconTint.R, iconTint.G, iconTint.B, 0.50f) : iconTint,
+				CustomMinimumSize = new Vector2(68, 68),
+				SizeFlagsHorizontal = SizeFlags.ShrinkCenter,
+				ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+				StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+				MouseFilter = MouseFilterEnum.Ignore
+			});
+		}
+
+		var nameLbl = MakeTextLabel(
+			title,
+			equipped ? new Color(0.42f, 0.36f, 0.30f, 0.78f) : new Color(0.24f, 0.17f, 0.12f, 1f),
+			21,
+			expandFill: true,
+			clip: true);
+		nameLbl.HorizontalAlignment = HorizontalAlignment.Center;
+		vbox.AddChild(nameLbl);
+
+		if (!string.IsNullOrEmpty(qtyBadge))
+		{
+			var qtyLbl = MakeTextLabel(qtyBadge, new Color(0.22f, 0.24f, 0.22f, 0.92f), 20, expandFill: false, clip: false);
 			qtyLbl.HorizontalAlignment = HorizontalAlignment.Right;
 			qtyLbl.SetAnchorsPreset(LayoutPreset.TopRight);
-			qtyLbl.OffsetLeft = -42f;
-			qtyLbl.OffsetTop = 4f;
-			qtyLbl.OffsetRight = -6f;
-			qtyLbl.OffsetBottom = 22f;
+			qtyLbl.OffsetLeft = -66f;
+			qtyLbl.OffsetTop = 8f;
+			qtyLbl.OffsetRight = -14f;
+			qtyLbl.OffsetBottom = 32f;
 			host.AddChild(qtyLbl);
+		}
+
+		if (equipped && TexCheck != null)
+		{
+			var checkIcon = new TextureRect
+			{
+				Texture = TexCheck,
+				Modulate = new Color(0.14f, 0.66f, 0.38f, 1f),
+				CustomMinimumSize = new Vector2(24, 24),
+				ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+				StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+				MouseFilter = MouseFilterEnum.Ignore
+			};
+			checkIcon.SetAnchorsPreset(LayoutPreset.TopLeft);
+			checkIcon.OffsetLeft = 12f;
+			checkIcon.OffsetTop = 10f;
+			checkIcon.OffsetRight = 36f;
+			checkIcon.OffsetBottom = 34f;
+			host.AddChild(checkIcon);
 		}
 	}
 
 	private void RebuildTeammatesPanel()
 	{
-		if (_teammatePanel == null || _teammatesHBox == null) return;
-		foreach (Node child in _teammatesHBox.GetChildren()) child.QueueFree();
-
-		if (_teamMode != TeamMode.Duo2v2)
+		if (_opponentStatusLabel != null)
 		{
-			var soloRow = new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-			soloRow.AddThemeConstantOverride("separation", 14);
-			_teammatesHBox.AddChild(soloRow);
+			_opponentStatusLabel.Text = _othersLocked
+				? "Đối thủ đã khóa chọn"
+				: "Đối thủ đang chọn đội hình...";
+			_opponentStatusLabel.AddThemeColorOverride("font_color", _othersLocked
+				? new Color(0.45f, 0.96f, 0.66f, 1f)
+				: new Color(0.95f, 0.97f, 0.96f, 0.96f));
+		}
 
-			soloRow.AddChild(MakeOutlinedLabel("Đấu đơn 1 VS 1", new Color(0.90f, 0.94f, 1f, 0.96f), 22, expandFill: false, clip: false));
-			string oppStatus = _othersLocked ? "Đối thủ đã khóa chọn" : "Đối thủ đang chọn đội hình...";
-			Color oppCol = _othersLocked ? new Color(0.45f, 0.94f, 0.66f, 1f) : new Color(1f, 0.86f, 0.48f, 1f);
-			soloRow.AddChild(MakeOutlinedLabel($"· {oppStatus}", oppCol, 22, expandFill: false, clip: false));
+		bool isDuo = _teamMode == TeamMode.Duo2v2;
+		if (_teammateBadgePill != null) _teammateBadgePill.Visible = !isDuo;
+		if (_teammateDuoPanel != null) _teammateDuoPanel.Visible = isDuo;
+
+		if (!isDuo)
+		{
+			if (_teammateBadgeLabel != null)
+			{
+				_teammateBadgeLabel.Text = $"Đồng đội · Đấu đơn {GameCatalog.GetTeamModeLabel(_teamMode)}";
+			}
 			return;
 		}
 
-		// Bố cục đầy đủ thông tin:
-		// [Avatar]  Tên đồng đội  · Cấp · Hạng      [Trạng thái khóa]
-		//           Nhân vật: [Avatar + Tên] [Avatar + Tên] [Avatar + Tên]
-		//           Vật phẩm: [Icon + Tên]   [Icon + Tên]
+		if (_teammatesHBox == null) return;
+		foreach (Node child in _teammatesHBox.GetChildren()) child.QueueFree();
+
 		var mateCard = new HBoxContainer
 		{
 			SizeFlagsHorizontal = SizeFlags.ExpandFill,
 			SizeFlagsVertical = SizeFlags.ShrinkCenter
 		};
-		mateCard.AddThemeConstantOverride("separation", 18);
+		mateCard.AddThemeConstantOverride("separation", 14);
 		_teammatesHBox.AddChild(mateCard);
 
 		if (TexAvatar != null)
 		{
 			var avatarFrame = new PanelContainer
 			{
-				CustomMinimumSize = new Vector2(86, 86),
-				SizeFlagsVertical = SizeFlags.ShrinkBegin
+				CustomMinimumSize = new Vector2(68, 68),
+				SizeFlagsVertical = SizeFlags.ShrinkCenter
 			};
-			avatarFrame.AddThemeStyleboxOverride("panel", MakeMiniTileStyle(new Color(0.42f, 0.64f, 0.96f, 1f)));
-			avatarFrame.AddChild(new TextureRect
+			avatarFrame.AddThemeStyleboxOverride("panel", _styleSlotUnlockedNormal);
+			var avMargin = new MarginContainer();
+			avMargin.AddThemeConstantOverride("margin_left", 6);
+			avMargin.AddThemeConstantOverride("margin_top", 6);
+			avMargin.AddThemeConstantOverride("margin_right", 6);
+			avMargin.AddThemeConstantOverride("margin_bottom", 6);
+			avatarFrame.AddChild(avMargin);
+			avMargin.AddChild(new TextureRect
 			{
 				Texture = TexAvatar,
 				ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
@@ -840,131 +1002,89 @@ public partial class PreMatchPrepScreen : Control
 		}
 
 		var infoVBox = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-		infoVBox.AddThemeConstantOverride("separation", 10);
+		infoVBox.AddThemeConstantOverride("separation", 6);
 		mateCard.AddChild(infoVBox);
 
-		// Dòng 1: Tên + Hạng/Cấp + Badge trạng thái rõ ràng
 		var headerRow = new HBoxContainer();
-		headerRow.AddThemeConstantOverride("separation", 12);
+		headerRow.AddThemeConstantOverride("separation", 10);
 		infoVBox.AddChild(headerRow);
 
 		string mateName = _playType == PlayMatchType.Bot ? "Bot Đồng Đội" : "Trần Minh Khoa";
-		string mateMeta = _playType == PlayMatchType.Bot
-			? $"· {GameCatalog.GetBotDifficultyLabel(_data != null ? _data.SelectedBotDifficulty : BotDifficulty.Medium)}"
-			: "· Lv.14 · Hạng Vàng";
-
-		headerRow.AddChild(MakeOutlinedLabel(mateName, new Color(1f, 0.96f, 0.84f, 1f), 26, expandFill: false, clip: false));
-		headerRow.AddChild(MakeOutlinedLabel(mateMeta, new Color(0.84f, 0.90f, 1f, 0.94f), 21, expandFill: false, clip: false));
+		headerRow.AddChild(MakeOutlinedLabel(mateName, new Color(1f, 0.96f, 0.84f, 1f), 22, expandFill: false, clip: false));
 
 		var spacer = new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill };
 		headerRow.AddChild(spacer);
 
 		bool mateLocked = _teammateStage >= 3;
 		Color statusCol = mateLocked ? new Color(0.42f, 0.96f, 0.66f, 1f) : new Color(1f, 0.84f, 0.36f, 1f);
-		headerRow.AddChild(MakeOutlinedLabel(mateLocked ? "Đã khóa chọn" : "Đang chọn...", statusCol, 22, expandFill: false, clip: false));
+		headerRow.AddChild(MakeOutlinedLabel(mateLocked ? "Đã khóa" : "Đang chọn...", statusCol, 20, expandFill: false, clip: false));
 
-		// Dòng 2: Các nhân vật đồng đội chọn (Avatar + Tên, không bọc hộp chữ nhật quanh chữ)
+		var previewRow = new HBoxContainer();
+		previewRow.AddThemeConstantOverride("separation", 8);
+		infoVBox.AddChild(previewRow);
+
 		var chars = _data?.Characters ?? PlayerDataManager.CreateDefaultCharacters();
 		int[] mateChars = { 0, Mathf.Min(1, chars.Length - 1), Mathf.Min(2, chars.Length - 1) };
 		int revealedChars = _teammateStage switch { 1 => 1, 2 => 2, >= 3 => 3, _ => 0 };
 
-		var charsRow = new HBoxContainer();
-		charsRow.AddThemeConstantOverride("separation", 18);
-		infoVBox.AddChild(charsRow);
-
-		var charTag = MakeOutlinedLabel("Nhân vật:", new Color(0.76f, 0.88f, 1f, 0.95f), 21, expandFill: false, clip: false);
-		charTag.CustomMinimumSize = new Vector2(96, 0);
-		charsRow.AddChild(charTag);
-
 		for (int i = 0; i < UnlockedCharSlots; i++)
 		{
 			bool filled = i < revealedChars;
-			var row = new HBoxContainer
-			{
-				CustomMinimumSize = new Vector2(210, 48),
-				SizeFlagsVertical = SizeFlags.ShrinkCenter
-			};
-			row.AddThemeConstantOverride("separation", 10);
-
+			var mini = new PanelContainer { CustomMinimumSize = new Vector2(44, 44) };
+			mini.AddThemeStyleboxOverride("panel", filled ? _styleSlotUnlockedNormal : _styleSlotLocked);
 			if (filled)
 			{
 				var ch = chars[mateChars[i]];
-				if (TexAvatar != null)
+				var tex = CharacterVisualCatalog.GetPortraitTexture(ch.Id) ?? TexAvatar;
+				var m = new MarginContainer();
+				m.AddThemeConstantOverride("margin_left", 4);
+				m.AddThemeConstantOverride("margin_top", 4);
+				m.AddThemeConstantOverride("margin_right", 4);
+				m.AddThemeConstantOverride("margin_bottom", 4);
+				mini.AddChild(m);
+				m.AddChild(new TextureRect
 				{
-					var iconBox = new PanelContainer
-					{
-						CustomMinimumSize = new Vector2(44, 44),
-						SizeFlagsVertical = SizeFlags.ShrinkCenter
-					};
-					iconBox.AddThemeStyleboxOverride("panel", MakeMiniTileStyle(new Color(0.24f, 0.74f, 0.52f, 0.95f)));
-					iconBox.AddChild(new TextureRect
-					{
-						Texture = TexAvatar,
-						Modulate = ch.Tint,
-						ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-						StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered
-					});
-					row.AddChild(iconBox);
-				}
-				row.AddChild(MakeOutlinedLabel(ch.Name, new Color(0.98f, 0.97f, 0.92f, 0.98f), 20, expandFill: true, clip: true));
+					Texture = tex,
+					Modulate = CharacterVisualCatalog.GetEffectiveTint(ch),
+					ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+					StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered
+				});
 			}
-			else
-			{
-				row.AddChild(MakeOutlinedLabel("· Chưa chọn", new Color(0.74f, 0.78f, 0.90f, 0.65f), 19, expandFill: true, clip: false));
-			}
-			charsRow.AddChild(row);
+			previewRow.AddChild(mini);
 		}
 
-		// Dòng 3: Các vật phẩm đồng đội mang (Icon + Tên, không bọc hộp chữ nhật quanh chữ)
+		previewRow.AddChild(new Control { CustomMinimumSize = new Vector2(8, 0) });
+
 		string[] mateItems = { "item_boost_ccd", "item_tra_da", "item_boost_spawn" };
 		int revealedItems = _teammateStage switch { 2 => 1, >= 3 => UnlockedItemSlots, _ => 0 };
-
-		var itemsRow = new HBoxContainer();
-		itemsRow.AddThemeConstantOverride("separation", 18);
-		infoVBox.AddChild(itemsRow);
-
-		var itemTag = MakeOutlinedLabel("Vật phẩm:", new Color(0.98f, 0.88f, 0.64f, 0.95f), 21, expandFill: false, clip: false);
-		itemTag.CustomMinimumSize = new Vector2(96, 0);
-		itemsRow.AddChild(itemTag);
 
 		for (int i = 0; i < UnlockedItemSlots; i++)
 		{
 			bool filled = i < revealedItems;
-			var row = new HBoxContainer
-			{
-				CustomMinimumSize = new Vector2(240, 42),
-				SizeFlagsVertical = SizeFlags.ShrinkCenter
-			};
-			row.AddThemeConstantOverride("separation", 10);
-
+			var mini = new PanelContainer { CustomMinimumSize = new Vector2(44, 44) };
+			mini.AddThemeStyleboxOverride("panel", filled ? _styleSlotUnlockedNormal : _styleSlotLocked);
 			if (filled)
 			{
 				var meta = GameCatalog.FindConsumable(mateItems[i]);
 				var tex = meta != null && !string.IsNullOrEmpty(meta.IconPath) ? GD.Load<Texture2D>(meta.IconPath) : null;
 				if (tex != null)
 				{
-					var iconBox = new PanelContainer
-					{
-						CustomMinimumSize = new Vector2(38, 38),
-						SizeFlagsVertical = SizeFlags.ShrinkCenter
-					};
-					iconBox.AddThemeStyleboxOverride("panel", MakeMiniTileStyle(new Color(0.86f, 0.64f, 0.26f, 0.95f)));
-					iconBox.AddChild(new TextureRect
+					var m = new MarginContainer();
+					m.AddThemeConstantOverride("margin_left", 5);
+					m.AddThemeConstantOverride("margin_top", 5);
+					m.AddThemeConstantOverride("margin_right", 5);
+					m.AddThemeConstantOverride("margin_bottom", 5);
+					mini.AddChild(m);
+					m.AddChild(new TextureRect
 					{
 						Texture = tex,
 						Modulate = meta.IconTint,
 						ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
 						StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered
 					});
-					row.AddChild(iconBox);
 				}
-				row.AddChild(MakeOutlinedLabel(meta?.Name ?? "", new Color(0.98f, 0.96f, 0.90f, 0.96f), 19, expandFill: true, clip: true));
 			}
-			else
-			{
-				row.AddChild(MakeOutlinedLabel("· Chưa chọn", new Color(0.74f, 0.78f, 0.90f, 0.65f), 19, expandFill: true, clip: false));
-			}
-			itemsRow.AddChild(row);
+			previewRow.AddChild(mini);
 		}
 	}
 
@@ -1027,15 +1147,12 @@ public partial class PreMatchPrepScreen : Control
 		};
 	}
 
-	/// <summary>
-	/// Card gọn nổi lên phía trên ngón tay khi cầm kéo trên điện thoại (avatar/icon + tên, bóng đổ, nghiêng nhẹ & nảy mượt).
-	/// </summary>
 	private static Control BuildFloatingCardPreview(Texture2D iconTex, Color iconTint, string title, bool isCharacter)
 	{
 		var anchor = new Control { MouseFilter = MouseFilterEnum.Ignore };
 
-		const float cardW = 140f;
-		const float cardH = 136f;
+		const float cardW = 148f;
+		const float cardH = 128f;
 
 		var card = new PanelContainer
 		{
@@ -1048,22 +1165,9 @@ public partial class PreMatchPrepScreen : Control
 			MouseFilter = MouseFilterEnum.Ignore
 		};
 
-		card.AddThemeStyleboxOverride("panel", new StyleBoxFlat
-		{
-			BgColor = new Color(1.0f, 0.985f, 0.94f, 0.98f),
-			BorderWidthLeft = 4,
-			BorderWidthTop = 4,
-			BorderWidthRight = 4,
-			BorderWidthBottom = 5,
-			BorderColor = isCharacter ? new Color(0.96f, 0.74f, 0.22f, 1f) : new Color(0.18f, 0.74f, 0.56f, 1f),
-			CornerRadiusTopLeft = 14,
-			CornerRadiusTopRight = 14,
-			CornerRadiusBottomRight = 14,
-			CornerRadiusBottomLeft = 14,
-			ShadowColor = new Color(0f, 0f, 0f, 0.36f),
-			ShadowSize = 12,
-			ShadowOffset = new Vector2(0, 8)
-		});
+		card.AddThemeStyleboxOverride("panel", MakeNineSlice(
+			isCharacter ? TexHeroCardUnlocked : TexItemCardCream,
+			16, 16, 16, 16, Colors.White));
 
 		var margin = new MarginContainer { MouseFilter = MouseFilterEnum.Ignore };
 		margin.AddThemeConstantOverride("margin_left", 10);
@@ -1077,32 +1181,26 @@ public partial class PreMatchPrepScreen : Control
 			Alignment = BoxContainer.AlignmentMode.Center,
 			MouseFilter = MouseFilterEnum.Ignore
 		};
-		vbox.AddThemeConstantOverride("separation", 5);
+		vbox.AddThemeConstantOverride("separation", 4);
 		margin.AddChild(vbox);
 
-		var portraitBox = new PanelContainer
-		{
-			CustomMinimumSize = new Vector2(64, 64),
-			SizeFlagsHorizontal = SizeFlags.ShrinkCenter,
-			MouseFilter = MouseFilterEnum.Ignore
-		};
-		portraitBox.AddThemeStyleboxOverride("panel", MakeMiniTileStyle(isCharacter
-			? new Color(0.28f, 0.44f, 0.74f, 1f)
-			: new Color(0.84f, 0.58f, 0.22f, 1f)));
 		if (iconTex != null)
 		{
-			portraitBox.AddChild(new TextureRect
+			vbox.AddChild(new TextureRect
 			{
 				Texture = iconTex,
 				Modulate = iconTint,
+				CustomMinimumSize = new Vector2(68, 68),
+				SizeFlagsHorizontal = SizeFlags.ShrinkCenter,
 				ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
 				StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
 				MouseFilter = MouseFilterEnum.Ignore
 			});
 		}
-		vbox.AddChild(portraitBox);
 
-		var nameLbl = MakeTextLabel(title, new Color(0.18f, 0.12f, 0.09f, 1f), 19, expandFill: true, clip: true);
+		var nameLbl = isCharacter
+			? MakeOutlinedLabel(title, Colors.White, 18, expandFill: true, clip: true)
+			: MakeTextLabel(title, new Color(0.24f, 0.17f, 0.12f, 1f), 18, expandFill: true, clip: true);
 		nameLbl.HorizontalAlignment = HorizontalAlignment.Center;
 		vbox.AddChild(nameLbl);
 
@@ -1167,7 +1265,7 @@ public partial class PreMatchPrepScreen : Control
 			bool highlight = draggingChar && !locked;
 			bool hovered = highlight && _hoveredSlotKind == "char" && _hoveredSlotIndex == i;
 			ApplySlotStyle(btn, occupied, locked, highlight, hovered);
-			AnimateSlotHoverScale(btn, hovered ? 1.05f : 1.0f);
+			AnimateSlotHoverScale(btn, hovered ? 1.06f : 1.0f);
 		}
 
 		for (int i = 0; i < _itemSlotButtons.Count; i++)
@@ -1179,7 +1277,7 @@ public partial class PreMatchPrepScreen : Control
 			bool highlight = draggingItem && !locked;
 			bool hovered = highlight && _hoveredSlotKind == "item" && _hoveredSlotIndex == i;
 			ApplySlotStyle(btn, occupied, locked, highlight, hovered);
-			AnimateSlotHoverScale(btn, hovered ? 1.05f : 1.0f);
+			AnimateSlotHoverScale(btn, hovered ? 1.06f : 1.0f);
 		}
 	}
 
@@ -1366,9 +1464,17 @@ public partial class PreMatchPrepScreen : Control
 		if (_lockInBtn != null)
 		{
 			_lockInBtn.Disabled = true;
-			_lockInBtn.Text = "Đã khóa";
-			_lockInBtn.Modulate = new Color(0.86f, 0.96f, 0.90f, 0.9f);
+			_lockInBtn.Modulate = new Color(0.88f, 0.96f, 0.90f, 0.92f);
 		}
+		if (_lockBtnLabel != null)
+		{
+			_lockBtnLabel.Text = "ĐÃ KHÓA";
+		}
+		if (_lockSparkleIcon != null)
+		{
+			_lockSparkleIcon.Modulate = new Color(1f, 1f, 1f, 0.65f);
+		}
+
 		RefreshAllPrepVisuals();
 		UpdateTeamStatusLabel();
 
@@ -1433,31 +1539,51 @@ public partial class PreMatchPrepScreen : Control
 	private void UpdateTeamStatusLabel()
 	{
 		if (_teamStatusLabel == null) return;
+		Color dotColor;
 		if (_isOnlinePvp)
 		{
 			if (_selfLocked && _othersLocked)
+			{
 				_teamStatusLabel.Text = "Tất cả đã khóa · Đang vào trận...";
+				dotColor = new Color(0.42f, 0.96f, 0.62f, 1f);
+			}
 			else if (_selfLocked)
+			{
 				_teamStatusLabel.Text = $"Đã khóa ({_onlineReadyCount}/{_onlineTotalCount}) · Chờ người chơi khác...";
+				dotColor = new Color(0.42f, 0.96f, 0.62f, 1f);
+			}
 			else
+			{
 				_teamStatusLabel.Text = $"Đã sẵn sàng: {_onlineReadyCount}/{_onlineTotalCount} · Hãy chọn đội hình";
+				dotColor = new Color(0.98f, 0.80f, 0.30f, 1f);
+			}
+			if (_statusDot != null) _statusDot.Modulate = dotColor;
 			return;
 		}
 		if (_selfLocked && _othersLocked)
 		{
 			_teamStatusLabel.Text = "Đang vào trận...";
+			dotColor = new Color(0.42f, 0.96f, 0.62f, 1f);
 		}
 		else if (_selfLocked)
 		{
 			_teamStatusLabel.Text = "Đã khóa · Chờ người chơi khác";
+			dotColor = new Color(0.42f, 0.96f, 0.62f, 1f);
 		}
 		else if (_othersLocked)
 		{
 			_teamStatusLabel.Text = "Người chơi khác đã khóa";
+			dotColor = new Color(1f, 0.84f, 0.36f, 1f);
 		}
 		else
 		{
 			_teamStatusLabel.Text = "Chờ khóa chọn";
+			dotColor = new Color(0.96f, 0.80f, 0.36f, 1f);
+		}
+
+		if (_statusDot != null)
+		{
+			_statusDot.Modulate = dotColor;
 		}
 	}
 
@@ -1501,7 +1627,7 @@ public partial class PreMatchPrepScreen : Control
 	private static Label MakeOutlinedLabel(string text, Color color, int fontSize, bool expandFill, bool clip)
 	{
 		var lbl = MakeTextLabel(text, color, fontSize, expandFill, clip);
-		lbl.AddThemeColorOverride("font_outline_color", new Color(0f, 0f, 0f, 0.75f));
+		lbl.AddThemeColorOverride("font_outline_color", new Color(0f, 0f, 0f, 0.78f));
 		lbl.AddThemeConstantOverride("outline_size", 4);
 		return lbl;
 	}
@@ -1523,116 +1649,53 @@ public partial class PreMatchPrepScreen : Control
 		return lbl;
 	}
 
-	private static StyleBoxFlat MakeEmptyWarehouseCellStyle() => new()
+	private void ApplySlotStyle(Button btn, bool occupied, bool isLockedSlot, bool highlighted, bool hovered)
 	{
-		BgColor = new Color(0.20f, 0.14f, 0.10f, 0.24f),
-		BorderWidthLeft = 2,
-		BorderWidthTop = 2,
-		BorderWidthRight = 2,
-		BorderWidthBottom = 2,
-		BorderColor = new Color(0.56f, 0.44f, 0.32f, 0.36f),
-		CornerRadiusTopLeft = 12,
-		CornerRadiusTopRight = 12,
-		CornerRadiusBottomRight = 12,
-		CornerRadiusBottomLeft = 12
-	};
-
-	private static StyleBoxFlat MakeMiniTileStyle(Color borderColor) => new()
-	{
-		BgColor = new Color(0.95f, 0.92f, 0.85f, 1f),
-		BorderWidthLeft = 2,
-		BorderWidthTop = 2,
-		BorderWidthRight = 2,
-		BorderWidthBottom = 2,
-		BorderColor = borderColor,
-		ContentMarginLeft = 3f,
-		ContentMarginTop = 3f,
-		ContentMarginRight = 3f,
-		ContentMarginBottom = 3f,
-		CornerRadiusTopLeft = 10,
-		CornerRadiusTopRight = 10,
-		CornerRadiusBottomRight = 10,
-		CornerRadiusBottomLeft = 10
-	};
-
-	private static void ApplySlotStyle(Button btn, bool occupied, bool isLockedSlot, bool highlighted, bool hovered)
-	{
-		Color bgColor;
-		Color borderColor;
-		int borderWidth;
-
+		StyleBox style;
 		if (isLockedSlot)
 		{
-			bgColor = new Color(0.10f, 0.10f, 0.18f, 0.56f);
-			borderColor = new Color(0.50f, 0.50f, 0.68f, 0.42f);
-			borderWidth = 2;
+			style = _styleSlotLocked;
 		}
 		else if (hovered)
 		{
-			bgColor = occupied ? new Color(1.0f, 0.98f, 0.88f, 0.95f) : new Color(0.20f, 0.46f, 0.44f, 0.72f);
-			borderColor = new Color(1.0f, 0.84f, 0.28f, 1f);
-			borderWidth = 3;
+			style = _styleSlotUnlockedHovered;
 		}
 		else if (highlighted)
 		{
-			bgColor = occupied ? new Color(0.97f, 0.95f, 0.88f, 0.92f) : new Color(0.18f, 0.36f, 0.44f, 0.64f);
-			borderColor = new Color(0.34f, 0.88f, 0.64f, 0.94f);
-			borderWidth = 3;
-		}
-		else if (occupied)
-		{
-			bgColor = new Color(0.96f, 0.94f, 0.87f, 0.90f);
-			borderColor = new Color(0.18f, 0.66f, 0.44f, 0.95f);
-			borderWidth = 2;
+			style = _styleSlotUnlockedHighlight;
 		}
 		else
 		{
-			bgColor = new Color(0.14f, 0.14f, 0.24f, 0.52f);
-			borderColor = new Color(0.76f, 0.76f, 0.92f, 0.45f);
-			borderWidth = 2;
+			style = _styleSlotUnlockedNormal;
 		}
 
-		var style = new StyleBoxFlat
-		{
-			BgColor = bgColor,
-			BorderWidthLeft = borderWidth,
-			BorderWidthTop = borderWidth,
-			BorderWidthRight = borderWidth,
-			BorderWidthBottom = borderWidth,
-			BorderColor = borderColor,
-			CornerRadiusTopLeft = 12,
-			CornerRadiusTopRight = 12,
-			CornerRadiusBottomRight = 12,
-			CornerRadiusBottomLeft = 12
-		};
+		if (style == null) return;
 		btn.AddThemeStyleboxOverride("normal", style);
 		btn.AddThemeStyleboxOverride("hover", style);
 		btn.AddThemeStyleboxOverride("pressed", style);
 		btn.AddThemeStyleboxOverride("disabled", style);
+		btn.AddThemeStyleboxOverride("focus", _styleFocusEmpty);
 	}
 
-	private static void ApplyWarehouseCardStyle(Button btn, bool equipped, bool locked, bool isCharacter)
+	private void ApplyHeroCardStyle(Button btn, bool equipped, bool locked)
 	{
-		var style = new StyleBoxFlat
-		{
-			BgColor = locked
-				? new Color(0.84f, 0.81f, 0.76f, 0.80f)
-				: (equipped ? new Color(0.86f, 0.83f, 0.77f, 0.72f) : new Color(0.99f, 0.97f, 0.93f, 1f)),
-			BorderWidthLeft = 2,
-			BorderWidthTop = 2,
-			BorderWidthRight = 2,
-			BorderWidthBottom = 3,
-			BorderColor = equipped
-				? new Color(0.15f, 0.62f, 0.44f, 0.7f)
-				: (locked ? new Color(0.64f, 0.60f, 0.54f, 0.65f) : (isCharacter ? new Color(0.42f, 0.54f, 0.78f, 0.85f) : new Color(0.80f, 0.60f, 0.34f, 0.85f))),
-			CornerRadiusTopLeft = 12,
-			CornerRadiusTopRight = 12,
-			CornerRadiusBottomRight = 12,
-			CornerRadiusBottomLeft = 12
-		};
+		var style = locked ? _styleHeroLocked : (equipped ? _styleHeroEquipped : _styleHeroUnlocked);
+		if (style == null) return;
 		btn.AddThemeStyleboxOverride("normal", style);
 		btn.AddThemeStyleboxOverride("hover", style);
 		btn.AddThemeStyleboxOverride("pressed", style);
 		btn.AddThemeStyleboxOverride("disabled", style);
+		btn.AddThemeStyleboxOverride("focus", _styleFocusEmpty);
+	}
+
+	private void ApplyItemCardStyle(Button btn, bool equipped)
+	{
+		var style = equipped ? _styleItemEquipped : _styleItemNormal;
+		if (style == null) return;
+		btn.AddThemeStyleboxOverride("normal", style);
+		btn.AddThemeStyleboxOverride("hover", style);
+		btn.AddThemeStyleboxOverride("pressed", style);
+		btn.AddThemeStyleboxOverride("disabled", style);
+		btn.AddThemeStyleboxOverride("focus", _styleFocusEmpty);
 	}
 }

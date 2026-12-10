@@ -331,9 +331,6 @@ public partial class ShopScreen : Control
 		_styleTabHover ??= _styleTabInactive;
 		_styleTabFocusEmpty = new StyleBoxEmpty();
 
-		ApplyShopCurrencyBarTheme(_coinBar);
-		ApplyShopCurrencyBarTheme(_rauBar);
-
 		_marketToolbar = GetNodeOrNull<Control>("ShopPanel/MainVBox/BodyMargin/BodyVBox/MarketToolbar");
 		_postTradeBtn = GetNodeOrNull<Button>("ShopPanel/MainVBox/BodyMargin/BodyVBox/MarketToolbar/PostTradeBtn");
 		_scrollContainer = GetNodeOrNull<ScrollContainer>("ShopPanel/MainVBox/BodyMargin/BodyVBox/ScrollContainer");
@@ -399,20 +396,6 @@ public partial class ShopScreen : Control
 
 		ConfigureOptionDropdown(_offerItemOption);
 		ConfigureOptionDropdown(_wantOption);
-	}
-
-	private void ApplyShopCurrencyBarTheme(CoinBar bar)
-	{
-		if (bar == null) return;
-
-		bar.SetShowAddButton(false);
-
-		var coinLabel = bar.GetNodeOrNull<Label>("HBox/CoinNumber");
-		if (coinLabel != null)
-		{
-			coinLabel.AddThemeColorOverride("font_color", ColorCurrencyText);
-			coinLabel.AddThemeConstantOverride("outline_size", 0);
-		}
 	}
 
 	private static void ConfigureOptionDropdown(OptionButton option)

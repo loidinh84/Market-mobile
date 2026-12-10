@@ -46,6 +46,8 @@ public partial class SettingsPanel : Control
 	private static readonly Font OrcishFont = GD.Load<Font>("res://assets/fonts/FZ-Orcish.ttf");
 
 	private PlayerDataManager _data;
+	private CoinBar _coinBar;
+	private CoinBar _rauBar;
 
 	private Button[] _filterButtons;
 	private Button _goShopBtn;
@@ -86,42 +88,51 @@ public partial class SettingsPanel : Control
 	private bool _canDismissGiftModal = false;
 	private bool _isOpeningGift = false;
 
-	private StyleBoxFlat _styleFilterActive;
-	private StyleBoxFlat _styleFilterInactive;
+	private StyleBox _styleFilterActive;
+	private StyleBox _styleFilterInactive;
+	private StyleBox _styleFilterHover;
+	private StyleBox _styleFilterFocusEmpty;
 	private StyleBoxFlat _styleSlotNormal;
 	private StyleBoxFlat _styleSlotSelected;
 	private StyleBoxFlat _styleActionPrimary;
 	private StyleBoxFlat _styleActionSecondary;
 	private StyleBoxFlat _styleActionGift;
 
+	private static readonly Color ColorTabActiveText = Colors.White;
+	private static readonly Color ColorTabActiveOutline = new(0.04f, 0.25f, 0.26f, 0.92f);
+	private static readonly Color ColorTabInactiveText = new(0.30f, 0.17f, 0.07f, 1f);
+
 	public override void _Ready()
 	{
 		_data = PlayerDataManager.Instance ?? GetNodeOrNull<PlayerDataManager>("/root/PlayerDataManager");
 
+		_coinBar = GetNodeOrNull<CoinBar>("CurrenciesHBox/CoinBar");
+		_rauBar = GetNodeOrNull<CoinBar>("CurrenciesHBox/RauBar");
+
 		_filterButtons = new[]
 		{
-			GetNodeOrNull<Button>("InventoryCard/MainVBox/FilterRow/FilterAllBtn"),
-			GetNodeOrNull<Button>("InventoryCard/MainVBox/FilterRow/FilterRecentBtn"),
-			GetNodeOrNull<Button>("InventoryCard/MainVBox/FilterRow/FilterItemsBtn"),
-			GetNodeOrNull<Button>("InventoryCard/MainVBox/FilterRow/FilterConsumablesBtn"),
-			GetNodeOrNull<Button>("InventoryCard/MainVBox/FilterRow/FilterResourcesBtn"),
-			GetNodeOrNull<Button>("InventoryCard/MainVBox/FilterRow/FilterGiftBagsBtn")
+			GetNodeOrNull<Button>("InventoryCard/MainVBox/TabsHeader/TabsMargin/FilterRow/FilterAllBtn"),
+			GetNodeOrNull<Button>("InventoryCard/MainVBox/TabsHeader/TabsMargin/FilterRow/FilterRecentBtn"),
+			GetNodeOrNull<Button>("InventoryCard/MainVBox/TabsHeader/TabsMargin/FilterRow/FilterItemsBtn"),
+			GetNodeOrNull<Button>("InventoryCard/MainVBox/TabsHeader/TabsMargin/FilterRow/FilterConsumablesBtn"),
+			GetNodeOrNull<Button>("InventoryCard/MainVBox/TabsHeader/TabsMargin/FilterRow/FilterResourcesBtn"),
+			GetNodeOrNull<Button>("InventoryCard/MainVBox/TabsHeader/TabsMargin/FilterRow/FilterGiftBagsBtn")
 		};
-		_goShopBtn = GetNodeOrNull<Button>("InventoryCard/MainVBox/FilterRow/GoShopBtn");
-		_itemsGrid = GetNodeOrNull<GridContainer>("InventoryCard/MainVBox/SplitHBox/LeftInset/Margin/Scroll/VBox/ItemsGrid");
-		_emptyStateBox = GetNodeOrNull<Control>("InventoryCard/MainVBox/SplitHBox/LeftInset/Margin/Scroll/VBox/EmptyStateBox");
-		_emptyLabel = GetNodeOrNull<Label>("InventoryCard/MainVBox/SplitHBox/LeftInset/Margin/Scroll/VBox/EmptyStateBox/EmptyLabel");
-		_emptyShopBtn = GetNodeOrNull<Button>("InventoryCard/MainVBox/SplitHBox/LeftInset/Margin/Scroll/VBox/EmptyStateBox/EmptyShopBtn");
+		_goShopBtn = GetNodeOrNull<Button>("InventoryCard/MainVBox/TabsHeader/TabsMargin/FilterRow/GoShopBtn");
+		_itemsGrid = GetNodeOrNull<GridContainer>("InventoryCard/MainVBox/BodyMargin/SplitHBox/LeftInset/Margin/Scroll/VBox/ItemsGrid");
+		_emptyStateBox = GetNodeOrNull<Control>("InventoryCard/MainVBox/BodyMargin/SplitHBox/LeftInset/Margin/Scroll/VBox/EmptyStateBox");
+		_emptyLabel = GetNodeOrNull<Label>("InventoryCard/MainVBox/BodyMargin/SplitHBox/LeftInset/Margin/Scroll/VBox/EmptyStateBox/EmptyLabel");
+		_emptyShopBtn = GetNodeOrNull<Button>("InventoryCard/MainVBox/BodyMargin/SplitHBox/LeftInset/Margin/Scroll/VBox/EmptyStateBox/EmptyShopBtn");
 
-		_detailContent = GetNodeOrNull<Control>("InventoryCard/MainVBox/SplitHBox/InspectorPanel/Margin/DetailContent");
-		_detailEmptyHint = GetNodeOrNull<Control>("InventoryCard/MainVBox/SplitHBox/InspectorPanel/Margin/EmptyHint");
-		_detailTagLabel = GetNodeOrNull<Label>("InventoryCard/MainVBox/SplitHBox/InspectorPanel/Margin/DetailContent/TagPill/TagLabel");
-		_detailIcon = GetNodeOrNull<TextureRect>("InventoryCard/MainVBox/SplitHBox/InspectorPanel/Margin/DetailContent/IconBox/IconRect");
-		_detailTitle = GetNodeOrNull<Label>("InventoryCard/MainVBox/SplitHBox/InspectorPanel/Margin/DetailContent/DetailTitle");
-		_detailQtyLabel = GetNodeOrNull<Label>("InventoryCard/MainVBox/SplitHBox/InspectorPanel/Margin/DetailContent/DetailQty");
-		_detailSummary = GetNodeOrNull<Label>("InventoryCard/MainVBox/SplitHBox/InspectorPanel/Margin/DetailContent/DetailSummary");
-		_detailDesc = GetNodeOrNull<Label>("InventoryCard/MainVBox/SplitHBox/InspectorPanel/Margin/DetailContent/DetailDesc");
-		_detailActionBtn = GetNodeOrNull<Button>("InventoryCard/MainVBox/SplitHBox/InspectorPanel/Margin/DetailContent/ActionBtn");
+		_detailContent = GetNodeOrNull<Control>("InventoryCard/MainVBox/BodyMargin/SplitHBox/InspectorPanel/Margin/DetailContent");
+		_detailEmptyHint = GetNodeOrNull<Control>("InventoryCard/MainVBox/BodyMargin/SplitHBox/InspectorPanel/Margin/EmptyHint");
+		_detailTagLabel = GetNodeOrNull<Label>("InventoryCard/MainVBox/BodyMargin/SplitHBox/InspectorPanel/Margin/DetailContent/TagPill/TagLabel");
+		_detailIcon = GetNodeOrNull<TextureRect>("InventoryCard/MainVBox/BodyMargin/SplitHBox/InspectorPanel/Margin/DetailContent/IconBox/IconRect");
+		_detailTitle = GetNodeOrNull<Label>("InventoryCard/MainVBox/BodyMargin/SplitHBox/InspectorPanel/Margin/DetailContent/DetailTitle");
+		_detailQtyLabel = GetNodeOrNull<Label>("InventoryCard/MainVBox/BodyMargin/SplitHBox/InspectorPanel/Margin/DetailContent/DetailQty");
+		_detailSummary = GetNodeOrNull<Label>("InventoryCard/MainVBox/BodyMargin/SplitHBox/InspectorPanel/Margin/DetailContent/DetailSummary");
+		_detailDesc = GetNodeOrNull<Label>("InventoryCard/MainVBox/BodyMargin/SplitHBox/InspectorPanel/Margin/DetailContent/DetailDesc");
+		_detailActionBtn = GetNodeOrNull<Button>("InventoryCard/MainVBox/BodyMargin/SplitHBox/InspectorPanel/Margin/DetailContent/ActionBtn");
 
 		_giftModal = GetNodeOrNull<Control>("GiftRewardModal");
 		_giftBackdrop = GetNodeOrNull<Control>("GiftRewardModal/Backdrop");
@@ -155,6 +166,8 @@ public partial class SettingsPanel : Control
 
 		if (_data != null)
 		{
+			_coinBar?.SetCoins(_data.Coins, animate: false);
+			_rauBar?.SetCoins(_data.Rau, animate: false);
 			_data.InventoryChanged += OnInventoryDataChanged;
 			_data.CurrenciesChanged += OnCurrenciesDataChanged;
 			_data.GachaStateChanged += OnGachaStateChanged;
@@ -188,6 +201,11 @@ public partial class SettingsPanel : Control
 
 	public void RefreshInventory()
 	{
+		if (_data != null)
+		{
+			_coinBar?.SetCoins(_data.Coins, animate: false);
+			_rauBar?.SetCoins(_data.Rau, animate: false);
+		}
 		RebuildGrid();
 	}
 
@@ -201,7 +219,10 @@ public partial class SettingsPanel : Control
 
 	private void OnCurrenciesDataChanged(int coins, int rau)
 	{
-		if (IsVisibleInTree())
+		bool visible = IsVisibleInTree();
+		_coinBar?.SetCoins(coins, animate: visible);
+		_rauBar?.SetCoins(rau, animate: visible);
+		if (visible)
 		{
 			RebuildGrid();
 		}
@@ -217,8 +238,14 @@ public partial class SettingsPanel : Control
 
 	private void InitStyles()
 	{
-		_styleFilterActive = MakeRoundedStyle(new Color(0.95f, 0.72f, 0.16f, 1f), new Color(1.0f, 0.90f, 0.45f, 1f), 2, 12, padX: 16, padY: 10);
-		_styleFilterInactive = MakeRoundedStyle(new Color(0.25f, 0.18f, 0.44f, 0.95f), new Color(0.50f, 0.38f, 0.75f, 0.65f), 2, 12, padX: 16, padY: 10);
+		if (_filterButtons[0] != null) _styleFilterActive = _filterButtons[0].GetThemeStylebox("normal");
+		if (_filterButtons[1] != null)
+		{
+			_styleFilterInactive = _filterButtons[1].GetThemeStylebox("normal");
+			_styleFilterHover = _filterButtons[1].GetThemeStylebox("hover");
+		}
+		_styleFilterHover ??= _styleFilterInactive;
+		_styleFilterFocusEmpty = new StyleBoxEmpty();
 
 		_styleSlotNormal = MakeRoundedStyle(new Color(0.20f, 0.13f, 0.36f, 0.96f), new Color(0.45f, 0.35f, 0.68f, 0.55f), 2, 12);
 		_styleSlotSelected = MakeRoundedStyle(new Color(0.28f, 0.19f, 0.48f, 1f), new Color(1.0f, 0.84f, 0.25f, 1f), 3, 12);
@@ -254,13 +281,35 @@ public partial class SettingsPanel : Control
 			var btn = _filterButtons[i];
 			if (btn == null) continue;
 			bool active = i == (int)category;
-			var style = active ? _styleFilterActive : _styleFilterInactive;
-			btn.AddThemeStyleboxOverride("normal", style);
-			btn.AddThemeStyleboxOverride("hover", style);
-			btn.AddThemeStyleboxOverride("pressed", style);
-			btn.AddThemeColorOverride("font_color", active ? new Color(0.20f, 0.10f, 0.04f, 1f) : new Color(0.92f, 0.90f, 0.98f, 1f));
-			btn.AddThemeColorOverride("font_hover_color", active ? new Color(0.20f, 0.10f, 0.04f, 1f) : Colors.White);
-			btn.AddThemeColorOverride("font_pressed_color", active ? new Color(0.20f, 0.10f, 0.04f, 1f) : Colors.White);
+			var textColor = active ? ColorTabActiveText : ColorTabInactiveText;
+
+			if (active && _styleFilterActive != null)
+			{
+				btn.AddThemeStyleboxOverride("normal", _styleFilterActive);
+				btn.AddThemeStyleboxOverride("hover", _styleFilterActive);
+				btn.AddThemeStyleboxOverride("pressed", _styleFilterActive);
+				btn.AddThemeStyleboxOverride("hover_pressed", _styleFilterActive);
+			}
+			else if (_styleFilterInactive != null)
+			{
+				btn.AddThemeStyleboxOverride("normal", _styleFilterInactive);
+				btn.AddThemeStyleboxOverride("hover", _styleFilterHover ?? _styleFilterInactive);
+				btn.AddThemeStyleboxOverride("pressed", _styleFilterActive ?? _styleFilterInactive);
+				btn.AddThemeStyleboxOverride("hover_pressed", _styleFilterActive ?? _styleFilterInactive);
+			}
+
+			if (_styleFilterFocusEmpty != null)
+			{
+				btn.AddThemeStyleboxOverride("focus", _styleFilterFocusEmpty);
+			}
+
+			btn.AddThemeColorOverride("font_color", textColor);
+			btn.AddThemeColorOverride("font_hover_color", textColor);
+			btn.AddThemeColorOverride("font_pressed_color", ColorTabActiveText);
+			btn.AddThemeColorOverride("font_focus_color", textColor);
+			btn.AddThemeColorOverride("font_outline_color", ColorTabActiveOutline);
+			btn.AddThemeConstantOverride("outline_size", active ? 4 : 0);
+			btn.AddThemeFontSizeOverride("font_size", active ? 28 : 26);
 		}
 
 		RebuildGrid();
