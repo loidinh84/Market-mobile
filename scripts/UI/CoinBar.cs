@@ -53,6 +53,18 @@ public partial class CoinBar : PanelContainer
     }
 
     /// <summary>
+    /// Bật hoặc tắt nút dấu (+) trên thanh tiền tệ (chỉ dùng cho thanh Vé Quay).
+    /// </summary>
+    public void SetShowAddButton(bool show)
+    {
+        ShowAddButton = show;
+        if (_addCoinBtn != null)
+        {
+            _addCoinBtn.Visible = show;
+        }
+    }
+
+    /// <summary>
     /// Cập nhật số vàng hiển thị, hỗ trợ hiệu ứng nhảy số mượt và nháy nhẹ khi thay đổi.
     /// </summary>
     public void SetCoins(int amount, bool animate = true)

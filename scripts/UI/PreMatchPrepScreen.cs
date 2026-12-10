@@ -79,6 +79,10 @@ public partial class PreMatchPrepScreen : Control
 	private StyleBoxTexture _styleSlotLocked;
 
 	private PlayerDataManager _data;
+	private RealtimeMatchClient _realtime;
+	private bool _isOnlinePvp = false;
+	private int _onlineReadyCount = 0;
+	private int _onlineTotalCount = 2;
 	private PlayMatchType _playType = PlayMatchType.Normal;
 	private TeamMode _teamMode = TeamMode.Solo1v1;
 	private string _mapId = "map_cho_dau_moi";
@@ -154,7 +158,19 @@ public partial class PreMatchPrepScreen : Control
 		AttachWarehouseDropTarget(_itemsSection);
 
 		_data = PlayerDataManager.Instance ?? GetNodeOrNull<PlayerDataManager>("/root/PlayerDataManager");
-		if (_data != null)
+		_realtime = RealtimeMatchClient.Instance ?? GetNodeOrNull<RealtimeMatchClient>("/root/RealtimeMatchClient");
+		_isOnlinePvp = _realtime != null && _realtime.IsInOnlinePvpMatch;
+
+		if (_isOnlinePvp)
+		{
+			_playType = _realtime.ActivePlayType;
+			_teamMode = _realtime.ActiveTeamMode;
+			_mapId = _realtime.ActiveMapId;
+			_realtime.BattleLoadoutProgress += OnRealtimeLoadoutProgress;
+			_realtime.BattleStarted += OnRealtimeBattleStarted;
+			_realtime.BattleEnded += OnRealtimeBattleEndedDuringPrep;
+		}
+		else if (_data != null)
 		{
 			_playType = _data.SelectedPlayType;
 			_teamMode = _data.SelectedTeamMode;
@@ -230,6 +246,15 @@ public partial class PreMatchPrepScreen : Control
 			: new Color(0.04f, 0.16f, 0.18f, 0.90f));
 	}
 
+	public override void _ExitTree()
+	{
+		if (_realtime != null)
+		{
+			_realtime.BattleLoadoutProgress -= OnRealtimeLoadoutProgress;
+			_realtime.BattleStarted -= OnRealtimeBattleStarted;
+			_realtime.BattleEnded -= OnRealtimeBattleEndedDuringPrep;
+		}
+	}
 	public override void _Notification(int what)
 	{
 		if (what == NotificationDragEnd)
@@ -253,6 +278,15 @@ public partial class PreMatchPrepScreen : Control
 			_timerLabel.AddThemeColorOverride("font_color", sec <= 10
 				? new Color(1f, 0.38f, 0.34f, 1f)
 				: new Color(1f, 0.84f, 0.28f, 1f));
+		}
+
+		if (_isOnlinePvp)
+		{
+			if (_remainingSeconds <= 0f && !_selfLocked)
+			{
+				OnLockInPressed();
+			}
+			return;
 		}
 
 		int nextStage = _elapsed >= _othersLockAt ? 3 : (_elapsed >= 2.4f ? 2 : (_elapsed >= 1.1f ? 1 : 0));
@@ -346,11 +380,18 @@ public partial class PreMatchPrepScreen : Control
 		for (int i = 0; i < _charSlots.Length; i++) _charSlots[i] = -1;
 		for (int i = 0; i < _itemSlots.Length; i++) _itemSlots[i] = null;
 
-		_remainingSeconds = PrepDurationSeconds;
+		float initialPrepSec = _isOnlinePvp && _realtime != null
+			? Mathf.Max(10f, _realtime.ActivePrepTimeoutSeconds)
+			: PrepDurationSeconds;
+		_remainingSeconds = initialPrepSec;
 		_elapsed = 0f;
 		_selfLocked = false;
 		_othersLocked = false;
 		_teammateStage = 0;
+		_onlineReadyCount = 0;
+		_onlineTotalCount = _isOnlinePvp && _realtime != null && _realtime.ActivePlayers.Count > 0
+			? _realtime.ActivePlayers.Count
+			: (_teamMode == TeamMode.Duo2v2 ? 4 : 2);
 		_othersLockAt = _playType == PlayMatchType.Bot ? 2.6f : 4.2f;
 		_isActive = true;
 
@@ -361,7 +402,7 @@ public partial class PreMatchPrepScreen : Control
 		}
 		if (_timerLabel != null)
 		{
-			_timerLabel.Text = $"{Mathf.CeilToInt(PrepDurationSeconds)}s";
+			_timerLabel.Text = $"{Mathf.CeilToInt(initialPrepSec)}s";
 			_timerLabel.AddThemeColorOverride("font_color", new Color(1f, 0.84f, 0.28f, 1f));
 		}
 
@@ -1436,12 +1477,89 @@ public partial class PreMatchPrepScreen : Control
 
 		RefreshAllPrepVisuals();
 		UpdateTeamStatusLabel();
+
+		if (_isOnlinePvp && _realtime != null)
+		{
+			CollectChosenLoadout(out var chosenChars, out var chosenItems);
+			_realtime.SendBattleLoadoutReady(chosenChars.ToArray(), chosenItems.ToArray());
+		}
+	}
+
+	private void OnRealtimeLoadoutProgress(string roomId, string playerId, int readyCount, int totalCount)
+	{
+		if (!_isActive || !_isOnlinePvp) return;
+		_onlineReadyCount = readyCount;
+		_onlineTotalCount = Mathf.Max(2, totalCount);
+		_othersLocked = readyCount >= _onlineTotalCount;
+		RebuildTeammatesPanel();
+		UpdateTeamStatusLabel();
+	}
+
+	private void OnRealtimeBattleStarted(string roomId, string matchId, List<RealtimePlayerDto> players)
+	{
+		if (!_isActive || !_isOnlinePvp) return;
+		if (!HasAnySelectedCharacter())
+		{
+			_charSlots[0] = GetFallbackAccountCharacterIndex();
+		}
+		_selfLocked = true;
+		_othersLocked = true;
+		LaunchMatch();
+	}
+
+	private void OnRealtimeBattleEndedDuringPrep(RealtimeBattleEndedDto ended)
+	{
+		if (!_isActive || !_isOnlinePvp) return;
+		_isActive = false;
+		if (ended != null)
+		{
+			_data?.ApplyServerMatchFinished(ended.ToFinishMatchResultDto());
+		}
+		_realtime?.ClearBattleState();
+		if (!IsInstanceValid(this) || !IsInsideTree()) return;
+		GetTree().ChangeSceneToFile("res://scenes/ui/lobby_screen.tscn");
+	}
+
+	private void CollectChosenLoadout(out List<int> chosenChars, out List<string> chosenItems)
+	{
+		chosenChars = new List<int>();
+		for (int i = 0; i < _charSlots.Length; i++)
+		{
+			if (_charSlots[i] >= 0) chosenChars.Add(_charSlots[i]);
+		}
+		if (chosenChars.Count == 0) chosenChars.Add(GetFallbackAccountCharacterIndex());
+
+		chosenItems = new List<string>();
+		for (int i = 0; i < _itemSlots.Length; i++)
+		{
+			if (!string.IsNullOrEmpty(_itemSlots[i])) chosenItems.Add(_itemSlots[i]);
+		}
 	}
 
 	private void UpdateTeamStatusLabel()
 	{
 		if (_teamStatusLabel == null) return;
 		Color dotColor;
+		if (_isOnlinePvp)
+		{
+			if (_selfLocked && _othersLocked)
+			{
+				_teamStatusLabel.Text = "Tất cả đã khóa · Đang vào trận...";
+				dotColor = new Color(0.42f, 0.96f, 0.62f, 1f);
+			}
+			else if (_selfLocked)
+			{
+				_teamStatusLabel.Text = $"Đã khóa ({_onlineReadyCount}/{_onlineTotalCount}) · Chờ người chơi khác...";
+				dotColor = new Color(0.42f, 0.96f, 0.62f, 1f);
+			}
+			else
+			{
+				_teamStatusLabel.Text = $"Đã sẵn sàng: {_onlineReadyCount}/{_onlineTotalCount} · Hãy chọn đội hình";
+				dotColor = new Color(0.98f, 0.80f, 0.30f, 1f);
+			}
+			if (_statusDot != null) _statusDot.Modulate = dotColor;
+			return;
+		}
 		if (_selfLocked && _othersLocked)
 		{
 			_teamStatusLabel.Text = "Đang vào trận...";

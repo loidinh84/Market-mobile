@@ -60,6 +60,13 @@ public partial class MatchLoadingScreen : Control
 	private VBoxContainer _redTeamVBox;
 
 	private PlayerDataManager _data;
+	private RealtimeMatchClient _realtime;
+	private bool _isOnlinePvp = false;
+	private bool _sentBattleLoaded = false;
+	private bool _battleGoReceived = false;
+	private float _waitingForGoElapsed = 0f;
+	private int _onlineLoadedCount = 0;
+	private int _onlineTotalCount = 2;
 	private string _targetScenePath = "res://scenes/gameplay/map_01_market_village.tscn";
 	private bool _threadedRequested = false;
 	private bool _sceneTransitioned = false;
@@ -93,7 +100,16 @@ public partial class MatchLoadingScreen : Control
 			_mapTitleLabel.Text = $"{map?.Name ?? "Chợ Đầu Mối"} · {GameCatalog.GetPlayTypeShortLabel(playType)} · {GameCatalog.GetTeamModeLabel(teamMode)}";
 		}
 
-		if (_data != null && _data.IsOnlineSession && ApiClient.Instance != null)
+		_realtime = RealtimeMatchClient.Instance ?? GetNodeOrNull<RealtimeMatchClient>("/root/RealtimeMatchClient");
+		_isOnlinePvp = _realtime != null && _realtime.IsInOnlinePvpMatch;
+		if (_isOnlinePvp)
+		{
+			_onlineTotalCount = Mathf.Max(2, _realtime.ActivePlayers?.Count ?? 2);
+			_battleGoReceived = _realtime.HasReceivedBattleGo;
+			_realtime.BattleLoadProgress += OnRealtimeBattleLoadProgress;
+			_realtime.BattleGoReceived += OnRealtimeBattleGo;
+		}
+		else if (_data != null && _data.IsOnlineSession && ApiClient.Instance != null)
 		{
 			_ = RegisterServerMatchStartAsync();
 		}
@@ -102,6 +118,26 @@ public partial class MatchLoadingScreen : Control
 		BuildVersusCards();
 		PlayIntroAnimation();
 		BeginThreadedMapLoad();
+	}
+
+	public override void _ExitTree()
+	{
+		if (_realtime != null)
+		{
+			_realtime.BattleLoadProgress -= OnRealtimeBattleLoadProgress;
+			_realtime.BattleGoReceived -= OnRealtimeBattleGo;
+		}
+	}
+
+	private void OnRealtimeBattleLoadProgress(string roomId, int loadedCount, int totalCount)
+	{
+		_onlineLoadedCount = loadedCount;
+		_onlineTotalCount = Mathf.Max(2, totalCount);
+	}
+
+	private void OnRealtimeBattleGo(string roomId, long serverGoTimeMs)
+	{
+		_battleGoReceived = true;
 	}
 
 	public override void _Process(double delta)
@@ -133,17 +169,38 @@ public partial class MatchLoadingScreen : Control
 			realLoaded = true;
 		}
 
-		float timeProgress = Mathf.Clamp(_elapsed / MinVisualLoadSeconds, 0f, 1f);
+		float minLoadSec = _isOnlinePvp ? 1.4f : MinVisualLoadSeconds;
+		float timeProgress = Mathf.Clamp(_elapsed / minLoadSec, 0f, 1f);
 		float targetVisual = Mathf.Min(_realProgress, timeProgress);
-		_displayedProgress = Mathf.MoveToward(_displayedProgress, targetVisual, dt * 0.85f);
+		_displayedProgress = Mathf.MoveToward(_displayedProgress, targetVisual, dt * 1.15f);
 
 		int pct = Mathf.Clamp(Mathf.RoundToInt(_displayedProgress * 100f), 0, 100);
+		if (_isOnlinePvp)
+		{
+			if (realLoaded && !_sentBattleLoaded)
+			{
+				_sentBattleLoaded = true;
+				_realtime?.SendBattleLoaded();
+			}
+
+			if (_sentBattleLoaded && !_battleGoReceived)
+			{
+				_waitingForGoElapsed += dt;
+			}
+		}
 
 		foreach (var card in _playerCards)
 		{
 			if (card.IsSelf)
 			{
 				card.SimulatedPercent = pct;
+			}
+			else if (_isOnlinePvp)
+			{
+				float peerTarget = _battleGoReceived
+					? 100f
+					: (_onlineLoadedCount >= _onlineTotalCount ? 100f : Mathf.Min(95f, timeProgress * 92f * card.LoadSpeed));
+				card.SimulatedPercent = Mathf.MoveToward(card.SimulatedPercent, peerTarget, dt * 75f);
 			}
 			else
 			{
@@ -156,7 +213,11 @@ public partial class MatchLoadingScreen : Control
 			if (card.CardProgress != null) card.CardProgress.Value = cardPct;
 		}
 
-		if (realLoaded && _displayedProgress >= 0.999f && _elapsed >= MinVisualLoadSeconds)
+		bool canEnter = _isOnlinePvp
+			? (realLoaded && _displayedProgress >= 0.999f && (_battleGoReceived || _waitingForGoElapsed >= 12.5f))
+			: (realLoaded && _displayedProgress >= 0.999f && _elapsed >= MinVisualLoadSeconds);
+
+		if (canEnter)
 		{
 			EnterBattleScene();
 		}
@@ -196,9 +257,11 @@ public partial class MatchLoadingScreen : Control
 			_mapBgFallback.Modulate = map.BannerTint;
 		}
 
-		if (_mapBgViewport == null || string.IsNullOrEmpty(_targetScenePath))
+		// Trong PvP trực tuyến hoặc Android, dùng ảnh nền map tĩnh để tải map nhanh gấp 3 lần và đồng bộ tức thì 2 máy
+		if (_isOnlinePvp || OS.GetName() == "Android" || _mapBgViewport == null || string.IsNullOrEmpty(_targetScenePath))
 		{
 			if (_mapBgViewportContainer != null) _mapBgViewportContainer.Visible = false;
+			if (_mapBgFallback != null) _mapBgFallback.Visible = true;
 			return;
 		}
 
@@ -261,6 +324,44 @@ public partial class MatchLoadingScreen : Control
 		int selfWinRate = _data != null ? Mathf.RoundToInt(_data.WinRatePercent) : 68;
 		int[] selfChars = _data?.ActiveMatchCharacterIndices is { Length: > 0 } ? _data.ActiveMatchCharacterIndices : new[] { 0 };
 		string[] selfItems = _data?.ActiveMatchItemIds ?? Array.Empty<string>();
+
+		var rt = RealtimeMatchClient.Instance;
+		if (rt != null && rt.IsInOnlinePvpMatch && rt.ActivePlayers != null && rt.ActivePlayers.Count > 0)
+		{
+			int myTeam = rt.ActiveYourTeam;
+			string selfId = rt.SelfPlayerId ?? string.Empty;
+			bool onlineCompact = isDuo || rt.ActivePlayers.Count > 2;
+
+			// Phe bạn (Trái - luôn đưa bản thân lên đầu)
+			CreatePlayerCard(
+				_blueTeamVBox, isBlueTeam: true, isSelf: true, isCompact: onlineCompact,
+				selfName, selfLevel, selfRank, selfWinRate, selfMatches,
+				selfChars, selfItems, loadSpeed: 1.0f);
+
+			foreach (var p in rt.ActivePlayers)
+			{
+				bool isMe = !string.IsNullOrEmpty(selfId) && p.Id == selfId;
+				if (isMe) continue;
+
+				bool sameTeam = p.Team == myTeam;
+				int[] pChars = p.Loadout?.CharacterIds is { Count: > 0 } ? p.Loadout.CharacterIds.ToArray() : new[] { 0 };
+				string[] pItems = p.Loadout?.ItemIds is { Count: > 0 } ? p.Loadout.ItemIds.ToArray() : Array.Empty<string>();
+				CreatePlayerCard(
+					sameTeam ? _blueTeamVBox : _redTeamVBox,
+					isBlueTeam: sameTeam,
+					isSelf: false,
+					isCompact: onlineCompact,
+					string.IsNullOrWhiteSpace(p.DisplayName) ? "Tiểu thương" : p.DisplayName,
+					Mathf.Max(1, p.Level),
+					Mathf.Clamp(p.RankTier, 0, RankIconPaths.Length - 1),
+					50,
+					10,
+					pChars,
+					pItems,
+					loadSpeed: sameTeam ? 1.08f : 1.12f);
+			}
+			return;
+		}
 
 		// Phe bạn (Trái - xanh ngọc)
 		CreatePlayerCard(

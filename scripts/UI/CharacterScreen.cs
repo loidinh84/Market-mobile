@@ -152,7 +152,6 @@ public partial class CharacterScreen : Control
     private Control _failBackdrop;
     private Button _failCloseBtn;
     private Button _failCloseModalBtn;
-    private Button _failGoToShopBtn;
     private Label _failTitleLabel;
     private Label _failMessageLabel;
     private Label _failCostLabel;
@@ -163,7 +162,6 @@ public partial class CharacterScreen : Control
     private readonly Dictionary<Control, Vector2> _modalBaseScales = new();
     private CoinBar _coinBar;
     private CoinBar _rauBar;
-    private LeftSidebar _shellSidebar;
 
     /// <summary>
     /// Cấu hình CharacterScreen khi được nhúng trong Persistent Shell (lobby_screen):
@@ -171,7 +169,7 @@ public partial class CharacterScreen : Control
     /// </summary>
     public void ConfigureEmbeddedInShell(LeftSidebar shellSidebar, Control modalHost)
     {
-        _shellSidebar = shellSidebar;
+        _ = shellSidebar;
         MouseFilter = MouseFilterEnum.Ignore;
 
         var embeddedSidebar = GetNodeOrNull<LeftSidebar>("LeftSidebar");
@@ -363,14 +361,12 @@ public partial class CharacterScreen : Control
         if (_coinBar != null)
         {
             _coinBar.SetCoins(_playerCoins, animate: false);
-            _coinBar.AddCoinPressed += NavigateToShopTab;
         }
 
         _rauBar = GetNodeOrNull<CoinBar>("CurrenciesHBox/RauBar") ?? GetNodeOrNull<CoinBar>("RauBar");
         if (_rauBar != null)
         {
             _rauBar.SetCoins(_playerRau, animate: false);
-            _rauBar.AddCoinPressed += NavigateToShopTab;
         }
 
         // Gắn hiệu ứng nhún (bounce) và tắt hover cho toàn bộ các nút bấm
@@ -483,7 +479,6 @@ public partial class CharacterScreen : Control
         _failBackdrop = GetNodeOrNull<Control>("InsufficientFundsModal/Backdrop");
         _failCloseBtn = GetNodeOrNull<Button>("InsufficientFundsModal/Center/DialogBox/DialogVBox/HeaderHBox/CloseBtn");
         _failCloseModalBtn = GetNodeOrNull<Button>("InsufficientFundsModal/Center/DialogBox/DialogVBox/ActionsHBox/CloseModalBtn");
-        _failGoToShopBtn = GetNodeOrNull<Button>("InsufficientFundsModal/Center/DialogBox/DialogVBox/ActionsHBox/GoToShopBtn");
         _failTitleLabel = GetNodeOrNull<Label>("InsufficientFundsModal/Center/DialogBox/DialogVBox/HeaderHBox/TitleLabel");
         _failMessageLabel = GetNodeOrNull<Label>("InsufficientFundsModal/Center/DialogBox/DialogVBox/MessageLabel");
         _failCostLabel = GetNodeOrNull<Label>("InsufficientFundsModal/Center/DialogBox/DialogVBox/DetailBox/DetailVBox/CostRow/Label");
@@ -493,7 +488,6 @@ public partial class CharacterScreen : Control
 
         if (_failCloseBtn != null) _failCloseBtn.Pressed += CloseFailModal;
         if (_failCloseModalBtn != null) _failCloseModalBtn.Pressed += CloseFailModal;
-        if (_failGoToShopBtn != null) _failGoToShopBtn.Pressed += OnGoToShopClicked;
 
         ConfigureModalOutsideClick(_failModal, _failBackdrop, _failDialogBox, CloseFailModal);
 
@@ -1090,7 +1084,6 @@ public partial class CharacterScreen : Control
         if (_failCostValue != null) _failCostValue.Text = $"{price:N0} {unit}";
         if (_failCurrentValue != null) _failCurrentValue.Text = $"{balance:N0} {unit}";
         if (_failMissingValue != null) _failMissingValue.Text = $"{missing:N0} {unit}";
-        if (_failGoToShopBtn != null) _failGoToShopBtn.Visible = PlayerDataManager.IsTopUpEnabled;
 
         AnimateModalOpen(_failModal, _failDialogBox, ref _failModalTween);
     }
@@ -1156,38 +1149,6 @@ public partial class CharacterScreen : Control
         }));
 
         activeTween = tween;
-    }
-
-    private void OnGoToShopClicked()
-    {
-        CloseFailModal();
-        NavigateToShopTab();
-    }
-
-    private void NavigateToShopTab()
-    {
-        if (!PlayerDataManager.IsTopUpEnabled) return;
-        if (_data != null)
-        {
-            _data.PendingShopTabIndex = PlayerDataManager.ShopTabTopUpIndex; // Mở thẳng tab Nạp tiền khi bấm + hoặc Đến Cửa Hàng
-        }
-
-        if (_shellSidebar != null)
-        {
-            _shellSidebar.SelectTab(3);
-            return;
-        }
-
-        // Chuyển sang Tab Cửa Hàng (Tab 3) trên LeftSidebar (chế độ chạy độc lập)
-        var sidebar = GetNodeOrNull<LeftSidebar>("LeftSidebar");
-        if (sidebar != null)
-        {
-            var tabShop = sidebar.GetNodeOrNull<SidebarTab>("TabsVBox/Tab3_CuaHang");
-            if (tabShop != null)
-            {
-                tabShop.EmitSignal(SidebarTab.SignalName.TabSelected, 3);
-            }
-        }
     }
 
     private static string GetCurrencyName(CurrencyType currency) =>

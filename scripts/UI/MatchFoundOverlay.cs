@@ -74,6 +74,9 @@ public partial class MatchFoundOverlay : Control
 	private TeamMode _teamMode;
 	private string _mapId;
 	private bool _isActive = false;
+	private bool _isOnlineMode = false;
+	private string _onlinePendingId = string.Empty;
+	private List<RealtimePlayerDto> _onlinePlayers = new();
 	private bool _selfReady = false;
 	private float _remainingSeconds = AcceptDurationSeconds;
 	private float _elapsed = 0f;
@@ -121,7 +124,25 @@ public partial class MatchFoundOverlay : Control
 
 	public override void _ExitTree()
 	{
+		UnsubscribeRealtime();
 		_doorTween?.Kill();
+	}
+
+	private void SubscribeRealtime()
+	{
+		UnsubscribeRealtime();
+		var rt = RealtimeMatchClient.Instance;
+		if (rt == null) return;
+		rt.MatchAcceptProgress += OnRealtimeAcceptProgress;
+		rt.MatchCancelled += OnRealtimeMatchCancelled;
+	}
+
+	private void UnsubscribeRealtime()
+	{
+		var rt = RealtimeMatchClient.Instance;
+		if (rt == null) return;
+		rt.MatchAcceptProgress -= OnRealtimeAcceptProgress;
+		rt.MatchCancelled -= OnRealtimeMatchCancelled;
 	}
 
 	public override void _Process(double delta)
@@ -159,6 +180,11 @@ public partial class MatchFoundOverlay : Control
 				: new Color(1f, 0.98f, 0.92f, 1f));
 		}
 
+		if (_isOnlineMode)
+		{
+			return;
+		}
+
 		bool allReady = true;
 		for (int i = 0; i < _slots.Count; i++)
 		{
@@ -184,6 +210,11 @@ public partial class MatchFoundOverlay : Control
 
 	public void OpenForMatch(PlayMatchType playType, TeamMode teamMode, string mapId)
 	{
+		_isOnlineMode = false;
+		_onlinePendingId = string.Empty;
+		_onlinePlayers = new List<RealtimePlayerDto>();
+		UnsubscribeRealtime();
+
 		_playType = playType;
 		_teamMode = teamMode;
 		_mapId = string.IsNullOrEmpty(mapId) ? "map_cho_dau_moi" : mapId;
@@ -224,6 +255,101 @@ public partial class MatchFoundOverlay : Control
 		Visible = true;
 		CallDeferred(CanvasItem.MethodName.MoveToFront);
 		PlayDoorOpenAnimation();
+	}
+
+	public void OpenForOnlineMatch(
+		string pendingId,
+		PlayMatchType playType,
+		TeamMode teamMode,
+		string mapId,
+		int timeoutSeconds,
+		List<RealtimePlayerDto> players)
+	{
+		_isOnlineMode = true;
+		_onlinePendingId = pendingId ?? string.Empty;
+		_onlinePlayers = players ?? new List<RealtimePlayerDto>();
+		SubscribeRealtime();
+
+		_playType = playType;
+		_teamMode = teamMode;
+		_mapId = string.IsNullOrEmpty(mapId) ? "map_cho_dau_moi" : mapId;
+		float duration = Mathf.Max(5f, timeoutSeconds);
+		_remainingSeconds = duration;
+		_elapsed = 0f;
+		_selfReady = false;
+		_isActive = true;
+
+		var map = GameCatalog.FindMap(_mapId);
+		bool isRanked = _playType == PlayMatchType.Ranked;
+		ApplyModeVisuals(isRanked);
+
+		if (_subLabel != null)
+		{
+			_subLabel.Text = $"{GameCatalog.GetPlayTypeShortLabel(_playType)} · {GameCatalog.GetTeamModeLabel(_teamMode)} · {map?.Name}";
+		}
+
+		if (_timerProgress != null)
+		{
+			_timerProgress.MaxValue = duration;
+			_timerProgress.Value = duration;
+		}
+		if (_timerLabel != null) _timerLabel.Text = $"{Mathf.CeilToInt(duration)}s";
+
+		if (_readyBtn != null)
+		{
+			_readyBtn.Disabled = false;
+			_readyBtn.Text = "Sẵn sàng";
+			_readyBtn.Modulate = Colors.White;
+		}
+
+		BuildPlayerSlots();
+
+		Visible = true;
+		CallDeferred(CanvasItem.MethodName.MoveToFront);
+		PlayDoorOpenAnimation();
+	}
+
+	public void CloseFromServerBattleCreated()
+	{
+		UnsubscribeRealtime();
+		_isActive = false;
+		_isOnlineMode = false;
+		_doorTween?.Kill();
+		Visible = false;
+	}
+
+	private void OnRealtimeAcceptProgress(string pendingId, int acceptedCount, int totalCount)
+	{
+		if (!_isActive || !_isOnlineMode) return;
+		if (!string.IsNullOrEmpty(_onlinePendingId) && pendingId != _onlinePendingId) return;
+
+		int marked = 0;
+		for (int i = 0; i < _slots.Count; i++)
+		{
+			if (_slots[i].IsReady) marked++;
+		}
+		for (int i = 0; i < _slots.Count && marked < acceptedCount; i++)
+		{
+			if (!_slots[i].IsReady)
+			{
+				SetSlotReady(_slots[i], true);
+				marked++;
+			}
+		}
+
+		if (_subLabel != null)
+		{
+			_subLabel.Text = $"Đã xác nhận {acceptedCount}/{totalCount} người chơi...";
+		}
+	}
+
+	private void OnRealtimeMatchCancelled(string pendingId, string reason, bool declinedByMe)
+	{
+		if (!_isActive || !_isOnlineMode) return;
+		UnsubscribeRealtime();
+		_isActive = false;
+		_isOnlineMode = false;
+		CloseAnimated(() => EmitSignal(SignalName.MatchDeclined, declinedByMe));
 	}
 
 	private void ApplyModeVisuals(bool isRanked)
@@ -357,35 +483,98 @@ public partial class MatchFoundOverlay : Control
 			foreach (Node child in _rightTeamVBox.GetChildren()) child.QueueFree();
 		}
 
-		bool isDuo = _teamMode == TeamMode.Duo2v2;
+		bool isDuo = _teamMode == TeamMode.Duo2v2 || (_isOnlineMode && _onlinePlayers.Count > 2);
 		bool isRanked = _playType == PlayMatchType.Ranked;
 		var data = PlayerDataManager.Instance ?? GetNodeOrNull<PlayerDataManager>("/root/PlayerDataManager");
-		Texture2D rankBadgeTex = null;
+		Texture2D defaultRankBadgeTex = null;
 		if (isRanked)
 		{
 			int rankIdx = Mathf.Clamp(data?.CurrentSeasonRankIndex ?? 5, 0, ProfileModal.RankTiers.Length - 1);
-			rankBadgeTex = GD.Load<Texture2D>(ProfileModal.RankTiers[rankIdx].TexturePath);
+			defaultRankBadgeTex = GD.Load<Texture2D>(ProfileModal.RankTiers[rankIdx].TexturePath);
 		}
 
 		float barW = 482f;
 		float barH = isDuo ? 116f : 146f;
 
+		if (_isOnlineMode && _onlinePlayers.Count > 0)
+		{
+			string selfId = RealtimeMatchClient.Instance?.SelfPlayerId ?? string.Empty;
+			RealtimePlayerDto selfPlayer = null;
+			foreach (var p in _onlinePlayers)
+			{
+				if (!string.IsNullOrEmpty(selfId) && p.Id == selfId)
+				{
+					selfPlayer = p;
+					break;
+				}
+			}
+
+			int myTeam = selfPlayer?.Team ?? (RealtimeMatchClient.Instance?.ActiveYourTeam ?? 1);
+			var leftPlayers = new List<RealtimePlayerDto>();
+			var rightPlayers = new List<RealtimePlayerDto>();
+
+			if (selfPlayer != null) leftPlayers.Add(selfPlayer);
+			foreach (var p in _onlinePlayers)
+			{
+				if (selfPlayer != null && p.Id == selfPlayer.Id) continue;
+				if (p.Team == myTeam) leftPlayers.Add(p);
+				else rightPlayers.Add(p);
+			}
+
+			// Nếu dữ liệu team chưa phân bổ rõ (ví dụ tất cả cùng team 0), chia đều 2 bên
+			if (rightPlayers.Count == 0 && leftPlayers.Count > 1)
+			{
+				int half = (leftPlayers.Count + 1) / 2;
+				for (int i = leftPlayers.Count - 1; i >= half; i--)
+				{
+					rightPlayers.Insert(0, leftPlayers[i]);
+					leftPlayers.RemoveAt(i);
+				}
+			}
+
+			foreach (var p in leftPlayers)
+			{
+				bool isMe = !string.IsNullOrEmpty(selfId) && p.Id == selfId;
+				string name = string.IsNullOrWhiteSpace(p.DisplayName)
+					? (isMe ? "Bạn" : "Đồng đội")
+					: (isMe ? $"{p.DisplayName} (Bạn)" : p.DisplayName);
+				Texture2D badge = isRanked
+					? GD.Load<Texture2D>(ProfileModal.RankTiers[Mathf.Clamp(p.RankTier, 0, ProfileModal.RankTiers.Length - 1)].TexturePath)
+					: null;
+				var slot = CreatePlayerBarWidget(name, isLeftSide: true, barW, barH, badge, autoReadyAt: 0f);
+				_leftTeamVBox?.AddChild(slot.Root);
+				_slots.Add(slot);
+			}
+
+			foreach (var p in rightPlayers)
+			{
+				string name = string.IsNullOrWhiteSpace(p.DisplayName) ? "Đối thủ" : p.DisplayName;
+				Texture2D badge = isRanked
+					? GD.Load<Texture2D>(ProfileModal.RankTiers[Mathf.Clamp(p.RankTier, 0, ProfileModal.RankTiers.Length - 1)].TexturePath)
+					: null;
+				var slot = CreatePlayerBarWidget(name, isLeftSide: false, barW, barH, badge, autoReadyAt: 0f);
+				_rightTeamVBox?.AddChild(slot.Root);
+				_slots.Add(slot);
+			}
+			return;
+		}
+
 		// Slot 0: Bạn (bên trái)
-		var selfSlot = CreatePlayerBarWidget("Bạn", isLeftSide: true, barW, barH, rankBadgeTex, autoReadyAt: 0f);
+		var selfSlot = CreatePlayerBarWidget("Bạn", isLeftSide: true, barW, barH, defaultRankBadgeTex, autoReadyAt: 0f);
 		_leftTeamVBox?.AddChild(selfSlot.Root);
 		_slots.Add(selfSlot);
 
 		if (isDuo)
 		{
 			string mateName = _playType == PlayMatchType.Bot ? "Bot Đồng Đội" : "Đồng đội";
-			var mateSlot = CreatePlayerBarWidget(mateName, isLeftSide: true, barW, barH, rankBadgeTex,
+			var mateSlot = CreatePlayerBarWidget(mateName, isLeftSide: true, barW, barH, defaultRankBadgeTex,
 				autoReadyAt: _playType == PlayMatchType.Bot ? 0.55f : 1.05f);
 			_leftTeamVBox?.AddChild(mateSlot.Root);
 			_slots.Add(mateSlot);
 		}
 
 		string opp1Name = _playType == PlayMatchType.Bot ? "Bot #1" : "Đối thủ 1";
-		var opp1Slot = CreatePlayerBarWidget(opp1Name, isLeftSide: false, barW, barH, rankBadgeTex,
+		var opp1Slot = CreatePlayerBarWidget(opp1Name, isLeftSide: false, barW, barH, defaultRankBadgeTex,
 			autoReadyAt: _playType == PlayMatchType.Bot ? 0.45f : 0.85f);
 		_rightTeamVBox?.AddChild(opp1Slot.Root);
 		_slots.Add(opp1Slot);
@@ -393,7 +582,7 @@ public partial class MatchFoundOverlay : Control
 		if (isDuo)
 		{
 			string opp2Name = _playType == PlayMatchType.Bot ? "Bot #2" : "Đối thủ 2";
-			var opp2Slot = CreatePlayerBarWidget(opp2Name, isLeftSide: false, barW, barH, rankBadgeTex,
+			var opp2Slot = CreatePlayerBarWidget(opp2Name, isLeftSide: false, barW, barH, defaultRankBadgeTex,
 				autoReadyAt: _playType == PlayMatchType.Bot ? 0.80f : 1.55f);
 			_rightTeamVBox?.AddChild(opp2Slot.Root);
 			_slots.Add(opp2Slot);
@@ -579,7 +768,19 @@ public partial class MatchFoundOverlay : Control
 		if (!_isActive || _selfReady) return;
 		_selfReady = true;
 
-		if (_slots.Count > 0) SetSlotReady(_slots[0], true);
+		if (_isOnlineMode)
+		{
+			string selfId = RealtimeMatchClient.Instance?.SelfPlayerId ?? string.Empty;
+			int selfIdx = _onlinePlayers.FindIndex(p => !string.IsNullOrEmpty(selfId) && p.Id == selfId);
+			if (selfIdx >= 0 && selfIdx < _slots.Count) SetSlotReady(_slots[selfIdx], true);
+			else if (_slots.Count > 0) SetSlotReady(_slots[0], true);
+
+			RealtimeMatchClient.Instance?.SendMatchAccept(_onlinePendingId);
+		}
+		else if (_slots.Count > 0)
+		{
+			SetSlotReady(_slots[0], true);
+		}
 
 		if (_readyBtn != null)
 		{

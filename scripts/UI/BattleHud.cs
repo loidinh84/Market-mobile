@@ -116,6 +116,7 @@ public partial class BattleHud : CanvasLayer
 		public bool IsLocked;
 		public bool IsOnCooldown;
 		public bool IsActiveOnFieldCap;
+		public int LastVisualState = -1; // -1=init, 0=not ready, 1=ready
 	}
 
 	private sealed class ItemSlotWidgets
@@ -128,6 +129,7 @@ public partial class BattleHud : CanvasLayer
 		public Panel CooldownOverlay;
 		public Label CooldownLabel;
 		public Panel ActiveGlowBorder;
+		public int LastOverlayMode = -1; // -1=none, 0=disabled, 1=cd, 2=active
 	}
 
 	private sealed class UpgradeCardWidgets
@@ -141,7 +143,23 @@ public partial class BattleHud : CanvasLayer
 		public Label PriceLabel;
 		public TextureRect PriceIcon;
 		public ColorRect CooldownMask;
+		public int LastStyleKey = -1;
 	}
+
+	private string _lastBuffSignature = string.Empty;
+	private static readonly StyleBoxFlat ItemOverlayActiveStyle = MakeFlatBox(new Color(1.0f, 0.86f, 0.24f, 0.22f), Colors.Transparent, 0, 52, 0, 0);
+	private static readonly StyleBoxFlat ItemOverlayCdStyle = MakeFlatBox(new Color(0.06f, 0.04f, 0.03f, 0.64f), Colors.Transparent, 0, 52, 0, 0);
+	private static readonly StyleBoxFlat ItemOverlayDisabledStyle = MakeFlatBox(new Color(0.06f, 0.04f, 0.03f, 0.48f), Colors.Transparent, 0, 52, 0, 0);
+	private static readonly StyleBox CharSlotReadyStyle = TexFrameDeployReady != null
+		? MakeTexBox(TexFrameDeployReady, modulate: Colors.White)
+		: MakeFlatBox(new Color(0.24f, 0.20f, 0.34f, 0.88f), new Color(0.84f, 0.72f, 0.36f, 1f), 2, 12, 0, 0);
+	private static readonly StyleBox CharSlotNotReadyStyle = TexFrameDeployReady != null
+		? MakeTexBox(TexFrameDeployReady, modulate: new Color(0.84f, 0.82f, 0.86f, 0.96f))
+		: MakeFlatBox(new Color(0.24f, 0.20f, 0.34f, 0.88f), new Color(0.84f, 0.72f, 0.36f, 1f), 2, 12, 0, 0);
+	private static readonly StyleBox CharSlotLockedStyle = TexFrameDeployLocked != null
+		? MakeTexBox(TexFrameDeployLocked, modulate: Colors.White)
+		: MakeFlatBox(new Color(0.24f, 0.20f, 0.34f, 0.88f), new Color(0.84f, 0.72f, 0.36f, 1f), 2, 12, 0, 0);
+	private static readonly Dictionary<int, (StyleBox Norm, StyleBox Pressed)> UpgradeCardStyleCache = new();
 
 	private Control _root;
 	private Control _fxLayer;
@@ -953,7 +971,10 @@ public partial class BattleHud : CanvasLayer
 		}
 
 		_hasAffordableUpgrade = anyAffordable;
-		RefreshUpgradeCardsForActiveTab();
+		if (_upgradeDrawerOpen)
+		{
+			RefreshUpgradeCardsForActiveTab();
+		}
 	}
 
 	private void SetActiveUpgradeTab(int tabIdx)
@@ -1007,7 +1028,12 @@ public partial class BattleHud : CanvasLayer
 				if (card.PriceIcon != null) card.PriceIcon.Visible = !onCd;
 				card.CooldownMask.Visible = onCd;
 				card.RootBtn.Disabled = onCd || !data.CanAfford;
-				ApplyUpgradeCardStyle(card.RootBtn, affordable: !onCd && data.CanAfford, maxed: false, isSkill: true);
+				int styleKey = (!onCd && data.CanAfford) ? 3 : 4;
+				if (card.LastStyleKey != styleKey)
+				{
+					card.LastStyleKey = styleKey;
+					ApplyUpgradeCardStyle(card.RootBtn, affordable: !onCd && data.CanAfford, maxed: false, isSkill: true);
+				}
 			}
 			else
 			{
@@ -1017,7 +1043,12 @@ public partial class BattleHud : CanvasLayer
 				card.PriceLabel.Text = data.IsMaxed ? "Tối đa" : data.GoldCost.ToString("N0");
 				if (card.PriceIcon != null) card.PriceIcon.Visible = !data.IsMaxed;
 				card.RootBtn.Disabled = data.IsMaxed || !data.CanAfford;
-				ApplyUpgradeCardStyle(card.RootBtn, affordable: !data.IsMaxed && data.CanAfford, maxed: data.IsMaxed, isSkill: false);
+				int styleKey = data.IsMaxed ? 0 : (data.CanAfford ? 1 : 2);
+				if (card.LastStyleKey != styleKey)
+				{
+					card.LastStyleKey = styleKey;
+					ApplyUpgradeCardStyle(card.RootBtn, affordable: !data.IsMaxed && data.CanAfford, maxed: data.IsMaxed, isSkill: false);
+				}
 			}
 		}
 
@@ -1045,7 +1076,7 @@ public partial class BattleHud : CanvasLayer
 				slot.CooldownLabel.Visible = false;
 				slot.ActiveGlowBorder.Visible = false;
 				slot.RootBtn.Disabled = true;
-				ApplyItemSlotStyle(slot.RootBtn);
+				slot.LastOverlayMode = -1;
 				continue;
 			}
 
@@ -1064,10 +1095,17 @@ public partial class BattleHud : CanvasLayer
 			slot.CooldownOverlay.Visible = onCd || active || !usable;
 			if (slot.CooldownOverlay.Visible)
 			{
-				Color shade = active
-					? new Color(1.0f, 0.86f, 0.24f, 0.22f)
-					: (onCd ? new Color(0.06f, 0.04f, 0.03f, 0.64f) : new Color(0.06f, 0.04f, 0.03f, 0.48f));
-				slot.CooldownOverlay.AddThemeStyleboxOverride("panel", MakeFlatBox(shade, Colors.Transparent, 0, 52, 0, 0));
+				int mode = active ? 2 : (onCd ? 1 : 0);
+				if (slot.LastOverlayMode != mode)
+				{
+					slot.LastOverlayMode = mode;
+					slot.CooldownOverlay.AddThemeStyleboxOverride("panel",
+						mode == 2 ? ItemOverlayActiveStyle : (mode == 1 ? ItemOverlayCdStyle : ItemOverlayDisabledStyle));
+				}
+			}
+			else
+			{
+				slot.LastOverlayMode = -1;
 			}
 
 			slot.CooldownLabel.Visible = active || onCd || data.UsesLeft <= 0 || data.InventoryQty <= 0;
@@ -1093,7 +1131,6 @@ public partial class BattleHud : CanvasLayer
 			}
 
 			slot.RootBtn.Disabled = !usable;
-			ApplyItemSlotStyle(slot.RootBtn);
 		}
 	}
 
@@ -1105,6 +1142,21 @@ public partial class BattleHud : CanvasLayer
 	public void UpdateActiveBuffs(IReadOnlyList<BattleBuffView> buffs)
 	{
 		if (_activeBuffsRow == null) return;
+
+		string sig = string.Empty;
+		if (buffs != null && buffs.Count > 0)
+		{
+			var sb = new System.Text.StringBuilder(64);
+			for (int i = 0; i < buffs.Count; i++)
+			{
+				sb.Append(buffs[i].Label).Append(':').Append(Mathf.CeilToInt(buffs[i].RemainingSeconds)).Append('|');
+			}
+			sig = sb.ToString();
+		}
+
+		if (sig == _lastBuffSignature) return;
+		_lastBuffSignature = sig;
+
 		foreach (Node c in _activeBuffsRow.GetChildren()) c.QueueFree();
 		if (buffs == null || buffs.Count == 0) return;
 
@@ -1314,6 +1366,7 @@ public partial class BattleHud : CanvasLayer
 
 		if (open)
 		{
+			RefreshUpgradeCardsForActiveTab();
 			_upgradeDrawer.Visible = true;
 			_upgradeDrawer.Modulate = new Color(1f, 1f, 1f, 0f);
 			_upgradeDrawer.Scale = new Vector2(0.95f, 0.95f);
@@ -1363,7 +1416,12 @@ public partial class BattleHud : CanvasLayer
 		bool ready = hasRed && hasWhite && !blockedByOverlay;
 
 		slot.DimOverlay.Visible = !ready && !blockedByOverlay;
-		ApplyCharSlotStyle(slot.RootBtn, ready: ready, locked: false);
+		int visualState = ready ? 1 : 0;
+		if (slot.LastVisualState != visualState)
+		{
+			slot.LastVisualState = visualState;
+			ApplyCharSlotStyle(slot.RootBtn, ready: ready, locked: false);
+		}
 	}
 
 	private void BuildHudTree()
@@ -2862,10 +2920,9 @@ public partial class BattleHud : CanvasLayer
 
 	private static void ApplyCharSlotStyle(Button btn, bool ready, bool locked)
 	{
-		Texture2D tex = locked ? TexFrameDeployLocked : TexFrameDeployReady;
-		StyleBox style = tex != null
-			? MakeTexBox(tex, modulate: locked ? Colors.White : (ready ? Colors.White : new Color(0.84f, 0.82f, 0.86f, 0.96f)))
-			: MakeFlatBox(new Color(0.24f, 0.20f, 0.34f, 0.88f), new Color(0.84f, 0.72f, 0.36f, 1f), 2, 12, 0, 0);
+		StyleBox style = locked
+			? CharSlotLockedStyle
+			: (ready ? CharSlotReadyStyle : CharSlotNotReadyStyle);
 		ApplyNoHoverStyles(btn, style);
 	}
 
@@ -2877,15 +2934,19 @@ public partial class BattleHud : CanvasLayer
 
 	private static void ApplyUpgradeCardStyle(Button btn, bool affordable, bool maxed, bool isSkill)
 	{
-		Color tint = maxed
-			? new Color(0.88f, 0.98f, 0.88f, 1f)
-			: (isSkill
-				? (affordable ? new Color(1.0f, 0.95f, 0.86f, 1f) : new Color(0.78f, 0.74f, 0.72f, 0.94f))
-				: (affordable ? Colors.White : new Color(0.80f, 0.78f, 0.76f, 0.94f)));
+		int cacheKey = (maxed ? 4 : 0) | (isSkill ? 2 : 0) | (affordable ? 1 : 0);
+		if (!UpgradeCardStyleCache.TryGetValue(cacheKey, out var pair))
+		{
+			Color tint = maxed
+				? new Color(0.88f, 0.98f, 0.88f, 1f)
+				: (isSkill
+					? (affordable ? new Color(1.0f, 0.95f, 0.86f, 1f) : new Color(0.78f, 0.74f, 0.72f, 0.94f))
+					: (affordable ? Colors.White : new Color(0.80f, 0.78f, 0.76f, 0.94f)));
 
-		StyleBox norm = MakeTexBox(TexUpgradeCardFrame, modulate: tint);
-		StyleBox pressed = MakeTexBox(TexUpgradeCardFrame, modulate: tint.Darkened(0.08f));
-		ApplyNoHoverStyles(btn, norm, pressed);
+			pair = (MakeTexBox(TexUpgradeCardFrame, modulate: tint), MakeTexBox(TexUpgradeCardFrame, modulate: tint.Darkened(0.08f)));
+			UpgradeCardStyleCache[cacheKey] = pair;
+		}
+		ApplyNoHoverStyles(btn, pair.Norm, pair.Pressed);
 	}
 
 	private static StyleBox MakeNinePatchBox(Texture2D tex, float marginH, float marginV, float padH, float padV, Color? modulate = null)

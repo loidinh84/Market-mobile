@@ -182,6 +182,9 @@ public partial class ModeSelectScreen : Control
 	private readonly HashSet<string> _invitedFriendIds = new();
 	private readonly Dictionary<string, double> _inviteCooldownEndSec = new();
 	private readonly Dictionary<string, InviteRowUi> _inviteRowMap = new();
+	private List<FriendMeta> _onlineInviteFriends = new();
+	private string _pendingOnlineInviteFriendId = string.Empty;
+	private string _pendingOnlineInviteFriendName = string.Empty;
 	private Tween _rankCardTween;
 	private Tween _bgTransitionTween;
 	private Tween _rewardBadgePulseTween;
@@ -390,6 +393,10 @@ public partial class ModeSelectScreen : Control
 
 	public override void _ExitTree()
 	{
+		if (RealtimeMatchClient.Instance != null)
+		{
+			RealtimeMatchClient.Instance.CustomRoomUpdated -= OnRealtimeCustomRoomUpdatedForInvite;
+		}
 		if (_data != null)
 		{
 			_data.SeasonRewardsChanged -= OnSeasonRewardsChanged;
@@ -2029,8 +2036,63 @@ public partial class ModeSelectScreen : Control
 
 	private void OpenInviteModal()
 	{
+		if (_data != null && _data.IsOnlineSession && ApiClient.Instance != null)
+		{
+			if (RealtimeMatchClient.Instance != null)
+			{
+				RealtimeMatchClient.Instance.CustomRoomUpdated -= OnRealtimeCustomRoomUpdatedForInvite;
+				RealtimeMatchClient.Instance.CustomRoomUpdated += OnRealtimeCustomRoomUpdatedForInvite;
+			}
+			_ = LoadOnlineInviteFriendsAsync();
+		}
 		RebuildInviteFriendsList();
 		OpenModalAnimated(_inviteModal, _inviteBackdrop, _inviteDialogBox, ref _inviteTween);
+	}
+
+	private async Task LoadOnlineInviteFriendsAsync()
+	{
+		var api = ApiClient.Instance;
+		if (api == null) return;
+
+		var res = await api.GetFriendsOverviewAsync();
+		if (!IsInstanceValid(this) || !IsInsideTree()) return;
+
+		if (res.Success && res.Data != null)
+		{
+			var list = new List<FriendMeta>();
+			if (res.Data.Friends != null)
+			{
+				foreach (var dto in res.Data.Friends)
+				{
+					var mapped = PlayerDataManager.MapServerFriendPeer(dto);
+					if (mapped != null) list.Add(mapped);
+				}
+			}
+			_onlineInviteFriends = list;
+			if (_inviteModal != null && _inviteModal.Visible)
+			{
+				RebuildInviteFriendsList();
+			}
+		}
+	}
+
+	private void OnRealtimeCustomRoomUpdatedForInvite(RealtimeCustomRoomDto room)
+	{
+		if (!IsInstanceValid(this) || !IsInsideTree() || room == null) return;
+		if (!string.IsNullOrEmpty(_pendingOnlineInviteFriendId))
+		{
+			string targetId = _pendingOnlineInviteFriendId;
+			string targetName = _pendingOnlineInviteFriendName;
+			_pendingOnlineInviteFriendId = string.Empty;
+			_pendingOnlineInviteFriendName = string.Empty;
+			RealtimeMatchClient.Instance?.SendCustomInvite(targetId);
+			ShowToast($"Đã tạo phòng {room.RoomCode} & mời {targetName}!");
+		}
+		if (_inviteRoomSummaryLabel != null)
+		{
+			string teamTxt = GameCatalog.GetTeamModeLabel(_draftTeamMode);
+			_inviteRoomSummaryLabel.Text = $"Mã phòng: {room.RoomCode} · {teamTxt} · Thành viên: {room.Members?.Count ?? 1}/{room.MaxPlayers}";
+		}
 	}
 
 	private void CloseInviteModal()
@@ -2099,7 +2161,10 @@ public partial class ModeSelectScreen : Control
 		{
 			string teamTxt = GameCatalog.GetTeamModeLabel(_draftTeamMode);
 			string specTxt = _draftSpectators == 0 ? "Không" : $"{_draftSpectators} ghế";
-			_inviteRoomSummaryLabel.Text = $"Chế độ: {teamTxt} · Ghế người xem: {specTxt}";
+			var activeCustom = RealtimeMatchClient.Instance?.ActiveCustomRoom;
+			_inviteRoomSummaryLabel.Text = activeCustom != null
+				? $"Mã phòng: {activeCustom.RoomCode} · {teamTxt} · Thành viên: {activeCustom.Members?.Count ?? 1}/{activeCustom.MaxPlayers}"
+				: $"Chế độ: {teamTxt} · Ghế người xem: {specTxt}";
 		}
 
 		_inviteRowMap.Clear();
@@ -2110,8 +2175,11 @@ public partial class ModeSelectScreen : Control
 		}
 
 		double now = Time.GetTicksMsec() / 1000.0;
+		IEnumerable<FriendMeta> sourceFriends = (_data != null && _data.IsOnlineSession)
+			? _onlineInviteFriends
+			: GameCatalog.SampleFriends;
 
-		foreach (var friend in GameCatalog.SampleFriends)
+		foreach (var friend in sourceFriends)
 		{
 			var card = new PanelContainer
 			{
@@ -2299,9 +2367,39 @@ public partial class ModeSelectScreen : Control
 		bool firstInvite = _invitedFriendIds.Add(friend.Id);
 		_inviteCooldownEndSec[friend.Id] = now + InviteCooldownSeconds;
 
-		ShowToast(firstInvite
-			? $"Đã gửi lời mời tới {friend.Name}!"
-			: $"Đã gửi lại lời mời tới {friend.Name}!");
+		var rt = RealtimeMatchClient.Instance;
+		if (_data != null && _data.IsOnlineSession && rt != null)
+		{
+			if (rt.ActiveCustomRoom == null)
+			{
+				_pendingOnlineInviteFriendId = friend.Id;
+				_pendingOnlineInviteFriendName = friend.Name;
+				var customCfg = new Dictionary<string, object>
+				{
+					["spectatorSeats"] = _draftSpectators,
+					["matchMinutes"] = _draftMinutes,
+					["startingRedRadish"] = _draftRedRadish,
+					["startingWhiteRadish"] = _draftWhiteRadish,
+					["allowConsumables"] = _draftAllowConsumables,
+					["isPrivateRoom"] = _draftIsPrivate
+				};
+				rt.SendCustomCreate(_draftTeamMode, _draftMapId, customCfg);
+				ShowToast($"Đang tạo phòng Custom & mời {friend.Name}...");
+			}
+			else
+			{
+				rt.SendCustomInvite(friend.Id);
+				ShowToast(firstInvite
+					? $"Đã gửi lời mời vào phòng {rt.ActiveCustomRoom.RoomCode} tới {friend.Name}!"
+					: $"Đã gửi lại lời mời tới {friend.Name}!");
+			}
+		}
+		else
+		{
+			ShowToast(firstInvite
+				? $"Đã gửi lời mời tới {friend.Name}!"
+				: $"Đã gửi lại lời mời tới {friend.Name}!");
+		}
 
 		if (_inviteRowMap.TryGetValue(friend.Id, out var row))
 		{
