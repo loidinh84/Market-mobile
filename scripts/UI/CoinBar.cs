@@ -11,9 +11,9 @@ public partial class CoinBar : PanelContainer
     public delegate void AddCoinPressedEventHandler();
 
     [Export] public int InitialCoins { get; set; } = 123456;
-    [Export] public bool ShowAddButton { get; set; } = true;
+    [Export] public bool ShowAddButton { get; set; } = false;
     [Export] public Texture2D CurrencyIcon { get; set; }
-    [Export] public Vector2 IconSize { get; set; } = new(48f, 48f);
+    [Export] public Vector2 IconSize { get; set; } = new(42f, 42f);
 
     private TextureRect _iconRect;
     private Label _coinNumber;

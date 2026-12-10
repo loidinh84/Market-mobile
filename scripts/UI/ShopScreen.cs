@@ -344,9 +344,6 @@ public partial class ShopScreen : Control
 		_styleTabHover ??= _styleTabInactive;
 		_styleTabFocusEmpty = new StyleBoxEmpty();
 
-		ApplyShopCurrencyBarTheme(_coinBar);
-		ApplyShopCurrencyBarTheme(_rauBar);
-
 		_marketToolbar = GetNodeOrNull<Control>("ShopPanel/MainVBox/BodyMargin/BodyVBox/MarketToolbar");
 		_postTradeBtn = GetNodeOrNull<Button>("ShopPanel/MainVBox/BodyMargin/BodyVBox/MarketToolbar/PostTradeBtn");
 		_scrollContainer = GetNodeOrNull<ScrollContainer>("ShopPanel/MainVBox/BodyMargin/BodyVBox/ScrollContainer");
@@ -412,39 +409,6 @@ public partial class ShopScreen : Control
 
 		ConfigureOptionDropdown(_offerItemOption);
 		ConfigureOptionDropdown(_wantOption);
-	}
-
-	private void ApplyShopCurrencyBarTheme(CoinBar bar)
-	{
-		if (bar == null) return;
-
-		var coinLabel = bar.GetNodeOrNull<Label>("HBox/CoinNumber");
-		if (coinLabel != null)
-		{
-			coinLabel.AddThemeColorOverride("font_color", ColorCurrencyText);
-			coinLabel.AddThemeConstantOverride("outline_size", 0);
-		}
-
-		var addBtn = bar.GetNodeOrNull<Button>("HBox/AddCoinBtn");
-		if (addBtn != null)
-		{
-			var normalTex = LoadIcon("res://assets/sprites/icons/nut_cong_binh_thuong.png");
-			var pressedTex = LoadIcon("res://assets/sprites/icons/nut_cong_dang_bam_xanh.png");
-			if (normalTex != null && pressedTex != null)
-			{
-				var styleNormal = new StyleBoxTexture { Texture = normalTex };
-				var styleGreen = new StyleBoxTexture { Texture = pressedTex };
-
-				addBtn.Icon = null;
-				addBtn.Flat = false;
-				addBtn.CustomMinimumSize = new Vector2(42f, 42f);
-				addBtn.AddThemeStyleboxOverride("normal", styleNormal);
-				addBtn.AddThemeStyleboxOverride("hover", styleGreen);
-				addBtn.AddThemeStyleboxOverride("pressed", styleGreen);
-				addBtn.AddThemeStyleboxOverride("hover_pressed", styleGreen);
-				addBtn.AddThemeStyleboxOverride("focus", _styleTabFocusEmpty);
-			}
-		}
 	}
 
 	private static void ConfigureOptionDropdown(OptionButton option)

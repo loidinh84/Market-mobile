@@ -4,9 +4,9 @@ using System.Threading.Tasks;
 using Godot;
 using MarketMobile.Core;
 using MarketMobile.Gameplay;
-using MarketMobile.Utils;
 
 namespace MarketMobile.UI;
+
 public partial class MatchLoadingScreen : Control
 {
 	private sealed class LoadingPlayerCard
@@ -15,7 +15,7 @@ public partial class MatchLoadingScreen : Control
 		public Control FrontView;
 		public Control BackView;
 		public Label PercentLabel;
-		public ProgressBar MiniProgress;
+		public TextureProgressBar CardProgress;
 		public bool IsFlipped;
 		public bool IsSelf;
 		public float LoadSpeed;
@@ -23,9 +23,20 @@ public partial class MatchLoadingScreen : Control
 	}
 
 	private const float MinVisualLoadSeconds = 3.2f;
+	private const int MaxCharSlotDisplay = 5;
+	private const int MaxItemSlotDisplay = 3;
 
 	private static readonly Font OrcishFont = GD.Load<Font>("res://assets/fonts/FZ-Orcish.ttf");
 	private static readonly Texture2D TexAvatar = GD.Load<Texture2D>("res://assets/sprites/icons/avatar_character.png");
+
+	// Loading screen UI textures
+	private static readonly Texture2D TexCardLeftTeal = GD.Load<Texture2D>("res://assets/sprites/ui/loading/02_PlayerCards/card_player_left_teal.png");
+	private static readonly Texture2D TexCardRightRed = GD.Load<Texture2D>("res://assets/sprites/ui/loading/02_PlayerCards/card_player_right_red.png");
+	private static readonly Texture2D TexBarFillGreen = GD.Load<Texture2D>("res://assets/sprites/ui/loading/02_PlayerCards/bar_card_fill_green.png");
+	private static readonly Texture2D TexBarFillRed = GD.Load<Texture2D>("res://assets/sprites/ui/loading/02_PlayerCards/bar_card_fill_red.png");
+	private static readonly Texture2D TexSlotCharFrame = GD.Load<Texture2D>("res://assets/sprites/ui/loading/03_SlotsAndHeader/slot_character_frame.png");
+	private static readonly Texture2D TexSlotItemFrame = GD.Load<Texture2D>("res://assets/sprites/ui/loading/03_SlotsAndHeader/slot_item_frame.png");
+	private static readonly Texture2D TexSlotEmptyDashed = GD.Load<Texture2D>("res://assets/sprites/ui/loading/03_SlotsAndHeader/slot_empty_dashed.png");
 
 	private static readonly string[] RankIconPaths =
 	{
@@ -38,23 +49,7 @@ public partial class MatchLoadingScreen : Control
 		"res://assets/sprites/ui/ranks_128x128/rank_07_thach_dau.png"
 	};
 
-	private static readonly string[] QuickStickerPaths =
-	{
-		"res://assets/sprites/stickers/packs/capybara/capybara_01.png",
-		"res://assets/sprites/stickers/packs/capybara/capybara_04.png",
-		"res://assets/sprites/stickers/packs/duck/duck_01.png",
-		"res://assets/sprites/stickers/packs/pochacco/pochacco_01.png"
-	};
-
-	private static readonly string[] MarketTips =
-	{
-		"Mẹo: Chạm vào thẻ người chơi để lật xem vật phẩm và chỉ số!",
-		"Mẹo: Kết hợp tướng Đỡ đòn đi trước và Xạ thủ phía sau để giữ đường hiệu quả.",
-		"Mẹo: Trà Đá Hồi Sức giúp lật kèo giao tranh ngay khi máu xuống thấp.",
-		"Mẹo: Bùa X2 Doanh Thu nhân đôi lượng Vàng nhận được khi giành chiến thắng.",
-		"Mẹo: Cân đối Củ Cải Đỏ và Củ Cải Trắng để gọi tướng liên tục không bị hụt nhịp.",
-		"Mẹo: Trong 2 VS 2, hãy quan sát đội hình đồng đội để bù đắp vai trò còn thiếu."
-	};
+	private static readonly StyleBoxEmpty TransparentStyle = new();
 
 	private TextureRect _mapBgFallback;
 	private SubViewportContainer _mapBgViewportContainer;
@@ -63,11 +58,6 @@ public partial class MatchLoadingScreen : Control
 	private VBoxContainer _blueTeamVBox;
 	private Control _vsBadge;
 	private VBoxContainer _redTeamVBox;
-	private HBoxContainer _emoteBar;
-	private Button _tipBtn;
-	private ProgressBar _loadingBar;
-	private Label _loadingStatusLabel;
-	private Control _emoteFloatLayer;
 
 	private PlayerDataManager _data;
 	private string _targetScenePath = "res://scenes/gameplay/map_01_market_village.tscn";
@@ -76,11 +66,8 @@ public partial class MatchLoadingScreen : Control
 	private float _elapsed = 0f;
 	private float _realProgress = 0f;
 	private float _displayedProgress = 0f;
-	private int _currentTipIndex = 0;
-	private bool _npcEmoteSent = false;
 
 	private readonly List<LoadingPlayerCard> _playerCards = new();
-	private LoadingPlayerCard _selfCard;
 	private readonly Godot.Collections.Array _threadedProgressArray = new();
 
 	public override void _Ready()
@@ -88,15 +75,10 @@ public partial class MatchLoadingScreen : Control
 		_mapBgFallback = GetNodeOrNull<TextureRect>("MapBgFallback");
 		_mapBgViewportContainer = GetNodeOrNull<SubViewportContainer>("MapBgViewportContainer");
 		_mapBgViewport = GetNodeOrNull<SubViewport>("MapBgViewportContainer/MapBgViewport");
-		_mapTitleLabel = GetNodeOrNull<Label>("MainVBox/HeaderPanel/HBox/MapTitleLabel");
-		_blueTeamVBox = GetNodeOrNull<VBoxContainer>("MainVBox/ArenaCenter/VersusHBox/BlueTeamVBox");
-		_vsBadge = GetNodeOrNull<Control>("MainVBox/ArenaCenter/VersusHBox/VsBadge");
-		_redTeamVBox = GetNodeOrNull<VBoxContainer>("MainVBox/ArenaCenter/VersusHBox/RedTeamVBox");
-		_emoteBar = GetNodeOrNull<HBoxContainer>("MainVBox/FooterPanel/VBox/TopRow/EmoteBar");
-		_tipBtn = GetNodeOrNull<Button>("MainVBox/FooterPanel/VBox/TopRow/TipBtn");
-		_loadingBar = GetNodeOrNull<ProgressBar>("MainVBox/FooterPanel/VBox/ProgressRow/LoadingBar");
-		_loadingStatusLabel = GetNodeOrNull<Label>("MainVBox/FooterPanel/VBox/ProgressRow/LoadingStatusLabel");
-		_emoteFloatLayer = GetNodeOrNull<Control>("EmoteFloatLayer");
+		_mapTitleLabel = GetNodeOrNull<Label>("TopHeader/ModeHeaderPlaque/MapTitleLabel");
+		_blueTeamVBox = GetNodeOrNull<VBoxContainer>("ArenaCenter/VersusHBox/BlueTeamVBox");
+		_vsBadge = GetNodeOrNull<Control>("ArenaCenter/VersusHBox/VsBadge");
+		_redTeamVBox = GetNodeOrNull<VBoxContainer>("ArenaCenter/VersusHBox/RedTeamVBox");
 
 		_data = PlayerDataManager.Instance ?? GetNodeOrNull<PlayerDataManager>("/root/PlayerDataManager");
 		var map = GameCatalog.FindMap(_data?.SelectedMapId);
@@ -111,12 +93,6 @@ public partial class MatchLoadingScreen : Control
 			_mapTitleLabel.Text = $"{map?.Name ?? "Chợ Đầu Mối"} · {GameCatalog.GetPlayTypeShortLabel(playType)} · {GameCatalog.GetTeamModeLabel(teamMode)}";
 		}
 
-		if (_tipBtn != null)
-		{
-			_tipBtn.Text = MarketTips[0];
-			_tipBtn.Pressed += CycleNextTip;
-		}
-
 		if (_data != null && _data.IsOnlineSession && ApiClient.Instance != null)
 		{
 			_ = RegisterServerMatchStartAsync();
@@ -124,7 +100,6 @@ public partial class MatchLoadingScreen : Control
 
 		SetupMapBackground(map);
 		BuildVersusCards();
-		BuildQuickEmoteBar();
 		PlayIntroAnimation();
 		BeginThreadedMapLoad();
 	}
@@ -136,14 +111,6 @@ public partial class MatchLoadingScreen : Control
 		float dt = (float)delta;
 		_elapsed += dt;
 
-		// Đồng đội/đối thủ thả 1 sticker vui sau ~1.5s
-		if (!_npcEmoteSent && _elapsed >= 1.5f && _playerCards.Count > 1)
-		{
-			_npcEmoteSent = true;
-			var npcCard = _playerCards[_playerCards.Count - 1];
-			SpawnFloatingSticker(npcCard.RootBtn, QuickStickerPaths[GD.RandRange(0, QuickStickerPaths.Length - 1)]);
-		}
-
 		bool realLoaded = false;
 		if (_threadedRequested)
 		{
@@ -152,12 +119,9 @@ public partial class MatchLoadingScreen : Control
 			{
 				_realProgress = Mathf.Clamp(_threadedProgressArray[0].AsSingle(), 0f, 1f);
 			}
-			if (status == ResourceLoader.ThreadLoadStatus.Loaded)
-			{
-				_realProgress = 1f;
-				realLoaded = true;
-			}
-			else if (status == ResourceLoader.ThreadLoadStatus.Failed || status == ResourceLoader.ThreadLoadStatus.InvalidResource)
+			if (status == ResourceLoader.ThreadLoadStatus.Loaded
+				|| status == ResourceLoader.ThreadLoadStatus.Failed
+				|| status == ResourceLoader.ThreadLoadStatus.InvalidResource)
 			{
 				_realProgress = 1f;
 				realLoaded = true;
@@ -174,11 +138,6 @@ public partial class MatchLoadingScreen : Control
 		_displayedProgress = Mathf.MoveToward(_displayedProgress, targetVisual, dt * 0.85f);
 
 		int pct = Mathf.Clamp(Mathf.RoundToInt(_displayedProgress * 100f), 0, 100);
-		if (_loadingBar != null) _loadingBar.Value = pct;
-		if (_loadingStatusLabel != null)
-		{
-			_loadingStatusLabel.Text = pct >= 100 ? "Vào trận!" : $"Đang tải trận... {pct}%";
-		}
 
 		foreach (var card in _playerCards)
 		{
@@ -194,7 +153,7 @@ public partial class MatchLoadingScreen : Control
 
 			int cardPct = Mathf.RoundToInt(card.SimulatedPercent);
 			if (card.PercentLabel != null) card.PercentLabel.Text = $"{cardPct}%";
-			if (card.MiniProgress != null) card.MiniProgress.Value = cardPct;
+			if (card.CardProgress != null) card.CardProgress.Value = cardPct;
 		}
 
 		if (realLoaded && _displayedProgress >= 0.999f && _elapsed >= MinVisualLoadSeconds)
@@ -301,11 +260,11 @@ public partial class MatchLoadingScreen : Control
 		int selfMatches = _data != null ? _data.TotalMatches : 48;
 		int selfWinRate = _data != null ? Mathf.RoundToInt(_data.WinRatePercent) : 68;
 		int[] selfChars = _data?.ActiveMatchCharacterIndices is { Length: > 0 } ? _data.ActiveMatchCharacterIndices : new[] { 0 };
-		string[] selfItems = _data?.ActiveMatchItemIds ?? System.Array.Empty<string>();
+		string[] selfItems = _data?.ActiveMatchItemIds ?? Array.Empty<string>();
 
-		// Phe bạn (Trái)
-		_selfCard = CreatePlayerCard(
-			_blueTeamVBox, isBlueTeam: true, isSelf: true,
+		// Phe bạn (Trái - xanh ngọc)
+		CreatePlayerCard(
+			_blueTeamVBox, isBlueTeam: true, isSelf: true, isCompact: isDuo,
 			selfName, selfLevel, selfRank, selfWinRate, selfMatches,
 			selfChars, selfItems, loadSpeed: 1.0f);
 
@@ -313,15 +272,15 @@ public partial class MatchLoadingScreen : Control
 		{
 			string mateName = playType == PlayMatchType.Bot ? "Bot Đồng Đội" : "Trần Minh Khoa";
 			CreatePlayerCard(
-				_blueTeamVBox, isBlueTeam: true, isSelf: false,
+				_blueTeamVBox, isBlueTeam: true, isSelf: false, isCompact: true,
 				mateName, 14, 2, 62, 74,
 				new[] { 0, 1, 2 }, new[] { "item_tra_da", "item_bua_x2" }, loadSpeed: 1.08f);
 		}
 
-		// Phe đối thủ (Phải)
+		// Phe đối thủ (Phải - đỏ thẫm)
 		string opp1Name = playType == PlayMatchType.Bot ? "Bot Tiểu Thương #1" : "Hai Lúa Miền Tây";
 		CreatePlayerCard(
-			_redTeamVBox, isBlueTeam: false, isSelf: false,
+			_redTeamVBox, isBlueTeam: false, isSelf: false, isCompact: isDuo,
 			opp1Name, 15, 3, 59, 91,
 			new[] { 1, 2, 3 }, new[] { "item_nuoc_mia", "item_giap_noi" }, loadSpeed: 1.15f);
 
@@ -329,7 +288,7 @@ public partial class MatchLoadingScreen : Control
 		{
 			string opp2Name = playType == PlayMatchType.Bot ? "Bot Tiểu Thương #2" : "Chị Tư Sạp Rau";
 			CreatePlayerCard(
-				_redTeamVBox, isBlueTeam: false, isSelf: false,
+				_redTeamVBox, isBlueTeam: false, isSelf: false, isCompact: true,
 				opp2Name, 13, 2, 55, 63,
 				new[] { 0, 3 }, new[] { "item_tra_da", "item_gio_hang" }, loadSpeed: 0.96f);
 		}
@@ -339,6 +298,7 @@ public partial class MatchLoadingScreen : Control
 		VBoxContainer parent,
 		bool isBlueTeam,
 		bool isSelf,
+		bool isCompact,
 		string playerName,
 		int level,
 		int rankIndex,
@@ -348,233 +308,289 @@ public partial class MatchLoadingScreen : Control
 		string[] itemIds,
 		float loadSpeed)
 	{
+		float cardW = isCompact ? 536f : 648f;
+		float cardH = isCompact ? 418f : 620f;
+
 		var btn = new Button
 		{
-			CustomMinimumSize = new Vector2(610, 210),
+			CustomMinimumSize = new Vector2(cardW, cardH),
 			FocusMode = FocusModeEnum.None,
 			MouseDefaultCursorShape = CursorShape.PointingHand
 		};
+		btn.AddThemeStyleboxOverride("normal", TransparentStyle);
+		btn.AddThemeStyleboxOverride("hover", TransparentStyle);
+		btn.AddThemeStyleboxOverride("pressed", TransparentStyle);
+		btn.AddThemeStyleboxOverride("focus", TransparentStyle);
 
-		Color borderCol = isSelf
-			? new Color(0.98f, 0.80f, 0.30f, 0.90f)
-			: (isBlueTeam ? new Color(0.36f, 0.68f, 0.98f, 0.68f) : new Color(0.94f, 0.42f, 0.40f, 0.68f));
-		Color bgCol = isBlueTeam
-			? new Color(0.08f, 0.12f, 0.24f, 0.56f)
-			: new Color(0.22f, 0.09f, 0.14f, 0.56f);
+		// 1. Avatar tròn đặt DƯỚI lỗ tròn trong suốt của card_player_left_teal / card_player_right_red (476x468, tâm lỗ 74.5, đường kính 120)
+		float holeCx = isBlueTeam ? (cardW * (74.5f / 476f)) : (cardW * ((477f - 74.5f) / 477f));
+		float holeCy = cardH * (74.5f / 468f);
+		float holeDiam = Mathf.Min(cardW * (128f / 476f), cardH * (128f / 468f));
 
-		var style = new StyleBoxFlat
+		var avatarClip = new Panel
 		{
-			BgColor = bgCol,
-			BorderWidthLeft = isSelf ? 3 : 2,
-			BorderWidthTop = isSelf ? 3 : 2,
-			BorderWidthRight = isSelf ? 3 : 2,
-			BorderWidthBottom = isSelf ? 3 : 2,
-			BorderColor = borderCol,
-			CornerRadiusTopLeft = 18,
-			CornerRadiusTopRight = 18,
-			CornerRadiusBottomRight = 18,
-			CornerRadiusBottomLeft = 18
+			ClipChildren = ClipChildrenMode.Only,
+			MouseFilter = MouseFilterEnum.Ignore
 		};
-		btn.AddThemeStyleboxOverride("normal", style);
-		btn.AddThemeStyleboxOverride("hover", style);
-		btn.AddThemeStyleboxOverride("pressed", style);
-
-		var margin = new MarginContainer { MouseFilter = MouseFilterEnum.Ignore };
-		margin.SetAnchorsPreset(LayoutPreset.FullRect);
-		margin.AddThemeConstantOverride("margin_left", 18);
-		margin.AddThemeConstantOverride("margin_top", 14);
-		margin.AddThemeConstantOverride("margin_right", 18);
-		margin.AddThemeConstantOverride("margin_bottom", 14);
-		btn.AddChild(margin);
-
-		var outerVBox = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-		outerVBox.AddThemeConstantOverride("separation", 10);
-		margin.AddChild(outerVBox);
-
-		// Header thẻ: Avatar + Tên + Rank + % Load
-		var headerHBox = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-		headerHBox.AddThemeConstantOverride("separation", 14);
-		outerVBox.AddChild(headerHBox);
+		int avatarRad = Mathf.CeilToInt(holeDiam * 0.5f);
+		avatarClip.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+		{
+			BgColor = isBlueTeam ? new Color(0.14f, 0.36f, 0.36f, 1f) : new Color(0.46f, 0.16f, 0.16f, 1f),
+			CornerRadiusTopLeft = avatarRad,
+			CornerRadiusTopRight = avatarRad,
+			CornerRadiusBottomRight = avatarRad,
+			CornerRadiusBottomLeft = avatarRad
+		});
+		PlaceRect(avatarClip, holeCx - holeDiam * 0.5f, holeCy - holeDiam * 0.5f, holeDiam, holeDiam);
+		btn.AddChild(avatarClip);
 
 		if (TexAvatar != null)
 		{
-			var avatarFrame = new PanelContainer
+			var avTex = new TextureRect
 			{
-				CustomMinimumSize = new Vector2(64, 64),
-				MouseFilter = MouseFilterEnum.Ignore
-			};
-			avatarFrame.AddThemeStyleboxOverride("panel", MakeMiniTileStyle(borderCol));
-			avatarFrame.AddChild(new TextureRect
-			{
-				Texture = TexAvatar,
 				ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-				StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-				MouseFilter = MouseFilterEnum.Ignore
-			});
-			headerHBox.AddChild(avatarFrame);
+				StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
+				MouseFilter = MouseFilterEnum.Ignore,
+				Texture = TexAvatar
+			};
+			avTex.SetAnchorsPreset(LayoutPreset.FullRect);
+			avatarClip.AddChild(avTex);
 		}
+
+		// 2. Nền thẻ chính phủ lên trên viền lỗ tròn avatar
+		var cardBg = new TextureRect
+		{
+			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+			StretchMode = TextureRect.StretchModeEnum.Scale,
+			MouseFilter = MouseFilterEnum.Ignore,
+			Texture = isBlueTeam ? TexCardLeftTeal : TexCardRightRed
+		};
+		cardBg.SetAnchorsPreset(LayoutPreset.FullRect);
+		btn.AddChild(cardBg);
+
+		// 3. Nội dung Header (dải xanh/đỏ: y = 8%..25.6% của thẻ)
+		float hdrTop = cardH * 0.082f;
+		float hdrH = cardH * 0.172f;
+		float rankColW = cardW * 0.145f;
+		float textX = isBlueTeam ? (cardW * 0.315f) : (cardW * 0.245f);
+		float textW = cardW * 0.44f;
+		float rankColX = isBlueTeam ? (cardW * 0.755f) : (cardW * 0.095f);
 
 		var nameVBox = new VBoxContainer
 		{
-			SizeFlagsHorizontal = SizeFlags.ExpandFill,
 			Alignment = BoxContainer.AlignmentMode.Center,
 			MouseFilter = MouseFilterEnum.Ignore
 		};
-		nameVBox.AddThemeConstantOverride("separation", 2);
-		headerHBox.AddChild(nameVBox);
+		nameVBox.AddThemeConstantOverride("separation", isCompact ? 1 : 3);
+		PlaceRect(nameVBox, textX, hdrTop, textW, hdrH);
+		btn.AddChild(nameVBox);
 
 		string displayName = isSelf ? $"{playerName} (Bạn)" : playerName;
-		nameVBox.AddChild(MakeLabel(displayName, new Color(1f, 0.96f, 0.85f, 1f), 25, expandFill: true, clip: true));
-		nameVBox.AddChild(MakeLabel($"Cấp {level} · Chạm để xem chi tiết", new Color(0.76f, 0.84f, 0.98f, 0.86f), 18, expandFill: true, clip: true));
+		var nameLbl = MakeOutlinedLabel(displayName, new Color(1f, 0.99f, 0.94f, 1f), isCompact ? 22 : 28, expandFill: true, clip: true);
+		nameLbl.HorizontalAlignment = HorizontalAlignment.Center;
+		nameVBox.AddChild(nameLbl);
+
+		var subLbl = MakeOutlinedLabel(
+			$"Cấp {level} · Chạm để xem chi tiết",
+			isBlueTeam ? new Color(0.84f, 0.95f, 0.94f, 0.92f) : new Color(0.98f, 0.88f, 0.84f, 0.92f),
+			isCompact ? 14 : 18,
+			expandFill: true,
+			clip: true,
+			outlineSize: 2);
+		subLbl.HorizontalAlignment = HorizontalAlignment.Center;
+		nameVBox.AddChild(subLbl);
+
+		// Cột Rank + % Load
+		var rankVBox = new VBoxContainer
+		{
+			Alignment = BoxContainer.AlignmentMode.Center,
+			MouseFilter = MouseFilterEnum.Ignore
+		};
+		rankVBox.AddThemeConstantOverride("separation", 0);
+		PlaceRect(rankVBox, rankColX, hdrTop - 2f, rankColW, hdrH + 4f);
+		btn.AddChild(rankVBox);
 
 		int clampedRank = Mathf.Clamp(rankIndex, 0, RankIconPaths.Length - 1);
 		var rankTex = GD.Load<Texture2D>(RankIconPaths[clampedRank]);
 		if (rankTex != null)
 		{
-			headerHBox.AddChild(new TextureRect
+			float rankIconSz = isCompact ? 36f : 50f;
+			var rankIcon = new TextureRect
 			{
-				Texture = rankTex,
-				CustomMinimumSize = new Vector2(52, 52),
-				SizeFlagsVertical = SizeFlags.ShrinkCenter,
 				ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
 				StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-				MouseFilter = MouseFilterEnum.Ignore
-			});
+				CustomMinimumSize = new Vector2(rankIconSz, rankIconSz),
+				SizeFlagsHorizontal = SizeFlags.ShrinkCenter,
+				MouseFilter = MouseFilterEnum.Ignore,
+				Texture = rankTex
+			};
+			rankVBox.AddChild(rankIcon);
 		}
 
-		var pctLbl = MakeLabel("0%", new Color(0.50f, 0.96f, 0.72f, 1f), 26, expandFill: false, clip: false);
-		pctLbl.CustomMinimumSize = new Vector2(68, 0);
-		pctLbl.HorizontalAlignment = HorizontalAlignment.Right;
-		headerHBox.AddChild(pctLbl);
+		var pctLbl = MakeOutlinedLabel(
+			"0%",
+			new Color(0.60f, 0.98f, 0.72f, 1f),
+			isCompact ? 17 : 22,
+			expandFill: false,
+			clip: false,
+			outlineSize: 3);
+		pctLbl.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
+		pctLbl.HorizontalAlignment = HorizontalAlignment.Center;
+		rankVBox.AddChild(pctLbl);
 
-		// Mặt trước: Đội hình nhân vật (không bọc hộp chữ nhật quanh chữ)
-		var frontView = new HBoxContainer
+		// 4. Vùng thân giấy kem (x = 9.8%..90.2%, y = 29%..85.5%)
+		float bodyX = cardW * 0.098f;
+		float bodyY = cardH * 0.292f;
+		float bodyW = cardW * 0.804f;
+		float bodyH = cardH * 0.562f;
+
+		// Mặt trước: Đội hình (5 ô) + Vật phẩm (3 ô) giống ảnh mẫu
+		var frontView = new VBoxContainer
 		{
-			SizeFlagsVertical = SizeFlags.ExpandFill,
+			Alignment = BoxContainer.AlignmentMode.Center,
 			MouseFilter = MouseFilterEnum.Ignore
 		};
-		frontView.AddThemeConstantOverride("separation", 18);
-		outerVBox.AddChild(frontView);
+		frontView.AddThemeConstantOverride("separation", isCompact ? 8 : 14);
+		PlaceRect(frontView, bodyX, bodyY, bodyW, bodyH);
+		btn.AddChild(frontView);
+
+		frontView.AddChild(MakeSectionDivider("Đội hình", isCompact ? 16 : 21));
+
+		var charsRow = new HBoxContainer
+		{
+			Alignment = BoxContainer.AlignmentMode.Center,
+			MouseFilter = MouseFilterEnum.Ignore
+		};
+		charsRow.AddThemeConstantOverride("separation", isCompact ? 8 : 11);
+		frontView.AddChild(charsRow);
 
 		var chars = _data?.Characters ?? PlayerDataManager.CreateDefaultCharacters();
-		foreach (int ci in charIndices)
+		float charSlotW = isCompact ? 76f : 92f;
+		float charSlotH = isCompact ? 90f : 112f;
+
+		for (int i = 0; i < MaxCharSlotDisplay; i++)
 		{
-			if (ci < 0 || ci >= chars.Length) continue;
-			var ch = chars[ci];
-
-			var row = new HBoxContainer
+			bool hasChar = charIndices != null && i < charIndices.Length && charIndices[i] >= 0 && charIndices[i] < chars.Length;
+			if (hasChar)
 			{
-				SizeFlagsHorizontal = SizeFlags.ExpandFill,
-				SizeFlagsVertical = SizeFlags.ShrinkCenter,
-				MouseFilter = MouseFilterEnum.Ignore
-			};
-			row.AddThemeConstantOverride("separation", 8);
-
-			if (TexAvatar != null)
-			{
-				var iconFrame = new PanelContainer
-				{
-					CustomMinimumSize = new Vector2(46, 46),
-					SizeFlagsVertical = SizeFlags.ShrinkCenter,
-					MouseFilter = MouseFilterEnum.Ignore
-				};
-				iconFrame.AddThemeStyleboxOverride("panel", MakeMiniTileStyle(new Color(0.28f, 0.74f, 0.56f, 0.9f)));
-				iconFrame.AddChild(new TextureRect
-				{
-					Texture = TexAvatar,
-					Modulate = ch.Tint,
-					ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-					StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-					MouseFilter = MouseFilterEnum.Ignore
-				});
-				row.AddChild(iconFrame);
+				var ch = chars[charIndices[i]];
+				var portraitTex = CharacterVisualCatalog.GetPortraitTexture(ch.Id) ?? TexAvatar;
+				charsRow.AddChild(BuildSlotTile(
+					portraitTex,
+					CharacterVisualCatalog.GetEffectiveTint(ch),
+					TexSlotCharFrame,
+					ch.Name,
+					charSlotW,
+					charSlotH,
+					isCompact ? 13 : 16,
+					isItem: false));
 			}
-			row.AddChild(MakeLabel(ch.Name, new Color(0.98f, 0.97f, 0.92f, 0.98f), 20, expandFill: true, clip: true));
-			frontView.AddChild(row);
+			else
+			{
+				charsRow.AddChild(BuildEmptyDashedSlot(charSlotW, charSlotH, isCompact ? 13 : 16));
+			}
 		}
 
-		// Mặt sau (khi chạm lật thẻ): Vật phẩm mang theo + Tỉ lệ thắng (không bọc hộp chữ nhật)
-		var backView = new HBoxContainer
+		frontView.AddChild(MakeSectionDivider("Vật phẩm", isCompact ? 16 : 21));
+
+		var itemsRow = new HBoxContainer
 		{
-			Visible = false,
-			SizeFlagsVertical = SizeFlags.ExpandFill,
+			Alignment = BoxContainer.AlignmentMode.Center,
 			MouseFilter = MouseFilterEnum.Ignore
 		};
-		backView.AddThemeConstantOverride("separation", 18);
-		outerVBox.AddChild(backView);
+		itemsRow.AddThemeConstantOverride("separation", isCompact ? 16 : 22);
+		frontView.AddChild(itemsRow);
 
-		backView.AddChild(MakeLabel($"Thắng {winRatePct}% · {totalMatches} trận", new Color(1f, 0.90f, 0.56f, 1f), 21, expandFill: false, clip: false));
-
-		if (itemIds == null || itemIds.Length == 0)
+		float itemSlotSz = isCompact ? 72f : 94f;
+		for (int i = 0; i < MaxItemSlotDisplay; i++)
 		{
-			backView.AddChild(MakeLabel("· Không mang vật phẩm", new Color(0.84f, 0.86f, 0.94f, 0.85f), 20, expandFill: false, clip: false));
+			var meta = (itemIds != null && i < itemIds.Length && !string.IsNullOrEmpty(itemIds[i]))
+				? GameCatalog.FindConsumable(itemIds[i])
+				: null;
+			if (meta != null)
+			{
+				var tex = !string.IsNullOrEmpty(meta.IconPath) ? GD.Load<Texture2D>(meta.IconPath) : null;
+				itemsRow.AddChild(BuildSlotTile(
+					tex,
+					meta.IconTint,
+					TexSlotItemFrame,
+					meta.Name,
+					itemSlotSz,
+					itemSlotSz,
+					isCompact ? 13 : 16,
+					isItem: true));
+			}
+			else
+			{
+				itemsRow.AddChild(BuildEmptyDashedSlot(itemSlotSz, itemSlotSz, isCompact ? 13 : 16));
+			}
 		}
-		else
+
+		// Mặt sau (khi chạm vào thẻ): Thông tin chi tiết chỉ số & vật phẩm
+		var backView = new VBoxContainer
+		{
+			Visible = false,
+			Alignment = BoxContainer.AlignmentMode.Center,
+			MouseFilter = MouseFilterEnum.Ignore
+		};
+		backView.AddThemeConstantOverride("separation", isCompact ? 8 : 14);
+		PlaceRect(backView, bodyX + 12f, bodyY, bodyW - 24f, bodyH);
+		btn.AddChild(backView);
+
+		backView.AddChild(MakeSectionDivider("Hồ sơ chiến đấu", isCompact ? 16 : 21));
+		var statsLbl = MakeDarkLabel($"Tỉ lệ thắng: {winRatePct}%  ·  Tổng trận: {totalMatches}", isCompact ? 18 : 24);
+		statsLbl.HorizontalAlignment = HorizontalAlignment.Center;
+		backView.AddChild(statsLbl);
+
+		var heroNames = new List<string>();
+		if (charIndices != null)
+		{
+			foreach (int ci in charIndices)
+			{
+				if (ci >= 0 && ci < chars.Length) heroNames.Add($"{chars[ci].Name} ({chars[ci].Role})");
+			}
+		}
+		var heroesSummary = MakeDarkLabel(
+			heroNames.Count > 0 ? $"Tướng ra trận:\n{string.Join(" · ", heroNames)}" : "Chưa chọn tướng",
+			isCompact ? 15 : 19);
+		heroesSummary.HorizontalAlignment = HorizontalAlignment.Center;
+		heroesSummary.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+		backView.AddChild(heroesSummary);
+
+		var itemNames = new List<string>();
+		if (itemIds != null)
 		{
 			foreach (string id in itemIds)
 			{
 				var meta = GameCatalog.FindConsumable(id);
-				if (meta == null) continue;
-
-				var row = new HBoxContainer
-				{
-					SizeFlagsHorizontal = SizeFlags.ExpandFill,
-					SizeFlagsVertical = SizeFlags.ShrinkCenter,
-					MouseFilter = MouseFilterEnum.Ignore
-				};
-				row.AddThemeConstantOverride("separation", 8);
-
-				var tex = !string.IsNullOrEmpty(meta.IconPath) ? GD.Load<Texture2D>(meta.IconPath) : null;
-				if (tex != null)
-				{
-					var iconFrame = new PanelContainer
-					{
-						CustomMinimumSize = new Vector2(40, 40),
-						SizeFlagsVertical = SizeFlags.ShrinkCenter,
-						MouseFilter = MouseFilterEnum.Ignore
-					};
-					iconFrame.AddThemeStyleboxOverride("panel", MakeMiniTileStyle(new Color(0.88f, 0.66f, 0.28f, 0.9f)));
-					iconFrame.AddChild(new TextureRect
-					{
-						Texture = tex,
-						Modulate = meta.IconTint,
-						ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-						StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-						MouseFilter = MouseFilterEnum.Ignore
-					});
-					row.AddChild(iconFrame);
-				}
-				row.AddChild(MakeLabel(meta.Name, new Color(0.98f, 0.96f, 0.90f, 0.96f), 19, expandFill: true, clip: true));
-				backView.AddChild(row);
+				if (meta != null) itemNames.Add(meta.Name);
 			}
 		}
+		var itemsSummary = MakeDarkLabel(
+			itemNames.Count > 0 ? $"Vật phẩm mang theo: {string.Join(", ", itemNames)}" : "Không mang vật phẩm",
+			isCompact ? 15 : 19);
+		itemsSummary.HorizontalAlignment = HorizontalAlignment.Center;
+		itemsSummary.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+		backView.AddChild(itemsSummary);
 
-		// Thanh % mini cuối thẻ
-		var miniBar = new ProgressBar
+		// 5. Thanh tiến độ xanh/đỏ đặt khít trong rãnh nâu đáy thẻ (x = 15.13%..85.50%, y = 87.82%..90.60%)
+		float barX = cardW * 0.151f;
+		float barY = cardH * 0.876f;
+		float barW = cardW * 0.704f;
+		float barH = Mathf.Max(14f, cardH * 0.032f);
+
+		var cardProgress = new TextureProgressBar
 		{
-			CustomMinimumSize = new Vector2(0, 8),
+			MinValue = 0,
 			MaxValue = 100,
 			Value = 0,
-			ShowPercentage = false,
+			Step = 0.5,
+			NinePatchStretch = true,
+			TextureProgress = isBlueTeam ? TexBarFillGreen : TexBarFillRed,
 			MouseFilter = MouseFilterEnum.Ignore
 		};
-		miniBar.AddThemeStyleboxOverride("background", new StyleBoxFlat
-		{
-			BgColor = new Color(0.08f, 0.09f, 0.16f, 0.85f),
-			CornerRadiusTopLeft = 4,
-			CornerRadiusTopRight = 4,
-			CornerRadiusBottomRight = 4,
-			CornerRadiusBottomLeft = 4
-		});
-		miniBar.AddThemeStyleboxOverride("fill", new StyleBoxFlat
-		{
-			BgColor = isBlueTeam ? new Color(0.24f, 0.78f, 0.64f, 1f) : new Color(0.94f, 0.44f, 0.40f, 1f),
-			CornerRadiusTopLeft = 4,
-			CornerRadiusTopRight = 4,
-			CornerRadiusBottomRight = 4,
-			CornerRadiusBottomLeft = 4
-		});
-		outerVBox.AddChild(miniBar);
+		PlaceRect(cardProgress, barX, barY, barW, barH);
+		btn.AddChild(cardProgress);
 
 		var model = new LoadingPlayerCard
 		{
@@ -582,7 +598,7 @@ public partial class MatchLoadingScreen : Control
 			FrontView = frontView,
 			BackView = backView,
 			PercentLabel = pctLbl,
-			MiniProgress = miniBar,
+			CardProgress = cardProgress,
 			IsSelf = isSelf,
 			LoadSpeed = loadSpeed
 		};
@@ -592,6 +608,154 @@ public partial class MatchLoadingScreen : Control
 		parent?.AddChild(btn);
 		_playerCards.Add(model);
 		return model;
+	}
+
+	private static Control MakeSectionDivider(string title, int fontSize)
+	{
+		var row = new HBoxContainer
+		{
+			Alignment = BoxContainer.AlignmentMode.Center,
+			MouseFilter = MouseFilterEnum.Ignore
+		};
+		row.AddThemeConstantOverride("separation", 12);
+
+		var lineColor = new Color(0.68f, 0.58f, 0.44f, 0.55f);
+		row.AddChild(new ColorRect
+		{
+			Color = lineColor,
+			CustomMinimumSize = new Vector2(0, 2),
+			SizeFlagsHorizontal = SizeFlags.ExpandFill,
+			SizeFlagsVertical = SizeFlags.ShrinkCenter,
+			MouseFilter = MouseFilterEnum.Ignore
+		});
+
+		var lbl = MakeDarkLabel(title, fontSize);
+		lbl.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
+		row.AddChild(lbl);
+
+		row.AddChild(new ColorRect
+		{
+			Color = lineColor,
+			CustomMinimumSize = new Vector2(0, 2),
+			SizeFlagsHorizontal = SizeFlags.ExpandFill,
+			SizeFlagsVertical = SizeFlags.ShrinkCenter,
+			MouseFilter = MouseFilterEnum.Ignore
+		});
+
+		return row;
+	}
+
+	private static Control BuildSlotTile(
+		Texture2D iconTex,
+		Color iconTint,
+		Texture2D frameTex,
+		string labelText,
+		float slotW,
+		float slotH,
+		int labelFontSize,
+		bool isItem)
+	{
+		var vbox = new VBoxContainer
+		{
+			Alignment = BoxContainer.AlignmentMode.Begin,
+			MouseFilter = MouseFilterEnum.Ignore
+		};
+		vbox.AddThemeConstantOverride("separation", 4);
+
+		var frameHost = new Control
+		{
+			CustomMinimumSize = new Vector2(slotW, slotH),
+			SizeFlagsHorizontal = SizeFlags.ShrinkCenter,
+			MouseFilter = MouseFilterEnum.Ignore
+		};
+		vbox.AddChild(frameHost);
+
+		float inset = isItem ? 10f : 7f;
+		var innerBg = new Panel
+		{
+			ClipChildren = ClipChildrenMode.Only,
+			MouseFilter = MouseFilterEnum.Ignore
+		};
+		innerBg.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+		{
+			BgColor = isItem ? new Color(0.96f, 0.93f, 0.84f, 1f) : new Color(0.32f, 0.27f, 0.48f, 1f),
+			CornerRadiusTopLeft = 6,
+			CornerRadiusTopRight = 6,
+			CornerRadiusBottomRight = 6,
+			CornerRadiusBottomLeft = 6
+		});
+		PlaceRect(innerBg, inset, inset, slotW - inset * 2f, slotH - inset * 2f);
+		frameHost.AddChild(innerBg);
+
+		if (iconTex != null)
+		{
+			var iconRect = new TextureRect
+			{
+				ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+				StretchMode = isItem ? TextureRect.StretchModeEnum.KeepAspectCentered : TextureRect.StretchModeEnum.KeepAspectCovered,
+				Modulate = iconTint,
+				MouseFilter = MouseFilterEnum.Ignore,
+				Texture = iconTex
+			};
+			iconRect.SetAnchorsPreset(LayoutPreset.FullRect);
+			if (isItem)
+			{
+				iconRect.OffsetLeft = 4f;
+				iconRect.OffsetTop = 4f;
+				iconRect.OffsetRight = -4f;
+				iconRect.OffsetBottom = -4f;
+			}
+			innerBg.AddChild(iconRect);
+		}
+
+		if (frameTex != null)
+		{
+			var frameRect = new TextureRect
+			{
+				ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+				StretchMode = TextureRect.StretchModeEnum.Scale,
+				MouseFilter = MouseFilterEnum.Ignore,
+				Texture = frameTex
+			};
+			frameRect.SetAnchorsPreset(LayoutPreset.FullRect);
+			frameHost.AddChild(frameRect);
+		}
+
+		var lbl = MakeDarkLabel(labelText, labelFontSize);
+		lbl.CustomMinimumSize = new Vector2(slotW + 4f, 0);
+		lbl.HorizontalAlignment = HorizontalAlignment.Center;
+		lbl.ClipText = true;
+		vbox.AddChild(lbl);
+
+		return vbox;
+	}
+
+	private static Control BuildEmptyDashedSlot(float slotW, float slotH, int labelFontSize)
+	{
+		var vbox = new VBoxContainer
+		{
+			Alignment = BoxContainer.AlignmentMode.Begin,
+			MouseFilter = MouseFilterEnum.Ignore
+		};
+		vbox.AddThemeConstantOverride("separation", 4);
+
+		var dashed = new TextureRect
+		{
+			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+			StretchMode = TextureRect.StretchModeEnum.Scale,
+			CustomMinimumSize = new Vector2(slotW, slotH),
+			SizeFlagsHorizontal = SizeFlags.ShrinkCenter,
+			MouseFilter = MouseFilterEnum.Ignore,
+			Texture = TexSlotEmptyDashed
+		};
+		vbox.AddChild(dashed);
+
+		// Giữ cùng chiều cao dòng chữ để 5 ô thẳng hàng nhau
+		var spacerLbl = MakeDarkLabel(" ", labelFontSize);
+		spacerLbl.CustomMinimumSize = new Vector2(slotW + 4f, 0);
+		vbox.AddChild(spacerLbl);
+
+		return vbox;
 	}
 
 	private static void FlipCard(LoadingPlayerCard card)
@@ -610,96 +774,6 @@ public partial class MatchLoadingScreen : Control
 		}));
 		tw.TweenProperty(card.RootBtn, "scale:x", 1.0f, 0.14f)
 			.SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
-	}
-
-	private void BuildQuickEmoteBar()
-	{
-		if (_emoteBar == null) return;
-		foreach (Node child in _emoteBar.GetChildren()) child.QueueFree();
-
-		foreach (string path in QuickStickerPaths)
-		{
-			string stickerPath = path;
-			var tex = GD.Load<Texture2D>(stickerPath);
-			if (tex == null) continue;
-
-			var btn = new Button
-			{
-				CustomMinimumSize = new Vector2(56, 56),
-				FocusMode = FocusModeEnum.None,
-				MouseDefaultCursorShape = CursorShape.PointingHand
-			};
-			var style = new StyleBoxFlat
-			{
-				BgColor = new Color(0.08f, 0.10f, 0.18f, 0.36f),
-				CornerRadiusTopLeft = 28,
-				CornerRadiusTopRight = 28,
-				CornerRadiusBottomRight = 28,
-				CornerRadiusBottomLeft = 28
-			};
-			btn.AddThemeStyleboxOverride("normal", style);
-			btn.AddThemeStyleboxOverride("hover", style);
-			btn.AddThemeStyleboxOverride("pressed", style);
-
-			var icon = new TextureRect
-			{
-				Texture = tex,
-				ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-				StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-				MouseFilter = MouseFilterEnum.Ignore
-			};
-			icon.SetAnchorsPreset(LayoutPreset.FullRect);
-			icon.OffsetLeft = 6f;
-			icon.OffsetTop = 6f;
-			icon.OffsetRight = -6f;
-			icon.OffsetBottom = -6f;
-			btn.AddChild(icon);
-
-			btn.Pressed += () =>
-			{
-				if (_selfCard != null) SpawnFloatingSticker(_selfCard.RootBtn, stickerPath);
-			};
-
-			_emoteBar.AddChild(btn);
-			UIButtonHelper.AttachBounceEffect(btn, 0.90f);
-		}
-	}
-
-	private void SpawnFloatingSticker(Control anchorCard, string stickerPath)
-	{
-		if (_emoteFloatLayer == null || anchorCard == null || !IsInstanceValid(anchorCard)) return;
-		var tex = GD.Load<Texture2D>(stickerPath);
-		if (tex == null) return;
-
-		var rect = anchorCard.GetGlobalRect();
-		var bubble = new TextureRect
-		{
-			Texture = tex,
-			CustomMinimumSize = new Vector2(96, 96),
-			Size = new Vector2(96, 96),
-			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-			StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-			PivotOffset = new Vector2(48, 48),
-			Scale = new Vector2(0.4f, 0.4f),
-			MouseFilter = MouseFilterEnum.Ignore
-		};
-		float offsetX = (float)GD.RandRange(-45.0, 45.0);
-		bubble.GlobalPosition = new Vector2(rect.Position.X + rect.Size.X * 0.5f - 48f + offsetX, rect.Position.Y - 12f);
-		_emoteFloatLayer.AddChild(bubble);
-
-		var tw = bubble.CreateTween().SetParallel(true);
-		tw.TweenProperty(bubble, "scale", new Vector2(1.08f, 1.08f), 0.22f)
-			.SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
-		tw.TweenProperty(bubble, "position:y", bubble.Position.Y - 95f, 1.15f)
-			.SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
-		tw.TweenProperty(bubble, "modulate:a", 0f, 0.42f).SetDelay(0.75f);
-		tw.Chain().TweenCallback(Callable.From(() => bubble.QueueFree()));
-	}
-
-	private void CycleNextTip()
-	{
-		_currentTipIndex = (_currentTipIndex + 1) % MarketTips.Length;
-		if (_tipBtn != null) _tipBtn.Text = MarketTips[_currentTipIndex];
 	}
 
 	private async Task RegisterServerMatchStartAsync()
@@ -765,7 +839,17 @@ public partial class MatchLoadingScreen : Control
 		}
 	}
 
-	private static Label MakeLabel(string text, Color color, int fontSize, bool expandFill, bool clip)
+	private static void PlaceRect(Control ctrl, float x, float y, float w, float h)
+	{
+		ctrl.SetAnchorsPreset(LayoutPreset.TopLeft);
+		ctrl.OffsetLeft = x;
+		ctrl.OffsetTop = y;
+		ctrl.OffsetRight = x + w;
+		ctrl.OffsetBottom = y + h;
+		ctrl.CustomMinimumSize = new Vector2(w, h);
+	}
+
+	private static Label MakeOutlinedLabel(string text, Color color, int fontSize, bool expandFill, bool clip, int outlineSize = 4)
 	{
 		var lbl = new Label
 		{
@@ -779,26 +863,24 @@ public partial class MatchLoadingScreen : Control
 		if (OrcishFont != null) lbl.AddThemeFontOverride("font", OrcishFont);
 		lbl.AddThemeFontSizeOverride("font_size", fontSize);
 		lbl.AddThemeColorOverride("font_color", color);
-		lbl.AddThemeColorOverride("font_outline_color", new Color(0f, 0f, 0f, 0.72f));
-		lbl.AddThemeConstantOverride("outline_size", 4);
+		lbl.AddThemeColorOverride("font_outline_color", new Color(0.05f, 0.08f, 0.08f, 0.85f));
+		lbl.AddThemeConstantOverride("outline_size", outlineSize);
 		return lbl;
 	}
 
-	private static StyleBoxFlat MakeMiniTileStyle(Color borderColor) => new()
+	private static Label MakeDarkLabel(string text, int fontSize)
 	{
-		BgColor = new Color(0.95f, 0.92f, 0.85f, 1f),
-		BorderWidthLeft = 2,
-		BorderWidthTop = 2,
-		BorderWidthRight = 2,
-		BorderWidthBottom = 2,
-		BorderColor = borderColor,
-		ContentMarginLeft = 3f,
-		ContentMarginTop = 3f,
-		ContentMarginRight = 3f,
-		ContentMarginBottom = 3f,
-		CornerRadiusTopLeft = 10,
-		CornerRadiusTopRight = 10,
-		CornerRadiusBottomRight = 10,
-		CornerRadiusBottomLeft = 10
-	};
+		var lbl = new Label
+		{
+			Text = text,
+			SizeFlagsHorizontal = SizeFlags.ExpandFill,
+			SizeFlagsVertical = SizeFlags.ShrinkCenter,
+			VerticalAlignment = VerticalAlignment.Center,
+			MouseFilter = MouseFilterEnum.Ignore
+		};
+		if (OrcishFont != null) lbl.AddThemeFontOverride("font", OrcishFont);
+		lbl.AddThemeFontSizeOverride("font_size", fontSize);
+		lbl.AddThemeColorOverride("font_color", new Color(0.28f, 0.18f, 0.10f, 1f));
+		return lbl;
+	}
 }

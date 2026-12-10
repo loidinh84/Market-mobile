@@ -181,7 +181,8 @@ public partial class BattleCamera : Camera2D
             _shakeTimer = Mathf.Max(0f, _shakeTimer - dt);
             float ratio = _shakeDuration > 0.001f ? (_shakeTimer / _shakeDuration) : 0f;
             float mag = _shakeIntensity * ratio;
-            Offset = new Vector2((float)GD.RandRange(-mag, mag), (float)GD.RandRange(-mag, mag));
+            Vector2 rawOffset = new Vector2((float)GD.RandRange(-mag, mag), (float)GD.RandRange(-mag, mag));
+            Offset = ClampPositionToBounds(GlobalPosition + rawOffset) - GlobalPosition;
             if (_shakeTimer <= 0.001f)
             {
                 Offset = Vector2.Zero;
