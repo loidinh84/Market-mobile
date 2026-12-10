@@ -45,6 +45,8 @@ script = ExtResource("5_cam")
 TargetTileMap = NodePath("../TileMapLayer_Ground")
 StartFocus = 1
 
-[node name="BlueMarketZone" parent="." instance=ExtResource("6_blue_zone")]
+[node name="BlueMarketZone" parent="." unique_id=2040270883 instance=ExtResource("6_blue_zone")]
+visible = false
 
-[node name="RedMarketZone" parent="." instance=ExtResource("7_red_zone")]
+[node name="RedMarketZone" parent="." unique_id=271851362 instance=ExtResource("7_red_zone")]
+visible = false

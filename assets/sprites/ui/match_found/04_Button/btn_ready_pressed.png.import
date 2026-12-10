@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://byixur7ln14ga"
-path="res://.godot/imported/inset_summary_box.png-ea7be54c36f34ca287f9028e325858ee.ctex"
+uid="uid://cib754kbbn5wx"
+path="res://.godot/imported/btn_ready_pressed.png-710d438261d1d6cadb59c40fe48bd998.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/ui/battle/inset_summary_box.png"
-dest_files=["res://.godot/imported/inset_summary_box.png-ea7be54c36f34ca287f9028e325858ee.ctex"]
+source_file="res://assets/sprites/ui/match_found/04_Button/btn_ready_pressed.png"
+dest_files=["res://.godot/imported/btn_ready_pressed.png-710d438261d1d6cadb59c40fe48bd998.ctex"]
 
 [params]
 

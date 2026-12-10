@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bx4wiyps68tq"
-path="res://.godot/imported/profile_scroll.png-57ac70a159a51404514a7f27e860d371.ctex"
+uid="uid://bstyt7hgiw2gc"
+path="res://.godot/imported/slot_square_locked.png-84039fd52f627539a09061a3b0fa1a7b.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/ui/profile_scroll.png"
-dest_files=["res://.godot/imported/profile_scroll.png-57ac70a159a51404514a7f27e860d371.ctex"]
+source_file="res://assets/sprites/ui/prep-screen/04_CardsAndSlots/slot_square_locked.png"
+dest_files=["res://.godot/imported/slot_square_locked.png-84039fd52f627539a09061a3b0fa1a7b.ctex"]
 
 [params]
 

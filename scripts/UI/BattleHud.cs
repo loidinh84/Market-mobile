@@ -63,8 +63,7 @@ public partial class BattleHud : CanvasLayer
 	public event Action DefenseBranchModalClosed;
 	public event Action<Vector2> MinimapWorldRequested;
 	public event Action<Vector2> EdgeAlertFocusRequested;
-	public event Action<bool> PauseToggled;
-	public event Action RestartRequested;
+	public event Action SurrenderRequested;
 	public event Action ExitToLobbyRequested;
 
 	private static readonly Font OrcishFont = GD.Load<Font>("res://assets/fonts/FZ-Orcish.ttf");
@@ -95,7 +94,8 @@ public partial class BattleHud : CanvasLayer
 	private static readonly Texture2D TexBtnClose = GD.Load<Texture2D>("res://assets/sprites/ui/battle/btn_close_gold_bamboo.png");
 	private static readonly Texture2D TexEventBannerPlaque = GD.Load<Texture2D>("res://assets/sprites/ui/battle/banner_announcement_plaque.png");
 	private static readonly Texture2D TexPopupModalFrame = GD.Load<Texture2D>("res://assets/sprites/ui/battle/popup_modal_frame.png");
-	private static readonly Texture2D TexStatsInsetBox = GD.Load<Texture2D>("res://assets/sprites/ui/battle/inset_summary_box.png");
+	private static readonly Texture2D TexBannerVictory = GD.Load<Texture2D>("res://assets/sprites/ui/victory_lose/banner_victory.png");
+	private static readonly Texture2D TexBannerLose = GD.Load<Texture2D>("res://assets/sprites/ui/victory_lose/banner_lose.png");
 	private static readonly Texture2D TexBtnGreen = GD.Load<Texture2D>("res://assets/sprites/ui/battle/btn_pill_green_bamboo.png");
 	private static readonly Texture2D TexBtnAmber = GD.Load<Texture2D>("res://assets/sprites/ui/battle/btn_pill_amber_bamboo.png");
 	private static readonly Texture2D TexBtnRed = GD.Load<Texture2D>("res://assets/sprites/ui/battle/btn_pill_red_bamboo.png");
@@ -242,9 +242,11 @@ public partial class BattleHud : CanvasLayer
 	private Button _soundToggleBtn;
 	private bool _soundMuted = false;
 	private Control _resultModal;
-	private Label _resultTitleLabel;
-	private Label _resultSubtitleLabel;
-	private Label _resultStatsLabel;
+	private TextureRect _resultBannerRect;
+	private Label _resultTapHintLabel;
+	private Tween _resultTween;
+	private Tween _resultHintPulseTween;
+	private bool _resultCanTapToExit = false;
 
 	private readonly Dictionary<string, Texture2D> _texCache = new();
 	private int _cachedRed = 0;
@@ -374,9 +376,18 @@ public partial class BattleHud : CanvasLayer
 	{
 		if (!Visible || @event is not InputEventKey key || !key.Pressed || key.Echo) return;
 
+		if (_resultModal != null && _resultModal.Visible)
+		{
+			if (_resultCanTapToExit && (key.Keycode == Key.Escape || key.Keycode == Key.Enter || key.Keycode == Key.KpEnter || key.Keycode == Key.Space))
+			{
+				OnResultOverlayTapped();
+				GetViewport().SetInputAsHandled();
+			}
+			return;
+		}
+
 		if (key.Keycode == Key.Escape)
 		{
-			if (_resultModal != null && _resultModal.Visible) return;
 			if (_defenseBranchModal != null && _defenseBranchModal.Visible)
 			{
 				HideDefenseBranchPicker();
@@ -1278,24 +1289,73 @@ public partial class BattleHud : CanvasLayer
 		}
 	}
 
-	public void ShowMatchResult(bool victory, string subtitle, string statsSummary)
+	public void ShowMatchResult(bool victory)
 	{
 		if (_resultModal == null) return;
 		ToggleUpgradeDrawer(false);
 		if (_pauseModal != null) _pauseModal.Visible = false;
 
-		_resultTitleLabel.Text = victory ? "Chiến thắng!" : "Thất bại!";
-		_resultTitleLabel.AddThemeColorOverride("font_color", victory
-			? new Color(1f, 0.92f, 0.36f, 1f)
-			: new Color(1f, 0.82f, 0.78f, 1f));
-		_resultSubtitleLabel.Text = subtitle;
-		_resultStatsLabel.Text = statsSummary;
+		_resultTween?.Kill();
+		_resultHintPulseTween?.Kill();
+		_resultCanTapToExit = false;
+
+		if (_resultBannerRect != null)
+		{
+			_resultBannerRect.Texture = victory ? TexBannerVictory : TexBannerLose;
+			_resultBannerRect.PivotOffset = _resultBannerRect.CustomMinimumSize * 0.5f;
+			_resultBannerRect.Scale = new Vector2(0.64f, 0.64f);
+			_resultBannerRect.Modulate = new Color(1f, 1f, 1f, 0f);
+		}
+		if (_resultTapHintLabel != null)
+		{
+			_resultTapHintLabel.Modulate = new Color(1f, 1f, 1f, 0f);
+		}
 
 		_resultModal.Visible = true;
 		_resultModal.Modulate = new Color(1f, 1f, 1f, 0f);
-		var tw = CreateTween();
-		tw.TweenProperty(_resultModal, "modulate:a", 1f, 0.25f)
+
+		_resultTween = CreateTween().SetParallel(true);
+		_resultTween.TweenProperty(_resultModal, "modulate:a", 1f, 0.28f)
 			.SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+		if (_resultBannerRect != null)
+		{
+			_resultTween.TweenProperty(_resultBannerRect, "modulate:a", 1f, 0.26f)
+				.SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+			_resultTween.TweenProperty(_resultBannerRect, "scale", Vector2.One, 0.42f)
+				.SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+		}
+		if (_resultTapHintLabel != null)
+		{
+			_resultTween.TweenProperty(_resultTapHintLabel, "modulate:a", 1f, 0.30f)
+				.SetDelay(0.28f)
+				.SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+		}
+		_resultTween.Chain().TweenCallback(Callable.From(() =>
+		{
+			_resultCanTapToExit = true;
+			StartResultHintPulse();
+		}));
+	}
+
+	private void StartResultHintPulse()
+	{
+		if (_resultTapHintLabel == null || !IsInstanceValid(_resultTapHintLabel)) return;
+		_resultHintPulseTween?.Kill();
+		_resultHintPulseTween = CreateTween().SetLoops();
+		_resultHintPulseTween.TweenProperty(_resultTapHintLabel, "modulate:a", 0.52f, 0.85f)
+			.SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
+		_resultHintPulseTween.TweenProperty(_resultTapHintLabel, "modulate:a", 1.0f, 0.85f)
+			.SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
+	}
+
+	private void OnResultOverlayTapped()
+	{
+		if (!_resultCanTapToExit || _resultModal == null || !_resultModal.Visible) return;
+		_resultCanTapToExit = false;
+		_resultTween?.Kill();
+		_resultHintPulseTween?.Kill();
+		_resultModal.Visible = false;
+		ExitToLobbyRequested?.Invoke();
 	}
 
 	public void ToggleUpgradeDrawer(bool open)
@@ -1331,8 +1391,12 @@ public partial class BattleHud : CanvasLayer
 	private void TogglePauseModal(bool show)
 	{
 		if (_pauseModal == null) return;
+		if (show && _soundToggleBtn != null)
+		{
+			_soundMuted = AudioServer.IsBusMute(0);
+			_soundToggleBtn.Text = _soundMuted ? "Âm thanh: Đang tắt" : "Âm thanh: Đang bật";
+		}
 		_pauseModal.Visible = show;
-		PauseToggled?.Invoke(show);
 	}
 
 	private void RefreshCharacterAffordability()
@@ -2577,20 +2641,28 @@ public partial class BattleHud : CanvasLayer
 
 		var backdrop = new ColorRect
 		{
-			Color = new Color(0.05f, 0.03f, 0.02f, 0.66f),
+			Color = new Color(0.05f, 0.03f, 0.02f, 0.52f),
 			MouseFilter = Control.MouseFilterEnum.Stop
 		};
 		backdrop.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+		backdrop.GuiInput += (InputEvent ev) =>
+		{
+			if ((ev is InputEventMouseButton mb && mb.Pressed && mb.ButtonIndex == MouseButton.Left)
+				|| (ev is InputEventScreenTouch st && st.Pressed))
+			{
+				TogglePauseModal(false);
+			}
+		};
 		_pauseModal.AddChild(backdrop);
 
 		var center = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
 		center.SetAnchorsPreset(Control.LayoutPreset.FullRect);
 		_pauseModal.AddChild(center);
 
-		// Khung Modal Tạm dừng dùng popup_modal_frame.png (650x466 ~ đúng tỉ lệ gốc 1.46:1)
+		// Khung Modal Cài đặt trong trận (gọn cho 2 nút: Âm thanh và Đầu hàng)
 		var modalWrap = new Control
 		{
-			CustomMinimumSize = new Vector2(650, 466),
+			CustomMinimumSize = new Vector2(580, 356),
 			MouseFilter = Control.MouseFilterEnum.Stop
 		};
 		center.AddChild(modalWrap);
@@ -2605,15 +2677,15 @@ public partial class BattleHud : CanvasLayer
 		modalBg.SetAnchorsPreset(Control.LayoutPreset.FullRect);
 		modalWrap.AddChild(modalBg);
 
-		// Tiêu đề "Tạm dừng" nằm khít chính giữa bảng gỗ cong phía trên (Y = 2.2%..16.5%)
-		var title = MakeLabel("Tạm dừng", new Color(1f, 0.95f, 0.76f, 1f), 30, outline: 4);
+		// Tiêu đề "Cài đặt" nằm khít chính giữa bảng gỗ cong phía trên
+		var title = MakeLabel("Cài đặt", new Color(1f, 0.95f, 0.76f, 1f), 30, outline: 4);
 		title.HorizontalAlignment = HorizontalAlignment.Center;
 		title.VerticalAlignment = VerticalAlignment.Center;
 		title.SetAnchorsPreset(Control.LayoutPreset.TopWide);
-		title.OffsetLeft = 160f;
-		title.OffsetRight = -160f;
-		title.OffsetTop = 12f;
-		title.OffsetBottom = 76f;
+		title.OffsetLeft = 140f;
+		title.OffsetRight = -140f;
+		title.OffsetTop = 6f;
+		title.OffsetBottom = 60f;
 		modalWrap.AddChild(title);
 
 		var closeBtn = new TextureButton
@@ -2628,26 +2700,25 @@ public partial class BattleHud : CanvasLayer
 		};
 		closeBtn.SetAnchorsPreset(Control.LayoutPreset.TopRight);
 		closeBtn.OffsetLeft = -48f;
-		closeBtn.OffsetRight = 12f;
-		closeBtn.OffsetTop = 4f;
-		closeBtn.OffsetBottom = 64f;
+		closeBtn.OffsetRight = 10f;
+		closeBtn.OffsetTop = 2f;
+		closeBtn.OffsetBottom = 60f;
 		closeBtn.Pressed += () => TogglePauseModal(false);
 		UIButtonHelper.AttachBounceEffect(closeBtn, 0.90f);
 		modalWrap.AddChild(closeBtn);
 
 		var col = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
 		col.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-		col.OffsetLeft = 116f;
-		col.OffsetRight = -116f;
-		col.OffsetTop = 94f;
-		col.OffsetBottom = -52f;
+		col.OffsetLeft = 96f;
+		col.OffsetRight = -96f;
+		col.OffsetTop = 86f;
+		col.OffsetBottom = -46f;
 		col.Alignment = BoxContainer.AlignmentMode.Center;
-		col.AddThemeConstantOverride("separation", 10);
+		col.AddThemeConstantOverride("separation", 18);
 		modalWrap.AddChild(col);
 
-		col.AddChild(MakeModalActionBtn("Tiếp tục chiến đấu", TexBtnGreen, () => TogglePauseModal(false)));
-
-		_soundToggleBtn = MakeModalActionBtn("Âm thanh: Đang bật", TexBtnAmber, () =>
+		_soundMuted = AudioServer.IsBusMute(0);
+		_soundToggleBtn = MakeModalActionBtn(_soundMuted ? "Âm thanh: Đang tắt" : "Âm thanh: Đang bật", TexBtnAmber, () =>
 		{
 			_soundMuted = !_soundMuted;
 			AudioServer.SetBusMute(0, _soundMuted);
@@ -2655,16 +2726,10 @@ public partial class BattleHud : CanvasLayer
 		});
 		col.AddChild(_soundToggleBtn);
 
-		col.AddChild(MakeModalActionBtn("Chơi lại trận", TexBtnAmber, () =>
+		col.AddChild(MakeModalActionBtn("Đầu hàng", TexBtnRed, () =>
 		{
 			TogglePauseModal(false);
-			RestartRequested?.Invoke();
-		}));
-
-		col.AddChild(MakeModalActionBtn("Thoát về Sảnh", TexBtnRed, () =>
-		{
-			TogglePauseModal(false);
-			ExitToLobbyRequested?.Invoke();
+			SurrenderRequested?.Invoke();
 		}));
 	}
 
@@ -2681,106 +2746,47 @@ public partial class BattleHud : CanvasLayer
 
 		var backdrop = new ColorRect
 		{
-			Color = new Color(0.05f, 0.03f, 0.02f, 0.72f),
-			MouseFilter = Control.MouseFilterEnum.Stop
+			Color = new Color(0.03f, 0.04f, 0.03f, 0.62f),
+			MouseFilter = Control.MouseFilterEnum.Stop,
+			MouseDefaultCursorShape = Control.CursorShape.PointingHand
 		};
 		backdrop.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+		backdrop.GuiInput += (InputEvent ev) =>
+		{
+			if ((ev is InputEventMouseButton mb && mb.Pressed && mb.ButtonIndex == MouseButton.Left)
+				|| (ev is InputEventScreenTouch st && st.Pressed))
+			{
+				OnResultOverlayTapped();
+			}
+		};
 		_resultModal.AddChild(backdrop);
 
 		var center = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
 		center.SetAnchorsPreset(Control.LayoutPreset.FullRect);
 		_resultModal.AddChild(center);
 
-		// Khung Modal Kết quả dùng popup_modal_frame.png (700x478 ~ đúng tỉ lệ gốc 1.46:1)
-		var modalWrap = new Control
+		var vbox = new VBoxContainer
 		{
-			CustomMinimumSize = new Vector2(700, 478),
-			MouseFilter = Control.MouseFilterEnum.Stop
+			Alignment = BoxContainer.AlignmentMode.Center,
+			MouseFilter = Control.MouseFilterEnum.Ignore
 		};
-		center.AddChild(modalWrap);
+		vbox.AddThemeConstantOverride("separation", 34);
+		center.AddChild(vbox);
 
-		var modalBg = new TextureRect
+		_resultBannerRect = new TextureRect
 		{
-			Texture = TexPopupModalFrame,
 			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-			StretchMode = TextureRect.StretchModeEnum.Scale,
-			MouseFilter = Control.MouseFilterEnum.Ignore
+			StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+			CustomMinimumSize = new Vector2(880, 462),
+			SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter,
+			MouseFilter = Control.MouseFilterEnum.Ignore,
+			Texture = TexBannerVictory
 		};
-		modalBg.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-		modalWrap.AddChild(modalBg);
+		vbox.AddChild(_resultBannerRect);
 
-		_resultTitleLabel = MakeLabel("Chiến thắng!", new Color(1f, 0.92f, 0.36f, 1f), 32, outline: 5);
-		_resultTitleLabel.HorizontalAlignment = HorizontalAlignment.Center;
-		_resultTitleLabel.VerticalAlignment = VerticalAlignment.Center;
-		_resultTitleLabel.SetAnchorsPreset(Control.LayoutPreset.TopWide);
-		_resultTitleLabel.OffsetLeft = 160f;
-		_resultTitleLabel.OffsetRight = -160f;
-		_resultTitleLabel.OffsetTop = 12f;
-		_resultTitleLabel.OffsetBottom = 78f;
-		modalWrap.AddChild(_resultTitleLabel);
-
-		var col = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-		col.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-		col.OffsetLeft = 66f;
-		col.OffsetRight = -66f;
-		col.OffsetTop = 98f;
-		col.OffsetBottom = -52f;
-		col.Alignment = BoxContainer.AlignmentMode.Center;
-		col.AddThemeConstantOverride("separation", 18);
-		modalWrap.AddChild(col);
-
-		_resultSubtitleLabel = MakeLabel("Bạn đã chiếm trọn phiên chợ!", new Color(0.32f, 0.14f, 0.04f, 1f), 24, outline: 0);
-		_resultSubtitleLabel.HorizontalAlignment = HorizontalAlignment.Center;
-		_resultSubtitleLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-		col.AddChild(_resultSubtitleLabel);
-
-		// Hộp thống kê lồng inset_summary_box.png (568x132 ~ đúng tỉ lệ gốc 4.28:1)
-		var statsWrap = new Control
-		{
-			CustomMinimumSize = new Vector2(0, 132),
-			MouseFilter = Control.MouseFilterEnum.Ignore
-		};
-		col.AddChild(statsWrap);
-
-		var statsBg = new TextureRect
-		{
-			Texture = TexStatsInsetBox,
-			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-			StretchMode = TextureRect.StretchModeEnum.Scale,
-			MouseFilter = Control.MouseFilterEnum.Ignore
-		};
-		statsBg.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-		statsWrap.AddChild(statsBg);
-
-		_resultStatsLabel = MakeLabel("", new Color(0.28f, 0.14f, 0.04f, 1f), 20, outline: 0);
-		_resultStatsLabel.HorizontalAlignment = HorizontalAlignment.Center;
-		_resultStatsLabel.VerticalAlignment = VerticalAlignment.Center;
-		_resultStatsLabel.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-		_resultStatsLabel.OffsetLeft = 28f;
-		_resultStatsLabel.OffsetRight = -28f;
-		_resultStatsLabel.OffsetTop = 18f;
-		_resultStatsLabel.OffsetBottom = -18f;
-		statsWrap.AddChild(_resultStatsLabel);
-
-		var btnRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-		btnRow.AddThemeConstantOverride("separation", 20);
-		col.AddChild(btnRow);
-
-		var replayBtn = MakeModalActionBtn("Đấu lại", TexBtnGreen, () =>
-		{
-			_resultModal.Visible = false;
-			RestartRequested?.Invoke();
-		});
-		replayBtn.CustomMinimumSize = new Vector2(262, 68);
-		btnRow.AddChild(replayBtn);
-
-		var lobbyBtn = MakeModalActionBtn("Về Sảnh", TexBtnAmber, () =>
-		{
-			_resultModal.Visible = false;
-			ExitToLobbyRequested?.Invoke();
-		});
-		lobbyBtn.CustomMinimumSize = new Vector2(262, 68);
-		btnRow.AddChild(lobbyBtn);
+		_resultTapHintLabel = MakeLabel("Chạm để vào sảnh", new Color(1f, 0.96f, 0.80f, 1f), 34, outline: 5);
+		_resultTapHintLabel.HorizontalAlignment = HorizontalAlignment.Center;
+		vbox.AddChild(_resultTapHintLabel);
 	}
 
 	private Button MakeModalActionBtn(string text, Texture2D bgTex, Action onClick)

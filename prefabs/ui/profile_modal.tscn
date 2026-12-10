@@ -1,8 +1,8 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/UI/ProfileModal.cs" id="1_script"]
-[ext_resource type="Texture2D" uid="uid://3grx6qpu4mu7" path="res://assets/sprites/ui/profile_modal.png" id="2_modal_bg"]
-[ext_resource type="Texture2D" uid="uid://bx4wiyps68tq" path="res://assets/sprites/ui/profile_scroll.png" id="3_scroll_bg"]
+[ext_resource type="Texture2D" uid="uid://cat74d3eqw5hm" path="res://assets/sprites/ui/profile/modal_bamboo_ultraslim.png" id="2_modal_bg"]
+[ext_resource type="Texture2D" uid="uid://c4nk6doqt4h7w" path="res://assets/sprites/ui/profile/profile_banner_clean.png" id="3_scroll_bg"]
 [ext_resource type="Texture2D" uid="uid://cy8gr4eifo602" path="res://assets/sprites/icons/avatar_character.png" id="4_avatar"]
 [ext_resource type="Texture2D" uid="uid://drq0me00hinxl" path="res://assets/sprites/ui/pen.png" id="5_pen"]
 [ext_resource type="FontFile" uid="uid://cjd25dmr5o11b" path="res://assets/fonts/FZ-Orcish.ttf" id="6_font"]
@@ -221,16 +221,15 @@ grow_vertical = 2
 mouse_filter = 2
 texture = ExtResource("2_modal_bg")
 expand_mode = 1
-stretch_mode = 5
 
 [node name="TitleLabel" type="Label" parent="Center/DialogFrame"]
 layout_mode = 1
 anchors_preset = 10
 anchor_right = 1.0
 offset_left = 180.0
-offset_top = 14.0
+offset_top = 34.0
 offset_right = -180.0
-offset_bottom = 88.0
+offset_bottom = 140.0
 grow_horizontal = 2
 theme_override_colors/font_color = Color(0.24, 0.13, 0.07, 1)
 theme_override_colors/font_outline_color = Color(1, 0.96, 0.85, 0.65)
@@ -247,10 +246,10 @@ layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -78.0
-offset_top = 16.0
-offset_right = -20.0
-offset_bottom = 74.0
+offset_left = -104.0
+offset_top = 58.0
+offset_right = -46.0
+offset_bottom = 116.0
 grow_horizontal = 0
 focus_mode = 0
 mouse_default_cursor_shape = 2
@@ -264,16 +263,16 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 82.0
-offset_top = 112.0
-offset_right = -82.0
-offset_bottom = -48.0
+offset_left = 78.0
+offset_top = 160.0
+offset_right = -78.0
+offset_bottom = -46.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_constants/separation = 30
 
 [node name="ScrollColumn" type="Control" parent="Center/DialogFrame/Body"]
-custom_minimum_size = Vector2(474, 626)
+custom_minimum_size = Vector2(424, 616)
 layout_mode = 2
 size_flags_vertical = 4
 
@@ -287,17 +286,16 @@ grow_vertical = 2
 mouse_filter = 2
 texture = ExtResource("3_scroll_bg")
 expand_mode = 1
-stretch_mode = 5
 
 [node name="ScrollContent" type="VBoxContainer" parent="Center/DialogFrame/Body/ScrollColumn"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 62.0
-offset_top = 66.0
-offset_right = -62.0
-offset_bottom = -78.0
+offset_left = 36.0
+offset_top = 34.0
+offset_right = -36.0
+offset_bottom = -74.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_constants/separation = 12

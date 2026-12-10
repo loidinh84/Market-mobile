@@ -167,7 +167,7 @@ layout_mode = 1
 layout_mode = 1
 anchors_preset = 10
 anchor_right = 1.0
-offset_bottom = 96.0
+offset_bottom = 104.0
 grow_horizontal = 2
 mouse_filter = 2
 theme_override_constants/margin_left = 368
@@ -175,7 +175,7 @@ theme_override_constants/margin_top = 24
 theme_override_constants/margin_right = 252
 
 [node name="TopHBox" type="HBoxContainer" parent="TopBar" unique_id=1043463493]
-custom_minimum_size = Vector2(0, 58)
+custom_minimum_size = Vector2(0, 68)
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 14
@@ -193,7 +193,6 @@ layout_mode = 2
 [node name="GemBar" parent="TopBar/TopHBox/CurrenciesHBox" unique_id=-950410619 instance=ExtResource("200_coinbar")]
 layout_mode = 2
 CurrencyIcon = ExtResource("4_rau")
-IconSize = Vector2(40, 40)
 
 [node name="LobbySettingBtn" type="TextureButton" parent="TopBar/TopHBox" unique_id=2113029991]
 custom_minimum_size = Vector2(56, 56)

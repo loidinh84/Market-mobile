@@ -6,8 +6,15 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/effects/vfx_match_found_bamboo_sheet_4x8.png" id="4_bamboo_sheet"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/effects/fx_rank_ember_soft.png" id="6_fx_ember_soft"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/effects/fx_rank_ember_spark.png" id="7_fx_ember_spark"]
-[ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_confirm_active.png" id="8_confirm_active"]
-[ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_confirm_disabled.png" id="9_confirm_disabled"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/match_found/01_ModalFrame/modal_match_found_frame.png" id="8_modal_frame"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/match_found/01_ModalFrame/plaque_title_gold.png" id="9_title_plaque"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/match_found/03_CenterTimer/timer_glow_aura.png" id="10_timer_aura"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/match_found/03_CenterTimer/timer_ring_base.png" id="11_timer_ring"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/match_found/03_CenterTimer/timer_progress_fill.png" id="12_timer_fill"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/match_found/03_CenterTimer/crest_vs_gold.png" id="13_crest_vs"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/match_found/04_Button/btn_ready_normal.png" id="14_btn_ready_normal"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/match_found/04_Button/btn_ready_pressed.png" id="15_btn_ready_pressed"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/match_found/04_Button/btn_ready_disabled.png" id="16_btn_ready_disabled"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_wind_rays"]
 shader = ExtResource("3_shd_wind_rays")
@@ -33,80 +40,52 @@ colors = PackedColorArray(1, 0.9, 0.54, 0, 1, 0.76, 0.3, 0.72, 0.98, 0.44, 0.14,
 offsets = PackedFloat32Array(0, 0.22, 0.64, 1)
 colors = PackedColorArray(1, 0.96, 0.8, 0, 1, 0.88, 0.48, 0.78, 1, 0.62, 0.22, 0.48, 1, 0.34, 0.12, 0)
 
-[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_ready_active"]
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_ready_normal"]
+content_margin_left = 28.0
+content_margin_top = 12.0
+content_margin_right = 28.0
+content_margin_bottom = 12.0
+texture = ExtResource("14_btn_ready_normal")
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_ready_hover"]
+content_margin_left = 28.0
+content_margin_top = 12.0
+content_margin_right = 28.0
+content_margin_bottom = 12.0
+texture = ExtResource("14_btn_ready_normal")
+modulate_color = Color(1.06, 1.06, 1.06, 1)
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_ready_pressed"]
 content_margin_left = 28.0
 content_margin_top = 14.0
 content_margin_right = 28.0
 content_margin_bottom = 10.0
-texture = ExtResource("8_confirm_active")
+texture = ExtResource("15_btn_ready_pressed")
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_ready_disabled"]
 content_margin_left = 28.0
-content_margin_top = 14.0
-content_margin_right = 28.0
-content_margin_bottom = 10.0
-texture = ExtResource("9_confirm_disabled")
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_card_bg"]
-bg_color = Color(0.96, 0.93, 0.87, 1)
-border_width_left = 4
-border_width_top = 4
-border_width_right = 4
-border_width_bottom = 4
-border_color = Color(0.28, 0.38, 0.64, 1)
-corner_radius_top_left = 20
-corner_radius_top_right = 20
-corner_radius_bottom_right = 20
-corner_radius_bottom_left = 20
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_header"]
-content_margin_left = 28.0
-content_margin_top = 18.0
-content_margin_right = 28.0
-content_margin_bottom = 18.0
-bg_color = Color(0.28, 0.38, 0.64, 1)
-corner_radius_top_left = 16
-corner_radius_top_right = 16
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_progress_bg"]
-bg_color = Color(0.84, 0.79, 0.7, 1)
-corner_radius_top_left = 8
-corner_radius_top_right = 8
-corner_radius_bottom_right = 8
-corner_radius_bottom_left = 8
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_progress_fill"]
-bg_color = Color(0.16, 0.62, 0.52, 1)
-corner_radius_top_left = 8
-corner_radius_top_right = 8
-corner_radius_bottom_right = 8
-corner_radius_bottom_left = 8
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_decline_btn"]
-content_margin_left = 20.0
 content_margin_top = 12.0
-content_margin_right = 20.0
-content_margin_bottom = 8.0
-bg_color = Color(0.76, 0.28, 0.28, 1)
-border_width_bottom = 4
-border_color = Color(0.52, 0.16, 0.16, 1)
-corner_radius_top_left = 12
-corner_radius_top_right = 12
-corner_radius_bottom_right = 12
-corner_radius_bottom_left = 12
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ready_btn"]
-content_margin_left = 28.0
-content_margin_top = 14.0
 content_margin_right = 28.0
-content_margin_bottom = 8.0
-bg_color = Color(0.15, 0.62, 0.5, 1)
-border_width_bottom = 4
-border_color = Color(0.08, 0.42, 0.33, 1)
-corner_radius_top_left = 12
-corner_radius_top_right = 12
-corner_radius_bottom_right = 12
-corner_radius_bottom_left = 12
+content_margin_bottom = 12.0
+texture = ExtResource("16_btn_ready_disabled")
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_transparent"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_sub_pill"]
+content_margin_left = 22.0
+content_margin_top = 5.0
+content_margin_right = 22.0
+content_margin_bottom = 5.0
+bg_color = Color(0.06, 0.14, 0.12, 0.72)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.86, 0.72, 0.40, 0.45)
+corner_radius_top_left = 14
+corner_radius_top_right = 14
+corner_radius_bottom_right = 14
+corner_radius_bottom_left = 14
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_left_door"]
 bg_color = Color(0.16, 0.13, 0.29, 0.98)
@@ -135,7 +114,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.06, 0.03, 0.12, 0.48)
+color = Color(0.05, 0.14, 0.09, 0.72)
 
 [node name="RankedFlameLayer" type="Control" parent="."]
 visible = false
@@ -232,106 +211,226 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="CenterCard" type="PanelContainer" parent="Center"]
-custom_minimum_size = Vector2(820, 490)
+[node name="CenterCard" type="Control" parent="Center"]
+custom_minimum_size = Vector2(1240, 648)
 layout_mode = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_card_bg")
+mouse_filter = 2
 
-[node name="VBox" type="VBoxContainer" parent="Center/CenterCard"]
-layout_mode = 2
-theme_override_constants/separation = 0
+[node name="ModalFrameBg" type="TextureRect" parent="Center/CenterCard"]
+layout_mode = 0
+offset_left = 20.0
+offset_top = 64.0
+offset_right = 1220.0
+offset_bottom = 578.0
+mouse_filter = 2
+texture = ExtResource("8_modal_frame")
+expand_mode = 1
+stretch_mode = 5
 
-[node name="HeaderPanel" type="PanelContainer" parent="Center/CenterCard/VBox"]
-layout_mode = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_header")
-
-[node name="VBox" type="VBoxContainer" parent="Center/CenterCard/VBox/HeaderPanel"]
-layout_mode = 2
-theme_override_constants/separation = 4
-
-[node name="TitleLabel" type="Label" parent="Center/CenterCard/VBox/HeaderPanel/VBox"]
-layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.95, 0.75, 1)
-theme_override_fonts/font = ExtResource("1_font")
-theme_override_font_sizes/font_size = 46
-text = "Đã tìm thấy trận!"
-horizontal_alignment = 1
-vertical_alignment = 1
-
-[node name="SubLabel" type="Label" parent="Center/CenterCard/VBox/HeaderPanel/VBox"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.88, 0.93, 1, 0.95)
-theme_override_fonts/font = ExtResource("1_font")
-theme_override_font_sizes/font_size = 28
-text = "Thường · 1 VS 1 · Chợ Đầu Mối"
-horizontal_alignment = 1
-vertical_alignment = 1
-
-[node name="BodyMargin" type="MarginContainer" parent="Center/CenterCard/VBox"]
-layout_mode = 2
-size_flags_vertical = 3
-theme_override_constants/margin_left = 32
-theme_override_constants/margin_top = 24
-theme_override_constants/margin_right = 32
-theme_override_constants/margin_bottom = 26
-
-[node name="BodyVBox" type="VBoxContainer" parent="Center/CenterCard/VBox/BodyMargin"]
-layout_mode = 2
-theme_override_constants/separation = 22
-
-[node name="PlayersHBox" type="HBoxContainer" parent="Center/CenterCard/VBox/BodyMargin/BodyVBox"]
-layout_mode = 2
-size_flags_vertical = 3
-theme_override_constants/separation = 18
+[node name="LeftTeamVBox" type="VBoxContainer" parent="Center/CenterCard"]
+layout_mode = 0
+offset_left = 112.0
+offset_top = 186.0
+offset_right = 594.0
+offset_bottom = 456.0
+mouse_filter = 2
+theme_override_constants/separation = 12
 alignment = 1
 
-[node name="TimerRow" type="HBoxContainer" parent="Center/CenterCard/VBox/BodyMargin/BodyVBox"]
-layout_mode = 2
-theme_override_constants/separation = 16
+[node name="RightTeamVBox" type="VBoxContainer" parent="Center/CenterCard"]
+layout_mode = 0
+offset_left = 646.0
+offset_top = 186.0
+offset_right = 1128.0
+offset_bottom = 456.0
+mouse_filter = 2
+theme_override_constants/separation = 12
+alignment = 1
 
-[node name="TimerProgress" type="ProgressBar" parent="Center/CenterCard/VBox/BodyMargin/BodyVBox/TimerRow"]
-custom_minimum_size = Vector2(0, 22)
-layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 4
-theme_override_styles/background = SubResource("StyleBoxFlat_progress_bg")
-theme_override_styles/fill = SubResource("StyleBoxFlat_progress_fill")
+[node name="CenterTimerCluster" type="Control" parent="Center/CenterCard"]
+layout_mode = 0
+offset_left = 450.0
+offset_top = 150.0
+offset_right = 790.0
+offset_bottom = 490.0
+mouse_filter = 2
+
+[node name="TimerGlowAura" type="TextureRect" parent="Center/CenterCard/CenterTimerCluster"]
+material = SubResource("CanvasItemMaterial_add")
+modulate = Color(1, 0.94, 0.72, 0.88)
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+pivot_offset = Vector2(170, 170)
+mouse_filter = 2
+texture = ExtResource("10_timer_aura")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="TimerRingBase" type="TextureRect" parent="Center/CenterCard/CenterTimerCluster"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -98.0
+offset_top = -98.0
+offset_right = 98.0
+offset_bottom = 98.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("11_timer_ring")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="TimerProgressRadial" type="TextureProgressBar" parent="Center/CenterCard/CenterTimerCluster"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -98.0
+offset_top = -98.0
+offset_right = 98.0
+offset_bottom = 98.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
 max_value = 10.0
+step = 0.01
 value = 10.0
-show_percentage = false
+fill_mode = 4
+nine_patch_stretch = true
+texture_progress = ExtResource("12_timer_fill")
 
-[node name="TimerLabel" type="Label" parent="Center/CenterCard/VBox/BodyMargin/BodyVBox/TimerRow"]
-custom_minimum_size = Vector2(76, 0)
-layout_mode = 2
-theme_override_colors/font_color = Color(0.24, 0.18, 0.14, 1)
+[node name="TimerLabel" type="Label" parent="Center/CenterCard/CenterTimerCluster"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -74.0
+offset_top = -42.0
+offset_right = 74.0
+offset_bottom = 42.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(1, 0.98, 0.92, 1)
+theme_override_colors/font_outline_color = Color(0.28, 0.12, 0.02, 0.96)
+theme_override_constants/outline_size = 6
 theme_override_fonts/font = ExtResource("1_font")
-theme_override_font_sizes/font_size = 34
+theme_override_font_sizes/font_size = 58
 text = "10s"
-horizontal_alignment = 2
+horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="ButtonsRow" type="HBoxContainer" parent="Center/CenterCard/VBox/BodyMargin/BodyVBox"]
-layout_mode = 2
-theme_override_constants/separation = 24
-alignment = 1
+[node name="CrestVsGold" type="TextureRect" parent="Center/CenterCard/CenterTimerCluster"]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -66.0
+offset_top = 34.0
+offset_right = 66.0
+offset_bottom = 112.0
+grow_horizontal = 2
+mouse_filter = 2
+texture = ExtResource("13_crest_vs")
+expand_mode = 1
+stretch_mode = 5
 
-[node name="ReadyBtn" type="Button" parent="Center/CenterCard/VBox/BodyMargin/BodyVBox/ButtonsRow"]
-custom_minimum_size = Vector2(360, 86)
-layout_mode = 2
+[node name="TitlePlaque" type="Control" parent="Center/CenterCard"]
+layout_mode = 0
+offset_left = 278.0
+offset_top = 12.0
+offset_right = 962.0
+offset_bottom = 146.0
+mouse_filter = 2
+
+[node name="PlaqueBg" type="TextureRect" parent="Center/CenterCard/TitlePlaque"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("9_title_plaque")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="TitleLabel" type="Label" parent="Center/CenterCard/TitlePlaque"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 56.0
+offset_top = 10.0
+offset_right = -56.0
+offset_bottom = -12.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(1, 0.98, 0.90, 1)
+theme_override_colors/font_outline_color = Color(0.28, 0.12, 0.02, 0.96)
+theme_override_constants/outline_size = 5
+theme_override_fonts/font = ExtResource("1_font")
+theme_override_font_sizes/font_size = 40
+text = "Đã tìm thấy trận Xếp Hạng!"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="ReadyBtn" type="Button" parent="Center/CenterCard"]
+custom_minimum_size = Vector2(368, 106)
+layout_mode = 0
+offset_left = 436.0
+offset_top = 492.0
+offset_right = 804.0
+offset_bottom = 598.0
 focus_mode = 0
 mouse_default_cursor_shape = 2
 theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_colors/font_disabled_color = Color(0.86, 0.88, 0.92, 0.9)
-theme_override_colors/font_outline_color = Color(0.04, 0.24, 0.1, 0.85)
-theme_override_constants/outline_size = 4
+theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
+theme_override_colors/font_pressed_color = Color(0.95, 1, 0.95, 1)
+theme_override_colors/font_disabled_color = Color(0.86, 0.90, 0.88, 0.92)
+theme_override_colors/font_outline_color = Color(0.04, 0.24, 0.1, 0.92)
+theme_override_constants/outline_size = 5
 theme_override_fonts/font = ExtResource("1_font")
-theme_override_font_sizes/font_size = 40
-theme_override_styles/normal = SubResource("StyleBoxTexture_ready_active")
-theme_override_styles/pressed = SubResource("StyleBoxTexture_ready_active")
-theme_override_styles/hover = SubResource("StyleBoxTexture_ready_active")
+theme_override_font_sizes/font_size = 42
+theme_override_styles/normal = SubResource("StyleBoxTexture_ready_normal")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_ready_pressed")
+theme_override_styles/hover = SubResource("StyleBoxTexture_ready_hover")
 theme_override_styles/disabled = SubResource("StyleBoxTexture_ready_disabled")
-theme_override_styles/focus = SubResource("StyleBoxTexture_ready_active")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_transparent")
 text = "Sẵn sàng"
+
+[node name="SubPillCenter" type="CenterContainer" parent="Center/CenterCard"]
+layout_mode = 0
+offset_left = 260.0
+offset_top = 604.0
+offset_right = 980.0
+offset_bottom = 644.0
+mouse_filter = 2
+
+[node name="SubPill" type="PanelContainer" parent="Center/CenterCard/SubPillCenter"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_sub_pill")
+
+[node name="SubLabel" type="Label" parent="Center/CenterCard/SubPillCenter/SubPill"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.84, 0.92, 0.88, 0.92)
+theme_override_fonts/font = ExtResource("1_font")
+theme_override_font_sizes/font_size = 21
+text = "Xếp hạng · 1 VS 1 · Chợ Đầu Mối"
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="DoorLayer" type="Control" parent="."]
 layout_mode = 1
