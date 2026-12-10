@@ -188,14 +188,7 @@ public partial class BattleUnit : Node2D
 			{
 				CharacterVisualCatalog.ApplyToBattleSprite(_sprite, CharacterId);
 				_sprite.Modulate = Colors.White;
-				if (UnitStatusShader != null)
-				{
-					_statusMat = new ShaderMaterial { Shader = UnitStatusShader };
-					_statusMat.SetShaderParameter("freeze_progress", 0f);
-					_statusMat.SetShaderParameter("chill_amount", 0f);
-					_statusMat.SetShaderParameter("weaken_amount", 0f);
-					_sprite.Material = _statusMat;
-				}
+				_sprite.Material = null;
 				if (IsLooter && _sprite.SpriteFrames != null && _sprite.SpriteFrames.HasAnimation("bush_hide"))
 				{
 					_sprite.Play("bush_hide");
@@ -240,13 +233,6 @@ public partial class BattleUnit : Node2D
 					Visible = false,
 					ZIndex = 7
 				};
-				if (IceShellRevealShader != null)
-				{
-					_iceShellMat = new ShaderMaterial { Shader = IceShellRevealShader };
-					_iceShellMat.SetShaderParameter("reveal_progress", 0f);
-					_iceShellMat.SetShaderParameter("shell_opacity", 0.90f);
-					_iceShellSprite.Material = _iceShellMat;
-				}
 				_rig.AddChild(_iceShellSprite);
 			}
 
@@ -504,16 +490,33 @@ public partial class BattleUnit : Node2D
 			}
 		}
 
-		// Đồng bộ shader đóng băng từ chân lên đầu & hơi lạnh / ám tím trực tiếp trên sprite tiểu thương
-		if (_statusMat != null)
+		// Chỉ gắn ShaderMaterial khi lính thực sự dính Băng/Chậm/Mắm tôm để giữ batching GPU tối đa khi đông lính
+		if (_sprite != null && UnitStatusShader != null)
 		{
 			float chillAmt = IsSlowed || _chillStacks > 0
 				? Mathf.Clamp(0.32f + _chillStacks * 0.24f + _slowPct, 0f, 1f)
 				: 0f;
 			float weakAmt = IsWeakened || _dotTimer > 0.01f ? 1.0f : 0f;
-			_statusMat.SetShaderParameter("freeze_progress", _freezeVisualProgress);
-			_statusMat.SetShaderParameter("chill_amount", chillAmt);
-			_statusMat.SetShaderParameter("weaken_amount", weakAmt);
+			bool needsStatusShader = _freezeVisualProgress > 0.005f || chillAmt > 0.005f || weakAmt > 0.005f;
+
+			if (needsStatusShader)
+			{
+				if (_statusMat == null)
+				{
+					_statusMat = new ShaderMaterial { Shader = UnitStatusShader };
+				}
+				if (_sprite.Material != _statusMat)
+				{
+					_sprite.Material = _statusMat;
+				}
+				_statusMat.SetShaderParameter("freeze_progress", _freezeVisualProgress);
+				_statusMat.SetShaderParameter("chill_amount", chillAmt);
+				_statusMat.SetShaderParameter("weaken_amount", weakAmt);
+			}
+			else if (_sprite.Material != null)
+			{
+				_sprite.Material = null;
+			}
 		}
 
 		// Đồng bộ hàng icon trạng thái trực quan phía trên tên nhân vật
@@ -557,6 +560,12 @@ public partial class BattleUnit : Node2D
 			_iceShellSprite.Visible = showShell;
 			if (showShell)
 			{
+				if (_iceShellMat == null && IceShellRevealShader != null)
+				{
+					_iceShellMat = new ShaderMaterial { Shader = IceShellRevealShader };
+					_iceShellMat.SetShaderParameter("shell_opacity", 0.90f);
+					_iceShellSprite.Material = _iceShellMat;
+				}
 				_iceShellMat?.SetShaderParameter("reveal_progress", _freezeVisualProgress);
 				float growY = Mathf.Lerp(0.32f, 0.43f, _freezeVisualProgress);
 				_iceShellSprite.Scale = new Vector2(0.43f, growY);
@@ -1118,6 +1127,7 @@ public partial class BattleUnit : Node2D
 		if (_statusIconRow != null) _statusIconRow.Visible = false;
 		if (_iceShellSprite != null) _iceShellSprite.Visible = false;
 		if (_statusOverlay != null) _statusOverlay.Visible = false;
+		if (_sprite != null) _sprite.Material = null;
 		if (_statusMat != null)
 		{
 			_statusMat.SetShaderParameter("freeze_progress", 0f);
@@ -1167,26 +1177,37 @@ public partial class BattleUnit : Node2D
 		return lbl;
 	}
 
+	private static readonly StyleBoxFlat SharedHpBgStyle = new()
+	{
+		BgColor = new Color(0.08f, 0.05f, 0.05f, 0.86f),
+		CornerRadiusTopLeft = 3,
+		CornerRadiusTopRight = 3,
+		CornerRadiusBottomRight = 3,
+		CornerRadiusBottomLeft = 3
+	};
+
+	private static readonly StyleBoxFlat SharedHpFillAllyStyle = new()
+	{
+		BgColor = new Color(0.22f, 0.76f, 1.0f, 1f),
+		CornerRadiusTopLeft = 3,
+		CornerRadiusTopRight = 3,
+		CornerRadiusBottomRight = 3,
+		CornerRadiusBottomLeft = 3
+	};
+
+	private static readonly StyleBoxFlat SharedHpFillEnemyStyle = new()
+	{
+		BgColor = new Color(0.98f, 0.30f, 0.28f, 1f),
+		CornerRadiusTopLeft = 3,
+		CornerRadiusTopRight = 3,
+		CornerRadiusBottomRight = 3,
+		CornerRadiusBottomLeft = 3
+	};
+
 	private static void StyleHealthBar(ProgressBar bar, bool isAlly)
 	{
-		var bg = new StyleBoxFlat
-		{
-			BgColor = new Color(0.08f, 0.05f, 0.05f, 0.86f),
-			CornerRadiusTopLeft = 3,
-			CornerRadiusTopRight = 3,
-			CornerRadiusBottomRight = 3,
-			CornerRadiusBottomLeft = 3
-		};
-		var fill = new StyleBoxFlat
-		{
-			BgColor = isAlly ? new Color(0.22f, 0.76f, 1.0f, 1f) : new Color(0.98f, 0.30f, 0.28f, 1f),
-			CornerRadiusTopLeft = 3,
-			CornerRadiusTopRight = 3,
-			CornerRadiusBottomRight = 3,
-			CornerRadiusBottomLeft = 3
-		};
-		bar.AddThemeStyleboxOverride("background", bg);
-		bar.AddThemeStyleboxOverride("fill", fill);
+		bar.AddThemeStyleboxOverride("background", SharedHpBgStyle);
+		bar.AddThemeStyleboxOverride("fill", isAlly ? SharedHpFillAllyStyle : SharedHpFillEnemyStyle);
 		bar.OffsetLeft = -34f;
 		bar.OffsetRight = 34f;
 		bar.OffsetTop = -110f;
