@@ -13,7 +13,7 @@ config_version=5
 config/name="Market-mobile"
 run/main_scene="uid://b8ovt6esabkt"
 config/features=PackedStringArray("4.7", "C#", "GL Compatibility")
-config/icon="res://icon.svg"
+config/icon="res://assets/icons/launcher/play_store_512x512.png"
 
 [autoload]
 
