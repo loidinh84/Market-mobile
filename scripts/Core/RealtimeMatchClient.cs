@@ -98,6 +98,29 @@ public sealed class RealtimeBattleEndedDto
 	};
 }
 
+public sealed class RealtimeChatMessageEventDto
+{
+	public string ConversationId { get; set; }
+	public string FriendId { get; set; }
+	public ChatMessageDto Message { get; set; }
+}
+
+public sealed class RealtimeChatReadEventDto
+{
+	public string ConversationId { get; set; }
+	public string ReaderId { get; set; }
+	public string LastReadMessageId { get; set; }
+}
+
+public sealed class RealtimeChannelChatEventDto
+{
+	public string ConversationId { get; set; }
+	public string Channel { get; set; }
+	public string Scope { get; set; }
+	public string RoomCode { get; set; }
+	public ChatMessageDto Message { get; set; }
+}
+
 /// <summary>
 /// Autoload quản lý 1 đường ống WebSocket duy nhất (/ws) tới Market-backend cho:
 /// - Tìm trận thời gian thực (1v1 / 2v2, Thường / Xếp hạng) & Ready Check
@@ -191,6 +214,10 @@ public partial class RealtimeMatchClient : Node
 	public event Action<string> BattlePlayerReconnected;
 	public event Action<RealtimeBattleEndedDto> BattleEnded;
 	public event Action<string> BattleError;
+	public event Action<RealtimeChatMessageEventDto> ChatMessageReceived;
+	public event Action<RealtimeChatReadEventDto> ChatReadReceived;
+	public event Action<RealtimeChannelChatEventDto> WorldChatMessageReceived;
+	public event Action<RealtimeChannelChatEventDto> TeamChatMessageReceived;
 
 	public override void _EnterTree()
 	{
@@ -882,6 +909,46 @@ public partial class RealtimeMatchClient : Node
 					ActiveBattlePhase = GetString(payload, "phase", ActiveBattlePhase);
 					var players = DeserializeProp<List<RealtimePlayerDto>>(payload, "players");
 					if (players != null && players.Count > 0) ActivePlayers = players;
+				}
+				break;
+			}
+
+			case "chat_message":
+			{
+				var chatEvt = DeserializeSelf<RealtimeChatMessageEventDto>(payload);
+				if (chatEvt?.Message != null)
+				{
+					ChatMessageReceived?.Invoke(chatEvt);
+				}
+				break;
+			}
+
+			case "chat_read":
+			{
+				var readEvt = DeserializeSelf<RealtimeChatReadEventDto>(payload);
+				if (readEvt != null)
+				{
+					ChatReadReceived?.Invoke(readEvt);
+				}
+				break;
+			}
+
+			case "world_chat_message":
+			{
+				var worldEvt = DeserializeSelf<RealtimeChannelChatEventDto>(payload);
+				if (worldEvt?.Message != null)
+				{
+					WorldChatMessageReceived?.Invoke(worldEvt);
+				}
+				break;
+			}
+
+			case "team_chat_message":
+			{
+				var teamEvt = DeserializeSelf<RealtimeChannelChatEventDto>(payload);
+				if (teamEvt?.Message != null)
+				{
+					TeamChatMessageReceived?.Invoke(teamEvt);
 				}
 				break;
 			}
