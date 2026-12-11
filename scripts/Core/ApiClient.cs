@@ -482,6 +482,8 @@ public sealed class FriendPeerDto
 	public int RankPoints { get; set; }
 	public string Status { get; set; }
 	public string RelationshipStatus { get; set; }
+	public bool? IsOnline { get; set; }
+	public bool? IsInMatch { get; set; }
 	public string CreatedAt { get; set; }
 	public string RespondedAt { get; set; }
 }
@@ -501,6 +503,101 @@ public sealed class FriendActionResultDto
 	public bool AutoAccepted { get; set; }
 	public bool Removed { get; set; }
 	public string RespondedAt { get; set; }
+}
+
+public sealed class ChatMessageDto
+{
+	public string Id { get; set; }
+	public string ConversationId { get; set; }
+	public string SenderId { get; set; }
+	public string SenderName { get; set; }
+	public string SenderCode { get; set; }
+	public int SenderAvatarStyleIndex { get; set; }
+	public string Text { get; set; }
+	public string StickerId { get; set; }
+	public bool IsSelf { get; set; }
+	public string CreatedAt { get; set; }
+}
+
+public sealed class ChatConversationDto
+{
+	public string ConversationId { get; set; }
+	public FriendPeerDto Friend { get; set; }
+	public bool IsPinned { get; set; }
+	public int PinnedOrder { get; set; }
+	public bool IsHidden { get; set; }
+	public string LastReadMessageId { get; set; }
+	public int UnreadCount { get; set; }
+	public ChatMessageDto LastMessage { get; set; }
+	public string UpdatedAt { get; set; }
+}
+
+public sealed class OpenDirectChatResultDto
+{
+	public string ConversationId { get; set; }
+	public FriendPeerDto Friend { get; set; }
+	public List<ChatMessageDto> Messages { get; set; } = new();
+	public bool HasMore { get; set; }
+	public string NextBeforeId { get; set; }
+}
+
+public sealed class ChatMessagesPageDto
+{
+	public string ConversationId { get; set; }
+	public string FriendId { get; set; }
+	public List<ChatMessageDto> Messages { get; set; } = new();
+	public bool HasMore { get; set; }
+	public string NextBeforeId { get; set; }
+}
+
+public sealed class SendChatMessageResultDto
+{
+	public string ConversationId { get; set; }
+	public string Channel { get; set; }
+	public string Scope { get; set; }
+	public string RoomCode { get; set; }
+	public string FriendId { get; set; }
+	public ChatMessageDto Message { get; set; }
+	public bool Moderated { get; set; }
+	public string ModerationNotice { get; set; }
+}
+
+public sealed class WorldChatMessagesPageDto
+{
+	public string ConversationId { get; set; }
+	public string Channel { get; set; }
+	public int OnlineCount { get; set; }
+	public List<ChatMessageDto> Messages { get; set; } = new();
+	public bool HasMore { get; set; }
+	public string NextBeforeId { get; set; }
+}
+
+public sealed class TeamChatMessagesPageDto
+{
+	public bool Active { get; set; }
+	public string Scope { get; set; }
+	public string RoomCode { get; set; }
+	public string TeamMode { get; set; }
+	public int Team { get; set; }
+	public string ConversationId { get; set; }
+	public string Channel { get; set; }
+	public List<ChatMessageDto> Messages { get; set; } = new();
+	public bool HasMore { get; set; }
+	public string NextBeforeId { get; set; }
+}
+
+public sealed class ChatReadResultDto
+{
+	public string ConversationId { get; set; }
+	public string LastReadMessageId { get; set; }
+}
+
+public sealed class ChatPreferencesResultDto
+{
+	public string ConversationId { get; set; }
+	public bool IsPinned { get; set; }
+	public int PinnedOrder { get; set; }
+	public bool IsHidden { get; set; }
 }
 
 public sealed class BootstrapSeasonDto
@@ -1018,6 +1115,86 @@ public partial class ApiClient : Node
 	public Task<ApiResult<FriendActionResultDto>> RemoveFriendshipAsync(string targetPlayerId)
 	{
 		return SendAuthorizedAsync<FriendActionResultDto>(HttpMethod.Delete, $"/api/friends/{targetPlayerId}", null);
+	}
+
+	public Task<ApiResult<List<ChatConversationDto>>> GetDirectConversationsAsync()
+	{
+		return SendAuthorizedAsync<List<ChatConversationDto>>(HttpMethod.Get, "/api/chat/conversations", null);
+	}
+
+	public Task<ApiResult<OpenDirectChatResultDto>> OpenDirectConversationAsync(string friendPlayerId, int limit = 40)
+	{
+		string path = $"/api/chat/direct/{friendPlayerId}?limit={Math.Clamp(limit, 1, 100)}";
+		return SendAuthorizedAsync<OpenDirectChatResultDto>(HttpMethod.Post, path, null);
+	}
+
+	public Task<ApiResult<ChatMessagesPageDto>> GetConversationMessagesAsync(string conversationId, string beforeId = null, int limit = 40)
+	{
+		string path = $"/api/chat/conversations/{conversationId}/messages?limit={Math.Clamp(limit, 1, 100)}";
+		if (!string.IsNullOrWhiteSpace(beforeId))
+		{
+			path += $"&beforeId={Uri.EscapeDataString(beforeId)}";
+		}
+		return SendAuthorizedAsync<ChatMessagesPageDto>(HttpMethod.Get, path, null);
+	}
+
+	public Task<ApiResult<SendChatMessageResultDto>> SendDirectMessageAsync(string friendPlayerId, string text = null, string stickerId = null)
+	{
+		var body = new Dictionary<string, object>();
+		if (!string.IsNullOrWhiteSpace(text)) body["text"] = text;
+		if (!string.IsNullOrWhiteSpace(stickerId)) body["stickerId"] = stickerId;
+		return SendAuthorizedAsync<SendChatMessageResultDto>(HttpMethod.Post, $"/api/chat/direct/{friendPlayerId}/messages", body);
+	}
+
+	public Task<ApiResult<ChatReadResultDto>> MarkConversationReadAsync(string conversationId, string lastReadMessageId = null)
+	{
+		var body = new Dictionary<string, object>();
+		if (!string.IsNullOrWhiteSpace(lastReadMessageId)) body["lastReadMessageId"] = lastReadMessageId;
+		return SendAuthorizedAsync<ChatReadResultDto>(HttpMethod.Post, $"/api/chat/conversations/{conversationId}/read", body);
+	}
+
+	public Task<ApiResult<ChatPreferencesResultDto>> UpdateConversationPreferencesAsync(string conversationId, bool? isPinned = null, bool? isHidden = null)
+	{
+		var body = new Dictionary<string, object>();
+		if (isPinned.HasValue) body["isPinned"] = isPinned.Value;
+		if (isHidden.HasValue) body["isHidden"] = isHidden.Value;
+		return SendAuthorizedAsync<ChatPreferencesResultDto>(HttpMethod.Patch, $"/api/chat/conversations/{conversationId}/preferences", body);
+	}
+
+	public Task<ApiResult<WorldChatMessagesPageDto>> GetWorldMessagesAsync(string beforeId = null, int limit = 40)
+	{
+		string path = $"/api/chat/world/messages?limit={Math.Clamp(limit, 1, 100)}";
+		if (!string.IsNullOrWhiteSpace(beforeId))
+		{
+			path += $"&beforeId={Uri.EscapeDataString(beforeId)}";
+		}
+		return SendAuthorizedAsync<WorldChatMessagesPageDto>(HttpMethod.Get, path, null);
+	}
+
+	public Task<ApiResult<SendChatMessageResultDto>> SendWorldMessageAsync(string text = null, string stickerId = null)
+	{
+		var body = new Dictionary<string, object>();
+		if (!string.IsNullOrWhiteSpace(text)) body["text"] = text;
+		if (!string.IsNullOrWhiteSpace(stickerId)) body["stickerId"] = stickerId;
+		return SendAuthorizedAsync<SendChatMessageResultDto>(HttpMethod.Post, "/api/chat/world/messages", body);
+	}
+
+	public Task<ApiResult<TeamChatMessagesPageDto>> GetTeamMessagesAsync(string beforeId = null, int limit = 40)
+	{
+		string path = $"/api/chat/team/messages?limit={Math.Clamp(limit, 1, 100)}";
+		if (!string.IsNullOrWhiteSpace(beforeId))
+		{
+			path += $"&beforeId={Uri.EscapeDataString(beforeId)}";
+		}
+		return SendAuthorizedAsync<TeamChatMessagesPageDto>(HttpMethod.Get, path, null);
+	}
+
+	public Task<ApiResult<SendChatMessageResultDto>> SendTeamMessageAsync(string text = null, string stickerId = null)
+	{
+		var body = new Dictionary<string, object>();
+		if (!string.IsNullOrWhiteSpace(text)) body["text"] = text;
+		if (!string.IsNullOrWhiteSpace(stickerId)) body["stickerId"] = stickerId;
+		return SendAuthorizedAsync<SendChatMessageResultDto>(HttpMethod.Post, "/api/chat/team/messages", body);
 	}
 
 	public Task<ApiResult<MatchPreferencesDto>> UpdateMatchPreferencesAsync(

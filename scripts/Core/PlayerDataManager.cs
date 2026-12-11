@@ -2398,8 +2398,8 @@ public partial class PlayerDataManager : Node
             Level = Mathf.Max(1, dto.Level),
             RankTier = Mathf.Clamp(dto.RankTier, 0, 6),
             RelationshipStatus = !string.IsNullOrWhiteSpace(dto.RelationshipStatus) ? dto.RelationshipStatus : (dto.Status ?? "none"),
-            IsOnline = true,
-            IsInMatch = false
+            IsOnline = dto.IsOnline ?? false,
+            IsInMatch = dto.IsInMatch ?? false
         };
     }
 

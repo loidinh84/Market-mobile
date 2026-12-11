@@ -1384,15 +1384,23 @@ public partial class LobbyScreen : Control
 		actionsRow.AddThemeConstantOverride("separation", 16);
 		lobbyVBox.AddChild(actionsRow);
 
-		var switchBtn = MakeRealtimeButton("Đổi đội", new Color(0.26f, 0.50f, 0.84f, 1f), new Vector2(180, 56));
+		var switchBtn = MakeRealtimeButton("Đổi đội", new Color(0.26f, 0.50f, 0.84f, 1f), new Vector2(165, 56));
 		switchBtn.Pressed += () => _realtime?.SendCustomSwitchTeam();
 		actionsRow.AddChild(switchBtn);
 
-		var leaveBtn = MakeRealtimeButton("Rời phòng", new Color(0.68f, 0.22f, 0.24f, 1f), new Vector2(180, 56));
+		var teamChatBtn = MakeRealtimeButton("Chat phòng", new Color(0.14f, 0.54f, 0.48f, 1f), new Vector2(175, 56));
+		teamChatBtn.Pressed += () =>
+		{
+			EnsureSocialDrawer();
+			_socialDrawer?.OpenDrawer("team");
+		};
+		actionsRow.AddChild(teamChatBtn);
+
+		var leaveBtn = MakeRealtimeButton("Rời phòng", new Color(0.68f, 0.22f, 0.24f, 1f), new Vector2(165, 56));
 		leaveBtn.Pressed += () => _realtime?.SendCustomLeave();
 		actionsRow.AddChild(leaveBtn);
 
-		_customStartBtn = MakeRealtimeButton("Bắt đầu trận", new Color(0.16f, 0.68f, 0.38f, 1f), new Vector2(220, 56));
+		_customStartBtn = MakeRealtimeButton("Bắt đầu trận", new Color(0.16f, 0.68f, 0.38f, 1f), new Vector2(205, 56));
 		_customStartBtn.Pressed += () => _realtime?.SendCustomStart();
 		actionsRow.AddChild(_customStartBtn);
 
