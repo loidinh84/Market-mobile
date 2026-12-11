@@ -58,15 +58,24 @@ public partial class BattleMatchController : Node
 	private PlayerDataManager _data;
 	private RealtimeMatchClient _realtime;
 	private bool IsOnlinePvp => _realtime != null && _realtime.IsInOnlinePvpMatch;
+	private bool IsPvpHost => !IsOnlinePvp || _realtime.ActiveYourTeam == 1;
+	private bool IsPvpClient => IsOnlinePvp && _realtime.ActiveYourTeam != 1;
 	private readonly Dictionary<string, Dictionary<int, CharacterProfile>> _remoteProfilesByPlayer = new();
 	private CharacterProfile[] _defaultCharactersCache;
 	private const float PvpFixedStep = 1f / 30f;
+	private const float PvpStateSyncInterval = 0.16f;
 	private float _pvpSimAccum = 0f;
 	private float _pvpStateSyncAccum = 0f;
+	private float _pvpElapsedSec = 0f;
+	private int _nextNetUnitId = 0;
+	private int _localClientSpawnSeq = 0;
 	private int _enemyCraftLevel = 0;
 	private int _enemyMarketStorageLevel = 0;
 	private float _enemyBurstRemaining = 0f;
 	private float _enemyBurstVolleyCd = 0f;
+	private float _enemyBuffMoveSpeedTimer = 0f;
+	private float _enemyBuffDamageTimer = 0f;
+	private float _enemyBuffShieldTimer = 0f;
 	private BattleCamera _camera;
 	private Node2D _entitiesHost;
 	private BattleRadishEconomy _economy;
@@ -204,6 +213,7 @@ public partial class BattleMatchController : Node
 
 		if (IsOnlinePvp)
 		{
+			_realtime.SendPing();
 			_realtime.SetBattleSceneAttached(true);
 			var bufferedActions = _realtime.ConsumePendingBattleActions();
 			for (int i = 0; i < bufferedActions.Count; i++)
@@ -233,6 +243,7 @@ public partial class BattleMatchController : Node
 
 		if (IsOnlinePvp)
 		{
+			_pvpElapsedSec += dt;
 			// Dùng bước cố định 30Hz để PC (60-144 FPS) và Điện thoại (30-60 FPS) tính giao tranh đồng đều nhau
 			_pvpSimAccum += dt;
 			int maxSteps = 4;
@@ -247,25 +258,14 @@ public partial class BattleMatchController : Node
 				UpdateBaseDefenseTurrets(PvpFixedStep);
 			}
 
-			// Đội 1 (Host) gửi ảnh chụp Máu Chợ + Đồng hồ + Cờ Giữa 1 lần/giây (~90 bytes) để Đội 2 không bao giờ bị trôi lệch
-			if (!_matchEnded && _realtime.ActiveYourTeam == 1)
+			// Đội 1 (Host) gửi ảnh chụp chuẩn toàn bộ Lính + Máu Chợ + Đồng hồ + Cờ Giữa 6 lần/giây (~0.16s) để Đội 2 luôn đồng nhất 100%
+			if (!_matchEnded && IsPvpHost)
 			{
 				_pvpStateSyncAccum += dt;
-				if (_pvpStateSyncAccum >= 1.0f)
+				if (_pvpStateSyncAccum >= PvpStateSyncInterval)
 				{
-					_pvpStateSyncAccum -= 1.0f;
-					_realtime.SendBattleAction("base_hp_sync", new
-					{
-						t1Hp = _allyHp,
-						t1Max = _allyMaxHp,
-						t2Hp = _enemyHp,
-						t2Max = _enemyMaxHp,
-						timeRem = _matchTimeRemaining,
-						flagOwner = _midFlagOwner,
-						flagProg = _midFlagCaptureProgress,
-						t1Lv = _marketLevel,
-						t2Lv = _enemyMarketLevel
-					});
+					_pvpStateSyncAccum -= PvpStateSyncInterval;
+					SendHostStateSync();
 				}
 			}
 		}
@@ -614,8 +614,14 @@ public partial class BattleMatchController : Node
 		_enemyMarketStorageLevel = 0;
 		_enemyBurstRemaining = 0f;
 		_enemyBurstVolleyCd = 0f;
+		_enemyBuffMoveSpeedTimer = 0f;
+		_enemyBuffDamageTimer = 0f;
+		_enemyBuffShieldTimer = 0f;
 		_pvpSimAccum = 0f;
 		_pvpStateSyncAccum = 0f;
+		_pvpElapsedSec = 0f;
+		_nextNetUnitId = 0;
+		_localClientSpawnSeq = (Math.Abs((_realtime?.SelfPlayerId ?? string.Empty).GetHashCode()) % 800 + 1) * 1000;
 		_enemyDefenderCursor = 0;
 
 		ResetMarketDefendersToHidden();
@@ -672,6 +678,12 @@ public partial class BattleMatchController : Node
 
 		if (_matchTimeRemaining <= 0f)
 		{
+			// Trong PvP online, chỉ Đội 1 (Host) quyết định hết giờ để tránh 2 máy lệch nhau báo 2 kết quả trái ngược
+			if (IsPvpClient)
+			{
+				_matchTimeRemaining = 0f;
+				return;
+			}
 			bool allyWins = _allyHp >= _enemyHp;
 			EndMatch(allyWins, allyWins ? "Hết giờ — Chợ Ta giữ vững máu cao hơn!" : "Hết giờ — Chợ Địch còn nhiều máu hơn!");
 			return;
@@ -698,6 +710,9 @@ public partial class BattleMatchController : Node
 		if (_buffMoveSpeedTimer > 0f) _buffMoveSpeedTimer = Mathf.Max(0f, _buffMoveSpeedTimer - dt);
 		if (_buffDamageTimer > 0f) _buffDamageTimer = Mathf.Max(0f, _buffDamageTimer - dt);
 		if (_buffShieldTimer > 0f) _buffShieldTimer = Mathf.Max(0f, _buffShieldTimer - dt);
+		if (_enemyBuffMoveSpeedTimer > 0f) _enemyBuffMoveSpeedTimer = Mathf.Max(0f, _enemyBuffMoveSpeedTimer - dt);
+		if (_enemyBuffDamageTimer > 0f) _enemyBuffDamageTimer = Mathf.Max(0f, _enemyBuffDamageTimer - dt);
+		if (_enemyBuffShieldTimer > 0f) _enemyBuffShieldTimer = Mathf.Max(0f, _enemyBuffShieldTimer - dt);
 
 		for (int i = 0; i < _equippedItems.Length; i++)
 		{
@@ -881,9 +896,14 @@ public partial class BattleMatchController : Node
 			}
 		}
 
+		// Đối xứng 100% giữa 2 phe: Tay Nghề Quân đã được nhân vào BaseDamage lúc SpawnUnit & UpgradeLevelInMatch, không nhân trùng lần 2!
 		float allySpeedMult = _buffMoveSpeedTimer > 0f ? 1.25f : 1.0f;
-		float allyDmgMult = (1f + _craftLevel * 0.12f) * (_buffDamageTimer > 0f ? 1.20f : 1.0f);
+		float allyDmgMult = _buffDamageTimer > 0f ? 1.20f : 1.0f;
 		float allyTakenMult = _buffShieldTimer > 0f ? 0.75f : 1.0f;
+
+		float enemySpeedMult = _enemyBuffMoveSpeedTimer > 0f ? 1.25f : 1.0f;
+		float enemyDmgMult = _enemyBuffDamageTimer > 0f ? 1.20f : 1.0f;
+		float enemyTakenMult = _enemyBuffShieldTimer > 0f ? 0.75f : 1.0f;
 
 		for (int i = 0; i < _allyUnits.Count; i++)
 		{
@@ -939,7 +959,9 @@ public partial class BattleMatchController : Node
 				EnemyBaseFrontX,
 				(enemy, dmg) =>
 				{
-					int dealt = enemy.TakeDamage(dmg);
+					int dealt = IsPvpClient
+						? enemy.ApplyNonLethalPreviewDamage(dmg, enemyTakenMult)
+						: enemy.TakeDamage(dmg, enemyTakenMult);
 					_totalUnitDamageDealt += dealt;
 					if (unit.IsRanged) SpawnUnitRangedProjectile(unit, enemy.GlobalPosition + new Vector2(0, -24), new Color(1f, 0.86f, 0.36f, 1f));
 					SpawnFloatingText($"-{dealt}", enemy.GlobalPosition + new Vector2(0, -126), new Color(1f, 0.90f, 0.42f, 1f));
@@ -950,9 +972,10 @@ public partial class BattleMatchController : Node
 				},
 				dmg =>
 				{
-					_totalUnitDamageDealt += dmg;
+					int effDmg = Mathf.RoundToInt(dmg * enemyTakenMult);
+					_totalUnitDamageDealt += effDmg;
 					if (unit.IsRanged) SpawnUnitRangedProjectile(unit, EnemyBasePos + new Vector2(-140, -30), new Color(1f, 0.86f, 0.36f, 1f));
-					DamageEnemyBase(dmg);
+					DamageEnemyBase(effDmg);
 				});
 		}
 
@@ -965,8 +988,8 @@ public partial class BattleMatchController : Node
 			{
 				unit.StepLooter(
 					dt,
-					1.0f,
-					1.0f,
+					enemySpeedMult,
+					enemyDmgMult,
 					EnemyBasePos,
 					AllyBasePos,
 					EnemySpawnX,
@@ -1001,13 +1024,15 @@ public partial class BattleMatchController : Node
 			BattleUnit target = FindNearestTarget(unit, _allyUnits);
 			unit.StepUnit(
 				dt,
-				1.0f,
-				1.0f,
+				enemySpeedMult,
+				enemyDmgMult,
 				target,
 				AllyBaseFrontX,
 				(ally, dmg) =>
 				{
-					int dealt = ally.TakeDamage(dmg, allyTakenMult);
+					int dealt = IsPvpClient
+						? ally.ApplyNonLethalPreviewDamage(dmg, allyTakenMult)
+						: ally.TakeDamage(dmg, allyTakenMult);
 					if (unit.IsRanged) SpawnUnitRangedProjectile(unit, ally.GlobalPosition + new Vector2(0, -24), new Color(1f, 0.44f, 0.40f, 1f));
 					SpawnFloatingText($"-{dealt}", ally.GlobalPosition + new Vector2(0, -126), new Color(1f, 0.48f, 0.44f, 1f));
 				},
@@ -1034,7 +1059,8 @@ public partial class BattleMatchController : Node
 
 	private void RegisterEnemyDefeated(BattleUnit enemy)
 	{
-		if (enemy == null) return;
+		if (enemy == null || enemy.KillRewardGranted) return;
+		enemy.KillRewardGranted = true;
 		_enemiesDefeatedCount++;
 		float cashMult = 1f + _marketStorageLevel * 0.10f + _cashBoothLevel * 0.15f;
 		int reward = Mathf.Max(1, Mathf.RoundToInt(enemy.GetEffectiveKillCashReward() * cashMult));
@@ -1218,7 +1244,8 @@ public partial class BattleMatchController : Node
 			if (ammo < ammoCap)
 			{
 				passiveRegenTimer += dt;
-				float regenSec = isAlly ? Mathf.Max(1.2f, 2.4f - _marketStorageLevel * 0.25f) : 2.4f;
+				int storageLv = isAlly ? _marketStorageLevel : _enemyMarketStorageLevel;
+				float regenSec = Mathf.Max(1.2f, 2.4f - storageLv * 0.25f);
 				if (passiveRegenTimer >= regenSec)
 				{
 					passiveRegenTimer -= regenSec;
@@ -1422,7 +1449,9 @@ public partial class BattleMatchController : Node
 			}
 		}
 
-		float takenMult = !isAlly && _buffShieldTimer > 0f ? 0.75f : 1.0f;
+		float takenMult = isAlly
+			? (_enemyBuffShieldTimer > 0f ? 0.75f : 1.0f)
+			: (_buffShieldTimer > 0f ? 0.75f : 1.0f);
 		float pushDir = isAlly ? 1f : -1f;
 
 		for (int i = 0; i < affected.Count; i++)
@@ -1434,7 +1463,9 @@ public partial class BattleMatchController : Node
 			// Luật cân bằng chống thủ rùa: sát thương Chợ không cộng dồn với Tay Nghề Quân; mục tiêu nổ lan phụ chỉ chịu 68% sát thương
 			int baseRaw = isBurstShot ? Mathf.RoundToInt(cfg.BaseDamage * 1.12f) : cfg.BaseDamage;
 			int rawDmg = isPrimary ? baseRaw : Mathf.Max(4, Mathf.RoundToInt(baseRaw * 0.68f));
-			int dealt = foe.TakeDamage(rawDmg, takenMult);
+			int dealt = IsPvpClient
+				? foe.ApplyNonLethalPreviewDamage(rawDmg, takenMult)
+				: foe.TakeDamage(rawDmg, takenMult);
 			if (isAlly) _totalBaseDefenseDamageDealt += dealt;
 
 			SpawnFloatingText($"-{dealt}", foe.GlobalPosition + new Vector2(0, -126), cfg.SplatColor.Lightened(0.25f));
@@ -1522,18 +1553,37 @@ public partial class BattleMatchController : Node
 		float hpAndDmgMult = 1f + _craftLevel * 0.12f;
 		int chosenLaneIdx = _allyLaneCursor % LaneYOffsets.Length;
 		float chosenFlankSide = IsLooterProfile(profile) ? ((_allyLooterFlankCursor % 2 == 0) ? -1f : 1f) : -1f;
-		SpawnUnit(profile, isAlly: true, hpAndDmgMult, unitLevelOverride: 1 + _craftLevel, laneIdxOverride: chosenLaneIdx, flankSideOverride: chosenFlankSide);
+		var spawned = SpawnUnit(profile, isAlly: true, hpAndDmgMult, unitLevelOverride: 1 + _craftLevel, laneIdxOverride: chosenLaneIdx, flankSideOverride: chosenFlankSide);
 		if (IsLooterProfile(profile)) SyncLooterActiveCapHud();
 
-		if (IsOnlinePvp)
+		if (IsOnlinePvp && spawned != null)
 		{
+			int netId = 0;
+			int clientSpawnId = 0;
+			if (IsPvpHost)
+			{
+				netId = ++_nextNetUnitId;
+				spawned.NetUnitId = netId;
+			}
+			else
+			{
+				clientSpawnId = ++_localClientSpawnSeq;
+				spawned.PendingClientSpawnId = clientSpawnId;
+				spawned.PredictedSpawnTimeSec = _pvpElapsedSec;
+			}
+
 			_realtime.SendBattleAction("spawn_unit", new
 			{
+				netId,
+				clientSpawnId,
 				charId = profile.Id,
 				statMult = hpAndDmgMult,
 				unitLevel = 1 + _craftLevel,
 				laneIdx = chosenLaneIdx,
 				flankSide = chosenFlankSide,
+				maxHp = spawned.MaxHp,
+				baseDmg = spawned.BaseDamage,
+				def = spawned.Defense,
 				sentAt = _realtime.EstimatedServerNowMs
 			});
 		}
@@ -1566,17 +1616,18 @@ public partial class BattleMatchController : Node
 		}
 	}
 
-	private void SpawnUnit(
+	private BattleUnit SpawnUnit(
 		CharacterProfile profile,
 		bool isAlly,
 		float statMult,
 		int? unitLevelOverride = null,
 		int? laneIdxOverride = null,
 		float? flankSideOverride = null,
-		float latencyCatchupSec = 0f)
+		float latencyCatchupSec = 0f,
+		Vector2? explicitPosOverride = null)
 	{
 		Node parent = (Node)_entitiesHost ?? GetParent();
-		if (parent == null) return;
+		if (parent == null) return null;
 
 		bool isLooter = (profile?.Role?.Contains("Cướp bóc", StringComparison.OrdinalIgnoreCase) ?? false) || (profile?.Id == 4);
 		float flankSide;
@@ -1635,6 +1686,12 @@ public partial class BattleMatchController : Node
 			spawnPos = new Vector2(isAlly ? AllySpawnX : EnemySpawnX, laneY);
 		}
 
+		if (explicitPosOverride.HasValue)
+		{
+			spawnPos = explicitPosOverride.Value;
+			laneY = explicitPosOverride.Value.Y;
+		}
+
 		int unitLevel = unitLevelOverride ?? (isAlly ? (1 + _craftLevel) : (IsOnlinePvp ? (1 + _enemyCraftLevel) : (1 + Mathf.Max(0, _enemyMarketLevel - 1))));
 		var unit = new BattleUnit
 		{
@@ -1642,10 +1699,10 @@ public partial class BattleMatchController : Node
 		};
 		unit.Initialize(profile, isAlly, laneY, statMult, unitLevel, flankSide, AllyBasePos.Y);
 
-		// Bù trễ mạng nhẹ khi nhận lính PvP từ máy đối thủ để 2 màn hình khớp vị trí trên cầu
-		if (!isLooter && latencyCatchupSec > 0.01f)
+		// Bù trễ mạng khi nhận lính PvP từ máy đối thủ để 2 màn hình khớp vị trí trên cầu ngay từ frame đầu
+		if (!explicitPosOverride.HasValue && !isLooter && latencyCatchupSec > 0.01f)
 		{
-			float catchupDist = Mathf.Min(110f, unit.MoveSpeed * Mathf.Clamp(latencyCatchupSec, 0f, 0.35f));
+			float catchupDist = Mathf.Min(150f, unit.MoveSpeed * Mathf.Clamp(latencyCatchupSec, 0f, 0.55f));
 			unit.Position = new Vector2(unit.Position.X + dirOut * catchupDist, unit.Position.Y);
 		}
 
@@ -1653,6 +1710,7 @@ public partial class BattleMatchController : Node
 
 		if (isAlly) _allyUnits.Add(unit);
 		else _enemyUnits.Add(unit);
+		return unit;
 	}
 
 	private void OnItemSlotPressed(int slotIndex)
@@ -1969,12 +2027,22 @@ public partial class BattleMatchController : Node
 	private void DamageAllyBase(int dmg)
 	{
 		if (_matchEnded) return;
-		_allyHp = Mathf.Max(0, _allyHp - Mathf.Max(1, dmg));
+		int effDmg = Mathf.Max(1, dmg);
 		_allyBaseDamagedAlertTimer = 3.5f;
 		_hud?.FlashAllyBaseDamage();
 		_camera?.TriggerShake(4.8f, 0.14f);
+		SpawnFloatingText($"-{effDmg}", AllyBasePos + new Vector2(110, -140), new Color(1f, 0.36f, 0.32f, 1f));
+
+		// Trên Đội 2 (Client), máu nhà chợ chuẩn do Đội 1 (Host) đồng bộ 6 lần/giây; giữ hiển thị >= 1 để tránh kết thúc lệch trước Host
+		if (IsPvpClient)
+		{
+			_allyHp = Mathf.Max(1, _allyHp - effDmg);
+			SyncBaseWorldHpBars();
+			return;
+		}
+
+		_allyHp = Mathf.Max(0, _allyHp - effDmg);
 		SyncBaseWorldHpBars();
-		SpawnFloatingText($"-{dmg}", AllyBasePos + new Vector2(110, -140), new Color(1f, 0.36f, 0.32f, 1f));
 		if (_allyHp <= 0)
 		{
 			EndMatch(victory: false, "Chợ Nhà đã sập trước sức ép của đối thủ!");
@@ -1984,9 +2052,18 @@ public partial class BattleMatchController : Node
 	private void DamageEnemyBase(int dmg)
 	{
 		if (_matchEnded) return;
-		_enemyHp = Mathf.Max(0, _enemyHp - Mathf.Max(1, dmg));
+		int effDmg = Mathf.Max(1, dmg);
+		SpawnFloatingText($"-{effDmg}", EnemyBasePos + new Vector2(-110, -140), new Color(1f, 0.90f, 0.34f, 1f));
+
+		if (IsPvpClient)
+		{
+			_enemyHp = Mathf.Max(1, _enemyHp - effDmg);
+			SyncBaseWorldHpBars();
+			return;
+		}
+
+		_enemyHp = Mathf.Max(0, _enemyHp - effDmg);
 		SyncBaseWorldHpBars();
-		SpawnFloatingText($"-{dmg}", EnemyBasePos + new Vector2(-110, -140), new Color(1f, 0.90f, 0.34f, 1f));
 		if (_enemyHp <= 0)
 		{
 			EndMatch(victory: true, "Bạn đã phá sập Chợ Địch và làm chủ phiên chợ!");
@@ -2023,7 +2100,12 @@ public partial class BattleMatchController : Node
 			int? winnerTeam = isDraw
 				? null
 				: (victory ? _realtime.ActiveYourTeam : (_realtime.ActiveYourTeam == 1 ? 2 : 1));
-			_realtime.SendBattleFinishReport(winnerTeam, resultStr);
+			if (IsPvpHost)
+			{
+				// Gửi ngay ảnh chụp cuối (0 HP) để Đội 2 khớp tức thì rồi báo cáo kết quả chuẩn lên server
+				SendHostStateSync();
+			}
+			_realtime.SendBattleFinishReport(winnerTeam, resultStr, authoritative: IsPvpHost);
 		}
 		else if (_data != null && _data.IsOnlineSession && ApiClient.Instance != null && !string.IsNullOrWhiteSpace(_data.ActiveServerMatchId))
 		{
@@ -2180,6 +2262,256 @@ public partial class BattleMatchController : Node
 		return _defaultCharactersCache.Length > 0 ? _defaultCharactersCache[0] : null;
 	}
 
+	private void SendHostStateSync()
+	{
+		if (!IsOnlinePvp || !IsPvpHost || _realtime == null) return;
+
+		PruneDeadUnits(_allyUnits);
+		PruneDeadUnits(_enemyUnits);
+
+		var packedUnits = new List<int[]>(_allyUnits.Count + _enemyUnits.Count);
+		PackUnitsForHostSync(_allyUnits, teamNumber: 1, packedUnits);
+		PackUnitsForHostSync(_enemyUnits, teamNumber: 2, packedUnits);
+
+		_realtime.SendBattleAction("state_sync", new
+		{
+			t1Hp = _allyHp,
+			t1Max = _allyMaxHp,
+			t2Hp = _enemyHp,
+			t2Max = _enemyMaxHp,
+			timeRem = _matchTimeRemaining,
+			flagOwner = _midFlagOwner,
+			flagProg = _midFlagCaptureProgress,
+			t1Lv = _marketLevel,
+			t2Lv = _enemyMarketLevel,
+			t1Ammo = _allyDefenseAmmo,
+			t2Ammo = _enemyDefenseAmmo,
+			t1Br = (int)_allyDefenseBranch,
+			t1Tier = _allyDefenseTier,
+			t2Br = (int)_enemyDefenseBranch,
+			t2Tier = _enemyDefenseTier,
+			u = packedUnits
+		});
+	}
+
+	private void PackUnitsForHostSync(List<BattleUnit> list, int teamNumber, List<int[]> dest)
+	{
+		for (int i = 0; i < list.Count; i++)
+		{
+			var u = list[i];
+			if (!IsInstanceValid(u) || u.IsDead) continue;
+			if (u.NetUnitId <= 0) u.NetUnitId = ++_nextNetUnitId;
+
+			int flags = (u.IsAttackingState ? 1 : 0)
+				| (u.IsFrozen ? 2 : 0)
+				| (u.IsSlowed ? 4 : 0)
+				| (u.IsWeakened ? 8 : 0)
+				| (((int)u.CurrentLooterPhase & 7) << 4);
+
+			dest.Add(new[]
+			{
+				u.NetUnitId,
+				teamNumber,
+				u.CharacterId,
+				Mathf.RoundToInt(u.GlobalPosition.X),
+				Mathf.RoundToInt(u.GlobalPosition.Y),
+				u.CurrentHp,
+				u.MaxHp,
+				u.UnitLevel,
+				flags,
+				u.PendingClientSpawnId
+			});
+		}
+	}
+
+	private BattleUnit FindUnitByNetId(int netId)
+	{
+		if (netId <= 0) return null;
+		for (int i = 0; i < _allyUnits.Count; i++)
+		{
+			if (IsInstanceValid(_allyUnits[i]) && !_allyUnits[i].IsDead && _allyUnits[i].NetUnitId == netId)
+				return _allyUnits[i];
+		}
+		for (int i = 0; i < _enemyUnits.Count; i++)
+		{
+			if (IsInstanceValid(_enemyUnits[i]) && !_enemyUnits[i].IsDead && _enemyUnits[i].NetUnitId == netId)
+				return _enemyUnits[i];
+		}
+		return null;
+	}
+
+	private BattleUnit FindPredictedAllyByClientSpawnId(int clientSpawnId)
+	{
+		if (clientSpawnId <= 0) return null;
+		for (int i = 0; i < _allyUnits.Count; i++)
+		{
+			var u = _allyUnits[i];
+			if (IsInstanceValid(u) && !u.IsDead && u.NetUnitId <= 0 && u.PendingClientSpawnId == clientSpawnId)
+				return u;
+		}
+		return null;
+	}
+
+	private void ApplyHostStateSync(JsonElement data)
+	{
+		int prevAllyHp = _allyHp;
+
+		int t1Max = Mathf.Clamp(ReadJsonInt(data, "t1Max", _enemyMaxHp), 500, 10000);
+		int t1Hp = Mathf.Clamp(ReadJsonInt(data, "t1Hp", _enemyHp), 0, t1Max);
+		int t2Max = Mathf.Clamp(ReadJsonInt(data, "t2Max", _allyMaxHp), 500, 10000);
+		int t2Hp = Mathf.Clamp(ReadJsonInt(data, "t2Hp", _allyHp), 0, t2Max);
+		float timeRem = Mathf.Clamp(ReadJsonFloat(data, "timeRem", _matchTimeRemaining), 0f, _matchDurationTotal);
+		int hostFlagOwner = ReadJsonInt(data, "flagOwner", 0);
+		float hostFlagProg = Mathf.Clamp(ReadJsonFloat(data, "flagProg", 0f), -1f, 1f);
+		int t1Lv = Mathf.Clamp(ReadJsonInt(data, "t1Lv", _enemyMarketLevel), 1, 3);
+		int t2Lv = Mathf.Clamp(ReadJsonInt(data, "t2Lv", _marketLevel), 1, 3);
+
+		// Với Đội 2: t2 là Chợ Ta, t1 là Chợ Địch, còn Cờ Giữa đảo dấu so với góc nhìn Đội 1
+		_allyMaxHp = t2Max;
+		_allyHp = t2Hp;
+		_enemyMaxHp = t1Max;
+		_enemyHp = t1Hp;
+		_marketLevel = Mathf.Max(_marketLevel, t2Lv);
+		_enemyMarketLevel = Mathf.Max(_enemyMarketLevel, t1Lv);
+
+		if (HasJsonProp(data, "t2Ammo")) _allyDefenseAmmo = Mathf.Max(0, ReadJsonInt(data, "t2Ammo", _allyDefenseAmmo));
+		if (HasJsonProp(data, "t1Ammo")) _enemyDefenseAmmo = Mathf.Max(0, ReadJsonInt(data, "t1Ammo", _enemyDefenseAmmo));
+
+		if (HasJsonProp(data, "t1Br") && HasJsonProp(data, "t1Tier"))
+		{
+			int br = ReadJsonInt(data, "t1Br", (int)_enemyDefenseBranch);
+			int tr = Mathf.Clamp(ReadJsonInt(data, "t1Tier", _enemyDefenseTier), 0, 3);
+			if (Enum.IsDefined(typeof(MarketDefenseBranchId), br))
+			{
+				var nextBr = (MarketDefenseBranchId)br;
+				if (nextBr != _enemyDefenseBranch || tr != _enemyDefenseTier)
+				{
+					_enemyDefenseBranch = nextBr;
+					_enemyDefenseTier = tr;
+					SyncMarketDefendersVisuals();
+				}
+			}
+		}
+
+		if (_allyHp < prevAllyHp)
+		{
+			_allyBaseDamagedAlertTimer = 3.5f;
+			_hud?.FlashAllyBaseDamage();
+		}
+
+		if (Mathf.Abs(_matchTimeRemaining - timeRem) > 0.15f)
+		{
+			_matchTimeRemaining = timeRem;
+		}
+		_midFlagOwner = -hostFlagOwner;
+		_midFlagCaptureProgress = -hostFlagProg;
+		_midFlagVisual?.SetState(_midFlagOwner, _midFlagCaptureProgress);
+		SyncBaseWorldHpBars();
+
+		// Đối chiếu & tự phục hồi toàn bộ danh sách lính theo ảnh chụp chuẩn từ Host (gương tọa độ X qua tâm 2 nhà chợ)
+		if (data.ValueKind == JsonValueKind.Object && data.TryGetProperty("u", out var unitsEl) && unitsEl.ValueKind == JsonValueKind.Array)
+		{
+			float mirrorSumX = AllyBasePos.X + EnemyBasePos.X;
+			var aliveNetIds = new HashSet<int>();
+
+			foreach (var item in unitsEl.EnumerateArray())
+			{
+				if (item.ValueKind != JsonValueKind.Array || item.GetArrayLength() < 9) continue;
+
+				int netId = item[0].GetInt32();
+				int team = item[1].GetInt32();
+				int charId = item[2].GetInt32();
+				float hostX = item[3].GetInt32();
+				float hostY = item[4].GetInt32();
+				int hp = item[5].GetInt32();
+				int maxHp = item[6].GetInt32();
+				int lv = item[7].GetInt32();
+				int flags = item[8].GetInt32();
+				int cSpawnId = item.GetArrayLength() >= 10 ? item[9].GetInt32() : 0;
+
+				if (netId <= 0) continue;
+				aliveNetIds.Add(netId);
+
+				bool isAllyOnMyScreen = team == _realtime.ActiveYourTeam;
+				float targetX = mirrorSumX - hostX;
+				float targetY = hostY;
+				bool isAttacking = (flags & 1) != 0;
+				int looterPhase = (flags >> 4) & 7;
+
+				BattleUnit unit = FindUnitByNetId(netId);
+				if (unit == null && isAllyOnMyScreen && cSpawnId > 0)
+				{
+					unit = FindPredictedAllyByClientSpawnId(cSpawnId);
+					if (unit != null)
+					{
+						unit.NetUnitId = netId;
+					}
+				}
+
+				if (unit == null)
+				{
+					var profile = ResolveRemoteCharacterProfile(null, charId);
+					if (profile != null)
+					{
+						unit = SpawnUnit(
+							profile,
+							isAlly: isAllyOnMyScreen,
+							statMult: 1f,
+							unitLevelOverride: Mathf.Max(1, lv),
+							explicitPosOverride: new Vector2(targetX, targetY));
+						if (unit != null)
+						{
+							unit.NetUnitId = netId;
+							unit.ApplyAuthoritativeStats(maxHp, profile.Damage, profile.Defense);
+						}
+					}
+				}
+
+				unit?.ReconcileFromHostSnapshot(targetX, targetY, hp, maxHp, lv, isAttacking, looterPhase);
+			}
+
+			ReconcileDeadUnitsFromHost(_allyUnits, aliveNetIds, isEnemyList: false);
+			ReconcileDeadUnitsFromHost(_enemyUnits, aliveNetIds, isEnemyList: true);
+		}
+
+		if (_allyHp <= 0)
+		{
+			EndMatch(victory: false, "Chợ Nhà đã sập trước sức ép của đối thủ!");
+		}
+		else if (_enemyHp <= 0)
+		{
+			EndMatch(victory: true, "Bạn đã phá sập Chợ Địch và làm chủ phiên chợ!");
+		}
+		else if (_matchTimeRemaining <= 0.01f)
+		{
+			bool allyWins = _allyHp >= _enemyHp;
+			EndMatch(allyWins, allyWins ? "Hết giờ — Chợ Ta giữ vững máu cao hơn!" : "Hết giờ — Chợ Địch còn nhiều máu hơn!");
+		}
+	}
+
+	private void ReconcileDeadUnitsFromHost(List<BattleUnit> list, HashSet<int> aliveHostNetIds, bool isEnemyList)
+	{
+		for (int i = list.Count - 1; i >= 0; i--)
+		{
+			var u = list[i];
+			if (!IsInstanceValid(u) || u.IsDead) continue;
+
+			if (u.NetUnitId > 0 && !aliveHostNetIds.Contains(u.NetUnitId))
+			{
+				u.ForceKillFromHost();
+				if (isEnemyList)
+				{
+					RegisterEnemyDefeated(u);
+				}
+			}
+			else if (!isEnemyList && u.NetUnitId <= 0 && u.PendingClientSpawnId > 0 && (_pvpElapsedSec - u.PredictedSpawnTimeSec) > 2.5f)
+			{
+				// Xóa đơn vị dự đoán quá hạn không được Host xác nhận (VD: chạm giới hạn số lượng)
+				u.ForceKillFromHost();
+			}
+		}
+	}
+
 	private void OnRealtimeBattleAction(RealtimeBattleActionDto act)
 	{
 		if (!IsOnlinePvp || _matchEnded || act == null) return;
@@ -2191,18 +2523,28 @@ public partial class BattleMatchController : Node
 		{
 			case "spawn_unit":
 			{
+				int netId = ReadJsonInt(data, "netId", 0);
+				int clientSpawnId = ReadJsonInt(data, "clientSpawnId", 0);
 				int charId = ReadJsonInt(data, "charId", 0);
 				float statMult = Mathf.Clamp(ReadJsonFloat(data, "statMult", 1f), 0.5f, 3.0f);
 				int unitLevel = Mathf.Clamp(ReadJsonInt(data, "unitLevel", 1), 1, 10);
 				int? laneIdx = HasJsonProp(data, "laneIdx") ? ReadJsonInt(data, "laneIdx", 0) : null;
 				float? flankSide = HasJsonProp(data, "flankSide") ? ReadJsonFloat(data, "flankSide", -1f) : null;
+				int remoteMaxHp = ReadJsonInt(data, "maxHp", 0);
+				int remoteBaseDmg = ReadJsonInt(data, "baseDmg", 0);
+				int remoteDef = ReadJsonInt(data, "def", -1);
+
+				if (IsPvpClient && netId > 0 && FindUnitByNetId(netId) != null)
+				{
+					return;
+				}
 
 				float latencySec = 0f;
 				long sentAt = ReadJsonLong(data, "sentAt", 0);
 				long refTime = sentAt > 0 ? sentAt : act.ServerTime;
 				if (refTime > 0)
 				{
-					latencySec = Mathf.Clamp((_realtime.EstimatedServerNowMs - refTime) / 1000f, 0f, 0.35f);
+					latencySec = Mathf.Clamp((_realtime.EstimatedServerNowMs - refTime) / 1000f, 0f, 0.55f);
 				}
 
 				var profile = ResolveRemoteCharacterProfile(act.SenderId, charId);
@@ -2213,46 +2555,38 @@ public partial class BattleMatchController : Node
 				if (teamList.Count >= MaxUnitsPerTeam) return;
 				if (IsLooterProfile(profile) && HasActiveLooterOnField(teamList)) return;
 
-				SpawnUnit(profile, isAlly: fromAllyTeam, statMult, unitLevel, laneIdx, flankSide, latencySec);
+				var spawned = SpawnUnit(profile, isAlly: fromAllyTeam, statMult, unitLevel, laneIdx, flankSide, latencySec);
+				if (spawned != null)
+				{
+					if (remoteMaxHp >= 40 && remoteBaseDmg >= 4)
+					{
+						spawned.ApplyAuthoritativeStats(
+							Mathf.Clamp(remoteMaxHp, 40, 4000),
+							Mathf.Clamp(remoteBaseDmg, 4, 600),
+							remoteDef >= 0 ? Mathf.Clamp(remoteDef, 0, 150) : spawned.Defense);
+					}
+
+					if (IsPvpHost)
+					{
+						spawned.NetUnitId = ++_nextNetUnitId;
+						spawned.PendingClientSpawnId = clientSpawnId;
+						// Phản hồi ảnh chụp ngay lập tức để Đội 2 khớp netId & không tạo trễ
+						SendHostStateSync();
+					}
+					else if (netId > 0)
+					{
+						spawned.NetUnitId = netId;
+					}
+				}
 				break;
 			}
 
+			case "state_sync":
 			case "base_hp_sync":
 			{
-				// Chỉ Đội 2 áp dụng ảnh chụp chuẩn từ Đội 1 (Host) để giữ 2 máy đồng nhất Máu Chợ, Đồng hồ và Cờ Giữa
-				if (act.SenderTeam != 1 || _realtime.ActiveYourTeam == 1) break;
-
-				int t1Max = Mathf.Clamp(ReadJsonInt(data, "t1Max", _enemyMaxHp), 500, 10000);
-				int t1Hp = Mathf.Clamp(ReadJsonInt(data, "t1Hp", _enemyHp), 0, t1Max);
-				int t2Max = Mathf.Clamp(ReadJsonInt(data, "t2Max", _allyMaxHp), 500, 10000);
-				int t2Hp = Mathf.Clamp(ReadJsonInt(data, "t2Hp", _allyHp), 0, t2Max);
-				float timeRem = Mathf.Clamp(ReadJsonFloat(data, "timeRem", _matchTimeRemaining), 0f, _matchDurationTotal);
-				int hostFlagOwner = ReadJsonInt(data, "flagOwner", 0);
-				float hostFlagProg = Mathf.Clamp(ReadJsonFloat(data, "flagProg", 0f), -1f, 1f);
-
-				// Với Đội 2: t2 là Chợ Ta, t1 là Chợ Địch, còn Cờ Giữa đảo dấu so với góc nhìn Đội 1
-				_allyMaxHp = t2Max;
-				_allyHp = t2Hp;
-				_enemyMaxHp = t1Max;
-				_enemyHp = t1Hp;
-
-				if (Mathf.Abs(_matchTimeRemaining - timeRem) > 0.25f)
-				{
-					_matchTimeRemaining = timeRem;
-				}
-				_midFlagOwner = -hostFlagOwner;
-				_midFlagCaptureProgress = -hostFlagProg;
-				_midFlagVisual?.SetState(_midFlagOwner, _midFlagCaptureProgress);
-				SyncBaseWorldHpBars();
-
-				if (_allyHp <= 0)
-				{
-					EndMatch(victory: false, "Chợ Nhà đã sập trước sức ép của đối thủ!");
-				}
-				else if (_enemyHp <= 0)
-				{
-					EndMatch(victory: true, "Bạn đã phá sập Chợ Địch và làm chủ phiên chợ!");
-				}
+				// Chỉ Đội 2 áp dụng ảnh chụp chuẩn từ Đội 1 (Host) để giữ 2 máy đồng nhất toàn bộ Lính, Máu Chợ, Đồng hồ và Cờ Giữa
+				if (act.SenderTeam != 1 || IsPvpHost) break;
+				ApplyHostStateSync(data);
 				break;
 			}
 
@@ -2389,6 +2723,10 @@ public partial class BattleMatchController : Node
 				}
 				else if (!fromAllyTeam && !string.IsNullOrEmpty(itemId))
 				{
+					if (itemId == "item_gio_hang") _enemyBuffMoveSpeedTimer = 15f;
+					else if (itemId == "item_nuoc_mia") _enemyBuffDamageTimer = 20f;
+					else if (itemId == "item_giap_noi") _enemyBuffShieldTimer = 15f;
+
 					var meta = GameCatalog.FindConsumable(itemId);
 					if (meta != null)
 					{
@@ -2416,6 +2754,7 @@ public partial class BattleMatchController : Node
 	{
 		if (ended == null) return;
 
+		bool isDraw = string.Equals(ended.Result, "draw", StringComparison.OrdinalIgnoreCase);
 		bool victory = string.Equals(ended.Result, "win", StringComparison.OrdinalIgnoreCase);
 
 		if (!_matchEnded)
@@ -2424,6 +2763,11 @@ public partial class BattleMatchController : Node
 			_pausedByBranchPicker = false;
 			if (_economy != null) _economy.IsPaused = true;
 			_hud?.HideDefenseBranchPicker();
+		}
+
+		if (isDraw)
+		{
+			_hud?.ShowEventBanner("Trận đấu kết thúc Hòa!", new Color(1f, 0.94f, 0.56f, 1f), 3.0f);
 		}
 
 		_data?.ApplyServerMatchFinished(ended.ToFinishMatchResultDto());
