@@ -345,6 +345,12 @@ public partial class RealtimeMatchClient : Node
 		SendMessage("battle_loaded", new { });
 	}
 
+	public void SendPing()
+	{
+		if (!IsSocketConnected) return;
+		SendMessage("ping", new { });
+	}
+
 	public void ClearAllRealtimeState()
 	{
 		ClearBattleState();
@@ -446,13 +452,14 @@ public partial class RealtimeMatchClient : Node
 		});
 	}
 
-	public void SendBattleFinishReport(int? winnerTeam, string result = null)
+	public void SendBattleFinishReport(int? winnerTeam, string result = null, bool authoritative = false)
 	{
 		if (!IsInOnlinePvpMatch) return;
 		SendMessage("battle_finish_report", new
 		{
 			winnerTeam,
-			result
+			result,
+			authoritative
 		});
 	}
 
@@ -672,6 +679,9 @@ public partial class RealtimeMatchClient : Node
 				}
 				break;
 			}
+
+			case "pong":
+				break;
 
 			case "connected":
 			{
