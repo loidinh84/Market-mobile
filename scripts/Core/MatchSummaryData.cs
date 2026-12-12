@@ -1,0 +1,37 @@
+namespace MarketMobile.Core;
+
+public sealed class MatchSummaryPlayerRow
+{
+	public string DisplayName { get; set; } = "Thương lái";
+	public int Level { get; set; } = 1;
+	public int AvatarStyleIndex { get; set; } = 0;
+	public int Kills { get; set; } = 0;
+	public int Damage { get; set; } = 0;
+	public int MarketLevel { get; set; } = 1;
+	public int RankPointsDelta { get; set; } = 0;
+	public bool IsSelf { get; set; } = false;
+	public bool IsMvp { get; set; } = false;
+	public bool IsSvp { get; set; } = false;
+}
+
+public sealed class MatchSummaryData
+{
+	public bool Victory { get; set; } = true;
+	public bool IsOnlinePvp { get; set; } = false;
+	public string TeamModeLabel { get; set; } = "1v1";
+	public int DurationSeconds { get; set; } = 180;
+
+	public MatchSummaryPlayerRow SelfRow { get; set; } = new();
+	public MatchSummaryPlayerRow OpponentRow { get; set; } = new();
+
+	public int CoinsDelta { get; set; } = 0;
+	public int RauDelta { get; set; } = 0;
+	public int ExpDelta { get; set; } = 0;
+	public int RpDelta { get; set; } = 0;
+
+	public int RankTierAfter { get; set; } = 0;
+	public int RankPointsAfter { get; set; } = 0;
+	public int LevelAfter { get; set; } = 1;
+	public int ExpAfter { get; set; } = 0;
+	public int ExpToNextLevel { get; set; } = 2000;
+}

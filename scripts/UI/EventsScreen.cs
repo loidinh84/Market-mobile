@@ -23,6 +23,10 @@ public partial class EventsScreen : Control
 	private Control _posterListView;
 	private Control _gachaDetailView;
 	private Button _posterHitBtn;
+	private Button _posterJoinBtn;
+	private LineEdit _giftcodeInput;
+	private Button _giftcodeRedeemBtn;
+	private readonly HashSet<string> _redeemedGiftcodes = new(StringComparer.OrdinalIgnoreCase);
 	private BaseButton _backBtn;
 	private Button _ratesBtn;
 	private Button _rulesBtn;
@@ -360,7 +364,11 @@ public partial class EventsScreen : Control
 
 		_posterListView = GetNodeOrNull<Control>("ContentArea/PosterListView");
 		_gachaDetailView = GetNodeOrNull<Control>("ContentArea/GachaDetailView");
-		_posterHitBtn = GetNodeOrNull<Button>("ContentArea/PosterListView/PostersScroll/PostersVBox/DefaultPosterCard/HitBtn");
+		_posterHitBtn = GetNodeOrNull<Button>("ContentArea/PosterListView/PostersScroll/PostersMargin/PostersVBox/DefaultPosterCard/Body/HitBtn")
+			?? GetNodeOrNull<Button>("ContentArea/PosterListView/PostersScroll/PostersVBox/DefaultPosterCard/HitBtn");
+		_posterJoinBtn = GetNodeOrNull<Button>("ContentArea/PosterListView/PostersScroll/PostersMargin/PostersVBox/DefaultPosterCard/Body/RightContent/ContentVBox/JoinBtn");
+		_giftcodeInput = GetNodeOrNull<LineEdit>("ContentArea/PosterListView/PostersScroll/PostersMargin/PostersVBox/GiftcodeBar/RightTealZone/GiftcodeInput");
+		_giftcodeRedeemBtn = GetNodeOrNull<Button>("ContentArea/PosterListView/PostersScroll/PostersMargin/PostersVBox/GiftcodeBar/RightTealZone/RedeemBtn");
 
 		_backBtn = GetNodeOrNull<BaseButton>("ContentArea/GachaDetailView/TopBar/BackBtn");
 		_ratesBtn = GetNodeOrNull<Button>("ContentArea/GachaDetailView/TopBar/TitleBlock/TitleHBox/RatesBtn");
@@ -486,6 +494,9 @@ public partial class EventsScreen : Control
 	private void BindSignals()
 	{
 		if (_posterHitBtn != null) _posterHitBtn.Pressed += () => ShowGachaDetail(animate: true);
+		if (_posterJoinBtn != null) _posterJoinBtn.Pressed += () => ShowGachaDetail(animate: true);
+		if (_giftcodeRedeemBtn != null) _giftcodeRedeemBtn.Pressed += OnRedeemGiftcodePressed;
+		if (_giftcodeInput != null) _giftcodeInput.TextSubmitted += (_) => OnRedeemGiftcodePressed();
 		if (_backBtn != null) _backBtn.Pressed += () => ShowPosterList(animate: true);
 		if (_ratesBtn != null) _ratesBtn.Pressed += OpenDropRateModal;
 		if (_rulesBtn != null) _rulesBtn.Pressed += OpenRulesModal;
@@ -821,12 +832,56 @@ public partial class EventsScreen : Control
 
 		if (_courtyardStage != null) _courtyardStage.Visible = false;
 		if (_hallRewardLayer != null) _hallRewardLayer.Visible = false;
-		if (_currenciesHBox != null) _currenciesHBox.Visible = false;
+		if (_currenciesHBox != null)
+		{
+			_currenciesHBox.Visible = true;
+			_currenciesHBox.Modulate = Colors.White;
+		}
+		if (_ticketBar != null) _ticketBar.Visible = false;
 		if (_gachaDetailView != null) _gachaDetailView.Visible = false;
 		if (_posterListView == null) return;
 
 		_posterListView.Visible = true;
 		FadeInView(_posterListView, animate);
+	}
+
+	private void OnRedeemGiftcodePressed()
+	{
+		string code = (_giftcodeInput?.Text ?? string.Empty).Trim().ToUpperInvariant();
+		if (string.IsNullOrEmpty(code))
+		{
+			ShowToast("Vui lòng nhập mã Giftcode!");
+			return;
+		}
+
+		if (_redeemedGiftcodes.Contains(code))
+		{
+			ShowToast($"Mã {code} đã được sử dụng trước đó!");
+			return;
+		}
+
+		switch (code)
+		{
+			case "CHOXUAN2026":
+				_redeemedGiftcodes.Add(code);
+				_data?.AddCurrency(CurrencyType.Gold, 2000);
+				if (_giftcodeInput != null) _giftcodeInput.Text = string.Empty;
+				ShowToast("Nhận quà thành công: +2,000 Vàng!");
+				break;
+			case "TANTHU2026":
+				_redeemedGiftcodes.Add(code);
+				if (_data != null)
+				{
+					_data.AddCurrency(CurrencyType.Gold, 1000);
+					_data.AddCurrency(CurrencyType.Rau, 50);
+				}
+				if (_giftcodeInput != null) _giftcodeInput.Text = string.Empty;
+				ShowToast("Nhận quà thành công: +1,000 Vàng & +50 Rau!");
+				break;
+			default:
+				ShowToast("Mã Giftcode không hợp lệ hoặc đã hết hạn!");
+				break;
+		}
 	}
 
 	private void ShowGachaDetail(bool animate)
@@ -846,6 +901,7 @@ public partial class EventsScreen : Control
 			_currenciesHBox.Visible = true;
 			_currenciesHBox.Modulate = animate ? new Color(1f, 1f, 1f, 0f) : Colors.White;
 		}
+		if (_ticketBar != null) _ticketBar.Visible = true;
 		if (_gachaDetailView == null) return;
 
 		_gachaDetailView.Visible = true;

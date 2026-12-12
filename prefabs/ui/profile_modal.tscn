@@ -14,6 +14,16 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/ranks_128x128/rank_07_thach_dau.png" id="12_rank_max"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_close_normal.png" id="13_close_normal"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_close_pressed.png" id="14_close_pressed"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/avarta_modal_profile/modal_ui/panel_modal_avatar_frame.png" id="15_av_modal_bg"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/avarta_modal_profile/modal_ui/banner_modal_title.png" id="16_av_title_banner"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/avarta_modal_profile/modal_ui/panel_preview_card.png" id="17_av_preview_card"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/avarta_modal_profile/modal_ui/panel_grid_tray.png" id="18_av_grid_tray"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/avarta_modal_profile/modal_ui/frame_avatar_preview.png" id="19_av_preview_frame"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/avarta_modal_profile/modal_ui/badge_selected_pill.png" id="20_av_selected_pill"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/avarta_modal_profile/modal_ui/btn_cancel.png" id="21_av_btn_cancel"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/avarta_modal_profile/modal_ui/btn_confirm.png" id="22_av_btn_confirm"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/avarta_modal_profile/modal_ui/btn_close_x.png" id="23_av_btn_close"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/avarta_modal_profile/avatars/avatar_01_meo_ngau.png" id="24_av_default_cat"]
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_close_normal"]
 texture = ExtResource("13_close_normal")
@@ -43,10 +53,10 @@ border_width_top = 2
 border_width_right = 2
 border_width_bottom = 2
 border_color = Color(0.96, 0.80, 0.44, 1)
-corner_radius_top_left = 21
-corner_radius_top_right = 21
-corner_radius_bottom_right = 21
-corner_radius_bottom_left = 21
+corner_radius_top_left = 22
+corner_radius_top_right = 22
+corner_radius_bottom_right = 22
+corner_radius_bottom_left = 22
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_exp_bg"]
 bg_color = Color(0.24, 0.04, 0.06, 0.88)
@@ -105,9 +115,9 @@ corner_radius_bottom_right = 10
 corner_radius_bottom_left = 10
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_info_card"]
-content_margin_left = 26.0
+content_margin_left = 28.0
 content_margin_top = 20.0
-content_margin_right = 26.0
+content_margin_right = 28.0
 content_margin_bottom = 20.0
 bg_color = Color(0.032, 0.175, 0.225, 0.84)
 border_width_left = 2
@@ -124,9 +134,9 @@ shadow_size = 6
 shadow_offset = Vector2(0, 3)
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_stat_tile"]
-content_margin_left = 18.0
+content_margin_left = 20.0
 content_margin_top = 16.0
-content_margin_right = 18.0
+content_margin_right = 20.0
 content_margin_bottom = 16.0
 bg_color = Color(0.055, 0.245, 0.305, 0.86)
 border_width_left = 2
@@ -179,6 +189,131 @@ shadow_offset = Vector2(0, 2)
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_transparent"]
 
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_av_modal_bg"]
+content_margin_left = 0.0
+content_margin_top = 0.0
+content_margin_right = 0.0
+content_margin_bottom = 0.0
+texture = ExtResource("15_av_modal_bg")
+texture_margin_left = 68.0
+texture_margin_top = 68.0
+texture_margin_right = 68.0
+texture_margin_bottom = 68.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_av_preview_card"]
+content_margin_left = 24.0
+content_margin_top = 24.0
+content_margin_right = 24.0
+content_margin_bottom = 24.0
+texture = ExtResource("17_av_preview_card")
+texture_margin_left = 36.0
+texture_margin_top = 36.0
+texture_margin_right = 36.0
+texture_margin_bottom = 36.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_av_grid_tray"]
+content_margin_left = 22.0
+content_margin_top = 20.0
+content_margin_right = 16.0
+content_margin_bottom = 20.0
+texture = ExtResource("18_av_grid_tray")
+texture_margin_left = 28.0
+texture_margin_top = 28.0
+texture_margin_right = 28.0
+texture_margin_bottom = 28.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_av_selected_pill"]
+content_margin_left = 24.0
+content_margin_top = 6.0
+content_margin_right = 24.0
+content_margin_bottom = 8.0
+texture = ExtResource("20_av_selected_pill")
+texture_margin_left = 36.0
+texture_margin_top = 16.0
+texture_margin_right = 36.0
+texture_margin_bottom = 16.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_av_close_normal"]
+texture = ExtResource("23_av_btn_close")
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_av_close_hover"]
+texture = ExtResource("23_av_btn_close")
+modulate_color = Color(1.08, 1.08, 1.08, 1)
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_av_close_pressed"]
+texture = ExtResource("23_av_btn_close")
+modulate_color = Color(0.86, 0.86, 0.86, 1)
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_av_cancel_normal"]
+content_margin_left = 22.0
+content_margin_top = 8.0
+content_margin_right = 22.0
+content_margin_bottom = 10.0
+texture = ExtResource("21_av_btn_cancel")
+texture_margin_left = 32.0
+texture_margin_top = 20.0
+texture_margin_right = 32.0
+texture_margin_bottom = 20.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_av_cancel_hover"]
+content_margin_left = 22.0
+content_margin_top = 8.0
+content_margin_right = 22.0
+content_margin_bottom = 10.0
+texture = ExtResource("21_av_btn_cancel")
+texture_margin_left = 32.0
+texture_margin_top = 20.0
+texture_margin_right = 32.0
+texture_margin_bottom = 20.0
+modulate_color = Color(1.08, 1.08, 1.08, 1)
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_av_cancel_pressed"]
+content_margin_left = 22.0
+content_margin_top = 10.0
+content_margin_right = 22.0
+content_margin_bottom = 8.0
+texture = ExtResource("21_av_btn_cancel")
+texture_margin_left = 32.0
+texture_margin_top = 20.0
+texture_margin_right = 32.0
+texture_margin_bottom = 20.0
+modulate_color = Color(0.88, 0.88, 0.88, 1)
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_av_confirm_normal"]
+content_margin_left = 22.0
+content_margin_top = 8.0
+content_margin_right = 22.0
+content_margin_bottom = 10.0
+texture = ExtResource("22_av_btn_confirm")
+texture_margin_left = 32.0
+texture_margin_top = 20.0
+texture_margin_right = 32.0
+texture_margin_bottom = 20.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_av_confirm_hover"]
+content_margin_left = 22.0
+content_margin_top = 8.0
+content_margin_right = 22.0
+content_margin_bottom = 10.0
+texture = ExtResource("22_av_btn_confirm")
+texture_margin_left = 32.0
+texture_margin_top = 20.0
+texture_margin_right = 32.0
+texture_margin_bottom = 20.0
+modulate_color = Color(1.08, 1.08, 1.08, 1)
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_av_confirm_pressed"]
+content_margin_left = 22.0
+content_margin_top = 10.0
+content_margin_right = 22.0
+content_margin_bottom = 8.0
+texture = ExtResource("22_av_btn_confirm")
+texture_margin_left = 32.0
+texture_margin_top = 20.0
+texture_margin_right = 32.0
+texture_margin_bottom = 20.0
+modulate_color = Color(0.88, 0.88, 0.88, 1)
+
 [node name="ProfileModal" type="Control"]
 layout_mode = 3
 anchors_preset = 15
@@ -208,7 +343,7 @@ grow_vertical = 2
 mouse_filter = 2
 
 [node name="DialogFrame" type="Control" parent="Center"]
-custom_minimum_size = Vector2(1420, 824)
+custom_minimum_size = Vector2(1720, 996)
 layout_mode = 2
 
 [node name="ModalBg" type="TextureRect" parent="Center/DialogFrame"]
@@ -226,30 +361,30 @@ expand_mode = 1
 layout_mode = 1
 anchors_preset = 10
 anchor_right = 1.0
-offset_left = 180.0
-offset_top = 34.0
-offset_right = -180.0
-offset_bottom = 140.0
+offset_left = 200.0
+offset_top = 40.0
+offset_right = -200.0
+offset_bottom = 170.0
 grow_horizontal = 2
 theme_override_colors/font_color = Color(0.24, 0.13, 0.07, 1)
 theme_override_colors/font_outline_color = Color(1, 0.96, 0.85, 0.65)
 theme_override_constants/outline_size = 3
 theme_override_fonts/font = ExtResource("6_font")
-theme_override_font_sizes/font_size = 44
+theme_override_font_sizes/font_size = 54
 text = "Hồ sơ thương lái"
 horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="CloseBtn" type="Button" parent="Center/DialogFrame"]
-custom_minimum_size = Vector2(58, 58)
+custom_minimum_size = Vector2(70, 70)
 layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -104.0
-offset_top = 58.0
-offset_right = -46.0
-offset_bottom = 116.0
+offset_left = -124.0
+offset_top = 68.0
+offset_right = -54.0
+offset_bottom = 138.0
 grow_horizontal = 0
 focus_mode = 0
 mouse_default_cursor_shape = 2
@@ -263,16 +398,16 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 78.0
-offset_top = 160.0
-offset_right = -78.0
-offset_bottom = -46.0
+offset_left = 112.0
+offset_top = 236.0
+offset_right = -112.0
+offset_bottom = -84.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/separation = 30
+theme_override_constants/separation = 32
 
 [node name="ScrollColumn" type="Control" parent="Center/DialogFrame/Body"]
-custom_minimum_size = Vector2(424, 616)
+custom_minimum_size = Vector2(456, 664)
 layout_mode = 2
 size_flags_vertical = 4
 
@@ -292,20 +427,20 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 36.0
+offset_left = 38.0
 offset_top = 34.0
-offset_right = -36.0
-offset_bottom = -74.0
+offset_right = -38.0
+offset_bottom = -80.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 11
 alignment = 1
 
 [node name="AvatarCenter" type="CenterContainer" parent="Center/DialogFrame/Body/ScrollColumn/ScrollContent"]
 layout_mode = 2
 
 [node name="AvatarFrame" type="Panel" parent="Center/DialogFrame/Body/ScrollColumn/ScrollContent/AvatarCenter"]
-custom_minimum_size = Vector2(148, 148)
+custom_minimum_size = Vector2(154, 154)
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_avatar_frame")
 
@@ -326,15 +461,15 @@ expand_mode = 1
 stretch_mode = 6
 
 [node name="EditPenBtn" type="Button" parent="Center/DialogFrame/Body/ScrollColumn/ScrollContent/AvatarCenter/AvatarFrame"]
-custom_minimum_size = Vector2(42, 42)
+custom_minimum_size = Vector2(44, 44)
 layout_mode = 1
 anchors_preset = 3
 anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -26.0
-offset_top = -26.0
+offset_left = -28.0
+offset_top = -28.0
 offset_right = 16.0
 offset_bottom = 16.0
 grow_horizontal = 0
@@ -368,7 +503,7 @@ theme_override_colors/font_color = Color(1, 0.98, 0.92, 1)
 theme_override_colors/font_outline_color = Color(0.22, 0.04, 0.05, 0.92)
 theme_override_constants/outline_size = 5
 theme_override_fonts/font = ExtResource("6_font")
-theme_override_font_sizes/font_size = 36
+theme_override_font_sizes/font_size = 38
 text = "Nguyễn Văn A"
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -388,7 +523,7 @@ theme_override_colors/font_color = Color(1, 0.88, 0.46, 1)
 theme_override_colors/font_outline_color = Color(0.24, 0.04, 0.05, 0.85)
 theme_override_constants/outline_size = 3
 theme_override_fonts/font = ExtResource("6_font")
-theme_override_font_sizes/font_size = 24
+theme_override_font_sizes/font_size = 26
 text = "Cấp 12"
 
 [node name="ExpValueLabel" type="Label" parent="Center/DialogFrame/Body/ScrollColumn/ScrollContent/ExpSection/ExpHeader"]
@@ -397,12 +532,12 @@ theme_override_colors/font_color = Color(1, 0.95, 0.84, 0.95)
 theme_override_colors/font_outline_color = Color(0.24, 0.04, 0.05, 0.8)
 theme_override_constants/outline_size = 2
 theme_override_fonts/font = ExtResource("6_font")
-theme_override_font_sizes/font_size = 21
+theme_override_font_sizes/font_size = 22
 text = "1,450 / 2,000"
 horizontal_alignment = 2
 
 [node name="ExpBar" type="ProgressBar" parent="Center/DialogFrame/Body/ScrollColumn/ScrollContent/ExpSection"]
-custom_minimum_size = Vector2(0, 17)
+custom_minimum_size = Vector2(0, 18)
 layout_mode = 2
 theme_override_styles/background = SubResource("StyleBoxFlat_exp_bg")
 theme_override_styles/fill = SubResource("StyleBoxFlat_exp_fill")
@@ -416,7 +551,7 @@ theme_override_constants/separation = 14
 alignment = 1
 
 [node name="CurrentRankBtn" type="Button" parent="Center/DialogFrame/Body/ScrollColumn/ScrollContent/RanksRow"]
-custom_minimum_size = Vector2(164, 174)
+custom_minimum_size = Vector2(176, 186)
 layout_mode = 2
 size_flags_horizontal = 4
 focus_mode = 0
@@ -449,12 +584,12 @@ theme_override_colors/font_color = Color(0.98, 0.90, 0.72, 0.95)
 theme_override_colors/font_outline_color = Color(0.18, 0.03, 0.04, 0.85)
 theme_override_constants/outline_size = 2
 theme_override_fonts/font = ExtResource("6_font")
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 19
 text = "Mùa này"
 horizontal_alignment = 1
 
 [node name="BadgeIcon" type="TextureRect" parent="Center/DialogFrame/Body/ScrollColumn/ScrollContent/RanksRow/CurrentRankBtn/Card/VBox"]
-custom_minimum_size = Vector2(88, 88)
+custom_minimum_size = Vector2(92, 92)
 layout_mode = 2
 size_flags_horizontal = 4
 mouse_filter = 2
@@ -468,7 +603,7 @@ theme_override_colors/font_color = Color(0.45, 0.96, 0.72, 1)
 theme_override_colors/font_outline_color = Color(0.18, 0.03, 0.04, 0.92)
 theme_override_constants/outline_size = 3
 theme_override_fonts/font = ExtResource("6_font")
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 24
 text = "Ngọc Bích"
 horizontal_alignment = 1
 text_overrun_behavior = 3
@@ -479,12 +614,12 @@ theme_override_colors/font_color = Color(1, 0.92, 0.68, 0.95)
 theme_override_colors/font_outline_color = Color(0.18, 0.03, 0.04, 0.82)
 theme_override_constants/outline_size = 2
 theme_override_fonts/font = ExtResource("6_font")
-theme_override_font_sizes/font_size = 17
+theme_override_font_sizes/font_size = 18
 text = "1,850 điểm"
 horizontal_alignment = 1
 
 [node name="HighestRankBtn" type="Button" parent="Center/DialogFrame/Body/ScrollColumn/ScrollContent/RanksRow"]
-custom_minimum_size = Vector2(164, 174)
+custom_minimum_size = Vector2(176, 186)
 layout_mode = 2
 size_flags_horizontal = 4
 focus_mode = 0
@@ -517,12 +652,12 @@ theme_override_colors/font_color = Color(1, 0.88, 0.46, 1)
 theme_override_colors/font_outline_color = Color(0.18, 0.03, 0.04, 0.85)
 theme_override_constants/outline_size = 2
 theme_override_fonts/font = ExtResource("6_font")
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 19
 text = "Cao nhất"
 horizontal_alignment = 1
 
 [node name="BadgeIcon" type="TextureRect" parent="Center/DialogFrame/Body/ScrollColumn/ScrollContent/RanksRow/HighestRankBtn/Card/VBox"]
-custom_minimum_size = Vector2(88, 88)
+custom_minimum_size = Vector2(92, 92)
 layout_mode = 2
 size_flags_horizontal = 4
 mouse_filter = 2
@@ -536,7 +671,7 @@ theme_override_colors/font_color = Color(1, 0.64, 0.32, 1)
 theme_override_colors/font_outline_color = Color(0.18, 0.03, 0.04, 0.92)
 theme_override_constants/outline_size = 3
 theme_override_fonts/font = ExtResource("6_font")
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 24
 text = "Thách Đấu"
 horizontal_alignment = 1
 text_overrun_behavior = 3
@@ -547,7 +682,7 @@ theme_override_colors/font_color = Color(1, 0.92, 0.68, 0.95)
 theme_override_colors/font_outline_color = Color(0.18, 0.03, 0.04, 0.82)
 theme_override_constants/outline_size = 2
 theme_override_fonts/font = ExtResource("6_font")
-theme_override_font_sizes/font_size = 17
+theme_override_font_sizes/font_size = 18
 text = "Kỷ lục mùa"
 horizontal_alignment = 1
 
@@ -555,7 +690,7 @@ horizontal_alignment = 1
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 4
-theme_override_constants/separation = 22
+theme_override_constants/separation = 20
 
 [node name="RenameCard" type="PanelContainer" parent="Center/DialogFrame/Body/InfoColumn"]
 layout_mode = 2
@@ -573,7 +708,7 @@ theme_override_constants/separation = 14
 layout_mode = 2
 theme_override_colors/font_color = Color(0.98, 0.88, 0.62, 1)
 theme_override_fonts/font = ExtResource("6_font")
-theme_override_font_sizes/font_size = 28
+theme_override_font_sizes/font_size = 30
 text = "Thông tin tài khoản"
 vertical_alignment = 1
 
@@ -588,7 +723,7 @@ theme_override_constants/separation = 8
 
 [node name="Icon" type="TextureRect" parent="Center/DialogFrame/Body/InfoColumn/RenameCard/RenameVBox/HeaderRow/RenameCostBadge/HBox"]
 modulate = Color(1, 0.88, 0.45, 1)
-custom_minimum_size = Vector2(22, 22)
+custom_minimum_size = Vector2(24, 24)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
@@ -600,7 +735,7 @@ stretch_mode = 5
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.90, 0.50, 1)
 theme_override_fonts/font = ExtResource("6_font")
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 23
 text = "Thẻ Đổi Tên: x1"
 vertical_alignment = 1
 
@@ -614,20 +749,20 @@ layout_mode = 2
 theme_override_constants/separation = 14
 
 [node name="NameInput" type="LineEdit" parent="Center/DialogFrame/Body/InfoColumn/RenameCard/RenameVBox/InputRow"]
-custom_minimum_size = Vector2(0, 60)
+custom_minimum_size = Vector2(0, 62)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(1, 0.98, 0.94, 1)
 theme_override_colors/font_placeholder_color = Color(0.7, 0.82, 0.84, 0.55)
 theme_override_fonts/font = ExtResource("6_font")
-theme_override_font_sizes/font_size = 29
+theme_override_font_sizes/font_size = 30
 theme_override_styles/normal = SubResource("StyleBoxFlat_name_input")
 theme_override_styles/focus = SubResource("StyleBoxFlat_name_input")
 placeholder_text = "Nhập tên tiểu thương..."
 max_length = 18
 
 [node name="SaveNameBtn" type="Button" parent="Center/DialogFrame/Body/InfoColumn/RenameCard/RenameVBox/InputRow"]
-custom_minimum_size = Vector2(176, 60)
+custom_minimum_size = Vector2(192, 62)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
@@ -635,7 +770,7 @@ theme_override_colors/font_color = Color(1, 0.98, 0.92, 1)
 theme_override_colors/font_outline_color = Color(0.28, 0.14, 0.03, 0.9)
 theme_override_constants/outline_size = 3
 theme_override_fonts/font = ExtResource("6_font")
-theme_override_font_sizes/font_size = 28
+theme_override_font_sizes/font_size = 29
 theme_override_styles/normal = SubResource("StyleBoxFlat_save_btn")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_save_btn")
 theme_override_styles/hover = SubResource("StyleBoxFlat_save_btn")
@@ -656,18 +791,18 @@ theme_override_constants/separation = 14
 layout_mode = 2
 theme_override_colors/font_color = Color(0.85, 0.95, 0.94, 0.95)
 theme_override_fonts/font = ExtResource("6_font")
-theme_override_font_sizes/font_size = 25
+theme_override_font_sizes/font_size = 26
 text = "ID tài khoản: 123467"
 vertical_alignment = 1
 
 [node name="CopyIdBtn" type="Button" parent="Center/DialogFrame/Body/InfoColumn/RenameCard/RenameVBox/IdRow"]
-custom_minimum_size = Vector2(162, 44)
+custom_minimum_size = Vector2(178, 46)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
 theme_override_colors/font_color = Color(0.98, 0.92, 0.72, 1)
 theme_override_fonts/font = ExtResource("6_font")
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 23
 theme_override_styles/normal = SubResource("StyleBoxFlat_copy_btn")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_copy_btn")
 theme_override_styles/hover = SubResource("StyleBoxFlat_copy_btn")
@@ -679,7 +814,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.54, 0.96, 0.72, 1)
 theme_override_fonts/font = ExtResource("6_font")
-theme_override_font_sizes/font_size = 21
+theme_override_font_sizes/font_size = 22
 horizontal_alignment = 2
 vertical_alignment = 1
 text_overrun_behavior = 3
@@ -696,7 +831,7 @@ theme_override_constants/separation = 16
 layout_mode = 2
 theme_override_colors/font_color = Color(0.98, 0.88, 0.62, 1)
 theme_override_fonts/font = ExtResource("6_font")
-theme_override_font_sizes/font_size = 28
+theme_override_font_sizes/font_size = 30
 text = "Thành tích chiến đấu"
 
 [node name="StatsGrid" type="GridContainer" parent="Center/DialogFrame/Body/InfoColumn/StatsCard/StatsVBox"]
@@ -706,17 +841,17 @@ theme_override_constants/v_separation = 16
 columns = 2
 
 [node name="MatchesStat" type="PanelContainer" parent="Center/DialogFrame/Body/InfoColumn/StatsCard/StatsVBox/StatsGrid"]
-custom_minimum_size = Vector2(0, 128)
+custom_minimum_size = Vector2(0, 140)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_styles/panel = SubResource("StyleBoxFlat_stat_tile")
 
 [node name="HBox" type="HBoxContainer" parent="Center/DialogFrame/Body/InfoColumn/StatsCard/StatsVBox/StatsGrid/MatchesStat"]
 layout_mode = 2
-theme_override_constants/separation = 16
+theme_override_constants/separation = 18
 
 [node name="Icon" type="TextureRect" parent="Center/DialogFrame/Body/InfoColumn/StatsCard/StatsVBox/StatsGrid/MatchesStat/HBox"]
-custom_minimum_size = Vector2(74, 74)
+custom_minimum_size = Vector2(80, 80)
 layout_mode = 2
 size_flags_vertical = 4
 texture = ExtResource("7_matches")
@@ -733,7 +868,7 @@ theme_override_constants/separation = 3
 layout_mode = 2
 theme_override_colors/font_color = Color(0.77, 0.90, 0.91, 0.9)
 theme_override_fonts/font = ExtResource("6_font")
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 24
 text = "Số trận chiến đấu"
 text_overrun_behavior = 3
 
@@ -743,21 +878,21 @@ theme_override_colors/font_color = Color(1, 0.88, 0.42, 1)
 theme_override_colors/font_outline_color = Color(0.02, 0.10, 0.13, 0.85)
 theme_override_constants/outline_size = 3
 theme_override_fonts/font = ExtResource("6_font")
-theme_override_font_sizes/font_size = 36
+theme_override_font_sizes/font_size = 38
 text = "48 trận"
 
 [node name="WinRateStat" type="PanelContainer" parent="Center/DialogFrame/Body/InfoColumn/StatsCard/StatsVBox/StatsGrid"]
-custom_minimum_size = Vector2(0, 128)
+custom_minimum_size = Vector2(0, 140)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_styles/panel = SubResource("StyleBoxFlat_stat_tile")
 
 [node name="HBox" type="HBoxContainer" parent="Center/DialogFrame/Body/InfoColumn/StatsCard/StatsVBox/StatsGrid/WinRateStat"]
 layout_mode = 2
-theme_override_constants/separation = 16
+theme_override_constants/separation = 18
 
 [node name="Icon" type="TextureRect" parent="Center/DialogFrame/Body/InfoColumn/StatsCard/StatsVBox/StatsGrid/WinRateStat/HBox"]
-custom_minimum_size = Vector2(74, 74)
+custom_minimum_size = Vector2(80, 80)
 layout_mode = 2
 size_flags_vertical = 4
 texture = ExtResource("8_winrate")
@@ -774,7 +909,7 @@ theme_override_constants/separation = 3
 layout_mode = 2
 theme_override_colors/font_color = Color(0.77, 0.90, 0.91, 0.9)
 theme_override_fonts/font = ExtResource("6_font")
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 24
 text = "Tỉ lệ thắng"
 text_overrun_behavior = 3
 
@@ -784,21 +919,21 @@ theme_override_colors/font_color = Color(0.45, 0.96, 0.66, 1)
 theme_override_colors/font_outline_color = Color(0.02, 0.10, 0.13, 0.85)
 theme_override_constants/outline_size = 3
 theme_override_fonts/font = ExtResource("6_font")
-theme_override_font_sizes/font_size = 36
+theme_override_font_sizes/font_size = 38
 text = "68.8%"
 
 [node name="HeroesStat" type="PanelContainer" parent="Center/DialogFrame/Body/InfoColumn/StatsCard/StatsVBox/StatsGrid"]
-custom_minimum_size = Vector2(0, 128)
+custom_minimum_size = Vector2(0, 140)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_styles/panel = SubResource("StyleBoxFlat_stat_tile")
 
 [node name="HBox" type="HBoxContainer" parent="Center/DialogFrame/Body/InfoColumn/StatsCard/StatsVBox/StatsGrid/HeroesStat"]
 layout_mode = 2
-theme_override_constants/separation = 16
+theme_override_constants/separation = 18
 
 [node name="Icon" type="TextureRect" parent="Center/DialogFrame/Body/InfoColumn/StatsCard/StatsVBox/StatsGrid/HeroesStat/HBox"]
-custom_minimum_size = Vector2(74, 74)
+custom_minimum_size = Vector2(80, 80)
 layout_mode = 2
 size_flags_vertical = 4
 texture = ExtResource("9_heroes")
@@ -815,7 +950,7 @@ theme_override_constants/separation = 3
 layout_mode = 2
 theme_override_colors/font_color = Color(0.77, 0.90, 0.91, 0.9)
 theme_override_fonts/font = ExtResource("6_font")
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 24
 text = "Tướng sở hữu"
 text_overrun_behavior = 3
 
@@ -825,21 +960,21 @@ theme_override_colors/font_color = Color(1, 0.97, 0.92, 1)
 theme_override_colors/font_outline_color = Color(0.02, 0.10, 0.13, 0.85)
 theme_override_constants/outline_size = 3
 theme_override_fonts/font = ExtResource("6_font")
-theme_override_font_sizes/font_size = 36
+theme_override_font_sizes/font_size = 38
 text = "2/4"
 
 [node name="SkinsStat" type="PanelContainer" parent="Center/DialogFrame/Body/InfoColumn/StatsCard/StatsVBox/StatsGrid"]
-custom_minimum_size = Vector2(0, 128)
+custom_minimum_size = Vector2(0, 140)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_styles/panel = SubResource("StyleBoxFlat_stat_tile")
 
 [node name="HBox" type="HBoxContainer" parent="Center/DialogFrame/Body/InfoColumn/StatsCard/StatsVBox/StatsGrid/SkinsStat"]
 layout_mode = 2
-theme_override_constants/separation = 16
+theme_override_constants/separation = 18
 
 [node name="Icon" type="TextureRect" parent="Center/DialogFrame/Body/InfoColumn/StatsCard/StatsVBox/StatsGrid/SkinsStat/HBox"]
-custom_minimum_size = Vector2(74, 74)
+custom_minimum_size = Vector2(80, 80)
 layout_mode = 2
 size_flags_vertical = 4
 texture = ExtResource("10_skins")
@@ -856,7 +991,7 @@ theme_override_constants/separation = 3
 layout_mode = 2
 theme_override_colors/font_color = Color(0.77, 0.90, 0.91, 0.9)
 theme_override_fonts/font = ExtResource("6_font")
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 24
 text = "Trang phục sở hữu"
 text_overrun_behavior = 3
 
@@ -866,5 +1001,272 @@ theme_override_colors/font_color = Color(1, 0.78, 0.56, 1)
 theme_override_colors/font_outline_color = Color(0.02, 0.10, 0.13, 0.85)
 theme_override_constants/outline_size = 3
 theme_override_fonts/font = ExtResource("6_font")
-theme_override_font_sizes/font_size = 36
+theme_override_font_sizes/font_size = 38
 text = "1/5"
+
+[node name="AvatarPickerModal" type="Control" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Backdrop" type="ColorRect" parent="AvatarPickerModal"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.54)
+
+[node name="Center" type="CenterContainer" parent="AvatarPickerModal"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="PickerFrame" type="Control" parent="AvatarPickerModal/Center"]
+custom_minimum_size = Vector2(1290, 824)
+layout_mode = 2
+
+[node name="ModalBg" type="PanelContainer" parent="AvatarPickerModal/Center/PickerFrame"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = 34.0
+offset_bottom = -34.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxTexture_av_modal_bg")
+
+[node name="TitleBanner" type="Control" parent="AvatarPickerModal/Center/PickerFrame"]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -316.0
+offset_right = 316.0
+offset_bottom = 114.0
+grow_horizontal = 2
+mouse_filter = 2
+
+[node name="BannerBg" type="TextureRect" parent="AvatarPickerModal/Center/PickerFrame/TitleBanner"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("16_av_title_banner")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="TitleLabel" type="Label" parent="AvatarPickerModal/Center/PickerFrame/TitleBanner"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 56.0
+offset_top = 12.0
+offset_right = -56.0
+offset_bottom = -16.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(1, 0.99, 0.94, 1)
+theme_override_colors/font_outline_color = Color(0.32, 0.14, 0.02, 0.96)
+theme_override_constants/outline_size = 5
+theme_override_fonts/font = ExtResource("6_font")
+theme_override_font_sizes/font_size = 42
+text = "Chọn ảnh đại diện"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="CloseBtn" type="Button" parent="AvatarPickerModal/Center/PickerFrame"]
+custom_minimum_size = Vector2(64, 64)
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -78.0
+offset_top = 38.0
+offset_right = -14.0
+offset_bottom = 102.0
+grow_horizontal = 0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_styles/normal = SubResource("StyleBoxTexture_av_close_normal")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_av_close_pressed")
+theme_override_styles/hover = SubResource("StyleBoxTexture_av_close_hover")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_transparent")
+
+[node name="ContentRow" type="HBoxContainer" parent="AvatarPickerModal/Center/PickerFrame"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 52.0
+offset_top = 132.0
+offset_right = -52.0
+offset_bottom = -102.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 24
+
+[node name="PreviewCard" type="PanelContainer" parent="AvatarPickerModal/Center/PickerFrame/ContentRow"]
+custom_minimum_size = Vector2(364, 0)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxTexture_av_preview_card")
+
+[node name="PreviewVBox" type="VBoxContainer" parent="AvatarPickerModal/Center/PickerFrame/ContentRow/PreviewCard"]
+layout_mode = 2
+theme_override_constants/separation = 16
+alignment = 1
+
+[node name="PreviewFrameWrap" type="Control" parent="AvatarPickerModal/Center/PickerFrame/ContentRow/PreviewCard/PreviewVBox"]
+custom_minimum_size = Vector2(236, 236)
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_filter = 2
+
+[node name="PreviewAvatarTex" type="TextureRect" parent="AvatarPickerModal/Center/PickerFrame/ContentRow/PreviewCard/PreviewVBox/PreviewFrameWrap"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 18.0
+offset_top = 18.0
+offset_right = -18.0
+offset_bottom = -18.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("24_av_default_cat")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="PreviewFrameOverlay" type="TextureRect" parent="AvatarPickerModal/Center/PickerFrame/ContentRow/PreviewCard/PreviewVBox/PreviewFrameWrap"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("19_av_preview_frame")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="SelectedPill" type="PanelContainer" parent="AvatarPickerModal/Center/PickerFrame/ContentRow/PreviewCard/PreviewVBox"]
+custom_minimum_size = Vector2(194, 52)
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxTexture_av_selected_pill")
+
+[node name="SelectedPillLabel" type="Label" parent="AvatarPickerModal/Center/PickerFrame/ContentRow/PreviewCard/PreviewVBox/SelectedPill"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.24, 0.12, 0.03, 1)
+theme_override_fonts/font = ExtResource("6_font")
+theme_override_font_sizes/font_size = 24
+text = "Đang chọn"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="PreviewNameLabel" type="Label" parent="AvatarPickerModal/Center/PickerFrame/ContentRow/PreviewCard/PreviewVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.99, 0.94, 1)
+theme_override_colors/font_outline_color = Color(0.02, 0.14, 0.18, 0.92)
+theme_override_constants/outline_size = 4
+theme_override_fonts/font = ExtResource("6_font")
+theme_override_font_sizes/font_size = 34
+text = "Mèo Ngầu"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="GridTray" type="PanelContainer" parent="AvatarPickerModal/Center/PickerFrame/ContentRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("StyleBoxTexture_av_grid_tray")
+
+[node name="AvatarScroll" type="ScrollContainer" parent="AvatarPickerModal/Center/PickerFrame/ContentRow/GridTray"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+vertical_scroll_mode = 1
+
+[node name="GridMargin" type="MarginContainer" parent="AvatarPickerModal/Center/PickerFrame/ContentRow/GridTray/AvatarScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/margin_left = 6
+theme_override_constants/margin_top = 4
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 8
+
+[node name="AvatarGrid" type="GridContainer" parent="AvatarPickerModal/Center/PickerFrame/ContentRow/GridTray/AvatarScroll/GridMargin"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/h_separation = 16
+theme_override_constants/v_separation = 16
+columns = 5
+
+[node name="FooterButtons" type="HBoxContainer" parent="AvatarPickerModal/Center/PickerFrame"]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -270.0
+offset_top = -84.0
+offset_right = 270.0
+offset_bottom = -4.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_constants/separation = 34
+alignment = 1
+
+[node name="CancelBtn" type="Button" parent="AvatarPickerModal/Center/PickerFrame/FooterButtons"]
+custom_minimum_size = Vector2(246, 78)
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(1, 0.99, 0.95, 1)
+theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
+theme_override_colors/font_pressed_color = Color(0.92, 0.96, 0.98, 1)
+theme_override_colors/font_outline_color = Color(0.08, 0.2, 0.28, 0.95)
+theme_override_constants/outline_size = 4
+theme_override_fonts/font = ExtResource("6_font")
+theme_override_font_sizes/font_size = 32
+theme_override_styles/normal = SubResource("StyleBoxTexture_av_cancel_normal")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_av_cancel_pressed")
+theme_override_styles/hover = SubResource("StyleBoxTexture_av_cancel_hover")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_transparent")
+text = "Hủy"
+
+[node name="ConfirmBtn" type="Button" parent="AvatarPickerModal/Center/PickerFrame/FooterButtons"]
+custom_minimum_size = Vector2(246, 78)
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(1, 0.99, 0.95, 1)
+theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
+theme_override_colors/font_pressed_color = Color(0.92, 0.98, 0.92, 1)
+theme_override_colors/font_outline_color = Color(0.05, 0.28, 0.08, 0.95)
+theme_override_constants/outline_size = 4
+theme_override_fonts/font = ExtResource("6_font")
+theme_override_font_sizes/font_size = 32
+theme_override_styles/normal = SubResource("StyleBoxTexture_av_confirm_normal")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_av_confirm_pressed")
+theme_override_styles/hover = SubResource("StyleBoxTexture_av_confirm_hover")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_transparent")
+text = "Xác nhận"
