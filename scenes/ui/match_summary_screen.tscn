@@ -1,0 +1,517 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/UI/MatchSummaryScreen.cs" id="1_script"]
+[ext_resource type="PackedScene" uid="uid://cqikuvhbt1mqq" path="res://prefabs/ui/game_background.tscn" id="2_bg"]
+[ext_resource type="FontFile" uid="uid://cjd25dmr5o11b" path="res://assets/fonts/FZ-Orcish.ttf" id="5_font"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/victory_lose/summary/panels/banner_victory_header.png" id="6_banner_win"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/victory_lose/summary/icons/icon_trophy_gold.png" id="7_trophy"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/victory_lose/summary/panels/bar_table_header.png" id="8_table_hdr"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/victory_lose/summary/panels/panel_bottom_card.png" id="9_bottom_card"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/victory_lose/summary/panels/slot_reward_box.png" id="10_reward_box"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/victory_lose/summary/controls/bar_exp_track.png" id="11_exp_track"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/victory_lose/summary/controls/bar_exp_fill.png" id="12_exp_fill"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/victory_lose/summary/controls/btn_home_green.png" id="13_btn_home"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/victory_lose/summary/icons/icon_home_white.png" id="15_icon_home"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/victory_lose/summary/icons/icon_coin_stack.png" id="17_coin_stack"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/victory_lose/summary/icons/icon_cabbage.png" id="18_cabbage"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/victory_lose/summary/icons/icon_rank_diamond.png" id="19_rank_diamond"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_transparent"]
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_table_header"]
+content_margin_left = 24.0
+content_margin_top = 8.0
+content_margin_right = 24.0
+content_margin_bottom = 8.0
+texture = ExtResource("8_table_hdr")
+texture_margin_left = 24.0
+texture_margin_top = 12.0
+texture_margin_right = 24.0
+texture_margin_bottom = 12.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_bottom_card"]
+content_margin_left = 28.0
+content_margin_top = 22.0
+content_margin_right = 28.0
+content_margin_bottom = 22.0
+texture = ExtResource("9_bottom_card")
+texture_margin_left = 28.0
+texture_margin_top = 28.0
+texture_margin_right = 28.0
+texture_margin_bottom = 28.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_reward_box"]
+content_margin_left = 12.0
+content_margin_top = 14.0
+content_margin_right = 12.0
+content_margin_bottom = 14.0
+texture = ExtResource("10_reward_box")
+texture_margin_left = 24.0
+texture_margin_top = 24.0
+texture_margin_right = 24.0
+texture_margin_bottom = 24.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_btn_home_normal"]
+content_margin_left = 24.0
+content_margin_top = 8.0
+content_margin_right = 24.0
+content_margin_bottom = 10.0
+texture = ExtResource("13_btn_home")
+texture_margin_left = 26.0
+texture_margin_top = 18.0
+texture_margin_right = 26.0
+texture_margin_bottom = 18.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_btn_home_hover"]
+content_margin_left = 24.0
+content_margin_top = 8.0
+content_margin_right = 24.0
+content_margin_bottom = 10.0
+texture = ExtResource("13_btn_home")
+texture_margin_left = 26.0
+texture_margin_top = 18.0
+texture_margin_right = 26.0
+texture_margin_bottom = 18.0
+modulate_color = Color(1.08, 1.08, 1.08, 1)
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_btn_home_pressed"]
+content_margin_left = 24.0
+content_margin_top = 10.0
+content_margin_right = 24.0
+content_margin_bottom = 8.0
+texture = ExtResource("13_btn_home")
+texture_margin_left = 26.0
+texture_margin_top = 18.0
+texture_margin_right = 26.0
+texture_margin_bottom = 18.0
+modulate_color = Color(0.88, 0.88, 0.88, 1)
+
+[node name="MatchSummaryScreen" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_script")
+
+[node name="Background" parent="." instance=ExtResource("2_bg")]
+layout_mode = 1
+
+[node name="HeaderBanner" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 0
+offset_left = 0.0
+offset_top = 26.0
+offset_right = 776.0
+offset_bottom = 204.0
+mouse_filter = 2
+
+[node name="BannerBg" type="TextureRect" parent="HeaderBanner"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("6_banner_win")
+expand_mode = 1
+
+[node name="HeaderHBox" type="HBoxContainer" parent="HeaderBanner"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 44.0
+offset_top = 16.0
+offset_right = -112.0
+offset_bottom = -18.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/separation = 22
+
+[node name="HeaderIcon" type="TextureRect" parent="HeaderBanner/HeaderHBox"]
+custom_minimum_size = Vector2(114, 114)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+texture = ExtResource("7_trophy")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="TextVBox" type="VBoxContainer" parent="HeaderBanner/HeaderHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_constants/separation = 2
+alignment = 1
+
+[node name="TitleLabel" type="Label" parent="HeaderBanner/HeaderHBox/TextVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.94, 0.72, 1)
+theme_override_colors/font_outline_color = Color(0.28, 0.08, 0.02, 0.96)
+theme_override_constants/outline_size = 6
+theme_override_fonts/font = ExtResource("5_font")
+theme_override_font_sizes/font_size = 58
+text = "CHIẾN THẮNG!"
+
+[node name="SubtitleLabel" type="Label" parent="HeaderBanner/HeaderHBox/TextVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.98, 0.91, 0.78, 0.94)
+theme_override_colors/font_outline_color = Color(0.18, 0.04, 0.02, 0.85)
+theme_override_constants/outline_size = 3
+theme_override_fonts/font = ExtResource("5_font")
+theme_override_font_sizes/font_size = 24
+text = "Tổng kết trận đấu • 1v1 • 03:42"
+
+[node name="MainContent" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 224.0
+offset_top = 242.0
+offset_right = -224.0
+offset_bottom = -132.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 18
+
+[node name="TableHeaderBar" type="PanelContainer" parent="MainContent"]
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxTexture_table_header")
+
+[node name="HeaderCols" type="HBoxContainer" parent="MainContent/TableHeaderBar"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="ColPlayer" type="Label" parent="MainContent/TableHeaderBar/HeaderCols"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.95, 0.98, 0.97, 0.96)
+theme_override_fonts/font = ExtResource("5_font")
+theme_override_font_sizes/font_size = 25
+text = "          Người chơi"
+vertical_alignment = 1
+
+[node name="ColKills" type="Label" parent="MainContent/TableHeaderBar/HeaderCols"]
+custom_minimum_size = Vector2(160, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.98, 0.97, 0.96)
+theme_override_fonts/font = ExtResource("5_font")
+theme_override_font_sizes/font_size = 25
+text = "Hạ gục"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="ColDamage" type="Label" parent="MainContent/TableHeaderBar/HeaderCols"]
+custom_minimum_size = Vector2(220, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.98, 0.97, 0.96)
+theme_override_fonts/font = ExtResource("5_font")
+theme_override_font_sizes/font_size = 25
+text = "Sát thương"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="ColMarket" type="Label" parent="MainContent/TableHeaderBar/HeaderCols"]
+custom_minimum_size = Vector2(200, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.98, 0.97, 0.96)
+theme_override_fonts/font = ExtResource("5_font")
+theme_override_font_sizes/font_size = 25
+text = "Cấp chợ"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="ColRank" type="Label" parent="MainContent/TableHeaderBar/HeaderCols"]
+custom_minimum_size = Vector2(200, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.98, 0.97, 0.96)
+theme_override_fonts/font = ExtResource("5_font")
+theme_override_font_sizes/font_size = 25
+text = "Điểm hạng"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="RowsVBox" type="VBoxContainer" parent="MainContent"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="BottomCardsRow" type="HBoxContainer" parent="MainContent"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 28
+
+[node name="RankCard" type="PanelContainer" parent="MainContent/BottomCardsRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("StyleBoxTexture_bottom_card")
+
+[node name="RankVBox" type="VBoxContainer" parent="MainContent/BottomCardsRow/RankCard"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="SectionTitle" type="Label" parent="MainContent/BottomCardsRow/RankCard/RankVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.98, 0.96, 0.95)
+theme_override_fonts/font = ExtResource("5_font")
+theme_override_font_sizes/font_size = 28
+text = "Xếp hạng"
+
+[node name="RankInfoRow" type="HBoxContainer" parent="MainContent/BottomCardsRow/RankCard/RankVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 20
+
+[node name="RankBadgeIcon" type="TextureRect" parent="MainContent/BottomCardsRow/RankCard/RankVBox/RankInfoRow"]
+custom_minimum_size = Vector2(104, 104)
+layout_mode = 2
+size_flags_vertical = 4
+texture = ExtResource("19_rank_diamond")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="RankTextVBox" type="VBoxContainer" parent="MainContent/BottomCardsRow/RankCard/RankVBox/RankInfoRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_override_constants/separation = 4
+alignment = 1
+
+[node name="RankNameLabel" type="Label" parent="MainContent/BottomCardsRow/RankCard/RankVBox/RankInfoRow/RankTextVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.99, 0.95, 1)
+theme_override_colors/font_outline_color = Color(0.03, 0.14, 0.2, 0.92)
+theme_override_constants/outline_size = 3
+theme_override_fonts/font = ExtResource("5_font")
+theme_override_font_sizes/font_size = 36
+text = "Kim Cương"
+
+[node name="RankPointsRow" type="HBoxContainer" parent="MainContent/BottomCardsRow/RankCard/RankVBox/RankInfoRow/RankTextVBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="RankPointsLabel" type="Label" parent="MainContent/BottomCardsRow/RankCard/RankVBox/RankInfoRow/RankTextVBox/RankPointsRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.86, 0.96, 0.95, 0.94)
+theme_override_fonts/font = ExtResource("5_font")
+theme_override_font_sizes/font_size = 24
+text = "2,325 điểm"
+
+[node name="RankDeltaLabel" type="Label" parent="MainContent/BottomCardsRow/RankCard/RankVBox/RankInfoRow/RankTextVBox/RankPointsRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.55, 0.96, 0.44, 1)
+theme_override_fonts/font = ExtResource("5_font")
+theme_override_font_sizes/font_size = 24
+text = "+25"
+
+[node name="ExpVBox" type="VBoxContainer" parent="MainContent/BottomCardsRow/RankCard/RankVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ExpHeaderRow" type="HBoxContainer" parent="MainContent/BottomCardsRow/RankCard/RankVBox/ExpVBox"]
+layout_mode = 2
+
+[node name="ExpProgressText" type="Label" parent="MainContent/BottomCardsRow/RankCard/RankVBox/ExpVBox/ExpHeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.88, 0.96, 0.95, 0.92)
+theme_override_fonts/font = ExtResource("5_font")
+theme_override_font_sizes/font_size = 22
+text = "Cấp 12 • 1,650 / 2,000"
+
+[node name="ExpGainLabel" type="Label" parent="MainContent/BottomCardsRow/RankCard/RankVBox/ExpVBox/ExpHeaderRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.55, 0.96, 0.48, 1)
+theme_override_fonts/font = ExtResource("5_font")
+theme_override_font_sizes/font_size = 22
+text = "+200 EXP"
+
+[node name="ExpBar" type="TextureProgressBar" parent="MainContent/BottomCardsRow/RankCard/RankVBox/ExpVBox"]
+custom_minimum_size = Vector2(0, 20)
+layout_mode = 2
+max_value = 2000.0
+value = 1650.0
+nine_patch_stretch = true
+stretch_margin_left = 10
+stretch_margin_top = 6
+stretch_margin_right = 10
+stretch_margin_bottom = 6
+texture_under = ExtResource("11_exp_track")
+texture_progress = ExtResource("12_exp_fill")
+
+[node name="RewardsCard" type="PanelContainer" parent="MainContent/BottomCardsRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("StyleBoxTexture_bottom_card")
+
+[node name="RewardsVBox" type="VBoxContainer" parent="MainContent/BottomCardsRow/RewardsCard"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="SectionTitle" type="Label" parent="MainContent/BottomCardsRow/RewardsCard/RewardsVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.98, 0.96, 0.95)
+theme_override_fonts/font = ExtResource("5_font")
+theme_override_font_sizes/font_size = 28
+text = "Phần thưởng chiến thắng"
+
+[node name="SlotsRow" type="HBoxContainer" parent="MainContent/BottomCardsRow/RewardsCard/RewardsVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 22
+alignment = 1
+
+[node name="CoinsSlot" type="PanelContainer" parent="MainContent/BottomCardsRow/RewardsCard/RewardsVBox/SlotsRow"]
+custom_minimum_size = Vector2(184, 182)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_styles/panel = SubResource("StyleBoxTexture_reward_box")
+
+[node name="VBox" type="VBoxContainer" parent="MainContent/BottomCardsRow/RewardsCard/RewardsVBox/SlotsRow/CoinsSlot"]
+layout_mode = 2
+theme_override_constants/separation = 4
+alignment = 1
+
+[node name="Icon" type="TextureRect" parent="MainContent/BottomCardsRow/RewardsCard/RewardsVBox/SlotsRow/CoinsSlot/VBox"]
+custom_minimum_size = Vector2(88, 74)
+layout_mode = 2
+size_flags_horizontal = 4
+texture = ExtResource("17_coin_stack")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="AmountLabel" type="Label" parent="MainContent/BottomCardsRow/RewardsCard/RewardsVBox/SlotsRow/CoinsSlot/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.88, 0.44, 1)
+theme_override_colors/font_outline_color = Color(0.18, 0.08, 0.02, 0.9)
+theme_override_constants/outline_size = 3
+theme_override_fonts/font = ExtResource("5_font")
+theme_override_font_sizes/font_size = 28
+text = "+250"
+horizontal_alignment = 1
+
+[node name="NameLabel" type="Label" parent="MainContent/BottomCardsRow/RewardsCard/RewardsVBox/SlotsRow/CoinsSlot/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.88, 0.96, 0.95, 0.94)
+theme_override_fonts/font = ExtResource("5_font")
+theme_override_font_sizes/font_size = 20
+text = "Vàng"
+horizontal_alignment = 1
+
+[node name="RauSlot" type="PanelContainer" parent="MainContent/BottomCardsRow/RewardsCard/RewardsVBox/SlotsRow"]
+custom_minimum_size = Vector2(184, 182)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_styles/panel = SubResource("StyleBoxTexture_reward_box")
+
+[node name="VBox" type="VBoxContainer" parent="MainContent/BottomCardsRow/RewardsCard/RewardsVBox/SlotsRow/RauSlot"]
+layout_mode = 2
+theme_override_constants/separation = 4
+alignment = 1
+
+[node name="Icon" type="TextureRect" parent="MainContent/BottomCardsRow/RewardsCard/RewardsVBox/SlotsRow/RauSlot/VBox"]
+custom_minimum_size = Vector2(82, 74)
+layout_mode = 2
+size_flags_horizontal = 4
+texture = ExtResource("18_cabbage")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="AmountLabel" type="Label" parent="MainContent/BottomCardsRow/RewardsCard/RewardsVBox/SlotsRow/RauSlot/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.56, 0.96, 0.56, 1)
+theme_override_colors/font_outline_color = Color(0.03, 0.16, 0.08, 0.9)
+theme_override_constants/outline_size = 3
+theme_override_fonts/font = ExtResource("5_font")
+theme_override_font_sizes/font_size = 28
+text = "+45"
+horizontal_alignment = 1
+
+[node name="NameLabel" type="Label" parent="MainContent/BottomCardsRow/RewardsCard/RewardsVBox/SlotsRow/RauSlot/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.88, 0.96, 0.95, 0.94)
+theme_override_fonts/font = ExtResource("5_font")
+theme_override_font_sizes/font_size = 20
+text = "Rau sạch"
+horizontal_alignment = 1
+
+[node name="RankSlot" type="PanelContainer" parent="MainContent/BottomCardsRow/RewardsCard/RewardsVBox/SlotsRow"]
+custom_minimum_size = Vector2(184, 182)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_styles/panel = SubResource("StyleBoxTexture_reward_box")
+
+[node name="VBox" type="VBoxContainer" parent="MainContent/BottomCardsRow/RewardsCard/RewardsVBox/SlotsRow/RankSlot"]
+layout_mode = 2
+theme_override_constants/separation = 4
+alignment = 1
+
+[node name="Icon" type="TextureRect" parent="MainContent/BottomCardsRow/RewardsCard/RewardsVBox/SlotsRow/RankSlot/VBox"]
+custom_minimum_size = Vector2(82, 74)
+layout_mode = 2
+size_flags_horizontal = 4
+texture = ExtResource("19_rank_diamond")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="AmountLabel" type="Label" parent="MainContent/BottomCardsRow/RewardsCard/RewardsVBox/SlotsRow/RankSlot/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.56, 0.96, 0.56, 1)
+theme_override_colors/font_outline_color = Color(0.03, 0.16, 0.1, 0.9)
+theme_override_constants/outline_size = 3
+theme_override_fonts/font = ExtResource("5_font")
+theme_override_font_sizes/font_size = 28
+text = "+25"
+horizontal_alignment = 1
+
+[node name="NameLabel" type="Label" parent="MainContent/BottomCardsRow/RewardsCard/RewardsVBox/SlotsRow/RankSlot/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.88, 0.96, 0.95, 0.94)
+theme_override_fonts/font = ExtResource("5_font")
+theme_override_font_sizes/font_size = 20
+text = "Điểm hạng"
+horizontal_alignment = 1
+
+[node name="ActionsRow" type="HBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -824.0
+offset_top = -114.0
+offset_right = -224.0
+offset_bottom = -28.0
+grow_horizontal = 0
+grow_vertical = 0
+theme_override_constants/separation = 24
+alignment = 2
+
+[node name="HomeBtn" type="Button" parent="ActionsRow"]
+custom_minimum_size = Vector2(276, 86)
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(1, 0.99, 0.95, 1)
+theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
+theme_override_colors/font_pressed_color = Color(0.92, 0.98, 0.92, 1)
+theme_override_colors/font_outline_color = Color(0.05, 0.28, 0.08, 0.95)
+theme_override_constants/outline_size = 4
+theme_override_constants/h_separation = 12
+theme_override_constants/icon_max_width = 34
+theme_override_fonts/font = ExtResource("5_font")
+theme_override_font_sizes/font_size = 32
+theme_override_styles/normal = SubResource("StyleBoxTexture_btn_home_normal")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_btn_home_pressed")
+theme_override_styles/hover = SubResource("StyleBoxTexture_btn_home_hover")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_transparent")
+text = "Về sảnh"
+icon = ExtResource("15_icon_home")
+expand_icon = true

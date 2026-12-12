@@ -179,9 +179,11 @@ public partial class BattleMatchController : Node
 	// Thống kê cuối trận & KPI cân bằng playtest
 	private int _unitsDeployedCount = 0;
 	private int _enemiesDefeatedCount = 0;
+	private int _alliesDefeatedCount = 0;
 	private int _totalGoldEarned = 0;
 	private int _totalUnitDamageDealt = 0;
 	private int _totalBaseDefenseDamageDealt = 0;
+	private int _totalEnemyDamageDealt = 0;
 	private float _totalEnemyFreezeSeconds = 0f;
 
 	public override void _Ready()
@@ -516,6 +518,7 @@ public partial class BattleMatchController : Node
 		_hud.EdgeAlertFocusRequested += pos => _camera?.PanTo(pos, 0.36f);
 		_hud.SurrenderRequested += SurrenderMatch;
 		_hud.ExitToLobbyRequested += ExitToLobby;
+		_hud.MatchResultContinueRequested += OpenMatchSummaryScreen;
 	}
 
 	private void LoadPlayerLineupAndItems()
@@ -654,9 +657,11 @@ public partial class BattleMatchController : Node
 		_enemySpawnTimer = 2.8f;
 		_unitsDeployedCount = 0;
 		_enemiesDefeatedCount = 0;
+		_alliesDefeatedCount = 0;
 		_totalGoldEarned = 0;
 		_totalUnitDamageDealt = 0;
 		_totalBaseDefenseDamageDealt = 0;
+		_totalEnemyDamageDealt = 0;
 		_totalEnemyFreezeSeconds = 0f;
 
 		_economy?.ResetForNewMatch();
@@ -1007,7 +1012,9 @@ public partial class BattleMatchController : Node
 					(lootCash, ammoDrain, scratchDmg) =>
 					{
 						_allyDefenseAmmo = Mathf.Max(0, _allyDefenseAmmo - ammoDrain);
-						DamageAllyBase(Mathf.RoundToInt(scratchDmg * allyTakenMult));
+						int baseDmg = Mathf.RoundToInt(scratchDmg * allyTakenMult);
+						_totalEnemyDamageDealt += Mathf.Max(0, baseDmg);
+						DamageAllyBase(baseDmg);
 						if (ammoDrain > 0)
 						{
 							SpawnFloatingText($"Bị chôm -{ammoDrain} Rổ Hàng!", AllyBasePos + new Vector2(110, -210), new Color(1f, 0.48f, 0.42f, 1f));
@@ -1033,13 +1040,17 @@ public partial class BattleMatchController : Node
 					int dealt = IsPvpClient
 						? ally.ApplyNonLethalPreviewDamage(dmg, allyTakenMult)
 						: ally.TakeDamage(dmg, allyTakenMult);
+					_totalEnemyDamageDealt += Mathf.Max(0, dealt);
+					if (ally.IsDead) _alliesDefeatedCount++;
 					if (unit.IsRanged) SpawnUnitRangedProjectile(unit, ally.GlobalPosition + new Vector2(0, -24), new Color(1f, 0.44f, 0.40f, 1f));
 					SpawnFloatingText($"-{dealt}", ally.GlobalPosition + new Vector2(0, -126), new Color(1f, 0.48f, 0.44f, 1f));
 				},
 				dmg =>
 				{
 					if (unit.IsRanged) SpawnUnitRangedProjectile(unit, AllyBasePos + new Vector2(140, -30), new Color(1f, 0.44f, 0.40f, 1f));
-					DamageAllyBase(Mathf.RoundToInt(dmg * allyTakenMult));
+					int baseDmg = Mathf.RoundToInt(dmg * allyTakenMult);
+					_totalEnemyDamageDealt += Mathf.Max(0, baseDmg);
+					DamageAllyBase(baseDmg);
 				});
 		}
 	}
@@ -1516,9 +1527,10 @@ public partial class BattleMatchController : Node
 				foe.ApplyBonusCashMark(bPct, bDur);
 			}
 
-			if (foe.IsDead && isAlly)
+			if (foe.IsDead)
 			{
-				RegisterEnemyDefeated(foe);
+				if (isAlly) RegisterEnemyDefeated(foe);
+				else _alliesDefeatedCount++;
 			}
 		}
 	}
@@ -2091,10 +2103,14 @@ public partial class BattleMatchController : Node
 		         $"baseDmgShare={baseSharePct:0.0}% ({_totalBaseDefenseDamageDealt}/{totalDmg}) " +
 		         $"freezeTotal={_totalEnemyFreezeSeconds:0.1}s tienLePerMin={cashPerMin:0.0} | {subtitle}");
 
-		_hud?.ShowMatchResult(victory);
+		int defaultCoins = victory ? 250 : 80;
+		int defaultRau = victory ? 45 : 15;
+		int defaultExp = victory ? 200 : 80;
+		int defaultRp = victory ? 25 : -15;
 
 		if (IsOnlinePvp)
 		{
+			BuildAndStoreMatchSummary(victory, elapsedSec, defaultCoins, defaultRau, defaultExp, defaultRp);
 			bool isDraw = _matchTimeRemaining <= 0f && _allyHp == _enemyHp;
 			string resultStr = isDraw ? "draw" : (victory ? "win" : "lose");
 			int? winnerTeam = isDraw
@@ -2109,6 +2125,7 @@ public partial class BattleMatchController : Node
 		}
 		else if (_data != null && _data.IsOnlineSession && ApiClient.Instance != null && !string.IsNullOrWhiteSpace(_data.ActiveServerMatchId))
 		{
+			BuildAndStoreMatchSummary(victory, elapsedSec, defaultCoins, defaultRau, defaultExp, defaultRp);
 			bool isDraw = _matchTimeRemaining <= 0f && _allyHp == _enemyHp;
 			string resultStr = isDraw ? "draw" : (victory ? "win" : "lose");
 			string matchId = _data.ActiveServerMatchId;
@@ -2117,8 +2134,100 @@ public partial class BattleMatchController : Node
 		}
 		else
 		{
-			_data?.RecordMatchResult(victory);
+			if (_data != null)
+			{
+				_data.RecordOfflineMatchResult(victory, out int cDelta, out int rDelta, out int eDelta, out int rpDelta);
+				BuildAndStoreMatchSummary(victory, elapsedSec, cDelta, rDelta, eDelta, rpDelta);
+			}
 		}
+
+		_hud?.ShowMatchResult(victory);
+	}
+
+	private void BuildAndStoreMatchSummary(bool victory, int durationSec, int coinsDelta, int rauDelta, int expDelta, int rpDelta)
+	{
+		if (_data == null) return;
+
+		string selfName = _data.PlayerName;
+		int selfLevel = _data.PlayerLevel;
+		int selfAvatar = _data.AvatarStyleIndex;
+		int selfDmg = Mathf.Max(0, _totalUnitDamageDealt + _totalBaseDefenseDamageDealt);
+
+		string oppName = "Ba Tèo";
+		int oppLevel = Mathf.Max(1, selfLevel - 1);
+		int oppAvatar = 1;
+		if (IsOnlinePvp && _realtime?.ActivePlayers != null)
+		{
+			int myTeam = _realtime.ActiveYourTeam;
+			foreach (var p in _realtime.ActivePlayers)
+			{
+				if (p != null && p.Team != myTeam)
+				{
+					if (!string.IsNullOrWhiteSpace(p.DisplayName)) oppName = p.DisplayName;
+					if (p.Level > 0) oppLevel = p.Level;
+					oppAvatar = PlayerAvatarCatalog.ClampIndex(p.AvatarStyleIndex);
+					break;
+				}
+			}
+		}
+
+		int oppRpDelta = victory ? -18 : 25;
+		string modeText = _data.SelectedTeamMode == TeamMode.Solo1v1 ? "1v1" : "2v2";
+
+		var summary = new MatchSummaryData
+		{
+			Victory = victory,
+			IsOnlinePvp = IsOnlinePvp,
+			TeamModeLabel = modeText,
+			DurationSeconds = Mathf.Max(1, durationSec),
+			SelfRow = new MatchSummaryPlayerRow
+			{
+				DisplayName = selfName,
+				Level = selfLevel,
+				AvatarStyleIndex = selfAvatar,
+				Kills = _enemiesDefeatedCount,
+				Damage = selfDmg,
+				MarketLevel = _marketLevel,
+				RankPointsDelta = rpDelta,
+				IsSelf = true,
+				IsMvp = victory,
+				IsSvp = !victory
+			},
+			OpponentRow = new MatchSummaryPlayerRow
+			{
+				DisplayName = oppName,
+				Level = oppLevel,
+				AvatarStyleIndex = oppAvatar,
+				Kills = _alliesDefeatedCount,
+				Damage = _totalEnemyDamageDealt,
+				MarketLevel = _enemyMarketLevel,
+				RankPointsDelta = oppRpDelta,
+				IsSelf = false,
+				IsMvp = !victory,
+				IsSvp = false
+			},
+			CoinsDelta = coinsDelta,
+			RauDelta = rauDelta,
+			ExpDelta = expDelta,
+			RpDelta = rpDelta,
+			RankTierAfter = _data.CurrentSeasonRankIndex,
+			RankPointsAfter = _data.CurrentRankPoints,
+			LevelAfter = _data.PlayerLevel,
+			ExpAfter = _data.PlayerExp,
+			ExpToNextLevel = _data.PlayerExpToNextLevel
+		};
+
+		_data.SetLastMatchSummary(summary);
+	}
+
+	private void OpenMatchSummaryScreen()
+	{
+		if (IsOnlinePvp)
+		{
+			_realtime?.ClearBattleState();
+		}
+		_isPaused = false;
+		GetTree().ChangeSceneToFile("res://scenes/ui/match_summary_screen.tscn");
 	}
 
 	private async Task FinishServerMatchAsync(string matchId, string resultStr)
@@ -2770,7 +2879,15 @@ public partial class BattleMatchController : Node
 			_hud?.ShowEventBanner("Trận đấu kết thúc Hòa!", new Color(1f, 0.94f, 0.56f, 1f), 3.0f);
 		}
 
-		_data?.ApplyServerMatchFinished(ended.ToFinishMatchResultDto());
+		var finishDto = ended.ToFinishMatchResultDto();
+		int elapsedSec = Mathf.Max(1, Mathf.RoundToInt(_matchDurationTotal - _matchTimeRemaining));
+		int cDelta = finishDto.Rewards?.CoinsDelta ?? (victory ? 250 : 80);
+		int rDelta = finishDto.Rewards?.RauDelta ?? (victory ? 45 : 15);
+		int eDelta = finishDto.Rewards?.ExpDelta ?? (victory ? 200 : 80);
+		int rpDelta = finishDto.Rewards?.RpDelta ?? (victory ? 25 : -15);
+		BuildAndStoreMatchSummary(victory, elapsedSec, cDelta, rDelta, eDelta, rpDelta);
+
+		_data?.ApplyServerMatchFinished(finishDto);
 		_hud?.ShowMatchResult(victory);
 		_realtime?.ClearBattleState();
 	}

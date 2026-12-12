@@ -65,6 +65,7 @@ public partial class BattleHud : CanvasLayer
 	public event Action<Vector2> EdgeAlertFocusRequested;
 	public event Action SurrenderRequested;
 	public event Action ExitToLobbyRequested;
+	public event Action MatchResultContinueRequested;
 
 	private static readonly Font OrcishFont = GD.Load<Font>("res://assets/fonts/FZ-Orcish.ttf");
 	private static readonly Shader BillFlutterShader = GD.Load<Shader>("res://assets/shaders/bill_flutter.gdshader");
@@ -1355,7 +1356,14 @@ public partial class BattleHud : CanvasLayer
 		_resultTween?.Kill();
 		_resultHintPulseTween?.Kill();
 		_resultModal.Visible = false;
-		ExitToLobbyRequested?.Invoke();
+		if (MatchResultContinueRequested != null)
+		{
+			MatchResultContinueRequested.Invoke();
+		}
+		else
+		{
+			ExitToLobbyRequested?.Invoke();
+		}
 	}
 
 	public void ToggleUpgradeDrawer(bool open)
@@ -2784,7 +2792,7 @@ public partial class BattleHud : CanvasLayer
 		};
 		vbox.AddChild(_resultBannerRect);
 
-		_resultTapHintLabel = MakeLabel("Chạm để vào sảnh", new Color(1f, 0.96f, 0.80f, 1f), 34, outline: 5);
+		_resultTapHintLabel = MakeLabel("Chạm vào màn hình để xem tổng kết", new Color(1f, 0.96f, 0.80f, 1f), 34, outline: 5);
 		_resultTapHintLabel.HorizontalAlignment = HorizontalAlignment.Center;
 		vbox.AddChild(_resultTapHintLabel);
 	}

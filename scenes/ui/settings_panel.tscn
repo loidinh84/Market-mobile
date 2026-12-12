@@ -4,146 +4,168 @@
 [ext_resource type="Script" uid="uid://bnshi5qdlbwhf" path="res://scripts/UI/SettingsPanel.cs" id="2_script"]
 [ext_resource type="Texture2D" uid="uid://oidnwue2t2oo" path="res://assets/sprites/ui/buttons/icon_05_tui_do_gom_bat_trang.png" id="3_backpack"]
 [ext_resource type="Texture2D" path="res://assets/sprites/icons/animation_chest/chest_full_00.png" id="4_chest"]
-[ext_resource type="Texture2D" path="res://assets/sprites/icons/khung_shop_vien_tre_xanh_trong.png" id="5_shop_frame"]
-[ext_resource type="Texture2D" path="res://assets/sprites/icons/tab_binh_thuong.png" id="6_tab_normal"]
-[ext_resource type="Texture2D" path="res://assets/sprites/icons/tab_hover.png" id="7_tab_hover"]
-[ext_resource type="Texture2D" path="res://assets/sprites/icons/tab_dang_chon_xanh_ngoc.png" id="8_tab_active_teal"]
-[ext_resource type="PackedScene" path="res://prefabs/ui/coin_bar.tscn" id="9_coinbar"]
-[ext_resource type="Texture2D" uid="uid://py6k86kkpec5" path="res://assets/sprites/icons/rau.png" id="10_rau"]
-
-[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_inventory_card"]
-content_margin_left = 28.0
-content_margin_top = 28.0
-content_margin_right = 28.0
-content_margin_bottom = 28.0
-texture = ExtResource("5_shop_frame")
-texture_margin_left = 48.0
-texture_margin_top = 48.0
-texture_margin_right = 48.0
-texture_margin_bottom = 48.0
-expand_margin_left = 9.0
-expand_margin_top = 9.0
-expand_margin_right = 9.0
-expand_margin_bottom = 9.0
-
-[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_tab_active"]
-content_margin_left = 18.0
-content_margin_top = 10.0
-content_margin_right = 18.0
-content_margin_bottom = 8.0
-texture = ExtResource("8_tab_active_teal")
-texture_margin_left = 36.0
-texture_margin_top = 34.0
-texture_margin_right = 36.0
-texture_margin_bottom = 14.0
-
-[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_tab_inactive"]
-content_margin_left = 18.0
-content_margin_top = 14.0
-content_margin_right = 18.0
-content_margin_bottom = 8.0
-texture = ExtResource("6_tab_normal")
-texture_margin_left = 36.0
-texture_margin_top = 34.0
-texture_margin_right = 36.0
-texture_margin_bottom = 14.0
-
-[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_tab_hover"]
-content_margin_left = 18.0
-content_margin_top = 12.0
-content_margin_right = 18.0
-content_margin_bottom = 8.0
-texture = ExtResource("7_tab_hover")
-texture_margin_left = 36.0
-texture_margin_top = 34.0
-texture_margin_right = 36.0
-texture_margin_bottom = 14.0
+[ext_resource type="PackedScene" path="res://prefabs/ui/coin_bar.tscn" id="5_coinbar"]
+[ext_resource type="Texture2D" uid="uid://py6k86kkpec5" path="res://assets/sprites/icons/rau.png" id="6_rau"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/inventory_ui/panels/pedestal_trong_dong_2d.png" id="7_pedestal"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/inventory_ui/panels/panel_detail_frame.png" id="8_detail_frame"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/inventory_ui/panels/box_detail_desc.png" id="9_desc_box"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/inventory_ui/panels/tray_inventory_bottom.png" id="10_tray_bottom"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/inventory_ui/tabs_buttons/banner_detail_title.png" id="11_detail_banner"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/inventory_ui/tabs_buttons/badge_qty_orange.png" id="12_qty_orange"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/inventory_ui/tabs_buttons/btn_open_gift.png" id="13_btn_open"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/inventory_ui/tabs_buttons/btn_go_shop.png" id="14_btn_shop"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/inventory_ui/tabs_buttons/tab_inv_active.png" id="15_tab_active"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/inventory_ui/tabs_buttons/tab_inv_inactive.png" id="16_tab_inactive"]
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_transparent"]
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_green"]
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_detail_frame"]
+content_margin_left = 0.0
+content_margin_top = 0.0
+content_margin_right = 0.0
+content_margin_bottom = 0.0
+texture = ExtResource("8_detail_frame")
+texture_margin_left = 44.0
+texture_margin_top = 44.0
+texture_margin_right = 44.0
+texture_margin_bottom = 44.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_desc_box"]
+content_margin_left = 26.0
+content_margin_top = 18.0
+content_margin_right = 26.0
+content_margin_bottom = 18.0
+texture = ExtResource("9_desc_box")
+texture_margin_left = 28.0
+texture_margin_top = 28.0
+texture_margin_right = 28.0
+texture_margin_bottom = 28.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_qty_badge"]
 content_margin_left = 18.0
-content_margin_top = 10.0
-content_margin_right = 18.0
-content_margin_bottom = 10.0
-bg_color = Color(0.15, 0.68, 0.35, 1)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.45, 0.95, 0.62, 0.85)
-corner_radius_top_left = 12
-corner_radius_top_right = 12
-corner_radius_bottom_right = 12
-corner_radius_bottom_left = 12
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_green_hover"]
-content_margin_left = 18.0
-content_margin_top = 10.0
-content_margin_right = 18.0
-content_margin_bottom = 10.0
-bg_color = Color(0.20, 0.78, 0.42, 1)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.55, 1, 0.72, 1)
-corner_radius_top_left = 12
-corner_radius_top_right = 12
-corner_radius_bottom_right = 12
-corner_radius_bottom_left = 12
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_left_inset"]
-bg_color = Color(0.92, 0.88, 0.77, 0.45)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.25, 0.5, 0.2, 0.35)
-corner_radius_top_left = 14
-corner_radius_top_right = 14
-corner_radius_bottom_right = 14
-corner_radius_bottom_left = 14
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_inspector"]
-bg_color = Color(0.18, 0.12, 0.32, 0.96)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.42, 0.32, 0.65, 0.85)
-corner_radius_top_left = 16
-corner_radius_top_right = 16
-corner_radius_bottom_right = 16
-corner_radius_bottom_left = 16
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_tag_pill"]
-content_margin_left = 14.0
 content_margin_top = 4.0
-content_margin_right = 14.0
-content_margin_bottom = 4.0
-bg_color = Color(0.26, 0.18, 0.46, 0.95)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(1, 1, 1, 0.22)
-corner_radius_top_left = 12
-corner_radius_top_right = 12
-corner_radius_bottom_right = 12
-corner_radius_bottom_left = 12
+content_margin_right = 18.0
+content_margin_bottom = 6.0
+texture = ExtResource("12_qty_orange")
+texture_margin_left = 26.0
+texture_margin_top = 14.0
+texture_margin_right = 26.0
+texture_margin_bottom = 14.0
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_icon_box"]
-bg_color = Color(0.09, 0.04, 0.18, 0.95)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.95, 0.78, 0.28, 0.55)
-corner_radius_top_left = 14
-corner_radius_top_right = 14
-corner_radius_bottom_right = 14
-corner_radius_bottom_left = 14
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_btn_open_normal"]
+content_margin_left = 24.0
+content_margin_top = 8.0
+content_margin_right = 24.0
+content_margin_bottom = 10.0
+texture = ExtResource("13_btn_open")
+texture_margin_left = 36.0
+texture_margin_top = 18.0
+texture_margin_right = 36.0
+texture_margin_bottom = 18.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_btn_open_hover"]
+content_margin_left = 24.0
+content_margin_top = 8.0
+content_margin_right = 24.0
+content_margin_bottom = 10.0
+texture = ExtResource("13_btn_open")
+texture_margin_left = 36.0
+texture_margin_top = 18.0
+texture_margin_right = 36.0
+texture_margin_bottom = 18.0
+modulate_color = Color(1.08, 1.08, 1.08, 1)
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_btn_open_pressed"]
+content_margin_left = 24.0
+content_margin_top = 10.0
+content_margin_right = 24.0
+content_margin_bottom = 8.0
+texture = ExtResource("13_btn_open")
+texture_margin_left = 36.0
+texture_margin_top = 18.0
+texture_margin_right = 36.0
+texture_margin_bottom = 18.0
+modulate_color = Color(0.88, 0.88, 0.88, 1)
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_btn_shop_normal"]
+content_margin_left = 22.0
+content_margin_top = 6.0
+content_margin_right = 22.0
+content_margin_bottom = 8.0
+texture = ExtResource("14_btn_shop")
+texture_margin_left = 26.0
+texture_margin_top = 14.0
+texture_margin_right = 26.0
+texture_margin_bottom = 14.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_btn_shop_hover"]
+content_margin_left = 22.0
+content_margin_top = 6.0
+content_margin_right = 22.0
+content_margin_bottom = 8.0
+texture = ExtResource("14_btn_shop")
+texture_margin_left = 26.0
+texture_margin_top = 14.0
+texture_margin_right = 26.0
+texture_margin_bottom = 14.0
+modulate_color = Color(1.08, 1.08, 1.08, 1)
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_btn_shop_pressed"]
+content_margin_left = 22.0
+content_margin_top = 8.0
+content_margin_right = 22.0
+content_margin_bottom = 6.0
+texture = ExtResource("14_btn_shop")
+texture_margin_left = 26.0
+texture_margin_top = 14.0
+texture_margin_right = 26.0
+texture_margin_bottom = 14.0
+modulate_color = Color(0.88, 0.88, 0.88, 1)
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_tab_active"]
+content_margin_left = 20.0
+content_margin_top = 8.0
+content_margin_right = 20.0
+content_margin_bottom = 8.0
+texture = ExtResource("15_tab_active")
+texture_margin_left = 34.0
+texture_margin_top = 16.0
+texture_margin_right = 34.0
+texture_margin_bottom = 6.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_tab_inactive"]
+content_margin_left = 20.0
+content_margin_top = 10.0
+content_margin_right = 20.0
+content_margin_bottom = 6.0
+texture = ExtResource("16_tab_inactive")
+texture_margin_left = 34.0
+texture_margin_top = 16.0
+texture_margin_right = 34.0
+texture_margin_bottom = 6.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_tab_hover"]
+content_margin_left = 20.0
+content_margin_top = 10.0
+content_margin_right = 20.0
+content_margin_bottom = 6.0
+texture = ExtResource("16_tab_inactive")
+texture_margin_left = 34.0
+texture_margin_top = 16.0
+texture_margin_right = 34.0
+texture_margin_bottom = 6.0
+modulate_color = Color(1.12, 1.12, 1.12, 1)
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_tray_bottom"]
+content_margin_left = 30.0
+content_margin_top = 26.0
+content_margin_right = 30.0
+content_margin_bottom = 20.0
+texture = ExtResource("10_tray_bottom")
+texture_margin_left = 48.0
+texture_margin_top = 36.0
+texture_margin_right = 48.0
+texture_margin_bottom = 36.0
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_glow_halo"]
 bg_color = Color(1, 0.85, 0.3, 0.32)
@@ -157,12 +179,12 @@ content_margin_left = 34.0
 content_margin_top = 28.0
 content_margin_right = 34.0
 content_margin_bottom = 28.0
-bg_color = Color(0.12, 0.06, 0.24, 0.98)
+bg_color = Color(0.06, 0.22, 0.28, 0.98)
 border_width_left = 3
 border_width_top = 3
 border_width_right = 3
 border_width_bottom = 3
-border_color = Color(1, 0.82, 0.28, 0.95)
+border_color = Color(0.95, 0.78, 0.34, 0.95)
 corner_radius_top_left = 16
 corner_radius_top_right = 16
 corner_radius_bottom_right = 16
@@ -200,252 +222,155 @@ anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
 offset_left = -740.0
-offset_top = 36.0
-offset_right = -40.0
-offset_bottom = 106.0
+offset_top = 30.0
+offset_right = -44.0
+offset_bottom = 100.0
 grow_horizontal = 0
 theme_override_constants/separation = 20
 alignment = 2
 
-[node name="CoinBar" parent="CurrenciesHBox" instance=ExtResource("9_coinbar")]
+[node name="CoinBar" parent="CurrenciesHBox" instance=ExtResource("5_coinbar")]
 layout_mode = 2
 
-[node name="RauBar" parent="CurrenciesHBox" instance=ExtResource("9_coinbar")]
+[node name="RauBar" parent="CurrenciesHBox" instance=ExtResource("5_coinbar")]
 layout_mode = 2
-CurrencyIcon = ExtResource("10_rau")
+CurrencyIcon = ExtResource("6_rau")
 
-[node name="InventoryCard" type="PanelContainer" parent="."]
+[node name="UpperStage" type="Control" parent="."]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 376.0
-offset_top = 122.0
-offset_right = -40.0
-offset_bottom = -28.0
+offset_left = 344.0
+offset_top = 116.0
+offset_right = -44.0
+offset_bottom = -384.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_styles/panel = SubResource("StyleBoxTexture_inventory_card")
+mouse_filter = 2
 
-[node name="MainVBox" type="VBoxContainer" parent="InventoryCard"]
-layout_mode = 2
-theme_override_constants/separation = 0
+[node name="ShowcaseArea" type="Control" parent="UpperStage"]
+layout_mode = 1
+anchors_preset = 9
+anchor_bottom = 1.0
+offset_left = 36.0
+offset_top = 24.0
+offset_right = 766.0
+offset_bottom = -16.0
+grow_vertical = 2
+mouse_filter = 2
 
-[node name="TabsHeader" type="VBoxContainer" parent="InventoryCard/MainVBox"]
-layout_mode = 2
-theme_override_constants/separation = 0
+[node name="Pedestal" type="TextureRect" parent="UpperStage/ShowcaseArea"]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -246.0
+offset_top = -206.0
+offset_right = 246.0
+offset_bottom = 6.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+texture = ExtResource("7_pedestal")
+expand_mode = 1
+stretch_mode = 5
 
-[node name="TabsMargin" type="MarginContainer" parent="InventoryCard/MainVBox/TabsHeader"]
-layout_mode = 2
-theme_override_constants/margin_left = 20
-theme_override_constants/margin_top = 10
-theme_override_constants/margin_right = 20
+[node name="ItemShowcaseWrap" type="Control" parent="UpperStage/ShowcaseArea"]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -152.0
+offset_top = -466.0
+offset_right = 152.0
+offset_bottom = -162.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
 
-[node name="FilterRow" type="HBoxContainer" parent="InventoryCard/MainVBox/TabsHeader/TabsMargin"]
-layout_mode = 2
-theme_override_constants/separation = 10
+[node name="IconRect" type="TextureRect" parent="UpperStage/ShowcaseArea/ItemShowcaseWrap"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("3_backpack")
+expand_mode = 1
+stretch_mode = 5
 
-[node name="FilterAllBtn" type="Button" parent="InventoryCard/MainVBox/TabsHeader/TabsMargin/FilterRow"]
-custom_minimum_size = Vector2(140, 68)
+[node name="QtyBadge" type="PanelContainer" parent="UpperStage/ShowcaseArea"]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = 104.0
+offset_top = -476.0
+offset_right = 228.0
+offset_bottom = -418.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxTexture_qty_badge")
+
+[node name="QtyBadgeLabel" type="Label" parent="UpperStage/ShowcaseArea/QtyBadge"]
 layout_mode = 2
-focus_mode = 0
-mouse_default_cursor_shape = 2
-theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_colors/font_outline_color = Color(0.04, 0.25, 0.26, 0.92)
+theme_override_colors/font_color = Color(1, 0.99, 0.95, 1)
+theme_override_colors/font_outline_color = Color(0.36, 0.12, 0.02, 0.95)
 theme_override_constants/outline_size = 4
 theme_override_fonts/font = ExtResource("1_font")
-theme_override_font_sizes/font_size = 28
-theme_override_styles/normal = SubResource("StyleBoxTexture_tab_active")
-theme_override_styles/pressed = SubResource("StyleBoxTexture_tab_active")
-theme_override_styles/hover = SubResource("StyleBoxTexture_tab_active")
-theme_override_styles/focus = SubResource("StyleBoxEmpty_transparent")
-text = "Tất cả"
-
-[node name="FilterRecentBtn" type="Button" parent="InventoryCard/MainVBox/TabsHeader/TabsMargin/FilterRow"]
-custom_minimum_size = Vector2(150, 68)
-layout_mode = 2
-focus_mode = 0
-mouse_default_cursor_shape = 2
-theme_override_colors/font_color = Color(0.3, 0.17, 0.07, 1)
-theme_override_fonts/font = ExtResource("1_font")
-theme_override_font_sizes/font_size = 26
-theme_override_styles/normal = SubResource("StyleBoxTexture_tab_inactive")
-theme_override_styles/pressed = SubResource("StyleBoxTexture_tab_active")
-theme_override_styles/hover = SubResource("StyleBoxTexture_tab_hover")
-theme_override_styles/focus = SubResource("StyleBoxEmpty_transparent")
-text = "Gần đây"
-
-[node name="FilterItemsBtn" type="Button" parent="InventoryCard/MainVBox/TabsHeader/TabsMargin/FilterRow"]
-custom_minimum_size = Vector2(160, 68)
-layout_mode = 2
-focus_mode = 0
-mouse_default_cursor_shape = 2
-theme_override_colors/font_color = Color(0.3, 0.17, 0.07, 1)
-theme_override_fonts/font = ExtResource("1_font")
-theme_override_font_sizes/font_size = 26
-theme_override_styles/normal = SubResource("StyleBoxTexture_tab_inactive")
-theme_override_styles/pressed = SubResource("StyleBoxTexture_tab_active")
-theme_override_styles/hover = SubResource("StyleBoxTexture_tab_hover")
-theme_override_styles/focus = SubResource("StyleBoxEmpty_transparent")
-text = "Vật phẩm"
-
-[node name="FilterConsumablesBtn" type="Button" parent="InventoryCard/MainVBox/TabsHeader/TabsMargin/FilterRow"]
-custom_minimum_size = Vector2(150, 68)
-layout_mode = 2
-focus_mode = 0
-mouse_default_cursor_shape = 2
-theme_override_colors/font_color = Color(0.3, 0.17, 0.07, 1)
-theme_override_fonts/font = ExtResource("1_font")
-theme_override_font_sizes/font_size = 26
-theme_override_styles/normal = SubResource("StyleBoxTexture_tab_inactive")
-theme_override_styles/pressed = SubResource("StyleBoxTexture_tab_active")
-theme_override_styles/hover = SubResource("StyleBoxTexture_tab_hover")
-theme_override_styles/focus = SubResource("StyleBoxEmpty_transparent")
-text = "Tiêu thụ"
-
-[node name="FilterResourcesBtn" type="Button" parent="InventoryCard/MainVBox/TabsHeader/TabsMargin/FilterRow"]
-custom_minimum_size = Vector2(175, 68)
-layout_mode = 2
-focus_mode = 0
-mouse_default_cursor_shape = 2
-theme_override_colors/font_color = Color(0.3, 0.17, 0.07, 1)
-theme_override_fonts/font = ExtResource("1_font")
-theme_override_font_sizes/font_size = 26
-theme_override_styles/normal = SubResource("StyleBoxTexture_tab_inactive")
-theme_override_styles/pressed = SubResource("StyleBoxTexture_tab_active")
-theme_override_styles/hover = SubResource("StyleBoxTexture_tab_hover")
-theme_override_styles/focus = SubResource("StyleBoxEmpty_transparent")
-text = "Tài nguyên"
-
-[node name="FilterGiftBagsBtn" type="Button" parent="InventoryCard/MainVBox/TabsHeader/TabsMargin/FilterRow"]
-custom_minimum_size = Vector2(145, 68)
-layout_mode = 2
-focus_mode = 0
-mouse_default_cursor_shape = 2
-theme_override_colors/font_color = Color(0.3, 0.17, 0.07, 1)
-theme_override_fonts/font = ExtResource("1_font")
-theme_override_font_sizes/font_size = 26
-theme_override_styles/normal = SubResource("StyleBoxTexture_tab_inactive")
-theme_override_styles/pressed = SubResource("StyleBoxTexture_tab_active")
-theme_override_styles/hover = SubResource("StyleBoxTexture_tab_hover")
-theme_override_styles/focus = SubResource("StyleBoxEmpty_transparent")
-text = "Túi quà"
-
-[node name="Spacer" type="Control" parent="InventoryCard/MainVBox/TabsHeader/TabsMargin/FilterRow"]
-layout_mode = 2
-size_flags_horizontal = 3
-
-[node name="GoShopBtn" type="Button" parent="InventoryCard/MainVBox/TabsHeader/TabsMargin/FilterRow"]
-custom_minimum_size = Vector2(0, 52)
-layout_mode = 2
-size_flags_vertical = 4
-focus_mode = 0
-mouse_default_cursor_shape = 2
-theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_fonts/font = ExtResource("1_font")
-theme_override_font_sizes/font_size = 25
-theme_override_styles/normal = SubResource("StyleBoxFlat_btn_green")
-theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_green")
-theme_override_styles/hover = SubResource("StyleBoxFlat_btn_green_hover")
-text = "Tới Cửa hàng"
-
-[node name="TabSeparator" type="ColorRect" parent="InventoryCard/MainVBox/TabsHeader"]
-custom_minimum_size = Vector2(0, 3)
-layout_mode = 2
-color = Color(0.25, 0.5, 0.2, 0.65)
-
-[node name="BodyMargin" type="MarginContainer" parent="InventoryCard/MainVBox"]
-layout_mode = 2
-size_flags_vertical = 3
-theme_override_constants/margin_left = 22
-theme_override_constants/margin_top = 18
-theme_override_constants/margin_right = 18
-theme_override_constants/margin_bottom = 16
-
-[node name="SplitHBox" type="HBoxContainer" parent="InventoryCard/MainVBox/BodyMargin"]
-layout_mode = 2
-size_flags_vertical = 3
-theme_override_constants/separation = 18
-
-[node name="LeftInset" type="PanelContainer" parent="InventoryCard/MainVBox/BodyMargin/SplitHBox"]
-layout_mode = 2
-size_flags_horizontal = 3
-size_flags_stretch_ratio = 1.65
-theme_override_styles/panel = SubResource("StyleBoxFlat_left_inset")
-
-[node name="Margin" type="MarginContainer" parent="InventoryCard/MainVBox/BodyMargin/SplitHBox/LeftInset"]
-layout_mode = 2
-theme_override_constants/margin_left = 18
-theme_override_constants/margin_top = 18
-theme_override_constants/margin_right = 18
-theme_override_constants/margin_bottom = 18
-
-[node name="Scroll" type="ScrollContainer" parent="InventoryCard/MainVBox/BodyMargin/SplitHBox/LeftInset/Margin"]
-layout_mode = 2
-horizontal_scroll_mode = 0
-
-[node name="VBox" type="VBoxContainer" parent="InventoryCard/MainVBox/BodyMargin/SplitHBox/LeftInset/Margin/Scroll"]
-layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 3
-
-[node name="ItemsGrid" type="GridContainer" parent="InventoryCard/MainVBox/BodyMargin/SplitHBox/LeftInset/Margin/Scroll/VBox"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/h_separation = 14
-theme_override_constants/v_separation = 14
-columns = 3
-
-[node name="EmptyStateBox" type="VBoxContainer" parent="InventoryCard/MainVBox/BodyMargin/SplitHBox/LeftInset/Margin/Scroll/VBox"]
-visible = false
-layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 3
-theme_override_constants/separation = 18
-alignment = 1
-
-[node name="EmptyLabel" type="Label" parent="InventoryCard/MainVBox/BodyMargin/SplitHBox/LeftInset/Margin/Scroll/VBox/EmptyStateBox"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.34, 0.19, 0.08, 1)
-theme_override_fonts/font = ExtResource("1_font")
-theme_override_font_sizes/font_size = 26
-text = "Túi đồ hiện đang trống."
+theme_override_font_sizes/font_size = 30
+text = "x13"
 horizontal_alignment = 1
-autowrap_mode = 3
+vertical_alignment = 1
 
-[node name="EmptyShopBtn" type="Button" parent="InventoryCard/MainVBox/BodyMargin/SplitHBox/LeftInset/Margin/Scroll/VBox/EmptyStateBox"]
-custom_minimum_size = Vector2(220, 54)
-layout_mode = 2
-size_flags_horizontal = 4
-focus_mode = 0
-mouse_default_cursor_shape = 2
-theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_fonts/font = ExtResource("1_font")
-theme_override_font_sizes/font_size = 26
-theme_override_styles/normal = SubResource("StyleBoxFlat_btn_green")
-theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_green")
-theme_override_styles/hover = SubResource("StyleBoxFlat_btn_green_hover")
-text = "Ghé Cửa hàng"
+[node name="InspectorCard" type="Control" parent="UpperStage"]
+layout_mode = 1
+anchors_preset = 6
+anchor_left = 1.0
+anchor_top = 0.5
+anchor_right = 1.0
+anchor_bottom = 0.5
+offset_left = -732.0
+offset_top = -258.0
+offset_right = -10.0
+offset_bottom = 250.0
+grow_horizontal = 0
+grow_vertical = 2
+mouse_filter = 2
 
-[node name="InspectorPanel" type="PanelContainer" parent="InventoryCard/MainVBox/BodyMargin/SplitHBox"]
-custom_minimum_size = Vector2(370, 0)
-layout_mode = 2
-size_flags_horizontal = 3
-size_flags_stretch_ratio = 1.0
-theme_override_styles/panel = SubResource("StyleBoxFlat_inspector")
+[node name="PanelBg" type="PanelContainer" parent="UpperStage/InspectorCard"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = 34.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxTexture_detail_frame")
 
-[node name="Margin" type="MarginContainer" parent="InventoryCard/MainVBox/BodyMargin/SplitHBox/InspectorPanel"]
-layout_mode = 2
-theme_override_constants/margin_left = 24
-theme_override_constants/margin_top = 24
-theme_override_constants/margin_right = 24
-theme_override_constants/margin_bottom = 24
-
-[node name="EmptyHint" type="Label" parent="InventoryCard/MainVBox/BodyMargin/SplitHBox/InspectorPanel/Margin"]
+[node name="EmptyHint" type="Label" parent="UpperStage/InspectorCard"]
 visible = false
-layout_mode = 2
-size_flags_vertical = 3
-theme_override_colors/font_color = Color(0.75, 0.70, 0.88, 0.8)
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 44.0
+offset_top = 74.0
+offset_right = -44.0
+offset_bottom = -44.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(0.86, 0.96, 0.94, 0.88)
 theme_override_fonts/font = ExtResource("1_font")
 theme_override_font_sizes/font_size = 24
 text = "Chọn một món trong túi để xem chi tiết"
@@ -453,82 +378,348 @@ horizontal_alignment = 1
 vertical_alignment = 1
 autowrap_mode = 3
 
-[node name="DetailContent" type="VBoxContainer" parent="InventoryCard/MainVBox/BodyMargin/SplitHBox/InspectorPanel/Margin"]
-layout_mode = 2
-theme_override_constants/separation = 14
+[node name="DetailContent" type="Control" parent="UpperStage/InspectorCard"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
 
-[node name="TagPill" type="PanelContainer" parent="InventoryCard/MainVBox/BodyMargin/SplitHBox/InspectorPanel/Margin/DetailContent"]
-layout_mode = 2
-size_flags_horizontal = 4
-theme_override_styles/panel = SubResource("StyleBoxFlat_tag_pill")
+[node name="TitleBanner" type="Control" parent="UpperStage/InspectorCard/DetailContent"]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -230.0
+offset_right = 230.0
+offset_bottom = 114.0
+grow_horizontal = 2
+mouse_filter = 2
 
-[node name="TagLabel" type="Label" parent="InventoryCard/MainVBox/BodyMargin/SplitHBox/InspectorPanel/Margin/DetailContent/TagPill"]
-layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.85, 0.35, 1)
-theme_override_fonts/font = ExtResource("1_font")
-theme_override_font_sizes/font_size = 20
-text = "Tiêu thụ"
-
-[node name="IconBox" type="PanelContainer" parent="InventoryCard/MainVBox/BodyMargin/SplitHBox/InspectorPanel/Margin/DetailContent"]
-custom_minimum_size = Vector2(150, 150)
-layout_mode = 2
-size_flags_horizontal = 4
-theme_override_styles/panel = SubResource("StyleBoxFlat_icon_box")
-
-[node name="IconRect" type="TextureRect" parent="InventoryCard/MainVBox/BodyMargin/SplitHBox/InspectorPanel/Margin/DetailContent/IconBox"]
-layout_mode = 2
-texture = ExtResource("3_backpack")
+[node name="BannerBg" type="TextureRect" parent="UpperStage/InspectorCard/DetailContent/TitleBanner"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("11_detail_banner")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="DetailTitle" type="Label" parent="InventoryCard/MainVBox/BodyMargin/SplitHBox/InspectorPanel/Margin/DetailContent"]
-layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.98, 0.92, 1)
+[node name="DetailTitle" type="Label" parent="UpperStage/InspectorCard/DetailContent/TitleBanner"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 44.0
+offset_top = 12.0
+offset_right = -44.0
+offset_bottom = -16.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(1, 0.99, 0.94, 1)
+theme_override_colors/font_outline_color = Color(0.32, 0.13, 0.02, 0.95)
+theme_override_constants/outline_size = 4
 theme_override_fonts/font = ExtResource("1_font")
-theme_override_font_sizes/font_size = 34
-text = "Tên vật phẩm"
+theme_override_font_sizes/font_size = 32
+text = "Túi Lộc Phiên Chợ"
 horizontal_alignment = 1
-autowrap_mode = 3
+vertical_alignment = 1
+text_overrun_behavior = 3
 
-[node name="DetailQty" type="Label" parent="InventoryCard/MainVBox/BodyMargin/SplitHBox/InspectorPanel/Margin/DetailContent"]
+[node name="DescBox" type="PanelContainer" parent="UpperStage/InspectorCard/DetailContent"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 36.0
+offset_top = 128.0
+offset_right = -36.0
+offset_bottom = -114.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxTexture_desc_box")
+
+[node name="DescVBox" type="VBoxContainer" parent="UpperStage/InspectorCard/DetailContent/DescBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.88, 0.38, 1)
+mouse_filter = 2
+theme_override_constants/separation = 10
+alignment = 1
+
+[node name="DetailQty" type="Label" parent="UpperStage/InspectorCard/DetailContent/DescBox/DescVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.96, 0.99, 0.97, 1)
 theme_override_fonts/font = ExtResource("1_font")
 theme_override_font_sizes/font_size = 24
-text = "Số lượng: x1"
-horizontal_alignment = 1
+text = "Số lượng sở hữu: x13"
 
-[node name="DetailSummary" type="Label" parent="InventoryCard/MainVBox/BodyMargin/SplitHBox/InspectorPanel/Margin/DetailContent"]
+[node name="DetailSummary" type="Label" parent="UpperStage/InspectorCard/DetailContent/DescBox/DescVBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.55, 0.95, 0.72, 1)
+theme_override_colors/font_color = Color(0.98, 0.89, 0.44, 1)
 theme_override_fonts/font = ExtResource("1_font")
-theme_override_font_sizes/font_size = 24
-text = "Hiệu ứng"
-horizontal_alignment = 1
+theme_override_font_sizes/font_size = 23
+text = "Ngẫu nhiên Vàng, Rau & Tiêu thụ"
 autowrap_mode = 3
 
-[node name="DetailDesc" type="Label" parent="InventoryCard/MainVBox/BodyMargin/SplitHBox/InspectorPanel/Margin/DetailContent"]
+[node name="DetailDesc" type="Label" parent="UpperStage/InspectorCard/DetailContent/DescBox/DescVBox"]
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_colors/font_color = Color(0.86, 0.82, 0.95, 0.95)
+theme_override_colors/font_color = Color(0.86, 0.96, 0.95, 0.94)
 theme_override_fonts/font = ExtResource("1_font")
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 21
 text = "Mô tả chi tiết."
-horizontal_alignment = 1
 vertical_alignment = 1
 autowrap_mode = 3
 
-[node name="ActionBtn" type="Button" parent="InventoryCard/MainVBox/BodyMargin/SplitHBox/InspectorPanel/Margin/DetailContent"]
-custom_minimum_size = Vector2(0, 56)
-layout_mode = 2
+[node name="ActionBtn" type="Button" parent="UpperStage/InspectorCard/DetailContent"]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -150.0
+offset_top = -100.0
+offset_right = 150.0
+offset_bottom = -26.0
+grow_horizontal = 2
+grow_vertical = 0
 focus_mode = 0
 mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(1, 0.99, 0.94, 1)
+theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
+theme_override_colors/font_pressed_color = Color(0.92, 0.98, 0.92, 1)
+theme_override_colors/font_outline_color = Color(0.05, 0.28, 0.08, 0.95)
+theme_override_constants/outline_size = 4
 theme_override_fonts/font = ExtResource("1_font")
 theme_override_font_sizes/font_size = 28
-theme_override_styles/normal = SubResource("StyleBoxFlat_btn_green")
-theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_green")
-theme_override_styles/hover = SubResource("StyleBoxFlat_btn_green_hover")
-text = "Hành động"
+theme_override_styles/normal = SubResource("StyleBoxTexture_btn_open_normal")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_btn_open_pressed")
+theme_override_styles/hover = SubResource("StyleBoxTexture_btn_open_hover")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_transparent")
+text = "Mở Túi Quà"
+
+[node name="BottomDock" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 356.0
+offset_top = -384.0
+offset_right = -44.0
+offset_bottom = -22.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+
+[node name="FilterRow" type="HBoxContainer" parent="BottomDock"]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 22.0
+offset_right = -18.0
+offset_bottom = 66.0
+grow_horizontal = 2
+theme_override_constants/separation = 6
+
+[node name="FilterAllBtn" type="Button" parent="BottomDock/FilterRow"]
+custom_minimum_size = Vector2(150, 58)
+layout_mode = 2
+size_flags_vertical = 8
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(1, 0.99, 0.94, 1)
+theme_override_colors/font_outline_color = Color(0.32, 0.14, 0.02, 0.95)
+theme_override_constants/outline_size = 4
+theme_override_fonts/font = ExtResource("1_font")
+theme_override_font_sizes/font_size = 25
+theme_override_styles/normal = SubResource("StyleBoxTexture_tab_active")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_tab_active")
+theme_override_styles/hover = SubResource("StyleBoxTexture_tab_active")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_transparent")
+text = "Tất cả"
+
+[node name="FilterRecentBtn" type="Button" parent="BottomDock/FilterRow"]
+custom_minimum_size = Vector2(160, 56)
+layout_mode = 2
+size_flags_vertical = 8
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(0.92, 0.98, 0.96, 0.95)
+theme_override_colors/font_outline_color = Color(0.03, 0.15, 0.2, 0.92)
+theme_override_constants/outline_size = 3
+theme_override_fonts/font = ExtResource("1_font")
+theme_override_font_sizes/font_size = 24
+theme_override_styles/normal = SubResource("StyleBoxTexture_tab_inactive")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_tab_active")
+theme_override_styles/hover = SubResource("StyleBoxTexture_tab_hover")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_transparent")
+text = "Gần đây"
+
+[node name="FilterItemsBtn" type="Button" parent="BottomDock/FilterRow"]
+custom_minimum_size = Vector2(168, 56)
+layout_mode = 2
+size_flags_vertical = 8
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(0.92, 0.98, 0.96, 0.95)
+theme_override_colors/font_outline_color = Color(0.03, 0.15, 0.2, 0.92)
+theme_override_constants/outline_size = 3
+theme_override_fonts/font = ExtResource("1_font")
+theme_override_font_sizes/font_size = 24
+theme_override_styles/normal = SubResource("StyleBoxTexture_tab_inactive")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_tab_active")
+theme_override_styles/hover = SubResource("StyleBoxTexture_tab_hover")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_transparent")
+text = "Vật phẩm"
+
+[node name="FilterConsumablesBtn" type="Button" parent="BottomDock/FilterRow"]
+custom_minimum_size = Vector2(160, 56)
+layout_mode = 2
+size_flags_vertical = 8
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(0.92, 0.98, 0.96, 0.95)
+theme_override_colors/font_outline_color = Color(0.03, 0.15, 0.2, 0.92)
+theme_override_constants/outline_size = 3
+theme_override_fonts/font = ExtResource("1_font")
+theme_override_font_sizes/font_size = 24
+theme_override_styles/normal = SubResource("StyleBoxTexture_tab_inactive")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_tab_active")
+theme_override_styles/hover = SubResource("StyleBoxTexture_tab_hover")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_transparent")
+text = "Tiêu thụ"
+
+[node name="FilterResourcesBtn" type="Button" parent="BottomDock/FilterRow"]
+custom_minimum_size = Vector2(176, 56)
+layout_mode = 2
+size_flags_vertical = 8
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(0.92, 0.98, 0.96, 0.95)
+theme_override_colors/font_outline_color = Color(0.03, 0.15, 0.2, 0.92)
+theme_override_constants/outline_size = 3
+theme_override_fonts/font = ExtResource("1_font")
+theme_override_font_sizes/font_size = 24
+theme_override_styles/normal = SubResource("StyleBoxTexture_tab_inactive")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_tab_active")
+theme_override_styles/hover = SubResource("StyleBoxTexture_tab_hover")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_transparent")
+text = "Tài nguyên"
+
+[node name="FilterGiftBagsBtn" type="Button" parent="BottomDock/FilterRow"]
+custom_minimum_size = Vector2(150, 56)
+layout_mode = 2
+size_flags_vertical = 8
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(0.92, 0.98, 0.96, 0.95)
+theme_override_colors/font_outline_color = Color(0.03, 0.15, 0.2, 0.92)
+theme_override_constants/outline_size = 3
+theme_override_fonts/font = ExtResource("1_font")
+theme_override_font_sizes/font_size = 24
+theme_override_styles/normal = SubResource("StyleBoxTexture_tab_inactive")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_tab_active")
+theme_override_styles/hover = SubResource("StyleBoxTexture_tab_hover")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_transparent")
+text = "Túi quà"
+
+[node name="Spacer" type="Control" parent="BottomDock/FilterRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="GoShopBtn" type="Button" parent="BottomDock/FilterRow"]
+custom_minimum_size = Vector2(226, 54)
+layout_mode = 2
+size_flags_vertical = 0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(1, 0.99, 0.94, 1)
+theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
+theme_override_colors/font_pressed_color = Color(0.92, 0.98, 0.92, 1)
+theme_override_colors/font_outline_color = Color(0.04, 0.26, 0.08, 0.95)
+theme_override_constants/outline_size = 4
+theme_override_fonts/font = ExtResource("1_font")
+theme_override_font_sizes/font_size = 24
+theme_override_styles/normal = SubResource("StyleBoxTexture_btn_shop_normal")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_btn_shop_pressed")
+theme_override_styles/hover = SubResource("StyleBoxTexture_btn_shop_hover")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_transparent")
+text = "Tới Cửa hàng"
+
+[node name="TrayPanel" type="PanelContainer" parent="BottomDock"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = 58.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxTexture_tray_bottom")
+
+[node name="TrayContent" type="Control" parent="BottomDock/TrayPanel"]
+layout_mode = 2
+
+[node name="Scroll" type="ScrollContainer" parent="BottomDock/TrayPanel/TrayContent"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+horizontal_scroll_mode = 1
+vertical_scroll_mode = 0
+
+[node name="ItemsRow" type="HBoxContainer" parent="BottomDock/TrayPanel/TrayContent/Scroll"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 18
+
+[node name="EmptyStateBox" type="VBoxContainer" parent="BottomDock/TrayPanel/TrayContent"]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 14
+alignment = 1
+
+[node name="EmptyLabel" type="Label" parent="BottomDock/TrayPanel/TrayContent/EmptyStateBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.92, 0.98, 0.96, 0.95)
+theme_override_colors/font_outline_color = Color(0.03, 0.14, 0.18, 0.9)
+theme_override_constants/outline_size = 3
+theme_override_fonts/font = ExtResource("1_font")
+theme_override_font_sizes/font_size = 24
+text = "Túi đồ hiện đang trống."
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="EmptyShopBtn" type="Button" parent="BottomDock/TrayPanel/TrayContent/EmptyStateBox"]
+custom_minimum_size = Vector2(246, 62)
+layout_mode = 2
+size_flags_horizontal = 4
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(1, 0.99, 0.94, 1)
+theme_override_colors/font_outline_color = Color(0.05, 0.28, 0.08, 0.95)
+theme_override_constants/outline_size = 4
+theme_override_fonts/font = ExtResource("1_font")
+theme_override_font_sizes/font_size = 25
+theme_override_styles/normal = SubResource("StyleBoxTexture_btn_open_normal")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_btn_open_pressed")
+theme_override_styles/hover = SubResource("StyleBoxTexture_btn_open_hover")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_transparent")
+text = "Ghé Cửa hàng"
 
 [node name="GiftRewardModal" type="Control" parent="."]
 visible = false
@@ -639,7 +830,7 @@ horizontal_alignment = 1
 
 [node name="BagSourceLabel" type="Label" parent="GiftRewardModal/Center/RewardDialog/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.88, 0.84, 0.98, 0.95)
+theme_override_colors/font_color = Color(0.88, 0.96, 0.95, 0.95)
 theme_override_fonts/font = ExtResource("1_font")
 theme_override_font_sizes/font_size = 24
 text = "Phần thưởng từ Túi Quà Tân Thủ"

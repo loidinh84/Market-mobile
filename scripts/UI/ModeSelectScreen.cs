@@ -948,21 +948,21 @@ public partial class ModeSelectScreen : Control
 		int nextIdx = (int)targetType;
 		_lastBgPlayType = targetType;
 
-		// Giữ nguyên tone màu nền gốc (#53349F) của game, chỉ chuyển sắc nhẹ cùng họ màu theo từng tab
+		// Giữ nguyên tone màu nền xanh biển gốc (#255E7A -> #153D54), chỉ chuyển sắc nhẹ cùng họ màu theo từng tab
 		Color targetBgColor = targetType switch
 		{
-			PlayMatchType.Ranked => new Color(0.278f, 0.165f, 0.555f, 1f), // Cùng tone đậm sâu nhẹ hơn
-			PlayMatchType.Bot => new Color(0.265f, 0.212f, 0.618f, 1f),    // Cùng tone ngả xanh dịu nhẹ
-			PlayMatchType.Custom => new Color(0.362f, 0.242f, 0.665f, 1f), // Cùng tone sáng thoáng nhẹ hơn
-			_ => new Color(0.32549f, 0.203922f, 0.623529f, 1f)             // Tone gốc chuẩn game_background
+			PlayMatchType.Ranked => new Color(0.118f, 0.318f, 0.424f, 1f), // Cùng tone đậm sâu nhẹ hơn
+			PlayMatchType.Bot => new Color(0.133f, 0.361f, 0.451f, 1f),    // Cùng tone ngả xanh ngọc dịu nhẹ
+			PlayMatchType.Custom => new Color(0.165f, 0.404f, 0.514f, 1f), // Cùng tone sáng thoáng nhẹ hơn
+			_ => new Color(0.145098f, 0.368627f, 0.478431f, 1f)            // Tone gốc chuẩn game_background (#255E7A)
 		};
 
 		Color targetPatternTint = targetType switch
 		{
-			PlayMatchType.Ranked => new Color(0.96f, 0.91f, 1.00f, 1f),
-			PlayMatchType.Bot => new Color(0.91f, 0.94f, 1.00f, 1f),
-			PlayMatchType.Custom => new Color(0.98f, 0.95f, 1.00f, 1f),
-			_ => new Color(0.96f, 0.92f, 1.00f, 1f)
+			PlayMatchType.Ranked => new Color(0.710f, 0.886f, 0.961f, 1f),
+			PlayMatchType.Bot => new Color(0.686f, 0.898f, 0.945f, 1f),
+			PlayMatchType.Custom => new Color(0.745f, 0.910f, 0.976f, 1f),
+			_ => new Color(0.709804f, 0.886275f, 0.960784f, 1f)            // #B5E2F5
 		};
 
 		if (!animate)

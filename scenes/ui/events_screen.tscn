@@ -30,6 +30,46 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/icons/animation_chest/spritesheets/beam_01_trang_thuong_8frames.png" id="29_beam_white"]
 [ext_resource type="Texture2D" path="res://assets/sprites/icons/animation_chest/spritesheets/beam_05_vang_cao_cap_8frames.png" id="30_beam_gold"]
 [ext_resource type="FontFile" uid="uid://cjd25dmr5o11b" path="res://assets/fonts/FZ-Orcish.ttf" id="31_font_orcish"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/event/banners/panel_giftcode_bar.png" id="32_giftcode_bar"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/event/icons/icon_giftcode_lixi.png" id="33_giftcode_lixi"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/event/controls/input_giftcode_bg.png" id="34_giftcode_input"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/event/controls/btn_redeem_giftcode.png" id="35_giftcode_btn"]
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_giftcode_input"]
+content_margin_left = 28.0
+content_margin_top = 10.0
+content_margin_right = 28.0
+content_margin_bottom = 10.0
+texture = ExtResource("34_giftcode_input")
+texture_margin_left = 24.0
+texture_margin_top = 18.0
+texture_margin_right = 24.0
+texture_margin_bottom = 18.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_giftcode_btn"]
+content_margin_left = 24.0
+content_margin_top = 10.0
+content_margin_right = 24.0
+content_margin_bottom = 12.0
+texture = ExtResource("35_giftcode_btn")
+texture_margin_left = 26.0
+texture_margin_top = 18.0
+texture_margin_right = 26.0
+texture_margin_bottom = 18.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_giftcode_btn_pressed"]
+content_margin_left = 24.0
+content_margin_top = 12.0
+content_margin_right = 24.0
+content_margin_bottom = 10.0
+texture = ExtResource("35_giftcode_btn")
+texture_margin_left = 26.0
+texture_margin_top = 18.0
+texture_margin_right = 26.0
+texture_margin_bottom = 18.0
+modulate_color = Color(0.88, 0.84, 0.78, 1)
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_giftcode_focus"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_subtle"]
 content_margin_left = 16.0
@@ -465,20 +505,20 @@ mouse_filter = 2
 color = Color(1, 0.96, 0.85, 0)
 
 [node name="CurrenciesHBox" type="HBoxContainer" parent="." unique_id=395031196]
-visible = false
 layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
 offset_left = -1080.0
-offset_top = 34.0
-offset_right = -40.0
-offset_bottom = 112.0
+offset_top = 30.0
+offset_right = -44.0
+offset_bottom = 98.0
 grow_horizontal = 0
 theme_override_constants/separation = 18
 alignment = 2
 
 [node name="TicketBar" parent="CurrenciesHBox" unique_id=176101359 instance=ExtResource("3_coinbar")]
+visible = false
 layout_mode = 2
 InitialCoins = 5
 ShowAddButton = true
@@ -505,7 +545,6 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="PosterListView" type="VBoxContainer" parent="ContentArea" unique_id=1825974422]
-visible = false
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -519,15 +558,119 @@ layout_mode = 2
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
 
-[node name="PostersVBox" type="VBoxContainer" parent="ContentArea/PosterListView/PostersScroll" unique_id=899349717]
+[node name="PostersMargin" type="MarginContainer" parent="ContentArea/PosterListView/PostersScroll" unique_id=1628384502]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 26
+size_flags_vertical = 3
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_top = 34
+theme_override_constants/margin_right = 76
+theme_override_constants/margin_bottom = 24
 
-[node name="DefaultPosterCard" parent="ContentArea/PosterListView/PostersScroll/PostersVBox" unique_id=755523170 instance=ExtResource("5_poster")]
+[node name="PostersVBox" type="VBoxContainer" parent="ContentArea/PosterListView/PostersScroll/PostersMargin" unique_id=899349717]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 34
+alignment = 1
+
+[node name="DefaultPosterCard" parent="ContentArea/PosterListView/PostersScroll/PostersMargin/PostersVBox" unique_id=755523170 instance=ExtResource("5_poster")]
 layout_mode = 2
 
+[node name="GiftcodeBar" type="Control" parent="ContentArea/PosterListView/PostersScroll/PostersMargin/PostersVBox" unique_id=755523200]
+custom_minimum_size = Vector2(0, 240)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="BarBg" type="TextureRect" parent="ContentArea/PosterListView/PostersScroll/PostersMargin/PostersVBox/GiftcodeBar" unique_id=755523201]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("32_giftcode_bar")
+expand_mode = 1
+
+[node name="LeftRedZone" type="HBoxContainer" parent="ContentArea/PosterListView/PostersScroll/PostersMargin/PostersVBox/GiftcodeBar" unique_id=755523202]
+layout_mode = 1
+anchors_preset = 15
+anchor_left = 0.025
+anchor_right = 0.365
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/separation = 18
+alignment = 1
+
+[node name="LixiIcon" type="TextureRect" parent="ContentArea/PosterListView/PostersScroll/PostersMargin/PostersVBox/GiftcodeBar/LeftRedZone" unique_id=755523203]
+custom_minimum_size = Vector2(116, 106)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+texture = ExtResource("33_giftcode_lixi")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="GiftcodeTitle" type="Label" parent="ContentArea/PosterListView/PostersScroll/PostersMargin/PostersVBox/GiftcodeBar/LeftRedZone" unique_id=755523204]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.98, 0.92, 1)
+theme_override_colors/font_outline_color = Color(0.32, 0.04, 0.04, 0.92)
+theme_override_constants/outline_size = 4
+theme_override_fonts/font = ExtResource("31_font_orcish")
+theme_override_font_sizes/font_size = 38
+text = "Nhập Giftcode"
+vertical_alignment = 1
+
+[node name="RightTealZone" type="HBoxContainer" parent="ContentArea/PosterListView/PostersScroll/PostersMargin/PostersVBox/GiftcodeBar" unique_id=755523205]
+layout_mode = 1
+anchors_preset = 15
+anchor_left = 0.405
+anchor_right = 0.96
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 22
+alignment = 1
+
+[node name="GiftcodeInput" type="LineEdit" parent="ContentArea/PosterListView/PostersScroll/PostersMargin/PostersVBox/GiftcodeBar/RightTealZone" unique_id=755523206]
+custom_minimum_size = Vector2(0, 88)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_override_colors/font_color = Color(1, 0.98, 0.92, 1)
+theme_override_colors/font_placeholder_color = Color(0.56, 0.78, 0.80, 0.72)
+theme_override_fonts/font = ExtResource("31_font_orcish")
+theme_override_font_sizes/font_size = 28
+theme_override_styles/normal = SubResource("StyleBoxTexture_giftcode_input")
+theme_override_styles/focus = SubResource("StyleBoxTexture_giftcode_input")
+placeholder_text = "Nhập mã Giftcode..."
+max_length = 32
+
+[node name="RedeemBtn" type="Button" parent="ContentArea/PosterListView/PostersScroll/PostersMargin/PostersVBox/GiftcodeBar/RightTealZone" unique_id=755523207]
+custom_minimum_size = Vector2(236, 90)
+layout_mode = 2
+size_flags_vertical = 4
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(1, 0.99, 0.94, 1)
+theme_override_colors/font_focus_color = Color(1, 0.99, 0.94, 1)
+theme_override_colors/font_pressed_color = Color(1, 0.99, 0.94, 1)
+theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0.36, 0.14, 0.02, 0.95)
+theme_override_constants/outline_size = 4
+theme_override_fonts/font = ExtResource("31_font_orcish")
+theme_override_font_sizes/font_size = 32
+theme_override_styles/normal = SubResource("StyleBoxTexture_giftcode_btn")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_giftcode_btn_pressed")
+theme_override_styles/hover = SubResource("StyleBoxTexture_giftcode_btn")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_giftcode_focus")
+text = "Nhận quà"
+
 [node name="GachaDetailView" type="VBoxContainer" parent="ContentArea" unique_id=774397630]
+visible = false
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0

@@ -1274,7 +1274,7 @@ public partial class PlayerDataManager : Node
 
     public void SetAvatarStyle(int styleIndex)
     {
-        int clamped = Mathf.Clamp(styleIndex, 0, 3);
+        int clamped = PlayerAvatarCatalog.ClampIndex(styleIndex);
         if (AvatarStyleIndex == clamped) return;
 
         AvatarStyleIndex = clamped;
@@ -1316,11 +1316,49 @@ public partial class PlayerDataManager : Node
         EmitSignal(SignalName.ProfileChanged, PlayerName, AvatarStyleIndex);
     }
 
+    public MatchSummaryData LastMatchSummary { get; private set; }
+    public event Action<MatchSummaryData> MatchSummaryUpdated;
+
+    public void SetLastMatchSummary(MatchSummaryData summary)
+    {
+        LastMatchSummary = summary;
+        if (summary != null)
+        {
+            MatchSummaryUpdated?.Invoke(summary);
+        }
+    }
+
     public void RecordMatchResult(bool isWin)
     {
         TotalMatches++;
         if (isWin) TotalWins++;
         SaveToDisk();
+        EmitSignal(SignalName.ProfileChanged, PlayerName, AvatarStyleIndex);
+    }
+
+    public void RecordOfflineMatchResult(bool isWin, out int coinsDelta, out int rauDelta, out int expDelta, out int rpDelta)
+    {
+        coinsDelta = isWin ? 250 : 80;
+        rauDelta = isWin ? 45 : 15;
+        expDelta = isWin ? 200 : 80;
+        rpDelta = isWin ? 25 : -15;
+
+        TotalMatches++;
+        if (isWin) TotalWins++;
+
+        Coins += coinsDelta;
+        Rau += rauDelta;
+
+        PlayerExp += expDelta;
+        while (PlayerExp >= PlayerExpToNextLevel)
+        {
+            PlayerExp -= PlayerExpToNextLevel;
+            PlayerLevel++;
+        }
+
+        CurrentRankPoints = Mathf.Max(0, CurrentRankPoints + rpDelta);
+        SaveToDisk();
+        EmitSignal(SignalName.CurrenciesChanged, Coins, Rau);
         EmitSignal(SignalName.ProfileChanged, PlayerName, AvatarStyleIndex);
     }
 
@@ -2385,6 +2423,27 @@ public partial class PlayerDataManager : Node
         EmitSignal(SignalName.CurrenciesChanged, Coins, Rau);
         EmitSignal(SignalName.ProfileChanged, PlayerName, AvatarStyleIndex);
         EmitSignal(SignalName.SeasonRewardsChanged);
+
+        if (LastMatchSummary != null)
+        {
+            if (dto.Rewards != null)
+            {
+                LastMatchSummary.CoinsDelta = dto.Rewards.CoinsDelta;
+                LastMatchSummary.RauDelta = dto.Rewards.RauDelta;
+                LastMatchSummary.ExpDelta = dto.Rewards.ExpDelta;
+                LastMatchSummary.RpDelta = dto.Rewards.RpDelta;
+                if (LastMatchSummary.SelfRow != null)
+                {
+                    LastMatchSummary.SelfRow.RankPointsDelta = dto.Rewards.RpDelta;
+                }
+            }
+            LastMatchSummary.RankTierAfter = CurrentSeasonRankIndex;
+            LastMatchSummary.RankPointsAfter = CurrentRankPoints;
+            LastMatchSummary.LevelAfter = PlayerLevel;
+            LastMatchSummary.ExpAfter = PlayerExp;
+            LastMatchSummary.ExpToNextLevel = dto.Progression?.ExpToNextLevel > 0 ? dto.Progression.ExpToNextLevel : PlayerExpToNextLevel;
+            MatchSummaryUpdated?.Invoke(LastMatchSummary);
+        }
     }
 
     public static FriendMeta MapServerFriendPeer(FriendPeerDto dto)
@@ -2413,7 +2472,7 @@ public partial class PlayerDataManager : Node
 
         PlayerId = !string.IsNullOrWhiteSpace(p.PlayerCode) ? p.PlayerCode.Trim() : DefaultPlayerId;
         PlayerName = !string.IsNullOrWhiteSpace(p.DisplayName) ? p.DisplayName.Trim() : DefaultPlayerName;
-        AvatarStyleIndex = Mathf.Clamp(p.AvatarStyleIndex, 0, 3);
+        AvatarStyleIndex = PlayerAvatarCatalog.ClampIndex(p.AvatarStyleIndex);
         PlayerLevel = Mathf.Max(1, p.Level);
         PlayerExp = Mathf.Max(0, p.Exp);
         Coins = (int)Math.Clamp(p.Coins, 0L, int.MaxValue);
@@ -2662,7 +2721,7 @@ public partial class PlayerDataManager : Node
             {
                 PlayerId = dto.PlayerId.Trim();
             }
-            AvatarStyleIndex = Mathf.Clamp(dto.AvatarStyleIndex, 0, 3);
+            AvatarStyleIndex = PlayerAvatarCatalog.ClampIndex(dto.AvatarStyleIndex);
             PlayerLevel = Mathf.Max(1, dto.PlayerLevel);
             PlayerExp = Mathf.Max(0, dto.PlayerExp);
             CurrentSeasonRankIndex = Mathf.Clamp(dto.CurrentSeasonRankIndex, 0, 6);
