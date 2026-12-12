@@ -4,23 +4,23 @@
 [ext_resource type="Shader" path="res://assets/shaders/bg_layer2_vn6_depth.gdshader" id="2_shader"]
 
 [sub_resource type="Gradient" id="Gradient_ambient"]
-offsets = PackedFloat32Array(0, 0.55, 1)
-colors = PackedColorArray(0.52, 0.36, 0.88, 0.32, 0.32549, 0.203922, 0.623529, 0, 0.11, 0.05, 0.26, 0.48)
+offsets = PackedFloat32Array(0, 1)
+colors = PackedColorArray(0.14509805, 0.36862746, 0.47843137, 1, 0.08235294, 0.23921569, 0.32941177, 1)
 
 [sub_resource type="GradientTexture2D" id="GradientTexture2D_ambient"]
 gradient = SubResource("Gradient_ambient")
-width = 256
-height = 256
+width = 512
+height = 512
 fill = 1
-fill_from = Vector2(0.5, 0.46)
-fill_to = Vector2(1.05, 0.98)
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 1)
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_vn6_depth"]
 shader = ExtResource("2_shader")
 shader_parameter/scroll_speed = Vector2(0.055, -0.055)
-shader_parameter/layer_opacity = 0.3
-shader_parameter/tint_color = Color(0.96, 0.92, 1, 1)
-shader_parameter/edge_vignette = 0.28
+shader_parameter/layer_opacity = 0.13
+shader_parameter/tint_color = Color(0.70980394, 0.8862745, 0.9607843, 1)
+shader_parameter/edge_vignette = 0.0
 shader_parameter/tile_scale = 1.65
 
 [node name="Background" type="ColorRect" unique_id=215031108]
@@ -30,7 +30,7 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-color = Color(0.3254902, 0.20392157, 0.62352943, 1)
+color = Color(0.14509805, 0.36862746, 0.47843137, 1)
 
 [node name="AmbientGradient" type="TextureRect" parent="."]
 layout_mode = 1

@@ -51,16 +51,21 @@ public partial class SettingsPanel : Control
 
 	private Button[] _filterButtons;
 	private Button _goShopBtn;
-	private GridContainer _itemsGrid;
+	private ScrollContainer _itemsScroll;
+	private HBoxContainer _itemsRow;
 	private Control _emptyStateBox;
 	private Label _emptyLabel;
 	private Button _emptyShopBtn;
 
+	// Left showcase pedestal
+	private Control _showcaseItemWrap;
+	private TextureRect _detailIcon;
+	private Control _qtyBadge;
+	private Label _qtyBadgeLabel;
+
 	// Right inspector panel
 	private Control _detailContent;
 	private Control _detailEmptyHint;
-	private Label _detailTagLabel;
-	private TextureRect _detailIcon;
 	private Label _detailTitle;
 	private Label _detailQtyLabel;
 	private Label _detailSummary;
@@ -92,15 +97,14 @@ public partial class SettingsPanel : Control
 	private StyleBox _styleFilterInactive;
 	private StyleBox _styleFilterHover;
 	private StyleBox _styleFilterFocusEmpty;
-	private StyleBoxFlat _styleSlotNormal;
-	private StyleBoxFlat _styleSlotSelected;
-	private StyleBoxFlat _styleActionPrimary;
-	private StyleBoxFlat _styleActionSecondary;
-	private StyleBoxFlat _styleActionGift;
+	private StyleBoxTexture _styleSlotNormal;
+	private StyleBoxTexture _styleSlotRare;
+	private StyleBoxTexture _styleSlotSelected;
 
-	private static readonly Color ColorTabActiveText = Colors.White;
-	private static readonly Color ColorTabActiveOutline = new(0.04f, 0.25f, 0.26f, 0.92f);
-	private static readonly Color ColorTabInactiveText = new(0.30f, 0.17f, 0.07f, 1f);
+	private static readonly Color ColorTabActiveText = new(1f, 0.99f, 0.94f, 1f);
+	private static readonly Color ColorTabActiveOutline = new(0.32f, 0.14f, 0.02f, 0.95f);
+	private static readonly Color ColorTabInactiveText = new(0.92f, 0.98f, 0.96f, 0.95f);
+	private static readonly Color ColorTabInactiveOutline = new(0.03f, 0.15f, 0.20f, 0.92f);
 
 	public override void _Ready()
 	{
@@ -111,28 +115,32 @@ public partial class SettingsPanel : Control
 
 		_filterButtons = new[]
 		{
-			GetNodeOrNull<Button>("InventoryCard/MainVBox/TabsHeader/TabsMargin/FilterRow/FilterAllBtn"),
-			GetNodeOrNull<Button>("InventoryCard/MainVBox/TabsHeader/TabsMargin/FilterRow/FilterRecentBtn"),
-			GetNodeOrNull<Button>("InventoryCard/MainVBox/TabsHeader/TabsMargin/FilterRow/FilterItemsBtn"),
-			GetNodeOrNull<Button>("InventoryCard/MainVBox/TabsHeader/TabsMargin/FilterRow/FilterConsumablesBtn"),
-			GetNodeOrNull<Button>("InventoryCard/MainVBox/TabsHeader/TabsMargin/FilterRow/FilterResourcesBtn"),
-			GetNodeOrNull<Button>("InventoryCard/MainVBox/TabsHeader/TabsMargin/FilterRow/FilterGiftBagsBtn")
+			GetNodeOrNull<Button>("BottomDock/FilterRow/FilterAllBtn"),
+			GetNodeOrNull<Button>("BottomDock/FilterRow/FilterRecentBtn"),
+			GetNodeOrNull<Button>("BottomDock/FilterRow/FilterItemsBtn"),
+			GetNodeOrNull<Button>("BottomDock/FilterRow/FilterConsumablesBtn"),
+			GetNodeOrNull<Button>("BottomDock/FilterRow/FilterResourcesBtn"),
+			GetNodeOrNull<Button>("BottomDock/FilterRow/FilterGiftBagsBtn")
 		};
-		_goShopBtn = GetNodeOrNull<Button>("InventoryCard/MainVBox/TabsHeader/TabsMargin/FilterRow/GoShopBtn");
-		_itemsGrid = GetNodeOrNull<GridContainer>("InventoryCard/MainVBox/BodyMargin/SplitHBox/LeftInset/Margin/Scroll/VBox/ItemsGrid");
-		_emptyStateBox = GetNodeOrNull<Control>("InventoryCard/MainVBox/BodyMargin/SplitHBox/LeftInset/Margin/Scroll/VBox/EmptyStateBox");
-		_emptyLabel = GetNodeOrNull<Label>("InventoryCard/MainVBox/BodyMargin/SplitHBox/LeftInset/Margin/Scroll/VBox/EmptyStateBox/EmptyLabel");
-		_emptyShopBtn = GetNodeOrNull<Button>("InventoryCard/MainVBox/BodyMargin/SplitHBox/LeftInset/Margin/Scroll/VBox/EmptyStateBox/EmptyShopBtn");
+		_goShopBtn = GetNodeOrNull<Button>("BottomDock/FilterRow/GoShopBtn");
+		_itemsScroll = GetNodeOrNull<ScrollContainer>("BottomDock/TrayPanel/TrayContent/Scroll");
+		_itemsRow = GetNodeOrNull<HBoxContainer>("BottomDock/TrayPanel/TrayContent/Scroll/ItemsRow");
+		_emptyStateBox = GetNodeOrNull<Control>("BottomDock/TrayPanel/TrayContent/EmptyStateBox");
+		_emptyLabel = GetNodeOrNull<Label>("BottomDock/TrayPanel/TrayContent/EmptyStateBox/EmptyLabel");
+		_emptyShopBtn = GetNodeOrNull<Button>("BottomDock/TrayPanel/TrayContent/EmptyStateBox/EmptyShopBtn");
 
-		_detailContent = GetNodeOrNull<Control>("InventoryCard/MainVBox/BodyMargin/SplitHBox/InspectorPanel/Margin/DetailContent");
-		_detailEmptyHint = GetNodeOrNull<Control>("InventoryCard/MainVBox/BodyMargin/SplitHBox/InspectorPanel/Margin/EmptyHint");
-		_detailTagLabel = GetNodeOrNull<Label>("InventoryCard/MainVBox/BodyMargin/SplitHBox/InspectorPanel/Margin/DetailContent/TagPill/TagLabel");
-		_detailIcon = GetNodeOrNull<TextureRect>("InventoryCard/MainVBox/BodyMargin/SplitHBox/InspectorPanel/Margin/DetailContent/IconBox/IconRect");
-		_detailTitle = GetNodeOrNull<Label>("InventoryCard/MainVBox/BodyMargin/SplitHBox/InspectorPanel/Margin/DetailContent/DetailTitle");
-		_detailQtyLabel = GetNodeOrNull<Label>("InventoryCard/MainVBox/BodyMargin/SplitHBox/InspectorPanel/Margin/DetailContent/DetailQty");
-		_detailSummary = GetNodeOrNull<Label>("InventoryCard/MainVBox/BodyMargin/SplitHBox/InspectorPanel/Margin/DetailContent/DetailSummary");
-		_detailDesc = GetNodeOrNull<Label>("InventoryCard/MainVBox/BodyMargin/SplitHBox/InspectorPanel/Margin/DetailContent/DetailDesc");
-		_detailActionBtn = GetNodeOrNull<Button>("InventoryCard/MainVBox/BodyMargin/SplitHBox/InspectorPanel/Margin/DetailContent/ActionBtn");
+		_showcaseItemWrap = GetNodeOrNull<Control>("UpperStage/ShowcaseArea/ItemShowcaseWrap");
+		_detailIcon = GetNodeOrNull<TextureRect>("UpperStage/ShowcaseArea/ItemShowcaseWrap/IconRect");
+		_qtyBadge = GetNodeOrNull<Control>("UpperStage/ShowcaseArea/QtyBadge");
+		_qtyBadgeLabel = GetNodeOrNull<Label>("UpperStage/ShowcaseArea/QtyBadge/QtyBadgeLabel");
+
+		_detailContent = GetNodeOrNull<Control>("UpperStage/InspectorCard/DetailContent");
+		_detailEmptyHint = GetNodeOrNull<Control>("UpperStage/InspectorCard/EmptyHint");
+		_detailTitle = GetNodeOrNull<Label>("UpperStage/InspectorCard/DetailContent/TitleBanner/DetailTitle");
+		_detailQtyLabel = GetNodeOrNull<Label>("UpperStage/InspectorCard/DetailContent/DescBox/DescVBox/DetailQty");
+		_detailSummary = GetNodeOrNull<Label>("UpperStage/InspectorCard/DetailContent/DescBox/DescVBox/DetailSummary");
+		_detailDesc = GetNodeOrNull<Label>("UpperStage/InspectorCard/DetailContent/DescBox/DescVBox/DetailDesc");
+		_detailActionBtn = GetNodeOrNull<Button>("UpperStage/InspectorCard/DetailContent/ActionBtn");
 
 		_giftModal = GetNodeOrNull<Control>("GiftRewardModal");
 		_giftBackdrop = GetNodeOrNull<Control>("GiftRewardModal/Backdrop");
@@ -247,13 +255,19 @@ public partial class SettingsPanel : Control
 		_styleFilterHover ??= _styleFilterInactive;
 		_styleFilterFocusEmpty = new StyleBoxEmpty();
 
-		_styleSlotNormal = MakeRoundedStyle(new Color(0.20f, 0.13f, 0.36f, 0.96f), new Color(0.45f, 0.35f, 0.68f, 0.55f), 2, 12);
-		_styleSlotSelected = MakeRoundedStyle(new Color(0.28f, 0.19f, 0.48f, 1f), new Color(1.0f, 0.84f, 0.25f, 1f), 3, 12);
-
-		_styleActionPrimary = MakeRoundedStyle(new Color(0.95f, 0.70f, 0.16f, 1f), new Color(0.55f, 0.25f, 0.05f, 1f), 2, 12);
-		_styleActionSecondary = MakeRoundedStyle(new Color(0.24f, 0.50f, 0.88f, 1f), new Color(0.55f, 0.80f, 1.0f, 0.8f), 2, 12);
-		_styleActionGift = MakeRoundedStyle(new Color(0.16f, 0.70f, 0.36f, 1f), new Color(0.48f, 0.96f, 0.64f, 0.9f), 2, 12);
+		_styleSlotNormal = CreateSlotStyle("res://assets/sprites/ui/inventory_ui/slots/slot_inv_normal.png");
+		_styleSlotRare = CreateSlotStyle("res://assets/sprites/ui/inventory_ui/slots/slot_inv_rare_purple.png");
+		_styleSlotSelected = CreateSlotStyle("res://assets/sprites/ui/inventory_ui/slots/slot_inv_selected.png");
 	}
+
+	private static StyleBoxTexture CreateSlotStyle(string texturePath) => new()
+	{
+		Texture = GD.Load<Texture2D>(texturePath),
+		TextureMarginLeft = 20,
+		TextureMarginTop = 20,
+		TextureMarginRight = 20,
+		TextureMarginBottom = 20
+	};
 
 	private static StyleBoxFlat MakeRoundedStyle(Color bg, Color border, int borderWidth, int radius, int padX = 14, int padY = 8) => new()
 	{
@@ -282,6 +296,7 @@ public partial class SettingsPanel : Control
 			if (btn == null) continue;
 			bool active = i == (int)category;
 			var textColor = active ? ColorTabActiveText : ColorTabInactiveText;
+			var outlineColor = active ? ColorTabActiveOutline : ColorTabInactiveOutline;
 
 			if (active && _styleFilterActive != null)
 			{
@@ -303,13 +318,19 @@ public partial class SettingsPanel : Control
 				btn.AddThemeStyleboxOverride("focus", _styleFilterFocusEmpty);
 			}
 
+			btn.CustomMinimumSize = new Vector2(btn.CustomMinimumSize.X, active ? 60f : 54f);
 			btn.AddThemeColorOverride("font_color", textColor);
-			btn.AddThemeColorOverride("font_hover_color", textColor);
+			btn.AddThemeColorOverride("font_hover_color", ColorTabActiveText);
 			btn.AddThemeColorOverride("font_pressed_color", ColorTabActiveText);
 			btn.AddThemeColorOverride("font_focus_color", textColor);
-			btn.AddThemeColorOverride("font_outline_color", ColorTabActiveOutline);
-			btn.AddThemeConstantOverride("outline_size", active ? 4 : 0);
-			btn.AddThemeFontSizeOverride("font_size", active ? 28 : 26);
+			btn.AddThemeColorOverride("font_outline_color", outlineColor);
+			btn.AddThemeConstantOverride("outline_size", active ? 4 : 3);
+			btn.AddThemeFontSizeOverride("font_size", active ? 25 : 24);
+		}
+
+		if (_itemsScroll != null)
+		{
+			_itemsScroll.ScrollHorizontal = 0;
 		}
 
 		RebuildGrid();
@@ -463,10 +484,12 @@ public partial class SettingsPanel : Control
 
 	private void RebuildGrid()
 	{
-		if (_itemsGrid == null) return;
+		if (_itemsRow == null) return;
 
-		foreach (Node child in _itemsGrid.GetChildren())
+		for (int i = _itemsRow.GetChildCount() - 1; i >= 0; i--)
 		{
+			var child = _itemsRow.GetChild(i);
+			_itemsRow.RemoveChild(child);
 			child.QueueFree();
 		}
 
@@ -474,7 +497,7 @@ public partial class SettingsPanel : Control
 		_visibleEntries.AddRange(CollectEntries());
 
 		bool hasItems = _visibleEntries.Count > 0;
-		_itemsGrid.Visible = hasItems;
+		if (_itemsScroll != null) _itemsScroll.Visible = hasItems;
 		if (_emptyStateBox != null) _emptyStateBox.Visible = !hasItems;
 
 		if (!hasItems)
@@ -516,74 +539,57 @@ public partial class SettingsPanel : Control
 		foreach (var entry in _visibleEntries)
 		{
 			bool isSelected = entry.Id == _selectedEntryId;
-			_itemsGrid.AddChild(BuildSlotCard(entry, isSelected));
+			_itemsRow.AddChild(BuildSlotCard(entry, isSelected));
 		}
 
 		UpdateInspector();
 	}
 
+	private static bool IsRareEntry(BagEntry entry) =>
+		entry != null && (entry.Id == "res_gacha_ticket" || entry.Category == BagCategory.GiftBags);
+
 	private Control BuildSlotCard(BagEntry entry, bool isSelected)
 	{
 		var btn = new Button
 		{
-			CustomMinimumSize = new Vector2(236, 224),
-			SizeFlagsHorizontal = SizeFlags.ExpandFill,
+			CustomMinimumSize = new Vector2(146, 206),
+			SizeFlagsVertical = SizeFlags.ShrinkCenter,
 			FocusMode = FocusModeEnum.None,
+			Flat = true,
 			MouseDefaultCursorShape = CursorShape.PointingHand
 		};
-
-		var style = isSelected ? _styleSlotSelected : _styleSlotNormal;
-		btn.AddThemeStyleboxOverride("normal", style);
-		btn.AddThemeStyleboxOverride("hover", _styleSlotSelected);
-		btn.AddThemeStyleboxOverride("pressed", _styleSlotSelected);
+		btn.AddThemeStyleboxOverride("normal", _styleFilterFocusEmpty);
+		btn.AddThemeStyleboxOverride("hover", _styleFilterFocusEmpty);
+		btn.AddThemeStyleboxOverride("pressed", _styleFilterFocusEmpty);
+		btn.AddThemeStyleboxOverride("focus", _styleFilterFocusEmpty);
 		btn.Pressed += () => SelectEntry(entry.Id);
 
-		var margin = new MarginContainer();
-		margin.SetAnchorsPreset(LayoutPreset.FullRect);
-		margin.MouseFilter = MouseFilterEnum.Ignore;
-		margin.AddThemeConstantOverride("margin_left", 14);
-		margin.AddThemeConstantOverride("margin_top", 12);
-		margin.AddThemeConstantOverride("margin_right", 14);
-		margin.AddThemeConstantOverride("margin_bottom", 12);
-		btn.AddChild(margin);
-
-		var vbox = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-		vbox.AddThemeConstantOverride("separation", 8);
-		margin.AddChild(vbox);
-
-		var topRow = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-		vbox.AddChild(topRow);
-
-		var tagLabel = new Label
+		var vbox = new VBoxContainer
 		{
-			Text = entry.Tag,
-			SizeFlagsHorizontal = SizeFlags.ExpandFill,
-			MouseFilter = MouseFilterEnum.Ignore
+			MouseFilter = MouseFilterEnum.Ignore,
+			Alignment = BoxContainer.AlignmentMode.Begin
 		};
-		tagLabel.AddThemeFontOverride("font", OrcishFont);
-		tagLabel.AddThemeFontSizeOverride("font_size", 18);
-		tagLabel.AddThemeColorOverride("font_color", entry.AccentColor);
-		topRow.AddChild(tagLabel);
+		vbox.SetAnchorsPreset(LayoutPreset.FullRect);
+		vbox.AddThemeConstantOverride("separation", 6);
+		btn.AddChild(vbox);
 
-		var badgeLabel = new Label
+		var slotFrame = new PanelContainer
 		{
-			Text = entry.BadgeText ?? $"x{entry.Quantity}",
-			HorizontalAlignment = HorizontalAlignment.Right,
-			MouseFilter = MouseFilterEnum.Ignore
-		};
-		badgeLabel.AddThemeFontOverride("font", OrcishFont);
-		badgeLabel.AddThemeFontSizeOverride("font_size", 20);
-		badgeLabel.AddThemeColorOverride("font_color", new Color(1.0f, 0.88f, 0.35f, 1f));
-		topRow.AddChild(badgeLabel);
-
-		var iconBox = new PanelContainer
-		{
-			CustomMinimumSize = new Vector2(104, 104),
+			CustomMinimumSize = new Vector2(138, 138),
 			SizeFlagsHorizontal = SizeFlags.ShrinkCenter,
 			MouseFilter = MouseFilterEnum.Ignore
 		};
-		iconBox.AddThemeStyleboxOverride("panel", MakeRoundedStyle(new Color(0.11f, 0.06f, 0.22f, 0.95f), entry.AccentColor * new Color(1, 1, 1, 0.45f), 2, 12));
-		vbox.AddChild(iconBox);
+		var frameStyle = isSelected
+			? _styleSlotSelected
+			: (IsRareEntry(entry) ? _styleSlotRare : _styleSlotNormal);
+		if (frameStyle != null)
+		{
+			slotFrame.AddThemeStyleboxOverride("panel", frameStyle);
+		}
+		vbox.AddChild(slotFrame);
+
+		var slotInner = new Control { MouseFilter = MouseFilterEnum.Ignore };
+		slotFrame.AddChild(slotInner);
 
 		var iconTex = new TextureRect
 		{
@@ -593,21 +599,50 @@ public partial class SettingsPanel : Control
 			StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
 			MouseFilter = MouseFilterEnum.Ignore
 		};
-		iconBox.AddChild(iconTex);
+		iconTex.SetAnchorsPreset(LayoutPreset.FullRect);
+		iconTex.OffsetLeft = 18;
+		iconTex.OffsetTop = 14;
+		iconTex.OffsetRight = -18;
+		iconTex.OffsetBottom = -26;
+		slotInner.AddChild(iconTex);
+
+		var qtyLabel = new Label
+		{
+			Text = entry.BadgeText ?? $"x{entry.Quantity}",
+			HorizontalAlignment = HorizontalAlignment.Right,
+			VerticalAlignment = VerticalAlignment.Bottom,
+			MouseFilter = MouseFilterEnum.Ignore
+		};
+		qtyLabel.SetAnchorsPreset(LayoutPreset.BottomWide);
+		qtyLabel.OffsetLeft = 10;
+		qtyLabel.OffsetRight = -12;
+		qtyLabel.OffsetTop = -34;
+		qtyLabel.OffsetBottom = -8;
+		qtyLabel.AddThemeFontOverride("font", OrcishFont);
+		qtyLabel.AddThemeFontSizeOverride("font_size", 20);
+		qtyLabel.AddThemeColorOverride("font_color", new Color(1f, 0.99f, 0.95f, 1f));
+		qtyLabel.AddThemeColorOverride("font_outline_color", new Color(0.03f, 0.12f, 0.16f, 0.96f));
+		qtyLabel.AddThemeConstantOverride("outline_size", 4);
+		slotInner.AddChild(qtyLabel);
 
 		var nameLabel = new Label
 		{
 			Text = entry.Name,
+			CustomMinimumSize = new Vector2(146, 56),
 			HorizontalAlignment = HorizontalAlignment.Center,
+			VerticalAlignment = VerticalAlignment.Top,
+			AutowrapMode = TextServer.AutowrapMode.WordSmart,
 			ClipText = true,
 			MouseFilter = MouseFilterEnum.Ignore
 		};
 		nameLabel.AddThemeFontOverride("font", OrcishFont);
-		nameLabel.AddThemeFontSizeOverride("font_size", 23);
-		nameLabel.AddThemeColorOverride("font_color", Colors.White);
+		nameLabel.AddThemeFontSizeOverride("font_size", 19);
+		nameLabel.AddThemeColorOverride("font_color", isSelected ? new Color(1f, 0.96f, 0.78f, 1f) : new Color(0.92f, 0.98f, 0.96f, 0.95f));
+		nameLabel.AddThemeColorOverride("font_outline_color", new Color(0.02f, 0.12f, 0.16f, 0.92f));
+		nameLabel.AddThemeConstantOverride("outline_size", 3);
 		vbox.AddChild(nameLabel);
 
-		UIButtonHelper.AttachBounceEffect(btn);
+		UIButtonHelper.AttachBounceEffect(btn, targetControl: slotFrame);
 		return btn;
 	}
 
@@ -622,17 +657,18 @@ public partial class SettingsPanel : Control
 		bool hasSelection = _selectedEntry != null;
 		if (_detailContent != null) _detailContent.Visible = hasSelection;
 		if (_detailEmptyHint != null) _detailEmptyHint.Visible = !hasSelection;
+		if (_showcaseItemWrap != null) _showcaseItemWrap.Visible = hasSelection;
+		if (_qtyBadge != null) _qtyBadge.Visible = hasSelection;
 		if (!hasSelection) return;
 
-		if (_detailTagLabel != null)
-		{
-			_detailTagLabel.Text = _selectedEntry.Tag;
-			_detailTagLabel.AddThemeColorOverride("font_color", _selectedEntry.AccentColor);
-		}
 		if (_detailIcon != null)
 		{
 			_detailIcon.Texture = LoadIcon(_selectedEntry.IconPath);
 			_detailIcon.Modulate = _selectedEntry.IconTint;
+		}
+		if (_qtyBadgeLabel != null)
+		{
+			_qtyBadgeLabel.Text = _selectedEntry.BadgeText ?? $"x{_selectedEntry.Quantity}";
 		}
 		if (_detailTitle != null)
 		{
@@ -643,7 +679,7 @@ public partial class SettingsPanel : Control
 			_detailQtyLabel.Text = (_selectedEntry.Id == "res_coins" || _selectedEntry.Id == "res_rau")
 				? $"Hiện có: {_selectedEntry.Quantity:N0}"
 				: $"Số lượng sở hữu: x{_selectedEntry.Quantity}";
-			_detailQtyLabel.AddThemeColorOverride("font_color", new Color(1.0f, 0.88f, 0.38f, 1f));
+			_detailQtyLabel.AddThemeColorOverride("font_color", new Color(0.96f, 0.99f, 0.97f, 1f));
 		}
 		if (_detailSummary != null)
 		{
@@ -661,12 +697,10 @@ public partial class SettingsPanel : Control
 			if (_selectedEntry.Category == BagCategory.GiftBags)
 			{
 				_detailActionBtn.Text = "Mở Túi Quà";
-				ApplyBtnStyle(_detailActionBtn, _styleActionGift, Colors.White);
 			}
 			else if (_selectedEntry.Id == "res_gacha_ticket")
 			{
 				_detailActionBtn.Text = "Mở Rương May Mắn";
-				ApplyBtnStyle(_detailActionBtn, _styleActionPrimary, new Color(0.20f, 0.10f, 0.04f, 1f));
 			}
 			else if (_selectedEntry.Category == BagCategory.Resources)
 			{
@@ -675,21 +709,8 @@ public partial class SettingsPanel : Control
 			else
 			{
 				_detailActionBtn.Text = "Mua thêm ở Cửa hàng";
-				ApplyBtnStyle(_detailActionBtn, _styleActionSecondary, Colors.White);
 			}
 		}
-	}
-
-	private static void ApplyBtnStyle(Button btn, StyleBoxFlat style, Color textColor)
-	{
-		btn.AddThemeStyleboxOverride("normal", style);
-		btn.AddThemeStyleboxOverride("hover", style);
-		btn.AddThemeStyleboxOverride("pressed", style);
-		btn.AddThemeStyleboxOverride("disabled", style);
-		btn.AddThemeColorOverride("font_color", textColor);
-		btn.AddThemeColorOverride("font_hover_color", textColor);
-		btn.AddThemeColorOverride("font_pressed_color", textColor);
-		btn.AddThemeColorOverride("font_disabled_color", textColor);
 	}
 
 	private void OnDetailActionPressed()

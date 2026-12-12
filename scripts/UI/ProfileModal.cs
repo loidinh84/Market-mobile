@@ -49,6 +49,7 @@ public partial class ProfileModal : Control
 	private Button _closeBtn;
 
 	// Left Scroll Column (Avatar + Name + EXP + Season Rank + Highest Rank)
+	private TextureRect _avatarTexture;
 	private Button _scrollEditBtn;
 	private Label _scrollNameLabel;
 	private Label _levelLabel;
@@ -74,6 +75,23 @@ public partial class ProfileModal : Control
 	private Label _statHeroesValue;
 	private Label _statSkinsValue;
 
+	// Avatar Picker Modal
+	private Control _avatarPickerModal;
+	private Control _avatarPickerBackdrop;
+	private Control _avatarPickerFrame;
+	private Button _avatarPickerCloseBtn;
+	private Button _avatarPickerCancelBtn;
+	private Button _avatarPickerConfirmBtn;
+	private TextureRect _avatarPreviewTex;
+	private Label _avatarPreviewPillLabel;
+	private Label _avatarPreviewNameLabel;
+	private ScrollContainer _avatarScroll;
+	private GridContainer _avatarGrid;
+	private readonly Control[] _avatarSelectedBorders = new Control[PlayerAvatarCatalog.Count];
+	private readonly Control[] _avatarCheckBadges = new Control[PlayerAvatarCatalog.Count];
+	private int _draftAvatarIndex = 0;
+	private Tween _avatarPickerTween;
+
 	private readonly Texture2D[] _rankTextures = new Texture2D[7];
 	private int _previewCurrentRank = 3;
 	private int _previewHighestRank = 6;
@@ -96,6 +114,7 @@ public partial class ProfileModal : Control
 		_closeBtn = GetNodeOrNull<Button>("Center/DialogFrame/CloseBtn");
 
 		// Left Scroll
+		_avatarTexture = GetNodeOrNull<TextureRect>("Center/DialogFrame/Body/ScrollColumn/ScrollContent/AvatarCenter/AvatarFrame/AvatarTexture");
 		_scrollEditBtn = GetNodeOrNull<Button>("Center/DialogFrame/Body/ScrollColumn/ScrollContent/AvatarCenter/AvatarFrame/EditPenBtn");
 		_scrollNameLabel = GetNodeOrNull<Label>("Center/DialogFrame/Body/ScrollColumn/ScrollContent/NameLabel");
 		_levelLabel = GetNodeOrNull<Label>("Center/DialogFrame/Body/ScrollColumn/ScrollContent/ExpSection/ExpHeader/LevelLabel");
@@ -124,10 +143,32 @@ public partial class ProfileModal : Control
 		_statHeroesValue = GetNodeOrNull<Label>("Center/DialogFrame/Body/InfoColumn/StatsCard/StatsVBox/StatsGrid/HeroesStat/HBox/VBox/Value");
 		_statSkinsValue = GetNodeOrNull<Label>("Center/DialogFrame/Body/InfoColumn/StatsCard/StatsVBox/StatsGrid/SkinsStat/HBox/VBox/Value");
 
+		// Avatar Picker Modal
+		_avatarPickerModal = GetNodeOrNull<Control>("AvatarPickerModal");
+		_avatarPickerBackdrop = GetNodeOrNull<Control>("AvatarPickerModal/Backdrop");
+		_avatarPickerFrame = GetNodeOrNull<Control>("AvatarPickerModal/Center/PickerFrame");
+		_avatarPickerCloseBtn = GetNodeOrNull<Button>("AvatarPickerModal/Center/PickerFrame/CloseBtn");
+		_avatarPickerCancelBtn = GetNodeOrNull<Button>("AvatarPickerModal/Center/PickerFrame/FooterButtons/CancelBtn");
+		_avatarPickerConfirmBtn = GetNodeOrNull<Button>("AvatarPickerModal/Center/PickerFrame/FooterButtons/ConfirmBtn");
+		_avatarPreviewTex = GetNodeOrNull<TextureRect>("AvatarPickerModal/Center/PickerFrame/ContentRow/PreviewCard/PreviewVBox/PreviewFrameWrap/PreviewAvatarTex");
+		_avatarPreviewPillLabel = GetNodeOrNull<Label>("AvatarPickerModal/Center/PickerFrame/ContentRow/PreviewCard/PreviewVBox/SelectedPill/SelectedPillLabel");
+		_avatarPreviewNameLabel = GetNodeOrNull<Label>("AvatarPickerModal/Center/PickerFrame/ContentRow/PreviewCard/PreviewVBox/PreviewNameLabel");
+		_avatarScroll = GetNodeOrNull<ScrollContainer>("AvatarPickerModal/Center/PickerFrame/ContentRow/GridTray/AvatarScroll");
+		_avatarGrid = GetNodeOrNull<GridContainer>("AvatarPickerModal/Center/PickerFrame/ContentRow/GridTray/AvatarScroll/GridMargin/AvatarGrid");
+
 		if (_dialogFrame != null)
 		{
 			_dialogFrame.MouseFilter = MouseFilterEnum.Stop;
 			_dialogFrame.PivotOffset = _dialogFrame.CustomMinimumSize / 2f;
+		}
+		if (_avatarPickerFrame != null)
+		{
+			_avatarPickerFrame.MouseFilter = MouseFilterEnum.Stop;
+			_avatarPickerFrame.PivotOffset = _avatarPickerFrame.CustomMinimumSize / 2f;
+		}
+		if (_avatarPickerModal != null)
+		{
+			_avatarPickerModal.Visible = false;
 		}
 
 		if (_backdrop != null) _backdrop.GuiInput += OnBackdropInput;
@@ -135,9 +176,17 @@ public partial class ProfileModal : Control
 		if (_copyIdBtn != null) _copyIdBtn.Pressed += OnCopyIdPressed;
 		if (_saveNameBtn != null) _saveNameBtn.Pressed += OnSaveNamePressed;
 		if (_nameInput != null) _nameInput.TextSubmitted += (_) => OnSaveNamePressed();
-		if (_scrollEditBtn != null) _scrollEditBtn.Pressed += OnFocusNameInput;
+		if (_scrollEditBtn != null) _scrollEditBtn.Pressed += OpenAvatarPickerModal;
 		if (_currentRankBtn != null) _currentRankBtn.Pressed += OnCycleCurrentRankPreview;
 		if (_highestRankBtn != null) _highestRankBtn.Pressed += OnCycleHighestRankPreview;
+
+		if (_avatarPickerBackdrop != null) _avatarPickerBackdrop.GuiInput += OnAvatarPickerBackdropInput;
+		if (_avatarPickerCloseBtn != null) _avatarPickerCloseBtn.Pressed += CloseAvatarPickerModal;
+		if (_avatarPickerCancelBtn != null) _avatarPickerCancelBtn.Pressed += CloseAvatarPickerModal;
+		if (_avatarPickerConfirmBtn != null) _avatarPickerConfirmBtn.Pressed += OnConfirmAvatarSelection;
+
+		ConfigureAvatarScrollBar();
+		BuildAvatarGrid();
 
 		_data = PlayerDataManager.Instance ?? GetNodeOrNull<PlayerDataManager>("/root/PlayerDataManager");
 		if (_data != null)
@@ -153,6 +202,7 @@ public partial class ProfileModal : Control
 	public override void _ExitTree()
 	{
 		_modalTween?.Kill();
+		_avatarPickerTween?.Kill();
 		if (_data != null)
 		{
 			_data.ProfileChanged -= OnProfileDataChanged;
@@ -204,6 +254,9 @@ public partial class ProfileModal : Control
 	{
 		if (!Visible) return;
 
+		_avatarPickerTween?.Kill();
+		if (_avatarPickerModal != null) _avatarPickerModal.Visible = false;
+
 		_modalTween?.Kill();
 		_modalTween = CreateTween().SetParallel(true);
 		if (_backdrop != null)
@@ -227,7 +280,13 @@ public partial class ProfileModal : Control
 	{
 		string playerName = _data?.PlayerName ?? "Nguyễn Văn A";
 		string playerId = _data?.PlayerId ?? "123467";
+		int avatarIdx = PlayerAvatarCatalog.ClampIndex(_data?.AvatarStyleIndex ?? 0);
 
+		if (_avatarTexture != null)
+		{
+			var avTex = PlayerAvatarCatalog.GetTexture(avatarIdx);
+			if (avTex != null) _avatarTexture.Texture = avTex;
+		}
 		if (_scrollNameLabel != null) _scrollNameLabel.Text = playerName;
 		if (_accountIdLabel != null) _accountIdLabel.Text = $"ID tài khoản: {playerId}";
 		if (_nameInput != null) _nameInput.Text = playerName;
@@ -356,11 +415,233 @@ public partial class ProfileModal : Control
 		}
 	}
 
-	private void OnFocusNameInput()
+	private void ConfigureAvatarScrollBar()
 	{
-		if (_nameInput == null) return;
-		_nameInput.GrabFocus();
-		_nameInput.SelectAll();
+		var vScroll = _avatarScroll?.GetVScrollBar();
+		if (vScroll == null) return;
+
+		var trackTex = GD.Load<Texture2D>("res://assets/sprites/ui/avarta_modal_profile/modal_ui/scrollbar_track.png");
+		var grabberTex = GD.Load<Texture2D>("res://assets/sprites/ui/avarta_modal_profile/modal_ui/scrollbar_grabber.png");
+
+		if (trackTex != null)
+		{
+			var trackStyle = new StyleBoxTexture
+			{
+				Texture = trackTex,
+				TextureMarginTop = 8,
+				TextureMarginBottom = 8
+			};
+			vScroll.AddThemeStyleboxOverride("scroll", trackStyle);
+			vScroll.AddThemeStyleboxOverride("scroll_focus", trackStyle);
+		}
+
+		if (grabberTex != null)
+		{
+			var grabberStyle = new StyleBoxTexture
+			{
+				Texture = grabberTex,
+				TextureMarginTop = 8,
+				TextureMarginBottom = 8
+			};
+			var grabberHover = (StyleBoxTexture)grabberStyle.Duplicate();
+			grabberHover.ModulateColor = new Color(1.12f, 1.12f, 1.12f, 1f);
+			vScroll.AddThemeStyleboxOverride("grabber", grabberStyle);
+			vScroll.AddThemeStyleboxOverride("grabber_highlight", grabberHover);
+			vScroll.AddThemeStyleboxOverride("grabber_pressed", grabberHover);
+		}
+	}
+
+	private void BuildAvatarGrid()
+	{
+		if (_avatarGrid == null) return;
+
+		for (int i = _avatarGrid.GetChildCount() - 1; i >= 0; i--)
+		{
+			var child = _avatarGrid.GetChild(i);
+			_avatarGrid.RemoveChild(child);
+			child.QueueFree();
+		}
+
+		var selectedFrameTex = GD.Load<Texture2D>("res://assets/sprites/ui/avarta_modal_profile/modal_ui/frame_avatar_selected.png");
+		var checkIconTex = GD.Load<Texture2D>("res://assets/sprites/ui/avarta_modal_profile/modal_ui/icon_check_green.png");
+		var emptyStyle = new StyleBoxEmpty();
+
+		for (int i = 0; i < PlayerAvatarCatalog.Count; i++)
+		{
+			int avatarIndex = i;
+			var tileBtn = new Button
+			{
+				CustomMinimumSize = new Vector2(128, 128),
+				FocusMode = FocusModeEnum.None,
+				Flat = true,
+				MouseDefaultCursorShape = CursorShape.PointingHand
+			};
+			tileBtn.AddThemeStyleboxOverride("normal", emptyStyle);
+			tileBtn.AddThemeStyleboxOverride("hover", emptyStyle);
+			tileBtn.AddThemeStyleboxOverride("pressed", emptyStyle);
+			tileBtn.AddThemeStyleboxOverride("focus", emptyStyle);
+			tileBtn.Pressed += () => SelectDraftAvatar(avatarIndex);
+
+			var avatarImg = new TextureRect
+			{
+				Texture = PlayerAvatarCatalog.GetTexture(avatarIndex),
+				ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+				StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
+				MouseFilter = MouseFilterEnum.Ignore
+			};
+			avatarImg.SetAnchorsPreset(LayoutPreset.FullRect);
+			avatarImg.OffsetLeft = 4;
+			avatarImg.OffsetTop = 4;
+			avatarImg.OffsetRight = -4;
+			avatarImg.OffsetBottom = -4;
+			tileBtn.AddChild(avatarImg);
+
+			var selectedBorder = new TextureRect
+			{
+				Texture = selectedFrameTex,
+				ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+				StretchMode = TextureRect.StretchModeEnum.Scale,
+				Visible = false,
+				MouseFilter = MouseFilterEnum.Ignore
+			};
+			selectedBorder.SetAnchorsPreset(LayoutPreset.FullRect);
+			tileBtn.AddChild(selectedBorder);
+			_avatarSelectedBorders[avatarIndex] = selectedBorder;
+
+			var checkBadge = new TextureRect
+			{
+				Texture = checkIconTex,
+				ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+				StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+				Visible = false,
+				MouseFilter = MouseFilterEnum.Ignore
+			};
+			checkBadge.SetAnchorsPreset(LayoutPreset.BottomRight);
+			checkBadge.OffsetLeft = -38;
+			checkBadge.OffsetTop = -38;
+			checkBadge.OffsetRight = 6;
+			checkBadge.OffsetBottom = 6;
+			tileBtn.AddChild(checkBadge);
+			_avatarCheckBadges[avatarIndex] = checkBadge;
+
+			_avatarGrid.AddChild(tileBtn);
+		}
+	}
+
+	private void OpenAvatarPickerModal()
+	{
+		if (_avatarPickerModal == null) return;
+
+		_draftAvatarIndex = PlayerAvatarCatalog.ClampIndex(_data?.AvatarStyleIndex ?? _draftAvatarIndex);
+		UpdateAvatarPickerSelectionVisuals();
+
+		if (_avatarScroll != null) _avatarScroll.ScrollVertical = 0;
+
+		_avatarPickerModal.Visible = true;
+		_avatarPickerModal.MoveToFront();
+
+		if (_avatarPickerFrame != null)
+		{
+			_avatarPickerFrame.PivotOffset = _avatarPickerFrame.Size / 2f;
+			_avatarPickerFrame.Scale = new Vector2(0.88f, 0.88f);
+			_avatarPickerFrame.Modulate = new Color(1, 1, 1, 0);
+		}
+		if (_avatarPickerBackdrop != null)
+		{
+			_avatarPickerBackdrop.Modulate = new Color(1, 1, 1, 0);
+		}
+
+		_avatarPickerTween?.Kill();
+		_avatarPickerTween = CreateTween().SetParallel(true);
+		if (_avatarPickerBackdrop != null)
+		{
+			_avatarPickerTween.TweenProperty(_avatarPickerBackdrop, "modulate:a", 1f, 0.16f)
+				.SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+		}
+		if (_avatarPickerFrame != null)
+		{
+			_avatarPickerTween.TweenProperty(_avatarPickerFrame, "scale", Vector2.One, 0.22f)
+				.SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+			_avatarPickerTween.TweenProperty(_avatarPickerFrame, "modulate:a", 1f, 0.16f)
+				.SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+		}
+	}
+
+	private void CloseAvatarPickerModal()
+	{
+		if (_avatarPickerModal == null || !_avatarPickerModal.Visible) return;
+
+		_avatarPickerTween?.Kill();
+		_avatarPickerTween = CreateTween().SetParallel(true);
+		if (_avatarPickerBackdrop != null)
+		{
+			_avatarPickerTween.TweenProperty(_avatarPickerBackdrop, "modulate:a", 0f, 0.14f);
+		}
+		if (_avatarPickerFrame != null)
+		{
+			_avatarPickerTween.TweenProperty(_avatarPickerFrame, "scale", new Vector2(0.92f, 0.92f), 0.14f)
+				.SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
+			_avatarPickerTween.TweenProperty(_avatarPickerFrame, "modulate:a", 0f, 0.14f);
+		}
+		_avatarPickerTween.Chain().TweenCallback(Callable.From(() => _avatarPickerModal.Visible = false));
+	}
+
+	private void SelectDraftAvatar(int index)
+	{
+		_draftAvatarIndex = PlayerAvatarCatalog.ClampIndex(index);
+		UpdateAvatarPickerSelectionVisuals();
+	}
+
+	private void UpdateAvatarPickerSelectionVisuals()
+	{
+		int equippedIndex = PlayerAvatarCatalog.ClampIndex(_data?.AvatarStyleIndex ?? 0);
+		var info = PlayerAvatarCatalog.GetInfo(_draftAvatarIndex);
+
+		if (_avatarPreviewTex != null)
+		{
+			_avatarPreviewTex.Texture = PlayerAvatarCatalog.GetTexture(_draftAvatarIndex);
+		}
+		if (_avatarPreviewNameLabel != null)
+		{
+			_avatarPreviewNameLabel.Text = info.Name;
+		}
+		if (_avatarPreviewPillLabel != null)
+		{
+			_avatarPreviewPillLabel.Text = _draftAvatarIndex == equippedIndex ? "Đang chọn" : "Đang xem";
+		}
+
+		for (int i = 0; i < PlayerAvatarCatalog.Count; i++)
+		{
+			bool selected = i == _draftAvatarIndex;
+			if (_avatarSelectedBorders[i] != null) _avatarSelectedBorders[i].Visible = selected;
+			if (_avatarCheckBadges[i] != null) _avatarCheckBadges[i].Visible = selected;
+		}
+	}
+
+	private void OnConfirmAvatarSelection()
+	{
+		if (_data != null)
+		{
+			_data.SetAvatarStyle(_draftAvatarIndex);
+		}
+		else if (_avatarTexture != null)
+		{
+			_avatarTexture.Texture = PlayerAvatarCatalog.GetTexture(_draftAvatarIndex);
+		}
+
+		RefreshView();
+		CloseAvatarPickerModal();
+	}
+
+	private void OnAvatarPickerBackdropInput(InputEvent @event)
+	{
+		bool isLeftClick = @event is InputEventMouseButton mb && mb.Pressed && mb.ButtonIndex == MouseButton.Left;
+		bool isTouch = @event is InputEventScreenTouch st && st.Pressed;
+		if (isLeftClick || isTouch)
+		{
+			_avatarPickerBackdrop?.AcceptEvent();
+			CloseAvatarPickerModal();
+		}
 	}
 
 	private async void OnSaveNamePressed()

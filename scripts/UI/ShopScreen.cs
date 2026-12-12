@@ -58,11 +58,22 @@ public partial class ShopScreen : Control
 	private CoinBar _coinBar;
 	private CoinBar _rauBar;
 
+	private enum ActionPillVariant
+	{
+		Gold,
+		Cabbage,
+		Owned,
+		CancelRed
+	}
+
 	private Button[] _tabButtons;
 	private Control _marketToolbar;
 	private Button _postTradeBtn;
 	private GridContainer _cardsGrid;
-	private ScrollContainer _scrollContainer;
+	private TextureButton _prevPageBtn;
+	private TextureButton _nextPageBtn;
+	private int _currentPage = 0;
+	private int _totalPages = 1;
 
 	private StyleBox _styleTabActive;
 	private StyleBox _styleTabInactive;
@@ -71,21 +82,23 @@ public partial class ShopScreen : Control
 	private StyleBoxFlat _styleBadgeOwned;
 	private StyleBoxFlat _styleBadgeQty;
 
-	private static readonly Color BtnBgGold = new(0.84f, 0.54f, 0.10f, 1f);
-	private static readonly Color BtnBorderGold = new(1f, 0.92f, 0.58f, 0.98f);
-	private static readonly Color BtnBgRau = new(0.13f, 0.62f, 0.36f, 1f);
-	private static readonly Color BtnBorderRau = new(0.68f, 1f, 0.82f, 0.98f);
-	private static readonly Color BtnBgSelect = new(0.22f, 0.49f, 0.85f, 1f);
-	private static readonly Color BtnBorderSelect = new(0.72f, 0.90f, 1f, 0.95f);
-	private static readonly Color BtnBgExchange = new(0.86f, 0.52f, 0.14f, 1f);
-	private static readonly Color BtnBorderExchange = new(1f, 0.90f, 0.60f, 0.95f);
-	private static readonly Color BtnBgCancelRed = new(0.72f, 0.22f, 0.24f, 1f);
-	private static readonly Color BtnBorderCancelRed = new(1f, 0.72f, 0.72f, 0.90f);
-	private static readonly Color BtnBgEquipped = new(0.27f, 0.22f, 0.40f, 0.95f);
-	private static readonly Color BtnBorderEquipped = new(0.45f, 0.38f, 0.65f, 0.75f);
+	private Texture2D _cardUnlockedTex;
+	private Texture2D _cardLockedTex;
+	private StyleBoxTexture _ribbonUnlockedStyle;
+	private StyleBoxTexture _ribbonLockedStyle;
+	private StyleBoxTexture _iconFrameBronzeStyle;
+	private StyleBoxTexture _iconFrameGreenStyle;
+	private StyleBoxTexture _iconFramePurpleStyle;
+	private StyleBoxTexture _pillGoldStyle;
+	private StyleBoxTexture _pillCabbageStyle;
+	private StyleBoxTexture _pillOwnedStyle;
+	private StyleBoxFlat _pillCancelRedStyle;
 
 	private Texture2D _goldIconTexture;
 	private Texture2D _rauIconTexture;
+	private Texture2D _shopCoinIconTex;
+	private Texture2D _shopCabbageIconTex;
+	private Texture2D _shopCheckIconTex;
 	private Texture2D _lockIconTexture;
 	private readonly Dictionary<string, Texture2D> _iconCache = new();
 
@@ -228,9 +241,10 @@ public partial class ShopScreen : Control
 		if (_postModal != null) _postModal.Visible = false;
 	}
 
-	private static readonly Color ColorActiveText = Colors.White;
-	private static readonly Color ColorActiveTealOutline = new(0.04f, 0.25f, 0.26f, 0.92f);
-	private static readonly Color ColorInactiveText = new(0.30f, 0.17f, 0.07f, 1f);
+	private static readonly Color ColorActiveText = new(1f, 0.99f, 0.93f, 1f);
+	private static readonly Color ColorActiveGoldOutline = new(0.32f, 0.14f, 0.02f, 0.95f);
+	private static readonly Color ColorInactiveText = new(0.95f, 0.98f, 0.97f, 0.96f);
+	private static readonly Color ColorInactiveTealOutline = new(0.03f, 0.16f, 0.22f, 0.92f);
 	private static readonly Color ColorCurrencyText = new(0.28f, 0.14f, 0.05f, 1f);
 	private static readonly Color ColorGoldText = new(1f, 0.85f, 0.2f, 1f);
 	private static readonly Color ColorRauText = new(0.45f, 0.95f, 0.55f, 1f);
@@ -247,7 +261,13 @@ public partial class ShopScreen : Control
 
 		_goldIconTexture = GD.Load<Texture2D>("res://assets/sprites/icons/coin.png");
 		_rauIconTexture = GD.Load<Texture2D>("res://assets/sprites/icons/rau.png");
-		_lockIconTexture = GD.Load<Texture2D>("res://assets/sprites/icons/locked.png");
+		_shopCoinIconTex = GD.Load<Texture2D>("res://assets/sprites/ui/shop_ui/icons/icon_coin_small.png") ?? _goldIconTexture;
+		_shopCabbageIconTex = GD.Load<Texture2D>("res://assets/sprites/ui/shop_ui/icons/icon_cabbage_small.png") ?? _rauIconTexture;
+		_shopCheckIconTex = GD.Load<Texture2D>("res://assets/sprites/ui/shop_ui/icons/icon_check_owned.png");
+		_lockIconTexture = GD.Load<Texture2D>("res://assets/sprites/ui/shop_ui/icons/icon_lock_shop.png");
+
+		_cardUnlockedTex = GD.Load<Texture2D>("res://assets/sprites/ui/shop_ui/cards/card_shop_unlocked.png");
+		_cardLockedTex = GD.Load<Texture2D>("res://assets/sprites/ui/shop_ui/cards/card_shop_locked.png");
 
 		_characterCardScene ??= GD.Load<PackedScene>("res://prefabs/ui/shop_character_card.tscn");
 		_skinCardScene ??= GD.Load<PackedScene>("res://prefabs/ui/shop_skin_card.tscn");
@@ -288,8 +308,71 @@ public partial class ShopScreen : Control
 	private void InitializeStyles()
 	{
 		_styleBadgeOwned = CreatePillStyle(new Color(0.12f, 0.46f, 0.26f, 0.94f), new Color(0.38f, 0.90f, 0.58f, 0.90f));
-		_styleBadgeQty = CreatePillStyle(new Color(0.14f, 0.36f, 0.58f, 0.94f), new Color(0.40f, 0.78f, 1.0f, 0.90f));
+		_styleBadgeQty = CreatePillStyle(new Color(0.05f, 0.24f, 0.30f, 0.94f), new Color(0.92f, 0.78f, 0.42f, 0.90f));
+
+		_ribbonUnlockedStyle = CreateTextureStyle(
+			"res://assets/sprites/ui/shop_ui/ribbons_buttons/ribbon_nameplate_unlocked.png",
+			contentLeft: 34, contentTop: 8, contentRight: 34, contentBottom: 18);
+		_ribbonLockedStyle = CreateTextureStyle(
+			"res://assets/sprites/ui/shop_ui/ribbons_buttons/ribbon_nameplate_locked.png",
+			contentLeft: 34, contentTop: 8, contentRight: 34, contentBottom: 18);
+
+		_iconFrameBronzeStyle = CreateTextureStyle(
+			"res://assets/sprites/ui/shop_ui/icon_frames/frame_icon_bronze.png",
+			contentLeft: 16, contentTop: 16, contentRight: 16, contentBottom: 16);
+		_iconFrameGreenStyle = CreateTextureStyle(
+			"res://assets/sprites/ui/shop_ui/icon_frames/frame_icon_green.png",
+			contentLeft: 16, contentTop: 16, contentRight: 16, contentBottom: 16);
+		_iconFramePurpleStyle = CreateTextureStyle(
+			"res://assets/sprites/ui/shop_ui/icon_frames/frame_icon_purple.png",
+			contentLeft: 16, contentTop: 16, contentRight: 16, contentBottom: 16);
+
+		_pillGoldStyle = CreateTextureStyle(
+			"res://assets/sprites/ui/shop_ui/ribbons_buttons/btn_price_gold.png",
+			texMarginLeft: 26, texMarginTop: 18, texMarginRight: 26, texMarginBottom: 18);
+		_pillCabbageStyle = CreateTextureStyle(
+			"res://assets/sprites/ui/shop_ui/ribbons_buttons/btn_price_cabbage.png",
+			texMarginLeft: 26, texMarginTop: 18, texMarginRight: 26, texMarginBottom: 18);
+		_pillOwnedStyle = CreateTextureStyle(
+			"res://assets/sprites/ui/shop_ui/ribbons_buttons/badge_owned_bg.png",
+			texMarginLeft: 26, texMarginTop: 18, texMarginRight: 26, texMarginBottom: 18);
+
+		_pillCancelRedStyle = new StyleBoxFlat
+		{
+			BgColor = new Color(0.74f, 0.20f, 0.22f, 1f),
+			BorderColor = new Color(1f, 0.80f, 0.62f, 0.95f),
+			BorderWidthLeft = 2,
+			BorderWidthTop = 2,
+			BorderWidthRight = 2,
+			BorderWidthBottom = 2,
+			CornerRadiusTopLeft = 14,
+			CornerRadiusTopRight = 14,
+			CornerRadiusBottomRight = 14,
+			CornerRadiusBottomLeft = 14
+		};
 	}
+
+	private static StyleBoxTexture CreateTextureStyle(
+		string texturePath,
+		float contentLeft = 0f,
+		float contentTop = 0f,
+		float contentRight = 0f,
+		float contentBottom = 0f,
+		float texMarginLeft = 0f,
+		float texMarginTop = 0f,
+		float texMarginRight = 0f,
+		float texMarginBottom = 0f) => new()
+	{
+		Texture = GD.Load<Texture2D>(texturePath),
+		ContentMarginLeft = contentLeft,
+		ContentMarginTop = contentTop,
+		ContentMarginRight = contentRight,
+		ContentMarginBottom = contentBottom,
+		TextureMarginLeft = texMarginLeft,
+		TextureMarginTop = texMarginTop,
+		TextureMarginRight = texMarginRight,
+		TextureMarginBottom = texMarginBottom
+	};
 
 	private static StyleBoxFlat CreatePillStyle(Color bg, Color border) => new()
 	{
@@ -331,10 +414,11 @@ public partial class ShopScreen : Control
 		_styleTabHover ??= _styleTabInactive;
 		_styleTabFocusEmpty = new StyleBoxEmpty();
 
-		_marketToolbar = GetNodeOrNull<Control>("ShopPanel/MainVBox/BodyMargin/BodyVBox/MarketToolbar");
-		_postTradeBtn = GetNodeOrNull<Button>("ShopPanel/MainVBox/BodyMargin/BodyVBox/MarketToolbar/PostTradeBtn");
-		_scrollContainer = GetNodeOrNull<ScrollContainer>("ShopPanel/MainVBox/BodyMargin/BodyVBox/ScrollContainer");
-		_cardsGrid = GetNodeOrNull<GridContainer>("ShopPanel/MainVBox/BodyMargin/BodyVBox/ScrollContainer/CardsMargin/CardsGrid");
+		_marketToolbar = GetNodeOrNull<Control>("ShopPanel/MainVBox/BodyMargin/BodyArea/MarketToolbarMargin");
+		_postTradeBtn = GetNodeOrNull<Button>("ShopPanel/MainVBox/TabsHeader/TabsMargin/SubTabsHBox/PostTradeBtn");
+		_prevPageBtn = GetNodeOrNull<TextureButton>("ShopPanel/MainVBox/BodyMargin/BodyArea/CarouselRow/PrevPageBtn");
+		_nextPageBtn = GetNodeOrNull<TextureButton>("ShopPanel/MainVBox/BodyMargin/BodyArea/CarouselRow/NextPageBtn");
+		_cardsGrid = GetNodeOrNull<GridContainer>("ShopPanel/MainVBox/BodyMargin/BodyArea/CarouselRow/CardsHost/CardsGrid");
 
 		_toastBanner = GetNodeOrNull<Control>("ToastBanner");
 		_toastLabel = GetNodeOrNull<Label>("ToastBanner/ToastLabel");
@@ -487,6 +571,8 @@ public partial class ShopScreen : Control
 		}
 
 		if (_postTradeBtn != null) _postTradeBtn.Pressed += OpenPostTradeModal;
+		if (_prevPageBtn != null) _prevPageBtn.Pressed += () => ChangePage(-1);
+		if (_nextPageBtn != null) _nextPageBtn.Pressed += () => ChangePage(1);
 
 		if (_buyCloseBtn != null) _buyCloseBtn.Pressed += CloseBuyModal;
 		if (_buyCancelBtn != null) _buyCancelBtn.Pressed += CloseBuyModal;
@@ -537,6 +623,7 @@ public partial class ShopScreen : Control
 	private void SwitchTab(ShopTab tab, bool animate = true)
 	{
 		_currentTab = tab;
+		_currentPage = 0;
 
 		for (int i = 0; i < _tabButtons.Length; i++)
 		{
@@ -545,6 +632,7 @@ public partial class ShopScreen : Control
 
 			bool isActive = i == (int)tab;
 			var color = isActive ? ColorActiveText : ColorInactiveText;
+			var outlineColor = isActive ? ColorActiveGoldOutline : ColorInactiveTealOutline;
 
 			if (isActive && _styleTabActive != null)
 			{
@@ -567,22 +655,22 @@ public partial class ShopScreen : Control
 			}
 
 			btn.AddThemeColorOverride("font_color", color);
-			btn.AddThemeColorOverride("font_hover_color", color);
+			btn.AddThemeColorOverride("font_hover_color", ColorActiveText);
 			btn.AddThemeColorOverride("font_pressed_color", ColorActiveText);
 			btn.AddThemeColorOverride("font_focus_color", color);
-			btn.AddThemeColorOverride("font_outline_color", ColorActiveTealOutline);
-			btn.AddThemeConstantOverride("outline_size", isActive ? 4 : 0);
-			btn.AddThemeFontSizeOverride("font_size", isActive ? 36 : 34);
+			btn.AddThemeColorOverride("font_outline_color", outlineColor);
+			btn.AddThemeConstantOverride("outline_size", isActive ? 4 : 3);
+			btn.AddThemeFontSizeOverride("font_size", 28);
 		}
 
+		bool isMarket = tab == ShopTab.Market;
 		if (_marketToolbar != null)
 		{
-			_marketToolbar.Visible = tab == ShopTab.Market;
+			_marketToolbar.Visible = isMarket;
 		}
-
-		if (_scrollContainer != null)
+		if (_postTradeBtn != null)
 		{
-			_scrollContainer.ScrollVertical = 0;
+			_postTradeBtn.Visible = isMarket;
 		}
 
 		if (tab == ShopTab.Market && _data != null && _data.IsOnlineSession && ApiClient.Instance != null)
@@ -591,6 +679,36 @@ public partial class ShopScreen : Control
 		}
 
 		RebuildGrid(animate);
+	}
+
+	private static int GetPageSizeForTab(ShopTab tab) => tab == ShopTab.Characters ? 4 : 8;
+
+	private void ChangePage(int delta)
+	{
+		int target = Mathf.Clamp(_currentPage + delta, 0, Mathf.Max(0, _totalPages - 1));
+		if (target == _currentPage) return;
+		_currentPage = target;
+		RebuildGrid(animate: true);
+	}
+
+	private void UpdatePaginationButtons()
+	{
+		bool canPrev = _currentPage > 0;
+		bool canNext = _currentPage < _totalPages - 1;
+
+		if (_prevPageBtn != null)
+		{
+			_prevPageBtn.Disabled = !canPrev;
+			_prevPageBtn.MouseDefaultCursorShape = canPrev ? CursorShape.PointingHand : CursorShape.Arrow;
+			_prevPageBtn.Modulate = canPrev ? Colors.White : new Color(1f, 1f, 1f, 0.28f);
+		}
+
+		if (_nextPageBtn != null)
+		{
+			_nextPageBtn.Disabled = !canNext;
+			_nextPageBtn.MouseDefaultCursorShape = canNext ? CursorShape.PointingHand : CursorShape.Arrow;
+			_nextPageBtn.Modulate = canNext ? Colors.White : new Color(1f, 1f, 1f, 0.28f);
+		}
 	}
 
 	private List<ShopEntry> BuildCatalogForTab(ShopTab tab)
@@ -764,25 +882,9 @@ public partial class ShopScreen : Control
 	{
 		if (_cardsGrid == null) return;
 
-		switch (tab)
-		{
-			case ShopTab.Characters:
-				_cardsGrid.Columns = 4;
-				_cardsGrid.AddThemeConstantOverride("h_separation", 18);
-				_cardsGrid.AddThemeConstantOverride("v_separation", 18);
-				break;
-			case ShopTab.Items:
-			case ShopTab.Skins:
-				_cardsGrid.Columns = 5;
-				_cardsGrid.AddThemeConstantOverride("h_separation", 16);
-				_cardsGrid.AddThemeConstantOverride("v_separation", 16);
-				break;
-			case ShopTab.Market:
-				_cardsGrid.Columns = 4;
-				_cardsGrid.AddThemeConstantOverride("h_separation", 18);
-				_cardsGrid.AddThemeConstantOverride("v_separation", 18);
-				break;
-		}
+		_cardsGrid.Columns = 4;
+		_cardsGrid.AddThemeConstantOverride("h_separation", 26);
+		_cardsGrid.AddThemeConstantOverride("v_separation", 22);
 	}
 
 	private void RebuildGrid(bool animate)
@@ -790,13 +892,14 @@ public partial class ShopScreen : Control
 		if (_cardsGrid == null) return;
 
 		ConfigureGridForTab(_currentTab);
-
-		foreach (Node child in _cardsGrid.GetChildren())
-		{
-			child.QueueFree();
-		}
+		ClearChildrenImmediate(_cardsGrid);
 
 		var entries = BuildCatalogForTab(_currentTab);
+		int pageSize = GetPageSizeForTab(_currentTab);
+		_totalPages = Mathf.Max(1, (entries.Count + pageSize - 1) / pageSize);
+		_currentPage = Mathf.Clamp(_currentPage, 0, _totalPages - 1);
+		UpdatePaginationButtons();
+
 		if (entries.Count == 0 && _currentTab == ShopTab.Market && _data != null && _data.IsOnlineSession)
 		{
 			_cardsGrid.Columns = 1;
@@ -804,7 +907,7 @@ public partial class ShopScreen : Control
 			{
 				Text = _isLoadingServerMarket
 					? "Đang tải các sạp hàng trên Chợ phiên..."
-					: "Chưa có sạp hàng nào đang mở — bấm 'Đăng bán' phía trên để mở sạp đầu tiên!",
+					: "Chưa có sạp hàng nào đang mở — bấm 'Đăng trao đổi' phía trên để mở sạp đầu tiên!",
 				HorizontalAlignment = HorizontalAlignment.Center,
 				AutowrapMode = TextServer.AutowrapMode.WordSmart,
 				CustomMinimumSize = new Vector2(820, 120),
@@ -814,16 +917,39 @@ public partial class ShopScreen : Control
 			emptyLabel.AddThemeColorOverride("font_color", new Color(0.95f, 0.90f, 0.78f, 0.92f));
 			_cardsGrid.AddChild(emptyLabel);
 		}
-		foreach (var entry in entries)
+		else
 		{
-			Control card = entry.Kind switch
+			int startIdx = _currentPage * pageSize;
+			int endIdx = Mathf.Min(entries.Count, startIdx + pageSize);
+			int visibleCount = Math.Max(0, endIdx - startIdx);
+
+			for (int i = startIdx; i < endIdx; i++)
 			{
-				ShopEntryKind.Character => CreateCharacterHeroCard(entry),
-				ShopEntryKind.Skin => CreateSkinPortraitCard(entry),
-				ShopEntryKind.MarketTrade => CreateMarketTradeCard(entry),
-				_ => CreateCompactTileCard(entry)
-			};
-			_cardsGrid.AddChild(card);
+				var entry = entries[i];
+				Control card = entry.Kind switch
+				{
+					ShopEntryKind.Character => CreateCharacterHeroCard(entry),
+					ShopEntryKind.Skin => CreateSkinPortraitCard(entry),
+					ShopEntryKind.MarketTrade => CreateMarketTradeCard(entry),
+					_ => CreateCompactTileCard(entry)
+				};
+				_cardsGrid.AddChild(card);
+			}
+
+			// Khi trang cuối có ít hơn 4 thẻ, thêm ô giữ chỗ trong suốt để thẻ không bị kéo giãn bề ngang
+			if (visibleCount > 0 && visibleCount < 4)
+			{
+				for (int pad = visibleCount; pad < 4; pad++)
+				{
+					var spacer = new Control
+					{
+						CustomMinimumSize = new Vector2(296, 1),
+						SizeFlagsHorizontal = SizeFlags.ExpandFill,
+						MouseFilter = MouseFilterEnum.Ignore
+					};
+					_cardsGrid.AddChild(spacer);
+				}
+			}
 		}
 
 		if (animate)
@@ -840,38 +966,38 @@ public partial class ShopScreen : Control
 	}
 
 	/// <summary>
-	/// Card tướng full ảnh toàn thẻ (4 cột) tạo từ prefab shop_character_card.tscn:
+	/// Card tướng dọc (4 cột × 1 hàng) tạo từ prefab shop_character_card.tscn:
 	/// - Bấm vào ảnh/thẻ → chuyển sang trang Nhân vật để xem preview kèm thông số ở InfoPanel.
-	/// - Bấm vào nút Vàng hoặc Rau bên dưới tên → mới mở modal mua.
+	/// - Bấm vào nút Vàng hoặc Rau bên dưới ruy-băng tên → mở modal mua.
 	/// </summary>
 	private Control CreateCharacterHeroCard(ShopEntry entry)
 	{
-		GetOwnershipState(entry, out bool isOwned, out bool isEquipped, out _);
+		GetOwnershipState(entry, out bool isOwned, out _, out _);
 
 		var card = _characterCardScene.Instantiate<PanelContainer>();
-		ApplyCardBorderHighlight(card, isOwned, isEquipped);
+
+		if (card.FindChild("CardBg", true, false) is TextureRect cardBg)
+		{
+			var targetTex = isOwned ? _cardUnlockedTex : _cardLockedTex;
+			if (targetTex != null) cardBg.Texture = targetTex;
+		}
 
 		if (card.FindChild("HeroImage", true, false) is TextureRect heroImage)
 		{
 			heroImage.Texture = LoadIcon(entry.IconPath);
-			heroImage.Modulate = isOwned ? entry.IconTint : entry.IconTint * new Color(0.76f, 0.76f, 0.86f, 0.94f);
+			heroImage.Modulate = isOwned ? entry.IconTint : entry.IconTint * new Color(0.82f, 0.84f, 0.88f, 0.95f);
 		}
 
-		if (card.FindChild("RoleLabel", true, false) is Label roleLabel)
+		if (card.FindChild("LockIcon", true, false) is TextureRect lockIcon)
 		{
-			roleLabel.Text = entry.Tag;
+			lockIcon.Visible = !isOwned && _lockIconTexture != null;
+			if (_lockIconTexture != null) lockIcon.Texture = _lockIconTexture;
 		}
 
-		ApplyTopStatusNodes(card, isOwned, isEquipped, isOwned ? "Đã sở hữu" : "Đã mở");
-
-		if (isOwned && card.FindChild("BottomScrim", true, false) is PanelContainer bottomScrim)
+		if (card.FindChild("NameRibbon", true, false) is PanelContainer nameRibbon)
 		{
-			if (bottomScrim.GetThemeStylebox("panel") is StyleBoxFlat scrimBase)
-			{
-				var copy = (StyleBoxFlat)scrimBase.Duplicate();
-				copy.BorderColor = new Color(0.36f, 0.78f, 1.0f, 0.80f);
-				bottomScrim.AddThemeStyleboxOverride("panel", copy);
-			}
+			var ribbonStyle = isOwned ? _ribbonUnlockedStyle : _ribbonLockedStyle;
+			if (ribbonStyle != null) nameRibbon.AddThemeStyleboxOverride("panel", ribbonStyle);
 		}
 
 		if (card.FindChild("NameLabel", true, false) is Label nameLabel)
@@ -886,36 +1012,45 @@ public partial class ShopScreen : Control
 			{
 				actionsRow.AddChild(InstantiateActionButton(
 					"Đã sở hữu",
-					null,
-					BtnBgEquipped,
-					BtnBorderEquipped,
-					true,
-					null));
+					_shopCheckIconTex,
+					ActionPillVariant.Owned,
+					disabled: true,
+					onPressed: null,
+					minWidth: 210f));
 			}
 			else
 			{
+				bool hasDual = entry.AltPrice > 0;
+				float pillWidth = hasDual ? 124f : 196f;
+				int fontSize = hasDual ? 21 : 24;
+				int iconSize = hasDual ? 22 : 28;
+
 				actionsRow.AddChild(InstantiateActionButton(
 					$"{entry.Price:N0}",
-					GetCurrencyIcon(entry.Currency),
-					entry.Currency == CurrencyType.Rau ? BtnBgRau : BtnBgGold,
-					entry.Currency == CurrencyType.Rau ? BtnBorderRau : BtnBorderGold,
-					false,
-					() => OpenCharacterUnlockModal(entry, entry.Currency, entry.Price)));
+					GetShopPillCurrencyIcon(entry.Currency),
+					entry.Currency == CurrencyType.Rau ? ActionPillVariant.Cabbage : ActionPillVariant.Gold,
+					disabled: false,
+					onPressed: () => OpenCharacterUnlockModal(entry, entry.Currency, entry.Price),
+					minWidth: pillWidth,
+					fontSize: fontSize,
+					iconSize: iconSize));
 
-				if (entry.AltPrice > 0)
+				if (hasDual)
 				{
 					actionsRow.AddChild(InstantiateActionButton(
 						$"{entry.AltPrice:N0}",
-						GetCurrencyIcon(entry.AltCurrency),
-						entry.AltCurrency == CurrencyType.Rau ? BtnBgRau : BtnBgGold,
-						entry.AltCurrency == CurrencyType.Rau ? BtnBorderRau : BtnBorderGold,
-						false,
-						() => OpenCharacterUnlockModal(entry, entry.AltCurrency, entry.AltPrice)));
+						GetShopPillCurrencyIcon(entry.AltCurrency),
+						entry.AltCurrency == CurrencyType.Rau ? ActionPillVariant.Cabbage : ActionPillVariant.Gold,
+						disabled: false,
+						onPressed: () => OpenCharacterUnlockModal(entry, entry.AltCurrency, entry.AltPrice),
+						minWidth: pillWidth,
+						fontSize: fontSize,
+						iconSize: iconSize));
 				}
 			}
 		}
 
-		// Bấm vào card (ngoài nút mua/chọn) → mở preview bên character_screen.tscn
+		// Bấm vào card (ngoài nút mua) → mở preview bên character_screen.tscn
 		card.GuiInput += (InputEvent @event) =>
 		{
 			bool isLeftClick = @event is InputEventMouseButton mb && mb.Pressed && mb.ButtonIndex == MouseButton.Left;
@@ -931,24 +1066,24 @@ public partial class ShopScreen : Control
 	}
 
 	/// <summary>
-	/// Card chữ nhật dọc (5 cột) cho tab Trang phục tạo từ prefab shop_skin_card.tscn.
+	/// Card vuông (4 cột × 2 hàng) cho tab Trang phục tạo từ prefab shop_skin_card.tscn.
 	/// </summary>
 	private Control CreateSkinPortraitCard(ShopEntry entry)
 	{
 		GetOwnershipState(entry, out bool isOwned, out bool isEquipped, out _);
 
 		var card = _skinCardScene.Instantiate<PanelContainer>();
-		ApplyCardBorderHighlight(card, isOwned, isEquipped);
 
-		if (card.FindChild("GlowTint", true, false) is ColorRect glowTint)
+		if (card.FindChild("IconFrame", true, false) is PanelContainer iconFrame)
 		{
-			glowTint.Color = new Color(entry.IconTint.R, entry.IconTint.G, entry.IconTint.B, isOwned ? 0.16f : 0.08f);
+			var frameStyle = isOwned ? _iconFrameGreenStyle : _iconFramePurpleStyle;
+			if (frameStyle != null) iconFrame.AddThemeStyleboxOverride("panel", frameStyle);
 		}
 
 		if (card.FindChild("SkinImage", true, false) is TextureRect skinImage)
 		{
 			skinImage.Texture = LoadIcon(entry.IconPath);
-			skinImage.Modulate = isOwned ? entry.IconTint : entry.IconTint * new Color(0.68f, 0.68f, 0.78f, 0.90f);
+			skinImage.Modulate = isOwned ? entry.IconTint : entry.IconTint * new Color(0.80f, 0.80f, 0.86f, 0.94f);
 		}
 
 		if (card.FindChild("TagLabel", true, false) is Label tagLabel)
@@ -956,11 +1091,10 @@ public partial class ShopScreen : Control
 			tagLabel.Text = entry.Tag;
 		}
 
-		ApplyTopStatusNodes(card, isOwned, isEquipped, string.Empty, showStatusBadge: false);
-
-		if (isEquipped && card.FindChild("Divider", true, false) is ColorRect divider)
+		if (card.FindChild("LockIcon", true, false) is TextureRect lockIcon)
 		{
-			divider.Color = new Color(0.36f, 0.78f, 1f, 0.85f);
+			lockIcon.Visible = !isOwned && _lockIconTexture != null;
+			if (_lockIconTexture != null) lockIcon.Texture = _lockIconTexture;
 		}
 
 		if (card.FindChild("NameLabel", true, false) is Label nameLabel)
@@ -985,7 +1119,7 @@ public partial class ShopScreen : Control
 	}
 
 	/// <summary>
-	/// Card nhỏ gọn 5 cột cho Vật phẩm tạo từ prefab shop_compact_card.tscn.
+	/// Card vuông (4 cột × 2 hàng) cho tab Vật phẩm tạo từ prefab shop_compact_card.tscn.
 	/// </summary>
 	private Control CreateCompactTileCard(ShopEntry entry)
 	{
@@ -993,17 +1127,8 @@ public partial class ShopScreen : Control
 
 		var card = _compactCardScene.Instantiate<PanelContainer>();
 
-		var fromIcon = card.FindChild("FromIcon", true, false) as TextureRect;
-		var arrowIcon = card.FindChild("ArrowIcon", true, false) as TextureRect;
-		var toIcon = card.FindChild("ToIcon", true, false) as TextureRect;
-		var tagLabel = card.FindChild("TagLabel", true, false) as Label;
-
-		if (fromIcon != null) fromIcon.Visible = false;
-		if (arrowIcon != null) arrowIcon.Visible = false;
-		if (toIcon != null) toIcon.Visible = false;
-		if (tagLabel != null)
+		if (card.FindChild("TagLabel", true, false) is Label tagLabel)
 		{
-			tagLabel.Visible = true;
 			tagLabel.Text = entry.Tag;
 		}
 
@@ -1016,19 +1141,25 @@ public partial class ShopScreen : Control
 				statusBadge.Visible = true;
 				statusBadge.AddThemeStyleboxOverride("panel", _styleBadgeQty);
 				statusLabel.Text = $"x{itemQty}";
-				statusLabel.AddThemeColorOverride("font_color", new Color(0.78f, 0.94f, 1f, 1f));
+				statusLabel.AddThemeColorOverride("font_color", new Color(1f, 0.94f, 0.72f, 1f));
 			}
 			else if (!string.IsNullOrEmpty(entry.BadgeText))
 			{
 				statusBadge.Visible = true;
 				statusBadge.AddThemeStyleboxOverride("panel", _styleBadgeOwned);
 				statusLabel.Text = entry.BadgeText;
-				statusLabel.AddThemeColorOverride("font_color", new Color(0.75f, 1f, 0.85f, 1f));
+				statusLabel.AddThemeColorOverride("font_color", new Color(0.84f, 1f, 0.88f, 1f));
 			}
 			else
 			{
 				statusBadge.Visible = false;
 			}
+		}
+
+		if (card.FindChild("IconFrame", true, false) is PanelContainer iconFrame)
+		{
+			var frameStyle = GetItemIconFrameStyle(entry);
+			if (frameStyle != null) iconFrame.AddThemeStyleboxOverride("panel", frameStyle);
 		}
 
 		if (card.FindChild("ItemImage", true, false) is TextureRect itemImage)
@@ -1058,6 +1189,30 @@ public partial class ShopScreen : Control
 		return card;
 	}
 
+	private StyleBoxTexture GetItemIconFrameStyle(ShopEntry entry)
+	{
+		if (entry == null) return _iconFrameBronzeStyle;
+
+		if (entry.Id.Contains("ve_ruong", StringComparison.OrdinalIgnoreCase) ||
+			entry.Id.Contains("ticket", StringComparison.OrdinalIgnoreCase) ||
+			entry.Name.Contains("Vé", StringComparison.OrdinalIgnoreCase) ||
+			entry.Name.Contains("Rương", StringComparison.OrdinalIgnoreCase))
+		{
+			return _iconFramePurpleStyle;
+		}
+
+		if (entry.Name.Contains("Rau", StringComparison.OrdinalIgnoreCase) ||
+			entry.Name.Contains("Hạt", StringComparison.OrdinalIgnoreCase) ||
+			entry.Name.Contains("Mía", StringComparison.OrdinalIgnoreCase) ||
+			entry.Id.Contains("hat_giong", StringComparison.OrdinalIgnoreCase) ||
+			entry.Id.Contains("rau", StringComparison.OrdinalIgnoreCase))
+		{
+			return _iconFrameGreenStyle;
+		}
+
+		return _iconFrameBronzeStyle;
+	}
+
 	/// <summary>
 	/// Card trao đổi người chơi trong tab Chợ phiên tạo từ prefab shop_market_card.tscn.
 	/// </summary>
@@ -1067,7 +1222,6 @@ public partial class ShopScreen : Control
 		bool isMine = listing.IsPlayerOwned;
 
 		var card = _marketCardScene.Instantiate<PanelContainer>();
-		ApplyCardBorderHighlight(card, false, isMine);
 
 		if (card.FindChild("SellerBadge", true, false) is PanelContainer sellerBadge && isMine)
 		{
@@ -1131,10 +1285,10 @@ public partial class ShopScreen : Control
 			actionsRow.AddChild(InstantiateActionButton(
 				isMine ? "Thu hồi" : "Trao đổi",
 				null,
-				isMine ? BtnBgCancelRed : BtnBgExchange,
-				isMine ? BtnBorderCancelRed : BtnBorderExchange,
-				false,
-				() => OnEntryClicked(entry)));
+				isMine ? ActionPillVariant.CancelRed : ActionPillVariant.Gold,
+				disabled: false,
+				onPressed: () => OnEntryClicked(entry),
+				minWidth: 196f));
 		}
 
 		AttachCardClick(card, entry, false);
@@ -1151,38 +1305,8 @@ public partial class ShopScreen : Control
 		}
 	}
 
-	private static void ApplyCardBorderHighlight(PanelContainer card, bool isOwned, bool isEquipped)
-	{
-		// Chỉ dùng viền xanh lá nhẹ để đánh dấu đã sở hữu; không dùng viền xanh đậm kiểu "hover" nữa
-		if (card == null || !isOwned) return;
-
-		if (card.GetThemeStylebox("panel") is StyleBoxFlat baseStyle)
-		{
-			var highlighted = (StyleBoxFlat)baseStyle.Duplicate();
-			highlighted.BorderColor = new Color(0.28f, 0.82f, 0.48f, 0.45f);  // 45% alpha - mờ nhẹ
-			highlighted.BorderWidthLeft = 3;
-			highlighted.BorderWidthTop = 3;
-			highlighted.BorderWidthRight = 3;
-			highlighted.BorderWidthBottom = 3;
-			card.AddThemeStyleboxOverride("panel", highlighted);
-		}
-	}
-
-	private void ApplyTopStatusNodes(Control card, bool isOwned, bool isEquipped, string ownedText, bool showStatusBadge = true)
-	{
-		var statusBadge = card.FindChild("StatusBadge", true, false) as PanelContainer;
-		var statusLabel = card.FindChild("StatusLabel", true, false) as Label;
-		var lockIcon = card.FindChild("LockIcon", true, false) as TextureRect;
-
-		bool showBadge = showStatusBadge && (isOwned || isEquipped);
-		if (statusBadge != null) statusBadge.Visible = showBadge;
-		if (statusLabel != null && showBadge) statusLabel.Text = ownedText;
-		if (lockIcon != null)
-		{
-			lockIcon.Visible = !isOwned && !isEquipped && _lockIconTexture != null;
-			if (_lockIconTexture != null) lockIcon.Texture = _lockIconTexture;
-		}
-	}
+	private Texture2D GetShopPillCurrencyIcon(CurrencyType currency) =>
+		currency == CurrencyType.Rau ? _shopCabbageIconTex : _shopCoinIconTex;
 
 	private Control BuildEntryActionPill(ShopEntry entry, bool isOwned, bool isEquipped, out bool disabled)
 	{
@@ -1193,55 +1317,79 @@ public partial class ShopScreen : Control
 			disabled = isEquipped;
 			return InstantiateActionButton(
 				isEquipped ? "Đã sở hữu" : "Trang bị",
-				null,
-				isEquipped ? BtnBgEquipped : BtnBgSelect,
-				isEquipped ? BtnBorderEquipped : BtnBorderSelect,
-				disabled,
-				() => OnEntryClicked(entry));
+				isEquipped ? _shopCheckIconTex : null,
+				isEquipped ? ActionPillVariant.Owned : ActionPillVariant.Cabbage,
+				disabled: disabled,
+				onPressed: () => OnEntryClicked(entry),
+				minWidth: 196f);
 		}
 
 		if (entry.Price == 0)
 		{
-			return InstantiateActionButton("Nhận miễn phí", null, BtnBgRau, BtnBorderRau, false, () => OnEntryClicked(entry));
+			return InstantiateActionButton(
+				"Miễn phí",
+				null,
+				ActionPillVariant.Cabbage,
+				disabled: false,
+				onPressed: () => OnEntryClicked(entry),
+				minWidth: 196f);
 		}
 
 		return InstantiateActionButton(
 			$"{entry.Price:N0}",
-			GetCurrencyIcon(entry.Currency),
-			entry.Currency == CurrencyType.Rau ? BtnBgRau : BtnBgGold,
-			entry.Currency == CurrencyType.Rau ? BtnBorderRau : BtnBorderGold,
-			false,
-			() => OnEntryClicked(entry));
+			GetShopPillCurrencyIcon(entry.Currency),
+			entry.Currency == CurrencyType.Rau ? ActionPillVariant.Cabbage : ActionPillVariant.Gold,
+			disabled: false,
+			onPressed: () => OnEntryClicked(entry),
+			minWidth: 196f);
 	}
 
 	private Control InstantiateActionButton(
 		string text,
 		Texture2D currencyIcon,
-		Color bgColor,
-		Color borderColor,
+		ActionPillVariant variant,
 		bool disabled,
-		Action onPressed)
+		Action onPressed,
+		float minWidth = 196f,
+		int fontSize = 24,
+		int iconSize = 28)
 	{
 		var pill = _priceButtonScene.Instantiate<PanelContainer>();
+		pill.CustomMinimumSize = new Vector2(minWidth, 52f);
 		pill.MouseDefaultCursorShape = disabled ? CursorShape.Arrow : CursorShape.PointingHand;
 
-		if (pill.GetThemeStylebox("panel") is StyleBoxFlat baseStyle)
+		StyleBox targetStyle = variant switch
 		{
-			var colored = (StyleBoxFlat)baseStyle.Duplicate();
-			colored.BgColor = bgColor;
-			colored.BorderColor = borderColor;
-			pill.AddThemeStyleboxOverride("panel", colored);
+			ActionPillVariant.Cabbage => _pillCabbageStyle,
+			ActionPillVariant.Owned => _pillOwnedStyle,
+			ActionPillVariant.CancelRed => _pillCancelRedStyle,
+			_ => _pillGoldStyle
+		};
+		if (targetStyle != null)
+		{
+			pill.AddThemeStyleboxOverride("panel", targetStyle);
 		}
+
+		Color outlineColor = variant switch
+		{
+			ActionPillVariant.Cabbage => new Color(0.04f, 0.24f, 0.08f, 0.94f),
+			ActionPillVariant.Owned => new Color(0.03f, 0.14f, 0.16f, 0.94f),
+			ActionPillVariant.CancelRed => new Color(0.32f, 0.04f, 0.04f, 0.94f),
+			_ => new Color(0.28f, 0.12f, 0.02f, 0.94f)
+		};
 
 		if (pill.FindChild("CurrencyIcon", true, false) is TextureRect iconRect)
 		{
 			iconRect.Visible = currencyIcon != null;
+			iconRect.CustomMinimumSize = new Vector2(iconSize, iconSize);
 			if (currencyIcon != null) iconRect.Texture = currencyIcon;
 		}
 
 		if (pill.FindChild("PriceLabel", true, false) is Label priceLabel)
 		{
 			priceLabel.Text = text;
+			priceLabel.AddThemeFontSizeOverride("font_size", fontSize);
+			priceLabel.AddThemeColorOverride("font_outline_color", outlineColor);
 		}
 
 		if (pill.FindChild("HitBtn", true, false) is Button hitBtn)

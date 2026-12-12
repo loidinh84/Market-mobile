@@ -46,18 +46,22 @@ public partial class LobbySocialDrawer : Control
 
 	private sealed class ChatEntry
 	{
+		public string MessageId { get; init; }
 		public string Sender { get; init; }
 		public string Text { get; init; }
 		public string StickerId { get; init; }
 		public bool IsSelf { get; init; }
+		public bool IsSystemNotice { get; init; }
+		public bool IsErrorNotice { get; init; }
 		public string TimeLabel { get; init; }
 	}
 
 	private sealed class ChatThread
 	{
 		public string Id { get; init; }
-		public string Title { get; init; }
-		public string Subtitle { get; init; }
+		public string ConversationId { get; set; }
+		public string Title { get; set; }
+		public string Subtitle { get; set; }
 		public ThreadKind Kind { get; init; }
 		public bool IsFriend => Kind == ThreadKind.DirectMessage;
 		public bool CanPin => true;
@@ -65,6 +69,11 @@ public partial class LobbySocialDrawer : Control
 		public bool IsPinned { get; set; }
 		public long PinnedOrder { get; set; }
 		public bool IsHiddenInInbox { get; set; }
+		public bool HistoryLoaded { get; set; }
+		public bool IsLoadingHistory { get; set; }
+		public string LastPreviewSender { get; set; } = string.Empty;
+		public string LastPreviewText { get; set; } = string.Empty;
+		public string LastPreviewTime { get; set; } = string.Empty;
 		public int UnreadCount { get; set; }
 		public string DraftText { get; set; } = string.Empty;
 		public List<ChatEntry> Messages { get; } = new();
@@ -151,7 +160,9 @@ public partial class LobbySocialDrawer : Control
 	private readonly List<FriendMeta> _serverSearchResults = new();
 	private readonly HashSet<string> _outgoingRequestIds = new();
 	private bool _isFriendsApiBusy = false;
+	private bool _isSendingChatMessage = false;
 	private bool _isSearchingOnline = false;
+	private string _activeTeamRoomCode = string.Empty;
 	private string _onlineSearchStatus = string.Empty;
 	private readonly Dictionary<string, ChatThread> _threads = new();
 	private readonly List<string> _threadOrder = new();
@@ -290,7 +301,20 @@ public partial class LobbySocialDrawer : Control
 
 		if (IsOnlineFriendsMode())
 		{
-			_ = RefreshServerFriendsOverviewAsync();
+			if (RealtimeMatchClient.Instance != null)
+			{
+				RealtimeMatchClient.Instance.ChatMessageReceived += OnRealtimeChatMessageReceived;
+				RealtimeMatchClient.Instance.WorldChatMessageReceived += OnRealtimeWorldChatMessageReceived;
+				RealtimeMatchClient.Instance.TeamChatMessageReceived += OnRealtimeTeamChatMessageReceived;
+				RealtimeMatchClient.Instance.CustomRoomUpdated += OnRealtimeCustomRoomUpdated;
+				RealtimeMatchClient.Instance.CustomRoomLeft += OnRealtimeCustomRoomLeft;
+
+				if (RealtimeMatchClient.Instance.ActiveCustomRoom != null)
+				{
+					OnRealtimeCustomRoomUpdated(RealtimeMatchClient.Instance.ActiveCustomRoom);
+				}
+			}
+			_ = RefreshServerFriendsAndChatsAsync();
 		}
 	}
 
@@ -301,6 +325,14 @@ public partial class LobbySocialDrawer : Control
 
 	public override void _ExitTree()
 	{
+		if (RealtimeMatchClient.Instance != null)
+		{
+			RealtimeMatchClient.Instance.ChatMessageReceived -= OnRealtimeChatMessageReceived;
+			RealtimeMatchClient.Instance.WorldChatMessageReceived -= OnRealtimeWorldChatMessageReceived;
+			RealtimeMatchClient.Instance.TeamChatMessageReceived -= OnRealtimeTeamChatMessageReceived;
+			RealtimeMatchClient.Instance.CustomRoomUpdated -= OnRealtimeCustomRoomUpdated;
+			RealtimeMatchClient.Instance.CustomRoomLeft -= OnRealtimeCustomRoomLeft;
+		}
 		_slideTween?.Kill();
 		_expandTween?.Kill();
 		_modalTween?.Kill();
@@ -667,15 +699,39 @@ public partial class LobbySocialDrawer : Control
 		_requests.Clear();
 		_blockedPlayers.Clear();
 
-		if (!IsOnlineFriendsMode())
-		{
-			_friends.AddRange(GameCatalog.SampleFriends);
-			_requests.AddRange(GameCatalog.SampleFriendRequests);
-		}
-
 		_threads.Clear();
 		_threadOrder.Clear();
 		_recentFeed.Clear();
+
+		if (IsOnlineFriendsMode())
+		{
+			_isInParty = false;
+			var friendsGuide = new ChatThread
+			{
+				Id = FriendsChannelId,
+				Title = "Bạn Bè",
+				Subtitle = "Chọn bạn bè để nhắn tin riêng",
+				Kind = ThreadKind.FriendsFeed,
+				UnreadCount = 0
+			};
+			AddThread(friendsGuide);
+
+			var worldOnline = new ChatThread
+			{
+				Id = WorldThreadId,
+				Title = "Thế Giới",
+				Subtitle = "Kênh chung toàn máy chủ",
+				Kind = ThreadKind.World,
+				UnreadCount = 0
+			};
+			AddThread(worldOnline);
+
+			_activeThreadId = WorldThreadId;
+			return;
+		}
+
+		_friends.AddRange(GameCatalog.SampleFriends);
+		_requests.AddRange(GameCatalog.SampleFriendRequests);
 
 		var friendsChan = new ChatThread
 		{
@@ -883,6 +939,26 @@ public partial class LobbySocialDrawer : Control
 		CallDeferred(CanvasItem.MethodName.MoveToFront);
 		EmitSignal(SignalName.PreviewUpdated);
 
+		if (IsOnlineFriendsMode())
+		{
+			_ = RefreshServerFriendsAndChatsAsync();
+			if (_threads.TryGetValue(_activeThreadId, out var activeThread))
+			{
+				if (activeThread.Kind == ThreadKind.DirectMessage)
+				{
+					_ = EnsureDirectThreadLoadedAndReadAsync(activeThread);
+				}
+				else if (activeThread.Kind == ThreadKind.World)
+				{
+					_ = LoadWorldHistoryOnlineAsync();
+				}
+				else if (activeThread.Kind == ThreadKind.Party)
+				{
+					_ = LoadTeamHistoryOnlineAsync();
+				}
+			}
+		}
+
 		float targetW = _isListExpanded ? DrawerExpandedWidth : DrawerCollapsedWidth;
 		if (_drawerShell != null)
 		{
@@ -1020,10 +1096,27 @@ public partial class LobbySocialDrawer : Control
 
 		SaveCurrentDraft();
 		_activeThreadId = threadId;
+		bool hadUnread = thread.UnreadCount > 0;
 		thread.UnreadCount = 0;
 
 		RefreshAllDrawerUI();
 		EmitSignal(SignalName.PreviewUpdated);
+
+		if (IsOnlineFriendsMode())
+		{
+			if (thread.Kind == ThreadKind.DirectMessage)
+			{
+				_ = EnsureDirectThreadLoadedAndReadAsync(thread, forceMarkRead: hadUnread);
+			}
+			else if (thread.Kind == ThreadKind.World && !thread.HistoryLoaded)
+			{
+				_ = LoadWorldHistoryOnlineAsync();
+			}
+			else if (thread.Kind == ThreadKind.Party && !thread.HistoryLoaded)
+			{
+				_ = LoadTeamHistoryOnlineAsync();
+			}
+		}
 	}
 
 	private void TogglePinThread(string threadId)
@@ -1033,12 +1126,22 @@ public partial class LobbySocialDrawer : Control
 		thread.PinnedOrder = thread.IsPinned ? ++_pinCounter : 0;
 		_swipedThreadId = null;
 		RebuildLeftThreadsColumn();
+
+		if (IsOnlineFriendsMode() && thread.Kind == ThreadKind.DirectMessage && !string.IsNullOrEmpty(thread.ConversationId))
+		{
+			_ = PersistConversationPreferencesAsync(thread.ConversationId, isPinned: thread.IsPinned);
+		}
 	}
 
 	private void DeleteConversation(string threadId)
 	{
 		if (!_threads.TryGetValue(threadId, out var thread) || !thread.CanDelete) return;
+		string convId = thread.ConversationId;
 		thread.Messages.Clear();
+		thread.HistoryLoaded = false;
+		thread.LastPreviewSender = string.Empty;
+		thread.LastPreviewText = string.Empty;
+		thread.LastPreviewTime = string.Empty;
 		thread.DraftText = string.Empty;
 		thread.UnreadCount = 0;
 		thread.IsPinned = false;
@@ -1053,6 +1156,11 @@ public partial class LobbySocialDrawer : Control
 
 		RefreshAllDrawerUI();
 		EmitSignal(SignalName.PreviewUpdated);
+
+		if (IsOnlineFriendsMode() && !string.IsNullOrEmpty(convId))
+		{
+			_ = PersistConversationPreferencesAsync(convId, isHidden: true);
+		}
 	}
 
 	private void SaveCurrentDraft()
@@ -1283,7 +1391,7 @@ public partial class LobbySocialDrawer : Control
 			}
 		}
 
-		string lastTime = thread.Messages.Count > 0 ? thread.Messages[^1].TimeLabel : "";
+		string lastTime = thread.Messages.Count > 0 ? thread.Messages[^1].TimeLabel : thread.LastPreviewTime;
 		if (!string.IsNullOrEmpty(lastTime))
 		{
 			var timeLbl = new Label { Text = lastTime, MouseFilter = MouseFilterEnum.Ignore };
@@ -1296,7 +1404,11 @@ public partial class LobbySocialDrawer : Control
 		bool hasDraft = !active && !string.IsNullOrWhiteSpace(thread.DraftText);
 		string lastMsg = hasDraft
 			? $"[Nháp] {thread.DraftText.Trim()}"
-			: (thread.Messages.Count > 0 ? $"{thread.Messages[^1].Sender}: {FormatEntryPreviewText(thread.Messages[^1])}" : thread.Subtitle);
+			: (thread.Messages.Count > 0
+				? $"{thread.Messages[^1].Sender}: {FormatEntryPreviewText(thread.Messages[^1])}"
+				: (!string.IsNullOrEmpty(thread.LastPreviewText)
+					? (!string.IsNullOrEmpty(thread.LastPreviewSender) ? $"{thread.LastPreviewSender}: {thread.LastPreviewText}" : thread.LastPreviewText)
+					: thread.Subtitle));
 		Color draftColor = active ? new Color(0.76f, 0.22f, 0.18f, 1f) : new Color(1.0f, 0.62f, 0.45f, 1f);
 		var subLbl = new Label { Text = lastMsg, ClipText = true, MouseFilter = MouseFilterEnum.Ignore };
 		subLbl.AddThemeFontOverride("font", OrcishFont);
@@ -1435,7 +1547,9 @@ public partial class LobbySocialDrawer : Control
 
 		if (_chatHeaderTitle != null)
 		{
-			_chatHeaderTitle.Text = thread.IsFriend ? $"{thread.Title} · {thread.Subtitle}" : thread.Title;
+			bool showSub = (thread.IsFriend || thread.Kind == ThreadKind.World || thread.Kind == ThreadKind.Party)
+				&& !string.IsNullOrWhiteSpace(thread.Subtitle);
+			_chatHeaderTitle.Text = showSub ? $"{thread.Title} · {thread.Subtitle}" : thread.Title;
 		}
 
 		RestoreActiveDraft();
@@ -1445,10 +1559,23 @@ public partial class LobbySocialDrawer : Control
 
 		if (thread.Messages.Count == 0)
 		{
+			string emptyText = thread.IsLoadingHistory
+				? "Đang tải lịch sử trò chuyện..."
+				: (IsOnlineFriendsMode() && thread.Kind == ThreadKind.FriendsFeed
+					? (_friends.Count > 0
+						? "Chọn Kênh Thế Giới hoặc một người bạn ở cột bên trái để trò chuyện!\nHệ thống tự động kiểm soát ngôn ngữ văn minh."
+						: "Chưa có bạn bè nào. Hãy bấm biểu tượng góc phải để Tìm & Kết bạn, hoặc qua kênh Thế Giới!")
+					: (IsOnlineFriendsMode() && thread.Kind == ThreadKind.World
+						? "Kênh Thế Giới chưa có tin nhắn nào. Hãy gửi lời chào đầu tiên!\n(Tự động kiểm soát ngôn ngữ — không gửi link/cá cược)"
+						: (IsOnlineFriendsMode() && thread.Kind == ThreadKind.Party
+							? "Kênh Tổ Đội đã sẵn sàng! Trao đổi chiến thuật cùng thành viên trong phòng tại đây."
+							: "Chưa có tin nhắn nào. Hãy gửi lời chào!")));
 			var emptyLbl = new Label
 			{
-				Text = "Chưa có tin nhắn nào. Hãy gửi lời chào!",
+				Text = emptyText,
 				HorizontalAlignment = HorizontalAlignment.Center,
+				AutowrapMode = TextServer.AutowrapMode.WordSmart,
+				SizeFlagsHorizontal = SizeFlags.ExpandFill,
 				MouseFilter = MouseFilterEnum.Ignore
 			};
 			emptyLbl.AddThemeFontOverride("font", OrcishFont);
@@ -1474,6 +1601,36 @@ public partial class LobbySocialDrawer : Control
 
 	private Control BuildChatBubbleRow(ChatEntry msg)
 	{
+		if (msg.IsSystemNotice)
+		{
+			var noticeCenter = new CenterContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
+			var noticePanel = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
+			Color bg = msg.IsErrorNotice
+				? new Color(0.96f, 0.86f, 0.85f, 0.96f)
+				: new Color(0.98f, 0.93f, 0.78f, 0.96f);
+			Color bd = msg.IsErrorNotice
+				? new Color(0.78f, 0.24f, 0.22f, 0.85f)
+				: new Color(0.78f, 0.56f, 0.14f, 0.85f);
+			Color txtCol = msg.IsErrorNotice
+				? new Color(0.60f, 0.12f, 0.12f, 1f)
+				: new Color(0.46f, 0.30f, 0.05f, 1f);
+			noticePanel.AddThemeStyleboxOverride("panel", MakeBox(bg, bd, 1, 10, 16, 8, 8));
+			var noticeLbl = new Label
+			{
+				Text = msg.Text ?? string.Empty,
+				HorizontalAlignment = HorizontalAlignment.Center,
+				AutowrapMode = TextServer.AutowrapMode.WordSmart,
+				CustomMinimumSize = new Vector2(560, 0),
+				MouseFilter = MouseFilterEnum.Ignore
+			};
+			noticeLbl.AddThemeFontOverride("font", OrcishFont);
+			noticeLbl.AddThemeFontSizeOverride("font_size", 21);
+			noticeLbl.AddThemeColorOverride("font_color", txtCol);
+			noticePanel.AddChild(noticeLbl);
+			noticeCenter.AddChild(noticePanel);
+			return noticeCenter;
+		}
+
 		var row = new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Pass };
 		row.AddThemeConstantOverride("separation", 14);
 
@@ -1731,6 +1888,11 @@ public partial class LobbySocialDrawer : Control
 				qBtn.Pressed += () =>
 				{
 					if (_suppressClickAfterDrag) return;
+					if (IsOnlineFriendsMode())
+					{
+						_ = SendMessageOnlineAsync(_activeThreadId, text: chosen);
+						return;
+					}
 					AppendChatMessage(_activeThreadId, "Bạn", chosen, isSelf: true);
 				};
 				_stickerGrid.AddChild(qBtn);
@@ -1774,6 +1936,12 @@ public partial class LobbySocialDrawer : Control
 			tileBtn.Pressed += () =>
 			{
 				if (_suppressClickAfterDrag) return;
+				if (IsOnlineFriendsMode())
+				{
+					SetStickerTrayOpen(false);
+					_ = SendMessageOnlineAsync(_activeThreadId, text: null, stickerId: stickerId);
+					return;
+				}
 				AppendChatMessage(_activeThreadId, "Bạn", "", isSelf: true, stickerId: stickerId);
 			};
 
@@ -1791,35 +1959,55 @@ public partial class LobbySocialDrawer : Control
 		{
 			curThread.DraftText = string.Empty;
 		}
+		if (IsOnlineFriendsMode())
+		{
+			_ = SendMessageOnlineAsync(_activeThreadId, text: txt);
+			return;
+		}
 		AppendChatMessage(_activeThreadId, "Bạn", txt, isSelf: true);
 	}
 
-	private void AppendChatMessage(string threadId, string sender, string text, bool isSelf, string stickerId = null)
+	private void AppendChatMessage(string threadId, string sender, string text, bool isSelf, string stickerId = null, string messageId = null, string timeLabel = null, bool isSystemNotice = false, bool isErrorNotice = false)
 	{
 		if (!_threads.TryGetValue(threadId, out var thread)) return;
 
+		if (!string.IsNullOrEmpty(messageId) && thread.Messages.Any(m => m.MessageId == messageId))
+		{
+			return;
+		}
+
 		bool wasHidden = thread.IsHiddenInInbox;
 		thread.IsHiddenInInbox = false;
-		string nowStr = DateTime.Now.ToString("HH:mm");
+		string nowStr = string.IsNullOrWhiteSpace(timeLabel) ? DateTime.Now.ToString("HH:mm") : timeLabel;
 		var entry = new ChatEntry
 		{
+			MessageId = messageId,
 			Sender = sender,
 			Text = text,
 			StickerId = stickerId,
 			IsSelf = isSelf,
+			IsSystemNotice = isSystemNotice,
+			IsErrorNotice = isErrorNotice,
 			TimeLabel = nowStr
 		};
 		thread.Messages.Add(entry);
 
-		string tag = threadId switch
+		if (!isSystemNotice)
 		{
-			FriendsChannelId => "[Bạn bè]",
-			WorldThreadId => "[Thế giới]",
-			TeamThreadId => "[Tổ đội]",
-			_ => $"[{thread.Title}]"
-		};
-		_recentFeed.Add((tag, sender, FormatEntryPreviewText(entry)));
-		if (_recentFeed.Count > 20) _recentFeed.RemoveAt(0);
+			thread.LastPreviewSender = sender;
+			thread.LastPreviewText = FormatEntryPreviewText(entry);
+			thread.LastPreviewTime = nowStr;
+
+			string tag = threadId switch
+			{
+				FriendsChannelId => "[Bạn bè]",
+				WorldThreadId => "[Thế giới]",
+				TeamThreadId => "[Tổ đội]",
+				_ => $"[{thread.Title}]"
+			};
+			_recentFeed.Add((tag, sender, FormatEntryPreviewText(entry)));
+			if (_recentFeed.Count > 20) _recentFeed.RemoveAt(0);
+		}
 
 		if (threadId == _activeThreadId)
 		{
@@ -1834,6 +2022,603 @@ public partial class LobbySocialDrawer : Control
 			}
 		}
 		if (_isListExpanded || wasHidden) RebuildLeftThreadsColumn();
+		EmitSignal(SignalName.PreviewUpdated);
+	}
+
+	private static string FormatServerTime(string isoString)
+	{
+		if (!string.IsNullOrWhiteSpace(isoString) && DateTimeOffset.TryParse(isoString, out var dto))
+		{
+			return dto.ToLocalTime().ToString("HH:mm");
+		}
+		return DateTime.Now.ToString("HH:mm");
+	}
+
+	private static string FormatFriendStatusSubtitle(FriendMeta friend)
+	{
+		if (friend == null) return "Ngoại tuyến";
+		if (!friend.IsOnline) return "Ngoại tuyến";
+		return friend.IsInMatch ? "Đang trong trận" : "Trực tuyến";
+	}
+
+	private async Task RefreshServerFriendsAndChatsAsync()
+	{
+		await RefreshServerFriendsOverviewAsync();
+		if (!IsInstanceValid(this) || !IsInsideTree()) return;
+		await RefreshServerChatConversationsAsync();
+		if (!IsInstanceValid(this) || !IsInsideTree()) return;
+		if (_threads.TryGetValue(WorldThreadId, out var worldThread) && !worldThread.HistoryLoaded)
+		{
+			await LoadWorldHistoryOnlineAsync();
+		}
+		if (IsInstanceValid(this) && IsInsideTree() && _isInParty && _threads.TryGetValue(TeamThreadId, out var teamThread) && !teamThread.HistoryLoaded)
+		{
+			await LoadTeamHistoryOnlineAsync();
+		}
+	}
+
+	private async Task LoadWorldHistoryOnlineAsync()
+	{
+		var api = ApiClient.Instance;
+		if (api == null || !IsOnlineFriendsMode()) return;
+		if (!_threads.TryGetValue(WorldThreadId, out var worldThread) || worldThread.IsLoadingHistory) return;
+
+		worldThread.IsLoadingHistory = true;
+		if (_activeThreadId == WorldThreadId) RefreshActiveChatConversation();
+
+		try
+		{
+			var res = await api.GetWorldMessagesAsync(limit: 40);
+			if (!IsInstanceValid(this) || !IsInsideTree()) return;
+			if (!res.Success || res.Data == null) return;
+
+			worldThread.ConversationId = res.Data.ConversationId;
+			if (res.Data.OnlineCount > 0)
+			{
+				worldThread.Subtitle = $"Kênh chung · {res.Data.OnlineCount} trực tuyến";
+			}
+
+			worldThread.Messages.Clear();
+			if (res.Data.Messages != null)
+			{
+				foreach (var m in res.Data.Messages)
+				{
+					string sender = m.IsSelf ? "Bạn" : (m.SenderName ?? "Người chơi");
+					worldThread.Messages.Add(new ChatEntry
+					{
+						MessageId = m.Id,
+						Sender = sender,
+						Text = m.Text ?? string.Empty,
+						StickerId = m.StickerId,
+						IsSelf = m.IsSelf,
+						TimeLabel = FormatServerTime(m.CreatedAt)
+					});
+				}
+			}
+
+			worldThread.HistoryLoaded = true;
+			if (worldThread.Messages.Count > 0)
+			{
+				var last = worldThread.Messages[^1];
+				worldThread.LastPreviewSender = last.Sender;
+				worldThread.LastPreviewText = FormatEntryPreviewText(last);
+				worldThread.LastPreviewTime = last.TimeLabel;
+
+				if (_recentFeed.Count == 0)
+				{
+					foreach (var recent in worldThread.Messages.TakeLast(2))
+					{
+						_recentFeed.Add(("[Thế giới]", recent.Sender, FormatEntryPreviewText(recent)));
+					}
+				}
+			}
+		}
+		finally
+		{
+			worldThread.IsLoadingHistory = false;
+			if (IsInstanceValid(this) && IsInsideTree())
+			{
+				RefreshAllDrawerUI();
+				EmitSignal(SignalName.PreviewUpdated);
+			}
+		}
+	}
+
+	private async Task LoadTeamHistoryOnlineAsync()
+	{
+		var api = ApiClient.Instance;
+		if (api == null || !IsOnlineFriendsMode()) return;
+		if (!_threads.TryGetValue(TeamThreadId, out var teamThread) || teamThread.IsLoadingHistory) return;
+
+		teamThread.IsLoadingHistory = true;
+		if (_activeThreadId == TeamThreadId) RefreshActiveChatConversation();
+
+		try
+		{
+			var res = await api.GetTeamMessagesAsync(limit: 40);
+			if (!IsInstanceValid(this) || !IsInsideTree()) return;
+			if (!res.Success || res.Data == null) return;
+
+			if (!res.Data.Active)
+			{
+				DisbandPartyConversation();
+				return;
+			}
+
+			teamThread.ConversationId = res.Data.ConversationId;
+			if (!string.IsNullOrWhiteSpace(res.Data.RoomCode))
+			{
+				string modeTxt = !string.IsNullOrWhiteSpace(res.Data.TeamMode) ? $" · {res.Data.TeamMode}" : string.Empty;
+				teamThread.Subtitle = $"Phòng {res.Data.RoomCode}{modeTxt}";
+			}
+
+			teamThread.Messages.Clear();
+			if (res.Data.Messages != null)
+			{
+				foreach (var m in res.Data.Messages)
+				{
+					string sender = m.IsSelf ? "Bạn" : (m.SenderName ?? "Đồng đội");
+					teamThread.Messages.Add(new ChatEntry
+					{
+						MessageId = m.Id,
+						Sender = sender,
+						Text = m.Text ?? string.Empty,
+						StickerId = m.StickerId,
+						IsSelf = m.IsSelf,
+						TimeLabel = FormatServerTime(m.CreatedAt)
+					});
+				}
+			}
+
+			teamThread.HistoryLoaded = true;
+			if (teamThread.Messages.Count > 0)
+			{
+				var last = teamThread.Messages[^1];
+				teamThread.LastPreviewSender = last.Sender;
+				teamThread.LastPreviewText = FormatEntryPreviewText(last);
+				teamThread.LastPreviewTime = last.TimeLabel;
+			}
+		}
+		finally
+		{
+			teamThread.IsLoadingHistory = false;
+			if (IsInstanceValid(this) && IsInsideTree())
+			{
+				RefreshAllDrawerUI();
+				EmitSignal(SignalName.PreviewUpdated);
+			}
+		}
+	}
+
+	private void OnRealtimeCustomRoomUpdated(RealtimeCustomRoomDto room)
+	{
+		if (!IsInstanceValid(this) || !IsInsideTree() || !IsOnlineFriendsMode()) return;
+		if (room == null || string.IsNullOrWhiteSpace(room.RoomCode)) return;
+
+		bool roomChanged = !string.Equals(_activeTeamRoomCode, room.RoomCode, StringComparison.OrdinalIgnoreCase);
+		_activeTeamRoomCode = room.RoomCode;
+
+		SetPartyActive(true);
+		if (_threads.TryGetValue(TeamThreadId, out var teamThread))
+		{
+			teamThread.Subtitle = $"Phòng {room.RoomCode} · {room.TeamMode}";
+			if (roomChanged)
+			{
+				teamThread.ConversationId = null;
+				teamThread.Messages.Clear();
+				teamThread.HistoryLoaded = false;
+				teamThread.LastPreviewSender = string.Empty;
+				teamThread.LastPreviewText = string.Empty;
+				teamThread.LastPreviewTime = string.Empty;
+			}
+			_ = LoadTeamHistoryOnlineAsync();
+		}
+		RefreshAllDrawerUI();
+	}
+
+	private void OnRealtimeCustomRoomLeft()
+	{
+		if (!IsInstanceValid(this) || !IsInsideTree() || !IsOnlineFriendsMode()) return;
+		_activeTeamRoomCode = string.Empty;
+		DisbandPartyConversation();
+	}
+
+	private void OnRealtimeWorldChatMessageReceived(RealtimeChannelChatEventDto evt)
+	{
+		if (!IsInstanceValid(this) || !IsInsideTree() || evt?.Message == null) return;
+		if (!string.IsNullOrEmpty(evt.Message.SenderId) && _blockedPlayers.Any(b => b.Id == evt.Message.SenderId))
+		{
+			return;
+		}
+		if (!_threads.TryGetValue(WorldThreadId, out var worldThread)) return;
+
+		if (!string.IsNullOrWhiteSpace(evt.ConversationId))
+		{
+			worldThread.ConversationId = evt.ConversationId;
+		}
+
+		string senderName = evt.Message.IsSelf ? "Bạn" : (evt.Message.SenderName ?? "Người chơi");
+		AppendChatMessage(
+			WorldThreadId,
+			senderName,
+			evt.Message.Text ?? string.Empty,
+			isSelf: evt.Message.IsSelf,
+			stickerId: evt.Message.StickerId,
+			messageId: evt.Message.Id,
+			timeLabel: FormatServerTime(evt.Message.CreatedAt));
+
+		bool viewingNow = Visible && _activeThreadId == WorldThreadId;
+		if (!evt.Message.IsSelf && !viewingNow)
+		{
+			worldThread.UnreadCount += 1;
+		}
+
+		UpdateBadges();
+		RebuildLeftThreadsColumn();
+		EmitSignal(SignalName.PreviewUpdated);
+	}
+
+	private void OnRealtimeTeamChatMessageReceived(RealtimeChannelChatEventDto evt)
+	{
+		if (!IsInstanceValid(this) || !IsInsideTree() || evt?.Message == null) return;
+		if (!string.IsNullOrEmpty(evt.Message.SenderId) && _blockedPlayers.Any(b => b.Id == evt.Message.SenderId))
+		{
+			return;
+		}
+
+		if (!_threads.ContainsKey(TeamThreadId))
+		{
+			SetPartyActive(true);
+		}
+		if (!_threads.TryGetValue(TeamThreadId, out var teamThread)) return;
+
+		if (!string.IsNullOrWhiteSpace(evt.ConversationId))
+		{
+			teamThread.ConversationId = evt.ConversationId;
+		}
+		if (!string.IsNullOrWhiteSpace(evt.RoomCode))
+		{
+			teamThread.Subtitle = $"Phòng {evt.RoomCode}";
+		}
+
+		string senderName = evt.Message.IsSelf ? "Bạn" : (evt.Message.SenderName ?? "Đồng đội");
+		AppendChatMessage(
+			TeamThreadId,
+			senderName,
+			evt.Message.Text ?? string.Empty,
+			isSelf: evt.Message.IsSelf,
+			stickerId: evt.Message.StickerId,
+			messageId: evt.Message.Id,
+			timeLabel: FormatServerTime(evt.Message.CreatedAt));
+
+		bool viewingNow = Visible && _activeThreadId == TeamThreadId;
+		if (!evt.Message.IsSelf && !viewingNow)
+		{
+			teamThread.UnreadCount += 1;
+		}
+
+		UpdateBadges();
+		RebuildLeftThreadsColumn();
+		EmitSignal(SignalName.PreviewUpdated);
+	}
+
+	private async Task RefreshServerChatConversationsAsync()
+	{
+		var api = ApiClient.Instance;
+		if (api == null || !IsOnlineFriendsMode()) return;
+
+		var res = await api.GetDirectConversationsAsync();
+		if (!IsInstanceValid(this) || !IsInsideTree()) return;
+		if (!res.Success || res.Data == null) return;
+
+		var serverFriendIds = new HashSet<string>();
+		var feedCandidates = new List<(DateTimeOffset At, string Tag, string Sender, string Text)>();
+
+		foreach (var conv in res.Data)
+		{
+			if (conv?.Friend == null || string.IsNullOrWhiteSpace(conv.Friend.PlayerId)) continue;
+			string friendId = conv.Friend.PlayerId;
+			serverFriendIds.Add(friendId);
+
+			var mappedFriend = PlayerDataManager.MapServerFriendPeer(conv.Friend);
+			if (!_threads.TryGetValue(friendId, out var thread))
+			{
+				thread = new ChatThread
+				{
+					Id = friendId,
+					Kind = ThreadKind.DirectMessage
+				};
+				AddThread(thread);
+			}
+
+			thread.ConversationId = conv.ConversationId;
+			thread.Title = mappedFriend.Name;
+			thread.Subtitle = FormatFriendStatusSubtitle(mappedFriend);
+			thread.IsPinned = conv.IsPinned;
+			thread.PinnedOrder = conv.PinnedOrder;
+			thread.IsHiddenInInbox = conv.IsHidden;
+			if (conv.PinnedOrder > _pinCounter) _pinCounter = conv.PinnedOrder;
+
+			// Nếu đang mở sẵn hộp thoại này thì giữ unread = 0
+			bool viewingThisNow = Visible && _activeThreadId == friendId;
+			thread.UnreadCount = viewingThisNow ? 0 : Math.Max(0, conv.UnreadCount);
+
+			if (conv.LastMessage != null)
+			{
+				string senderLabel = conv.LastMessage.IsSelf ? "Bạn" : conv.LastMessage.SenderName;
+				string previewTxt = !string.IsNullOrEmpty(conv.LastMessage.StickerId)
+					? "[Nhãn dán]"
+					: (conv.LastMessage.Text ?? string.Empty);
+				thread.LastPreviewSender = senderLabel;
+				thread.LastPreviewText = previewTxt;
+				thread.LastPreviewTime = FormatServerTime(conv.LastMessage.CreatedAt);
+
+				DateTimeOffset.TryParse(conv.LastMessage.CreatedAt, out var ts);
+				feedCandidates.Add((ts, $"[{thread.Title}]", senderLabel, previewTxt));
+			}
+		}
+
+		// Xóa các DM thread của người không còn là bạn bè (đã xóa hoặc chặn)
+		var staleIds = _threads.Values
+			.Where(t => t.Kind == ThreadKind.DirectMessage && !serverFriendIds.Contains(t.Id))
+			.Select(t => t.Id)
+			.ToList();
+		foreach (string staleId in staleIds)
+		{
+			_threads.Remove(staleId);
+			_threadOrder.Remove(staleId);
+			if (_activeThreadId == staleId) _activeThreadId = FriendsChannelId;
+		}
+
+		if (feedCandidates.Count > 0)
+		{
+			_recentFeed.Clear();
+			foreach (var item in feedCandidates.OrderBy(x => x.At).TakeLast(10))
+			{
+				_recentFeed.Add((item.Tag, item.Sender, item.Text));
+			}
+		}
+
+		// Nếu đang ở tab hướng dẫn mặc định mà đã có bạn bè -> tự chọn người bạn đầu tiên để chat luôn
+		if (_activeThreadId == FriendsChannelId)
+		{
+			string firstDm = GetOrderedVisibleThreadIds()
+				.FirstOrDefault(id => _threads.TryGetValue(id, out var t) && t.Kind == ThreadKind.DirectMessage);
+			if (!string.IsNullOrEmpty(firstDm))
+			{
+				_activeThreadId = firstDm;
+				if (Visible && _threads.TryGetValue(firstDm, out var dmThread))
+				{
+					_ = EnsureDirectThreadLoadedAndReadAsync(dmThread);
+				}
+			}
+		}
+
+		RefreshAllDrawerUI();
+		EmitSignal(SignalName.PreviewUpdated);
+	}
+
+	private async Task EnsureDirectThreadLoadedAndReadAsync(ChatThread thread, bool forceMarkRead = false)
+	{
+		if (thread == null || thread.Kind != ThreadKind.DirectMessage || !IsOnlineFriendsMode()) return;
+		var api = ApiClient.Instance;
+		if (api == null) return;
+
+		if (!thread.HistoryLoaded)
+		{
+			if (thread.IsLoadingHistory) return;
+			thread.IsLoadingHistory = true;
+			if (_activeThreadId == thread.Id) RefreshActiveChatConversation();
+
+			try
+			{
+				var res = await api.OpenDirectConversationAsync(thread.Id, limit: 40);
+				if (!IsInstanceValid(this) || !IsInsideTree()) return;
+
+				if (res.Success && res.Data != null)
+				{
+					thread.ConversationId = res.Data.ConversationId;
+					if (res.Data.Friend != null)
+					{
+						var peer = PlayerDataManager.MapServerFriendPeer(res.Data.Friend);
+						thread.Title = peer.Name;
+						thread.Subtitle = FormatFriendStatusSubtitle(peer);
+					}
+
+					// Giữ lại thông báo hệ thống cục bộ nếu có, nạp lại tin nhắn thật từ server
+					thread.Messages.Clear();
+					if (res.Data.Messages != null)
+					{
+						foreach (var m in res.Data.Messages)
+						{
+							thread.Messages.Add(new ChatEntry
+							{
+								MessageId = m.Id,
+								Sender = m.IsSelf ? "Bạn" : (m.SenderName ?? thread.Title),
+								Text = m.Text ?? string.Empty,
+								StickerId = m.StickerId,
+								IsSelf = m.IsSelf,
+								TimeLabel = FormatServerTime(m.CreatedAt)
+							});
+						}
+					}
+					thread.HistoryLoaded = true;
+					thread.UnreadCount = 0;
+
+					if (thread.Messages.Count > 0)
+					{
+						var last = thread.Messages[^1];
+						thread.LastPreviewSender = last.Sender;
+						thread.LastPreviewText = FormatEntryPreviewText(last);
+						thread.LastPreviewTime = last.TimeLabel;
+					}
+				}
+			}
+			finally
+			{
+				thread.IsLoadingHistory = false;
+				if (IsInstanceValid(this) && IsInsideTree())
+				{
+					RefreshAllDrawerUI();
+					EmitSignal(SignalName.PreviewUpdated);
+				}
+			}
+			return;
+		}
+
+		if (forceMarkRead && !string.IsNullOrEmpty(thread.ConversationId))
+		{
+			string latestMsgId = thread.Messages.LastOrDefault(m => !string.IsNullOrEmpty(m.MessageId))?.MessageId;
+			_ = api.MarkConversationReadAsync(thread.ConversationId, latestMsgId);
+		}
+	}
+
+	private async Task SendMessageOnlineAsync(string threadId, string text = null, string stickerId = null)
+	{
+		if (!_threads.TryGetValue(threadId, out var thread)) return;
+
+		if (thread.Kind == ThreadKind.FriendsFeed)
+		{
+			AppendChatMessage(
+				threadId,
+				"Hệ thống",
+				"Vui lòng chọn Kênh Thế Giới, Tổ Đội hoặc một người bạn ở cột bên trái để gửi tin nhắn!",
+				isSelf: false,
+				isSystemNotice: true,
+				isErrorNotice: false);
+			return;
+		}
+
+		var api = ApiClient.Instance;
+		if (api == null || _isSendingChatMessage) return;
+
+		_isSendingChatMessage = true;
+		if (_sendBtn != null) _sendBtn.Disabled = true;
+		try
+		{
+			ApiResult<SendChatMessageResultDto> res = thread.Kind switch
+			{
+				ThreadKind.World => await api.SendWorldMessageAsync(text, stickerId),
+				ThreadKind.Party => await api.SendTeamMessageAsync(text, stickerId),
+				_ => await api.SendDirectMessageAsync(thread.Id, text, stickerId)
+			};
+			if (!IsInstanceValid(this) || !IsInsideTree()) return;
+
+			if (!res.Success || res.Data?.Message == null)
+			{
+				string errMsg = !string.IsNullOrWhiteSpace(res.Message)
+					? res.Message
+					: "Không thể gửi tin nhắn. Vui lòng thử lại!";
+				AppendChatMessage(
+					threadId,
+					"Kiểm duyệt",
+					$"⚠️ {errMsg}",
+					isSelf: false,
+					isSystemNotice: true,
+					isErrorNotice: true);
+				return;
+			}
+
+			thread.ConversationId = res.Data.ConversationId;
+			var msg = res.Data.Message;
+			AppendChatMessage(
+				threadId,
+				"Bạn",
+				msg.Text ?? string.Empty,
+				isSelf: true,
+				stickerId: msg.StickerId,
+				messageId: msg.Id,
+				timeLabel: FormatServerTime(msg.CreatedAt));
+
+			if (res.Data.Moderated)
+			{
+				string notice = !string.IsNullOrWhiteSpace(res.Data.ModerationNotice)
+					? res.Data.ModerationNotice
+					: "Một số từ ngữ không phù hợp đã được hệ thống tự động ẩn đi.";
+				AppendChatMessage(
+					threadId,
+					"Kiểm duyệt",
+					$"🛡️ {notice}",
+					isSelf: false,
+					isSystemNotice: true,
+					isErrorNotice: false);
+			}
+		}
+		finally
+		{
+			_isSendingChatMessage = false;
+			if (IsInstanceValid(this) && _sendBtn != null) _sendBtn.Disabled = false;
+		}
+	}
+
+	private async Task PersistConversationPreferencesAsync(string conversationId, bool? isPinned = null, bool? isHidden = null)
+	{
+		var api = ApiClient.Instance;
+		if (api == null || string.IsNullOrEmpty(conversationId)) return;
+		try
+		{
+			await api.UpdateConversationPreferencesAsync(conversationId, isPinned, isHidden);
+		}
+		catch (Exception ex)
+		{
+			GD.PushWarning($"[LobbySocialDrawer] Không lưu được tùy chọn hội thoại: {ex.Message}");
+		}
+	}
+
+	private void OnRealtimeChatMessageReceived(RealtimeChatMessageEventDto evt)
+	{
+		if (!IsInstanceValid(this) || !IsInsideTree() || evt?.Message == null) return;
+		string friendId = !string.IsNullOrWhiteSpace(evt.FriendId) ? evt.FriendId : evt.Message.SenderId;
+		if (string.IsNullOrWhiteSpace(friendId)) return;
+
+		if (!_threads.TryGetValue(friendId, out var thread))
+		{
+			var knownFriend = _friends.FirstOrDefault(f => f.Id == friendId);
+			thread = new ChatThread
+			{
+				Id = friendId,
+				ConversationId = evt.ConversationId,
+				Title = knownFriend?.Name ?? evt.Message.SenderName ?? "Bạn bè",
+				Subtitle = "Trực tuyến",
+				Kind = ThreadKind.DirectMessage
+			};
+			AddThread(thread);
+		}
+		else
+		{
+			if (!string.IsNullOrWhiteSpace(evt.ConversationId)) thread.ConversationId = evt.ConversationId;
+			thread.Subtitle = "Trực tuyến";
+		}
+
+		string senderName = evt.Message.IsSelf ? "Bạn" : (evt.Message.SenderName ?? thread.Title);
+		AppendChatMessage(
+			friendId,
+			senderName,
+			evt.Message.Text ?? string.Empty,
+			isSelf: evt.Message.IsSelf,
+			stickerId: evt.Message.StickerId,
+			messageId: evt.Message.Id,
+			timeLabel: FormatServerTime(evt.Message.CreatedAt));
+
+		bool viewingNow = Visible && _activeThreadId == friendId;
+		if (!evt.Message.IsSelf)
+		{
+			if (viewingNow)
+			{
+				thread.UnreadCount = 0;
+				if (!string.IsNullOrEmpty(thread.ConversationId))
+				{
+					_ = ApiClient.Instance?.MarkConversationReadAsync(thread.ConversationId, evt.Message.Id);
+				}
+			}
+			else
+			{
+				thread.UnreadCount += 1;
+			}
+		}
+
+		UpdateBadges();
+		RebuildLeftThreadsColumn();
 		EmitSignal(SignalName.PreviewUpdated);
 	}
 
@@ -2158,9 +2943,19 @@ public partial class LobbySocialDrawer : Control
 	{
 		var (card, row) = CreateFriendCardScaffold(friend);
 
+		var chatBtn = CreatePillButton("Nhắn tin", _btnBlue, Colors.White, 152);
+		chatBtn.Pressed += () =>
+		{
+			if (_suppressClickAfterDrag) return;
+			EnsureDirectThreadForFriend(friend);
+			CloseSocialModal();
+			SelectThread(friend.Id);
+		};
+		row.AddChild(chatBtn);
+
 		if (IsOnlineFriendsMode())
 		{
-			var blockBtn = CreatePillButton("Chặn", _btnMuted, Colors.White, 118);
+			var blockBtn = CreatePillButton("Chặn", _btnMuted, Colors.White, 102);
 			blockBtn.Pressed += () =>
 			{
 				if (_suppressClickAfterDrag || _isFriendsApiBusy) return;
@@ -2168,19 +2963,8 @@ public partial class LobbySocialDrawer : Control
 			};
 			row.AddChild(blockBtn);
 		}
-		else
-		{
-			var chatBtn = CreatePillButton("Nhắn tin", _btnBlue, Colors.White, 170);
-			chatBtn.Pressed += () =>
-			{
-				if (_suppressClickAfterDrag) return;
-				CloseSocialModal();
-				SelectThread(friend.Id);
-			};
-			row.AddChild(chatBtn);
-		}
 
-		var delBtn = CreatePillButton("Xóa", _btnRed, Colors.White, 116);
+		var delBtn = CreatePillButton("Xóa", _btnRed, Colors.White, 102);
 		delBtn.Pressed += () =>
 		{
 			if (_suppressClickAfterDrag) return;
@@ -2189,6 +2973,27 @@ public partial class LobbySocialDrawer : Control
 		row.AddChild(delBtn);
 
 		_modalContentVBox.AddChild(card);
+	}
+
+	private void EnsureDirectThreadForFriend(FriendMeta friend)
+	{
+		if (friend == null || string.IsNullOrWhiteSpace(friend.Id)) return;
+		if (!_threads.TryGetValue(friend.Id, out var thread))
+		{
+			AddThread(new ChatThread
+			{
+				Id = friend.Id,
+				Title = friend.Name,
+				Subtitle = FormatFriendStatusSubtitle(friend),
+				Kind = ThreadKind.DirectMessage
+			});
+		}
+		else
+		{
+			thread.Title = friend.Name;
+			thread.Subtitle = FormatFriendStatusSubtitle(friend);
+			thread.IsHiddenInInbox = false;
+		}
 	}
 
 	private void AddBlockedPlayerCard(FriendMeta blocked)
@@ -2350,7 +3155,15 @@ public partial class LobbySocialDrawer : Control
 			foreach (var f in res.Data.Friends)
 			{
 				var mapped = PlayerDataManager.MapServerFriendPeer(f);
-				if (mapped != null) _friends.Add(mapped);
+				if (mapped != null)
+				{
+					_friends.Add(mapped);
+					if (_threads.TryGetValue(mapped.Id, out var existingThread))
+					{
+						existingThread.Title = mapped.Name;
+						existingThread.Subtitle = FormatFriendStatusSubtitle(mapped);
+					}
+				}
 			}
 		}
 		if (res.Data.IncomingRequests != null)
@@ -2459,7 +3272,7 @@ public partial class LobbySocialDrawer : Control
 			if (!IsInstanceValid(this) || !IsInsideTree()) return;
 			if (res.Success)
 			{
-				await RefreshServerFriendsOverviewAsync();
+				await RefreshServerFriendsAndChatsAsync();
 			}
 		}
 		finally
@@ -2479,7 +3292,7 @@ public partial class LobbySocialDrawer : Control
 			if (!IsInstanceValid(this) || !IsInsideTree()) return;
 			if (res.Success)
 			{
-				await RefreshServerFriendsOverviewAsync();
+				await RefreshServerFriendsAndChatsAsync();
 			}
 		}
 		finally
@@ -2499,7 +3312,7 @@ public partial class LobbySocialDrawer : Control
 			if (!IsInstanceValid(this) || !IsInsideTree()) return;
 			if (res.Success)
 			{
-				await RefreshServerFriendsOverviewAsync();
+				await RefreshServerFriendsAndChatsAsync();
 			}
 		}
 		finally

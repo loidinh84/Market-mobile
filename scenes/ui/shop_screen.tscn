@@ -19,61 +19,49 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/icons/btn_close_x.png" id="17_btn_close_x"]
 [ext_resource type="Texture2D" path="res://assets/sprites/icons/btn_huy_do_son.png" id="18_btn_huy"]
 [ext_resource type="Texture2D" path="res://assets/sprites/icons/btn_mua_ngay_xanh_tre.png" id="19_btn_mua"]
-[ext_resource type="Texture2D" path="res://assets/sprites/icons/khung_shop_vien_tre_xanh_trong.png" id="20_shop_frame"]
-[ext_resource type="Texture2D" path="res://assets/sprites/icons/tab_binh_thuong.png" id="21_tab_normal"]
-[ext_resource type="Texture2D" path="res://assets/sprites/icons/tab_hover.png" id="22_tab_hover"]
-[ext_resource type="Texture2D" path="res://assets/sprites/icons/tab_dang_chon_xanh_ngoc.png" id="23_tab_active_teal"]
-[ext_resource type="Texture2D" path="res://assets/sprites/icons/tab_dang_chon_vang_xoai.png" id="24_tab_active_gold"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/shop_ui/tabs/tab_shop_active.png" id="20_tab_active"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/shop_ui/tabs/tab_shop_inactive.png" id="21_tab_inactive"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/shop_ui/ribbons_buttons/btn_arrow_left.png" id="22_arrow_left"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/shop_ui/ribbons_buttons/btn_arrow_right.png" id="23_arrow_right"]
+[ext_resource type="FontFile" uid="uid://cjd25dmr5o11b" path="res://assets/fonts/FZ-Orcish.ttf" id="24_font_orcish"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_confirm_active.png" id="26_confirm_active"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_cancel_active.png" id="27_cancel_active"]
 
-[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_shop_panel"]
-content_margin_left = 28.0
-content_margin_top = 28.0
-content_margin_right = 28.0
-content_margin_bottom = 28.0
-texture = ExtResource("20_shop_frame")
-texture_margin_left = 48.0
-texture_margin_top = 48.0
-texture_margin_right = 48.0
-texture_margin_bottom = 48.0
-expand_margin_left = 9.0
-expand_margin_top = 9.0
-expand_margin_right = 9.0
-expand_margin_bottom = 9.0
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_shop_panel"]
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_tab_active"]
-content_margin_left = 22.0
-content_margin_top = 10.0
-content_margin_right = 22.0
-content_margin_bottom = 8.0
-texture = ExtResource("23_tab_active_teal")
-texture_margin_left = 36.0
-texture_margin_top = 34.0
-texture_margin_right = 36.0
-texture_margin_bottom = 14.0
+content_margin_left = 24.0
+content_margin_top = 6.0
+content_margin_right = 24.0
+content_margin_bottom = 10.0
+texture = ExtResource("20_tab_active")
+texture_margin_left = 48.0
+texture_margin_top = 18.0
+texture_margin_right = 48.0
+texture_margin_bottom = 18.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_tab_inactive"]
-content_margin_left = 22.0
-content_margin_top = 14.0
-content_margin_right = 22.0
-content_margin_bottom = 8.0
-texture = ExtResource("21_tab_normal")
-texture_margin_left = 36.0
-texture_margin_top = 34.0
-texture_margin_right = 36.0
-texture_margin_bottom = 14.0
+content_margin_left = 24.0
+content_margin_top = 6.0
+content_margin_right = 24.0
+content_margin_bottom = 10.0
+texture = ExtResource("21_tab_inactive")
+texture_margin_left = 48.0
+texture_margin_top = 18.0
+texture_margin_right = 48.0
+texture_margin_bottom = 18.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_tab_hover"]
-content_margin_left = 22.0
-content_margin_top = 12.0
-content_margin_right = 22.0
-content_margin_bottom = 8.0
-texture = ExtResource("22_tab_hover")
-texture_margin_left = 36.0
-texture_margin_top = 34.0
-texture_margin_right = 36.0
-texture_margin_bottom = 14.0
+content_margin_left = 24.0
+content_margin_top = 6.0
+content_margin_right = 24.0
+content_margin_bottom = 10.0
+texture = ExtResource("21_tab_inactive")
+texture_margin_left = 48.0
+texture_margin_top = 18.0
+texture_margin_right = 48.0
+texture_margin_bottom = 18.0
+modulate_color = Color(1.12, 1.12, 1.12, 1)
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_post_trade"]
 content_margin_left = 22.0
@@ -323,9 +311,9 @@ anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
 offset_left = -740.0
-offset_top = 36.0
-offset_right = -40.0
-offset_bottom = 106.0
+offset_top = 30.0
+offset_right = -44.0
+offset_bottom = 100.0
 grow_horizontal = 0
 theme_override_constants/separation = 20
 alignment = 2
@@ -342,17 +330,17 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 376.0
-offset_top = 122.0
-offset_right = -40.0
+offset_left = 392.0
+offset_top = 124.0
+offset_right = -44.0
 offset_bottom = -28.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_styles/panel = SubResource("StyleBoxTexture_shop_panel")
+theme_override_styles/panel = SubResource("StyleBoxEmpty_shop_panel")
 
 [node name="MainVBox" type="VBoxContainer" parent="ShopPanel" unique_id=1753695119]
 layout_mode = 2
-theme_override_constants/separation = 0
+theme_override_constants/separation = 12
 
 [node name="TabsHeader" type="VBoxContainer" parent="ShopPanel/MainVBox" unique_id=1431672105]
 layout_mode = 2
@@ -360,23 +348,24 @@ theme_override_constants/separation = 0
 
 [node name="TabsMargin" type="MarginContainer" parent="ShopPanel/MainVBox/TabsHeader" unique_id=1086890599]
 layout_mode = 2
-theme_override_constants/margin_left = 20
-theme_override_constants/margin_top = 10
-theme_override_constants/margin_right = 20
+theme_override_constants/margin_left = 72
+theme_override_constants/margin_top = 0
+theme_override_constants/margin_right = 72
 
 [node name="SubTabsHBox" type="HBoxContainer" parent="ShopPanel/MainVBox/TabsHeader/TabsMargin" unique_id=672859479]
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 14
 
 [node name="TabChars" type="Button" parent="ShopPanel/MainVBox/TabsHeader/TabsMargin/SubTabsHBox" unique_id=394598889]
-custom_minimum_size = Vector2(225, 74)
+custom_minimum_size = Vector2(220, 68)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
-theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_colors/font_outline_color = Color(0.04, 0.25, 0.26, 0.92)
+theme_override_colors/font_color = Color(1, 0.99, 0.93, 1)
+theme_override_colors/font_outline_color = Color(0.32, 0.14, 0.02, 0.95)
 theme_override_constants/outline_size = 4
-theme_override_font_sizes/font_size = 36
+theme_override_fonts/font = ExtResource("24_font_orcish")
+theme_override_font_sizes/font_size = 28
 theme_override_styles/normal = SubResource("StyleBoxTexture_tab_active")
 theme_override_styles/pressed = SubResource("StyleBoxTexture_tab_active")
 theme_override_styles/hover = SubResource("StyleBoxTexture_tab_active")
@@ -384,12 +373,15 @@ theme_override_styles/focus = SubResource("StyleBoxEmpty_transparent")
 text = "Nhân vật"
 
 [node name="TabItems" type="Button" parent="ShopPanel/MainVBox/TabsHeader/TabsMargin/SubTabsHBox" unique_id=1408911033]
-custom_minimum_size = Vector2(225, 74)
+custom_minimum_size = Vector2(220, 68)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
-theme_override_colors/font_color = Color(0.3, 0.17, 0.07, 1)
-theme_override_font_sizes/font_size = 34
+theme_override_colors/font_color = Color(0.95, 0.98, 0.97, 0.96)
+theme_override_colors/font_outline_color = Color(0.03, 0.16, 0.22, 0.92)
+theme_override_constants/outline_size = 3
+theme_override_fonts/font = ExtResource("24_font_orcish")
+theme_override_font_sizes/font_size = 28
 theme_override_styles/normal = SubResource("StyleBoxTexture_tab_inactive")
 theme_override_styles/pressed = SubResource("StyleBoxTexture_tab_active")
 theme_override_styles/hover = SubResource("StyleBoxTexture_tab_hover")
@@ -397,12 +389,15 @@ theme_override_styles/focus = SubResource("StyleBoxEmpty_transparent")
 text = "Vật phẩm"
 
 [node name="TabSkins" type="Button" parent="ShopPanel/MainVBox/TabsHeader/TabsMargin/SubTabsHBox" unique_id=2069201317]
-custom_minimum_size = Vector2(240, 74)
+custom_minimum_size = Vector2(226, 68)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
-theme_override_colors/font_color = Color(0.3, 0.17, 0.07, 1)
-theme_override_font_sizes/font_size = 34
+theme_override_colors/font_color = Color(0.95, 0.98, 0.97, 0.96)
+theme_override_colors/font_outline_color = Color(0.03, 0.16, 0.22, 0.92)
+theme_override_constants/outline_size = 3
+theme_override_fonts/font = ExtResource("24_font_orcish")
+theme_override_font_sizes/font_size = 28
 theme_override_styles/normal = SubResource("StyleBoxTexture_tab_inactive")
 theme_override_styles/pressed = SubResource("StyleBoxTexture_tab_active")
 theme_override_styles/hover = SubResource("StyleBoxTexture_tab_hover")
@@ -410,82 +405,131 @@ theme_override_styles/focus = SubResource("StyleBoxEmpty_transparent")
 text = "Trang phục"
 
 [node name="TabMarket" type="Button" parent="ShopPanel/MainVBox/TabsHeader/TabsMargin/SubTabsHBox" unique_id=312625371]
-custom_minimum_size = Vector2(235, 74)
+custom_minimum_size = Vector2(220, 68)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
-theme_override_colors/font_color = Color(0.3, 0.17, 0.07, 1)
-theme_override_font_sizes/font_size = 34
+theme_override_colors/font_color = Color(0.95, 0.98, 0.97, 0.96)
+theme_override_colors/font_outline_color = Color(0.03, 0.16, 0.22, 0.92)
+theme_override_constants/outline_size = 3
+theme_override_fonts/font = ExtResource("24_font_orcish")
+theme_override_font_sizes/font_size = 28
 theme_override_styles/normal = SubResource("StyleBoxTexture_tab_inactive")
 theme_override_styles/pressed = SubResource("StyleBoxTexture_tab_active")
 theme_override_styles/hover = SubResource("StyleBoxTexture_tab_hover")
 theme_override_styles/focus = SubResource("StyleBoxEmpty_transparent")
 text = "Chợ phiên"
 
-[node name="TabSeparator" type="ColorRect" parent="ShopPanel/MainVBox/TabsHeader" unique_id=1015288083]
-custom_minimum_size = Vector2(0, 3)
-layout_mode = 2
-color = Color(0.25, 0.5, 0.2, 0.65)
-
-[node name="BodyMargin" type="MarginContainer" parent="ShopPanel/MainVBox" unique_id=1258644050]
-layout_mode = 2
-size_flags_vertical = 3
-theme_override_constants/margin_left = 22
-theme_override_constants/margin_top = 18
-theme_override_constants/margin_right = 18
-theme_override_constants/margin_bottom = 16
-
-[node name="BodyVBox" type="VBoxContainer" parent="ShopPanel/MainVBox/BodyMargin" unique_id=1474711169]
+[node name="TabsSpacer" type="Control" parent="ShopPanel/MainVBox/TabsHeader/TabsMargin/SubTabsHBox" unique_id=312625372]
 layout_mode = 2
 size_flags_horizontal = 3
-size_flags_vertical = 3
-theme_override_constants/separation = 14
+mouse_filter = 2
 
-[node name="MarketToolbar" type="HBoxContainer" parent="ShopPanel/MainVBox/BodyMargin/BodyVBox" unique_id=1818766313]
+[node name="PostTradeBtn" type="Button" parent="ShopPanel/MainVBox/TabsHeader/TabsMargin/SubTabsHBox" unique_id=1943235949]
 visible = false
-layout_mode = 2
-theme_override_constants/separation = 16
-
-[node name="MarketHintLabel" type="Label" parent="ShopPanel/MainVBox/BodyMargin/BodyVBox/MarketToolbar" unique_id=1680036138]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_colors/font_color = Color(0.34, 0.19, 0.08, 1)
-theme_override_font_sizes/font_size = 25
-text = "Trao đổi vật phẩm giữa người chơi — chọn sạp để đổi hoặc tự treo sạp của bạn"
-
-[node name="PostTradeBtn" type="Button" parent="ShopPanel/MainVBox/BodyMargin/BodyVBox/MarketToolbar" unique_id=1943235949]
+custom_minimum_size = Vector2(0, 56)
 layout_mode = 2
 size_flags_horizontal = 0
+size_flags_vertical = 4
+focus_mode = 0
 mouse_default_cursor_shape = 2
 theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0.05, 0.24, 0.12, 0.92)
+theme_override_constants/outline_size = 3
 theme_override_constants/h_separation = 8
 theme_override_constants/icon_max_width = 22
-theme_override_font_sizes/font_size = 26
+theme_override_fonts/font = ExtResource("24_font_orcish")
+theme_override_font_sizes/font_size = 24
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn_post_trade")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_post_trade")
 theme_override_styles/hover = SubResource("StyleBoxFlat_btn_post_trade")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_transparent")
 text = "Đăng trao đổi"
 icon = ExtResource("14_add")
 expand_icon = true
 
-[node name="ScrollContainer" type="ScrollContainer" parent="ShopPanel/MainVBox/BodyMargin/BodyVBox" unique_id=534433945]
+[node name="BodyMargin" type="MarginContainer" parent="ShopPanel/MainVBox" unique_id=1258644050]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/margin_left = 0
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 0
+theme_override_constants/margin_bottom = 6
+
+[node name="BodyArea" type="Control" parent="ShopPanel/MainVBox/BodyMargin" unique_id=1474711169]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
-horizontal_scroll_mode = 0
 
-[node name="CardsMargin" type="MarginContainer" parent="ShopPanel/MainVBox/BodyMargin/BodyVBox/ScrollContainer" unique_id=1385175038]
+[node name="MarketToolbarMargin" type="MarginContainer" parent="ShopPanel/MainVBox/BodyMargin/BodyArea" unique_id=1818766314]
+visible = false
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_top = 2.0
+offset_bottom = 38.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 72
+theme_override_constants/margin_right = 72
+
+[node name="MarketHintLabel" type="Label" parent="ShopPanel/MainVBox/BodyMargin/BodyArea/MarketToolbarMargin" unique_id=1680036138]
 layout_mode = 2
 size_flags_horizontal = 3
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.95, 0.98, 0.94, 0.96)
+theme_override_colors/font_outline_color = Color(0.03, 0.14, 0.2, 0.92)
+theme_override_constants/outline_size = 3
+theme_override_fonts/font = ExtResource("24_font_orcish")
+theme_override_font_sizes/font_size = 23
+text = "Trao đổi vật phẩm giữa người chơi — chọn sạp để đổi hoặc tự treo sạp của bạn"
+vertical_alignment = 1
+
+[node name="CarouselRow" type="HBoxContainer" parent="ShopPanel/MainVBox/BodyMargin/BodyArea" unique_id=534433945]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 14
+
+[node name="PrevPageBtn" type="TextureButton" parent="ShopPanel/MainVBox/BodyMargin/BodyArea/CarouselRow" unique_id=1385175031]
+custom_minimum_size = Vector2(44, 72)
+layout_mode = 2
+size_flags_vertical = 4
+focus_mode = 0
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("22_arrow_left")
+ignore_texture_size = true
+stretch_mode = 5
+
+[node name="CardsHost" type="MarginContainer" parent="ShopPanel/MainVBox/BodyMargin/BodyArea/CarouselRow" unique_id=1385175038]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 14
 theme_override_constants/margin_right = 14
-theme_override_constants/margin_bottom = 12
+theme_override_constants/margin_bottom = 8
 
-[node name="CardsGrid" type="GridContainer" parent="ShopPanel/MainVBox/BodyMargin/BodyVBox/ScrollContainer/CardsMargin" unique_id=64533810]
+[node name="CardsGrid" type="GridContainer" parent="ShopPanel/MainVBox/BodyMargin/BodyArea/CarouselRow/CardsHost" unique_id=64533810]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/h_separation = 18
-theme_override_constants/v_separation = 18
+size_flags_vertical = 4
+theme_override_constants/h_separation = 26
+theme_override_constants/v_separation = 22
 columns = 4
+
+[node name="NextPageBtn" type="TextureButton" parent="ShopPanel/MainVBox/BodyMargin/BodyArea/CarouselRow" unique_id=1385175032]
+custom_minimum_size = Vector2(44, 72)
+layout_mode = 2
+size_flags_vertical = 4
+focus_mode = 0
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("23_arrow_right")
+ignore_texture_size = true
+stretch_mode = 5
 
 [node name="LeftSidebar" parent="." unique_id=622567063 instance=ExtResource("2_sidebar")]
 layout_mode = 1

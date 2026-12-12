@@ -17,6 +17,7 @@ public partial class LobbyScreen : Control
 	private ProfileModal _profileModal;
 	private MatchFoundOverlay _matchFoundOverlay;
 	private Button _profileBtn;
+	private TextureRect _nameBannerAvatar;
 	private TextureButton _lobbySettingBtn;
 	private Control _heroStageAnchor;
 	private Label _heroNameLabel;
@@ -129,6 +130,7 @@ public partial class LobbyScreen : Control
 
 		// Setup Name Banner
 		_nameBanner ??= GetNodeOrNull<Control>("NameBanner");
+		_nameBannerAvatar = GetNodeOrNull<TextureRect>("NameBanner/HeaderContent/AvatarFrame/AvatarTexture");
 		_profileBtn = GetNodeOrNull<Button>("NameBanner/ProfileBtn");
 		if (_profileBtn != null)
 		{
@@ -198,7 +200,9 @@ public partial class LobbyScreen : Control
 			_rauBar?.SetCoins(_data.Rau, animate: false);
 			_data.CurrenciesChanged += OnSharedCurrenciesChanged;
 			_data.MatchConfigChanged += SyncModeCardVisual;
+			_data.ProfileChanged += OnProfileChanged;
 			SyncModeCardVisual();
+			SyncProfileAvatarVisual(_data.AvatarStyleIndex);
 
 			var activeCharacter = _data.ActiveCharacter;
 			if (_characterDisplay != null && activeCharacter != null)
@@ -294,6 +298,7 @@ public partial class LobbyScreen : Control
 		{
 			_data.CurrenciesChanged -= OnSharedCurrenciesChanged;
 			_data.MatchConfigChanged -= SyncModeCardVisual;
+			_data.ProfileChanged -= OnProfileChanged;
 		}
 		if (GetViewport() != null)
 		{
@@ -305,6 +310,18 @@ public partial class LobbyScreen : Control
 	{
 		_coinBar?.SetCoins(coins, animate: true);
 		_rauBar?.SetCoins(rau, animate: true);
+	}
+
+	private void OnProfileChanged(string playerName, int avatarStyleIndex)
+	{
+		SyncProfileAvatarVisual(avatarStyleIndex);
+	}
+
+	private void SyncProfileAvatarVisual(int avatarStyleIndex)
+	{
+		if (_nameBannerAvatar == null) return;
+		var tex = PlayerAvatarCatalog.GetTexture(avatarStyleIndex);
+		if (tex != null) _nameBannerAvatar.Texture = tex;
 	}
 
 	private void UpdateLobbyLayout()
@@ -1384,15 +1401,23 @@ public partial class LobbyScreen : Control
 		actionsRow.AddThemeConstantOverride("separation", 16);
 		lobbyVBox.AddChild(actionsRow);
 
-		var switchBtn = MakeRealtimeButton("Đổi đội", new Color(0.26f, 0.50f, 0.84f, 1f), new Vector2(180, 56));
+		var switchBtn = MakeRealtimeButton("Đổi đội", new Color(0.26f, 0.50f, 0.84f, 1f), new Vector2(165, 56));
 		switchBtn.Pressed += () => _realtime?.SendCustomSwitchTeam();
 		actionsRow.AddChild(switchBtn);
 
-		var leaveBtn = MakeRealtimeButton("Rời phòng", new Color(0.68f, 0.22f, 0.24f, 1f), new Vector2(180, 56));
+		var teamChatBtn = MakeRealtimeButton("Chat phòng", new Color(0.14f, 0.54f, 0.48f, 1f), new Vector2(175, 56));
+		teamChatBtn.Pressed += () =>
+		{
+			EnsureSocialDrawer();
+			_socialDrawer?.OpenDrawer("team");
+		};
+		actionsRow.AddChild(teamChatBtn);
+
+		var leaveBtn = MakeRealtimeButton("Rời phòng", new Color(0.68f, 0.22f, 0.24f, 1f), new Vector2(165, 56));
 		leaveBtn.Pressed += () => _realtime?.SendCustomLeave();
 		actionsRow.AddChild(leaveBtn);
 
-		_customStartBtn = MakeRealtimeButton("Bắt đầu trận", new Color(0.16f, 0.68f, 0.38f, 1f), new Vector2(220, 56));
+		_customStartBtn = MakeRealtimeButton("Bắt đầu trận", new Color(0.16f, 0.68f, 0.38f, 1f), new Vector2(205, 56));
 		_customStartBtn.Pressed += () => _realtime?.SendCustomStart();
 		actionsRow.AddChild(_customStartBtn);
 

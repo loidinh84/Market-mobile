@@ -35,6 +35,11 @@ public partial class BattleUnit : Node2D
 	}
 
 	public bool IsAlly { get; private set; }
+	public int NetUnitId { get; set; } = 0;
+	public int PendingClientSpawnId { get; set; } = 0;
+	public float PredictedSpawnTimeSec { get; set; } = 0f;
+	public bool KillRewardGranted { get; set; } = false;
+	public bool IsAttackingState => _isAttacking;
 	public int CharacterId { get; private set; }
 	public string DisplayName { get; private set; }
 	public int UnitLevel { get; private set; } = 1;
@@ -309,10 +314,14 @@ public partial class BattleUnit : Node2D
 	public void UpgradeLevelInMatch(int newLevel, float hpBoostFraction = 0.12f)
 	{
 		if (IsDead || newLevel <= UnitLevel) return;
+		int levelsGained = newLevel - UnitLevel;
 		UnitLevel = newLevel;
-		int bonusHp = Mathf.Max(12, Mathf.RoundToInt(MaxHp * hpBoostFraction));
-		MaxHp += bonusHp;
+		float mult = Mathf.Pow(1f + hpBoostFraction, levelsGained);
+		int newMaxHp = Mathf.Max(MaxHp + 12 * levelsGained, Mathf.RoundToInt(MaxHp * mult));
+		int bonusHp = newMaxHp - MaxHp;
+		MaxHp = newMaxHp;
 		CurrentHp = Mathf.Min(MaxHp, CurrentHp + bonusHp);
+		BaseDamage = Mathf.Max(BaseDamage + 1, Mathf.RoundToInt(BaseDamage * mult));
 		if (_hpBar != null)
 		{
 			_hpBar.MaxValue = MaxHp;
@@ -322,6 +331,106 @@ public partial class BattleUnit : Node2D
 		{
 			_nameLabel.Text = FormatNameWithLevel(DisplayName, UnitLevel);
 		}
+	}
+
+	public void ApplyAuthoritativeStats(int maxHp, int baseDamage, int defense)
+	{
+		if (maxHp >= 40)
+		{
+			MaxHp = maxHp;
+			CurrentHp = maxHp;
+			if (_hpBar != null)
+			{
+				_hpBar.MaxValue = MaxHp;
+				_hpBar.Value = CurrentHp;
+			}
+		}
+		if (baseDamage >= 4) BaseDamage = baseDamage;
+		if (defense >= 0) Defense = defense;
+	}
+
+	public int ApplyNonLethalPreviewDamage(int rawDamage, float damageTakenMultiplier = 1.0f)
+	{
+		if (IsDead) return 0;
+		float armorBreakMult = _weakenTimer > 0.01f ? (1f + _weakenPct * 0.65f) : 1f;
+		float mitigation = 100f / (100f + Mathf.Max(0, Defense));
+		int finalDmg = Mathf.Max(4, Mathf.RoundToInt(rawDamage * mitigation * damageTakenMultiplier * armorBreakMult));
+		// Giữ tối thiểu 1 máu cho tới khi Host xác nhận hạ gục qua state_sync (166ms) để tránh chết lệch 2 màn hình
+		CurrentHp = Mathf.Max(1, CurrentHp - finalDmg);
+		if (_hpBar != null) _hpBar.Value = CurrentHp;
+		if (_sprite != null)
+		{
+			_sprite.SelfModulate = new Color(1.55f, 0.72f, 0.72f, 1f);
+			_hitFlashTimer = 0.12f;
+		}
+		return finalDmg;
+	}
+
+	public void ReconcileFromHostSnapshot(
+		float targetX,
+		float targetY,
+		int hp,
+		int maxHp,
+		int unitLevel,
+		bool isAttacking,
+		int looterPhaseInt)
+	{
+		if (IsDead) return;
+
+		Vector2 targetPos = new(targetX, targetY);
+		float dist = GlobalPosition.DistanceTo(targetPos);
+		if (dist > 110f)
+		{
+			GlobalPosition = targetPos;
+		}
+		else if (dist > 8f)
+		{
+			GlobalPosition = GlobalPosition.Lerp(targetPos, 0.48f);
+		}
+		_laneY = targetY;
+
+		if (maxHp >= 40 && maxHp != MaxHp)
+		{
+			MaxHp = maxHp;
+			if (_hpBar != null) _hpBar.MaxValue = MaxHp;
+		}
+		int clampedHp = Mathf.Clamp(hp, 1, MaxHp);
+		if (clampedHp < CurrentHp && _sprite != null)
+		{
+			_sprite.SelfModulate = new Color(1.45f, 0.78f, 0.78f, 1f);
+			_hitFlashTimer = 0.10f;
+		}
+		CurrentHp = clampedHp;
+		if (_hpBar != null) _hpBar.Value = CurrentHp;
+
+		if (unitLevel >= 1 && unitLevel != UnitLevel)
+		{
+			UnitLevel = unitLevel;
+			if (_nameLabel != null) _nameLabel.Text = FormatNameWithLevel(DisplayName, UnitLevel);
+		}
+
+		if (IsLooter && looterPhaseInt >= 0 && looterPhaseInt <= (int)LooterPhase.CompletedAtHome)
+		{
+			var nextPhase = (LooterPhase)looterPhaseInt;
+			if (nextPhase != CurrentLooterPhase)
+			{
+				CurrentLooterPhase = nextPhase;
+				PlayDesiredMovementOrAttackAnim();
+			}
+		}
+		else if (!IsFrozen && _isAttacking != isAttacking)
+		{
+			_isAttacking = isAttacking;
+			PlayDesiredMovementOrAttackAnim();
+		}
+	}
+
+	public void ForceKillFromHost()
+	{
+		if (IsDead) return;
+		CurrentHp = 0;
+		if (_hpBar != null) _hpBar.Value = 0;
+		Die();
 	}
 
 	private static string FormatNameWithLevel(string name, int level) => $"Lv.{Mathf.Max(1, level)} {name}";

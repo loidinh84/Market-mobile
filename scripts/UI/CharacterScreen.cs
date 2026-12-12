@@ -68,7 +68,9 @@ public partial class CharacterScreen : Control
 
     // Responsive layout nodes
     private Node2D _characterDisplay;
-    private Vector2 _characterDisplayBaseScale = new(0.55f, 0.55f);
+    private Vector2 _characterDisplayBaseScale = new(0.56f, 0.56f);
+    private Control _pedestal;
+    private Control _avatarDock;
     private Control _avatarList;
     private Control _infoPanel;
 
@@ -87,7 +89,7 @@ public partial class CharacterScreen : Control
 
     // Styles for UpgradeBtn
     private StyleBox _defaultBtnStyle;
-    private StyleBoxFlat _confirmBtnStyle;
+    private StyleBox _confirmBtnStyle;
 
     private CharacterProfile[] _characters;
     private PlayerDataManager _data;
@@ -97,6 +99,7 @@ public partial class CharacterScreen : Control
     // Character UI nodes
     private Label _nameValueLabel;
     private Label _roleValueLabel;
+    private Label _roleBadgeLabel;
 
     // Avatar list nodes (tự mở rộng theo đúng số nhân vật trong PlayerDataManager, hiện tại 5 nhân vật)
     private readonly List<PanelContainer> _avatarCards = new();
@@ -174,6 +177,9 @@ public partial class CharacterScreen : Control
 
         var embeddedSidebar = GetNodeOrNull<LeftSidebar>("LeftSidebar");
         embeddedSidebar?.DisableAsEmbedded();
+
+        var dupBg = GetNodeOrNull<Control>("Background");
+        if (dupBg != null) dupBg.Visible = false;
 
         if (modalHost != null)
         {
@@ -255,57 +261,72 @@ public partial class CharacterScreen : Control
         _goldIconTexture = GD.Load<Texture2D>("res://assets/sprites/icons/coin.png");
         _rauIconTexture = GD.Load<Texture2D>("res://assets/sprites/icons/rau.png");
 
-        _btnUpgradeDamage ??= GetNodeOrNull<BaseButton>("InfoPanel/MainVBox/BodyMargin/BodyVBox/StatDamageRow/BtnUpgradeDamage");
-        _btnUpgradeHealth ??= GetNodeOrNull<BaseButton>("InfoPanel/MainVBox/BodyMargin/BodyVBox/StatHealthRow/BtnUpgradeHealth");
-        _btnUpgradeDefense ??= GetNodeOrNull<BaseButton>("InfoPanel/MainVBox/BodyMargin/BodyVBox/StatDefenseRow/BtnUpgradeDefense");
+        _btnUpgradeDamage ??= GetNodeOrNull<BaseButton>("InfoPanel/StatsFrame/BodyVBox/StatsInnerBox/InnerVBox/StatsRowsVBox/StatDamageRow/BtnUpgradeDamage");
+        _btnUpgradeHealth ??= GetNodeOrNull<BaseButton>("InfoPanel/StatsFrame/BodyVBox/StatsInnerBox/InnerVBox/StatsRowsVBox/StatHealthRow/BtnUpgradeHealth");
+        _btnUpgradeDefense ??= GetNodeOrNull<BaseButton>("InfoPanel/StatsFrame/BodyVBox/StatsInnerBox/InnerVBox/StatsRowsVBox/StatDefenseRow/BtnUpgradeDefense");
 
-        _upgradeBtn ??= GetNodeOrNull<Button>("InfoPanel/MainVBox/BodyMargin/BodyVBox/UpgradeBtn");
-        _upgradeDetailsPanel ??= GetNodeOrNull<Control>("InfoPanel/MainVBox/BodyMargin/BodyVBox/UpgradeDetailsPanel");
+        _upgradeBtn ??= GetNodeOrNull<Button>("InfoPanel/StatsFrame/BodyVBox/UpgradeBtn");
+        _upgradeDetailsPanel ??= GetNodeOrNull<Control>("InfoPanel/StatsFrame/BodyVBox/UpgradeDetailsPanel");
 
-        _rowDetailDamage ??= GetNodeOrNull<Control>("InfoPanel/MainVBox/BodyMargin/BodyVBox/UpgradeDetailsPanel/DetailsVBox/RowDamage");
-        _labelBonusDamage ??= GetNodeOrNull<Label>("InfoPanel/MainVBox/BodyMargin/BodyVBox/UpgradeDetailsPanel/DetailsVBox/RowDamage/BonusLabel");
-        _labelCostDamage ??= GetNodeOrNull<Label>("InfoPanel/MainVBox/BodyMargin/BodyVBox/UpgradeDetailsPanel/DetailsVBox/RowDamage/CostHBox/CostLabel");
+        _rowDetailDamage ??= GetNodeOrNull<Control>("InfoPanel/StatsFrame/BodyVBox/UpgradeDetailsPanel/DetailsVBox/RowDamage");
+        _labelBonusDamage ??= GetNodeOrNull<Label>("InfoPanel/StatsFrame/BodyVBox/UpgradeDetailsPanel/DetailsVBox/RowDamage/BonusLabel");
+        _labelCostDamage ??= GetNodeOrNull<Label>("InfoPanel/StatsFrame/BodyVBox/UpgradeDetailsPanel/DetailsVBox/RowDamage/CostHBox/CostLabel");
 
-        _rowDetailHealth ??= GetNodeOrNull<Control>("InfoPanel/MainVBox/BodyMargin/BodyVBox/UpgradeDetailsPanel/DetailsVBox/RowHealth");
-        _labelBonusHealth ??= GetNodeOrNull<Label>("InfoPanel/MainVBox/BodyMargin/BodyVBox/UpgradeDetailsPanel/DetailsVBox/RowHealth/BonusLabel");
-        _labelCostHealth ??= GetNodeOrNull<Label>("InfoPanel/MainVBox/BodyMargin/BodyVBox/UpgradeDetailsPanel/DetailsVBox/RowHealth/CostHBox/CostLabel");
+        _rowDetailHealth ??= GetNodeOrNull<Control>("InfoPanel/StatsFrame/BodyVBox/UpgradeDetailsPanel/DetailsVBox/RowHealth");
+        _labelBonusHealth ??= GetNodeOrNull<Label>("InfoPanel/StatsFrame/BodyVBox/UpgradeDetailsPanel/DetailsVBox/RowHealth/BonusLabel");
+        _labelCostHealth ??= GetNodeOrNull<Label>("InfoPanel/StatsFrame/BodyVBox/UpgradeDetailsPanel/DetailsVBox/RowHealth/CostHBox/CostLabel");
 
-        _rowDetailDefense ??= GetNodeOrNull<Control>("InfoPanel/MainVBox/BodyMargin/BodyVBox/UpgradeDetailsPanel/DetailsVBox/RowDefense");
-        _labelBonusDefense ??= GetNodeOrNull<Label>("InfoPanel/MainVBox/BodyMargin/BodyVBox/UpgradeDetailsPanel/DetailsVBox/RowDefense/BonusLabel");
-        _labelCostDefense ??= GetNodeOrNull<Label>("InfoPanel/MainVBox/BodyMargin/BodyVBox/UpgradeDetailsPanel/DetailsVBox/RowDefense/CostHBox/CostLabel");
+        _rowDetailDefense ??= GetNodeOrNull<Control>("InfoPanel/StatsFrame/BodyVBox/UpgradeDetailsPanel/DetailsVBox/RowDefense");
+        _labelBonusDefense ??= GetNodeOrNull<Label>("InfoPanel/StatsFrame/BodyVBox/UpgradeDetailsPanel/DetailsVBox/RowDefense/BonusLabel");
+        _labelCostDefense ??= GetNodeOrNull<Label>("InfoPanel/StatsFrame/BodyVBox/UpgradeDetailsPanel/DetailsVBox/RowDefense/CostHBox/CostLabel");
 
-        _totalCostLabel ??= GetNodeOrNull<Label>("InfoPanel/MainVBox/BodyMargin/BodyVBox/UpgradeDetailsPanel/DetailsVBox/SummaryRow/TotalCostHBox/TotalCostLabel");
-        _resetUpgradeBtn ??= GetNodeOrNull<Button>("InfoPanel/MainVBox/BodyMargin/BodyVBox/UpgradeDetailsPanel/DetailsVBox/SummaryRow/ResetUpgradeBtn");
+        _totalCostLabel ??= GetNodeOrNull<Label>("InfoPanel/StatsFrame/BodyVBox/UpgradeDetailsPanel/DetailsVBox/SummaryRow/TotalCostHBox/TotalCostLabel");
+        _resetUpgradeBtn ??= GetNodeOrNull<Button>("InfoPanel/StatsFrame/BodyVBox/UpgradeDetailsPanel/DetailsVBox/SummaryRow/ResetUpgradeBtn");
 
-        _progressDamage ??= GetNodeOrNull<ProgressBar>("InfoPanel/MainVBox/BodyMargin/BodyVBox/StatDamageRow/ProgressBar");
-        _labelDamage ??= GetNodeOrNull<Label>("InfoPanel/MainVBox/BodyMargin/BodyVBox/StatDamageRow/ProgressBar/ValueLabel");
-        _progressHealth ??= GetNodeOrNull<ProgressBar>("InfoPanel/MainVBox/BodyMargin/BodyVBox/StatHealthRow/ProgressBar");
-        _labelHealth ??= GetNodeOrNull<Label>("InfoPanel/MainVBox/BodyMargin/BodyVBox/StatHealthRow/ProgressBar/ValueLabel");
-        _progressDefense ??= GetNodeOrNull<ProgressBar>("InfoPanel/MainVBox/BodyMargin/BodyVBox/StatDefenseRow/ProgressBar");
-        _labelDefense ??= GetNodeOrNull<Label>("InfoPanel/MainVBox/BodyMargin/BodyVBox/StatDefenseRow/ProgressBar/ValueLabel");
+        _progressDamage ??= GetNodeOrNull<ProgressBar>("InfoPanel/StatsFrame/BodyVBox/StatsInnerBox/InnerVBox/StatsRowsVBox/StatDamageRow/BarFrame/ProgressBar");
+        _labelDamage ??= GetNodeOrNull<Label>("InfoPanel/StatsFrame/BodyVBox/StatsInnerBox/InnerVBox/StatsRowsVBox/StatDamageRow/BarFrame/ProgressBar/ValueLabel");
+        _progressHealth ??= GetNodeOrNull<ProgressBar>("InfoPanel/StatsFrame/BodyVBox/StatsInnerBox/InnerVBox/StatsRowsVBox/StatHealthRow/BarFrame/ProgressBar");
+        _labelHealth ??= GetNodeOrNull<Label>("InfoPanel/StatsFrame/BodyVBox/StatsInnerBox/InnerVBox/StatsRowsVBox/StatHealthRow/BarFrame/ProgressBar/ValueLabel");
+        _progressDefense ??= GetNodeOrNull<ProgressBar>("InfoPanel/StatsFrame/BodyVBox/StatsInnerBox/InnerVBox/StatsRowsVBox/StatDefenseRow/BarFrame/ProgressBar");
+        _labelDefense ??= GetNodeOrNull<Label>("InfoPanel/StatsFrame/BodyVBox/StatsInnerBox/InnerVBox/StatsRowsVBox/StatDefenseRow/BarFrame/ProgressBar/ValueLabel");
 
         if (_upgradeBtn != null)
         {
             _defaultBtnStyle = _upgradeBtn.GetThemeStylebox("normal");
         }
 
-        _confirmBtnStyle = new StyleBoxFlat
+        var confirmTex = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/btn_confirm_active.png");
+        if (confirmTex != null)
         {
-            BgColor = new Color(0.15f, 0.68f, 0.35f, 1f),
-            BorderWidthLeft = 2,
-            BorderWidthTop = 2,
-            BorderWidthRight = 2,
-            BorderWidthBottom = 2,
-            BorderColor = new Color(1f, 1f, 1f, 1f),
-            CornerRadiusTopLeft = 16,
-            CornerRadiusTopRight = 16,
-            CornerRadiusBottomRight = 16,
-            CornerRadiusBottomLeft = 16,
-            ContentMarginLeft = 32,
-            ContentMarginRight = 32,
-            ContentMarginTop = 10,
-            ContentMarginBottom = 10
-        };
+            _confirmBtnStyle = new StyleBoxTexture
+            {
+                Texture = confirmTex,
+                ContentMarginLeft = 34,
+                ContentMarginRight = 34,
+                ContentMarginTop = 10,
+                ContentMarginBottom = 12
+            };
+        }
+        else
+        {
+            _confirmBtnStyle = new StyleBoxFlat
+            {
+                BgColor = new Color(0.15f, 0.68f, 0.35f, 1f),
+                BorderWidthLeft = 2,
+                BorderWidthTop = 2,
+                BorderWidthRight = 2,
+                BorderWidthBottom = 2,
+                BorderColor = new Color(1f, 0.92f, 0.62f, 1f),
+                CornerRadiusTopLeft = 16,
+                CornerRadiusTopRight = 16,
+                CornerRadiusBottomRight = 16,
+                CornerRadiusBottomLeft = 16,
+                ContentMarginLeft = 32,
+                ContentMarginRight = 32,
+                ContentMarginTop = 10,
+                ContentMarginBottom = 10
+            };
+        }
 
         // Wire up signals
         if (_upgradeBtn != null) _upgradeBtn.Pressed += OnUpgradeBtnPressed;
@@ -329,17 +350,19 @@ public partial class CharacterScreen : Control
         // Responsive layout setup
         _characterDisplay = GetNodeOrNull<Node2D>("CharacterDisplay");
         if (_characterDisplay != null) _characterDisplayBaseScale = _characterDisplay.Scale;
-        _avatarList = GetNodeOrNull<Control>("AvatarList");
+        _pedestal = GetNodeOrNull<Control>("Pedestal");
+        _avatarDock = GetNodeOrNull<Control>("AvatarDock");
+        _avatarList = GetNodeOrNull<Control>("AvatarDock/AvatarList") ?? GetNodeOrNull<Control>("AvatarList");
         _infoPanel = GetNodeOrNull<Control>("InfoPanel");
 
         GetViewport().SizeChanged += UpdateResponsiveLayout;
         UpdateResponsiveLayout();
 
         // Setup Sub-Tabs ("Thông số" & "Trang phục")
-        _tabStats ??= GetNodeOrNull<Button>("InfoPanel/MainVBox/TabsHeader/TabsMargin/SubTabsHBox/TabStats");
-        _tabSkins ??= GetNodeOrNull<Button>("InfoPanel/MainVBox/TabsHeader/TabsMargin/SubTabsHBox/TabSkins");
-        _statsBody ??= GetNodeOrNull<Control>("InfoPanel/MainVBox/BodyMargin/BodyVBox");
-        _skinsBody ??= GetNodeOrNull<Control>("InfoPanel/MainVBox/BodyMargin/SkinsBody");
+        _tabStats ??= GetNodeOrNull<Button>("InfoPanel/TabsHeader/SubTabsHBox/TabStats");
+        _tabSkins ??= GetNodeOrNull<Button>("InfoPanel/TabsHeader/SubTabsHBox/TabSkins");
+        _statsBody ??= GetNodeOrNull<Control>("InfoPanel/StatsFrame/BodyVBox");
+        _skinsBody ??= GetNodeOrNull<Control>("InfoPanel/StatsFrame/SkinsBody");
 
         if (_tabStats != null) _styleTabStatsActive = _tabStats.GetThemeStylebox("normal");
         if (_tabSkins != null) _styleTabStatsInactive = _tabSkins.GetThemeStylebox("normal");
@@ -347,8 +370,9 @@ public partial class CharacterScreen : Control
         if (_tabStats != null) _tabStats.Pressed += () => SwitchSubTab(0);
         if (_tabSkins != null) _tabSkins.Pressed += () => SwitchSubTab(1);
 
-        _nameValueLabel = GetNodeOrNull<Label>("InfoPanel/MainVBox/BodyMargin/BodyVBox/NameHBox/NameValue");
-        _roleValueLabel = GetNodeOrNull<Label>("InfoPanel/MainVBox/BodyMargin/BodyVBox/RoleRow/RoleValueHBox/RoleValue");
+        _nameValueLabel = GetNodeOrNull<Label>("InfoPanel/StatsFrame/BodyVBox/HeaderRow/NameBanner/NameValue");
+        _roleValueLabel = GetNodeOrNull<Label>("InfoPanel/StatsFrame/BodyVBox/StatsInnerBox/InnerVBox/RoleSection/RoleRow/RoleValueHBox/RoleValue");
+        _roleBadgeLabel = GetNodeOrNull<Label>("InfoPanel/StatsFrame/BodyVBox/HeaderRow/RoleBadge/RoleBadgeHBox/RoleBadgeValue");
 
         // Khởi tạo hệ thống Nhân vật & Avatar List
         SetupAvatarsAndLockedOverlay();
@@ -378,26 +402,28 @@ public partial class CharacterScreen : Control
         if (_currentSubTabIndex == index) return;
         _currentSubTabIndex = index;
 
-        var colorWhite = new Color(1f, 1f, 1f, 1f);
-        var colorDarkPurple = new Color(0.18f, 0.12f, 0.32f, 1f);
+        var colorActive = new Color(1f, 0.98f, 0.92f, 1f);
+        var colorInactive = new Color(0.92f, 0.97f, 0.96f, 0.95f);
+        var outlineActive = new Color(0.32f, 0.15f, 0.02f, 0.92f);
+        var outlineInactive = new Color(0.03f, 0.14f, 0.18f, 0.90f);
 
         if (index == 0) // Chuyển sang Tab Thông số
         {
-            ApplySubTabVisual(_tabStats, _styleTabStatsActive, colorWhite, 40);
-            ApplySubTabVisual(_tabSkins, _styleTabStatsInactive, colorDarkPurple, 38);
+            ApplySubTabVisual(_tabStats, _styleTabStatsActive, colorActive, outlineActive, 34);
+            ApplySubTabVisual(_tabSkins, _styleTabStatsInactive, colorInactive, outlineInactive, 32);
 
             AnimateTabContent(_skinsBody, _statsBody);
         }
         else // Chuyển sang Tab Trang phục
         {
-            ApplySubTabVisual(_tabStats, _styleTabStatsInactive, colorDarkPurple, 38);
-            ApplySubTabVisual(_tabSkins, _styleTabStatsActive, colorWhite, 40);
+            ApplySubTabVisual(_tabStats, _styleTabStatsInactive, colorInactive, outlineInactive, 32);
+            ApplySubTabVisual(_tabSkins, _styleTabStatsActive, colorActive, outlineActive, 34);
 
             AnimateTabContent(_statsBody, _skinsBody);
         }
     }
 
-    private void ApplySubTabVisual(Button tab, StyleBox style, Color fontColor, int fontSize)
+    private void ApplySubTabVisual(Button tab, StyleBox style, Color fontColor, Color outlineColor, int fontSize)
     {
         if (tab == null) return;
         if (style != null)
@@ -408,9 +434,10 @@ public partial class CharacterScreen : Control
             tab.AddThemeStyleboxOverride("hover_pressed", style);
         }
         tab.AddThemeColorOverride("font_color", fontColor);
-        tab.AddThemeColorOverride("font_hover_color", fontColor);
+        tab.AddThemeColorOverride("font_hover_color", Colors.White);
         tab.AddThemeColorOverride("font_focus_color", fontColor);
         tab.AddThemeColorOverride("font_pressed_color", fontColor);
+        tab.AddThemeColorOverride("font_outline_color", outlineColor);
         tab.AddThemeFontSizeOverride("font_size", fontSize);
     }
 
@@ -434,12 +461,12 @@ public partial class CharacterScreen : Control
 
     private void SetupSkinsAndModal()
     {
-        _cardOutfit = GetNodeOrNull<PanelContainer>("InfoPanel/MainVBox/BodyMargin/SkinsBody/ScrollContainer/CardsMargin/CardsFlow/CardOutfit");
-        _cardHat = GetNodeOrNull<PanelContainer>("InfoPanel/MainVBox/BodyMargin/SkinsBody/ScrollContainer/CardsMargin/CardsFlow/CardHat");
-        _btnOutfit = GetNodeOrNull<Button>("InfoPanel/MainVBox/BodyMargin/SkinsBody/ScrollContainer/CardsMargin/CardsFlow/CardOutfit/OutfitBtn");
-        _btnHat = GetNodeOrNull<Button>("InfoPanel/MainVBox/BodyMargin/SkinsBody/ScrollContainer/CardsMargin/CardsFlow/CardHat/HatBtn");
-        _hatTexture = GetNodeOrNull<TextureRect>("InfoPanel/MainVBox/BodyMargin/SkinsBody/ScrollContainer/CardsMargin/CardsFlow/CardHat/HatContent/HatTexture");
-        _lockIcon = GetNodeOrNull<TextureRect>("InfoPanel/MainVBox/BodyMargin/SkinsBody/ScrollContainer/CardsMargin/CardsFlow/CardHat/LockLayer/LockIcon");
+        _cardOutfit = GetNodeOrNull<PanelContainer>("InfoPanel/StatsFrame/SkinsBody/ScrollContainer/CardsMargin/CardsFlow/CardOutfit");
+        _cardHat = GetNodeOrNull<PanelContainer>("InfoPanel/StatsFrame/SkinsBody/ScrollContainer/CardsMargin/CardsFlow/CardHat");
+        _btnOutfit = GetNodeOrNull<Button>("InfoPanel/StatsFrame/SkinsBody/ScrollContainer/CardsMargin/CardsFlow/CardOutfit/OutfitBtn");
+        _btnHat = GetNodeOrNull<Button>("InfoPanel/StatsFrame/SkinsBody/ScrollContainer/CardsMargin/CardsFlow/CardHat/HatBtn");
+        _hatTexture = GetNodeOrNull<TextureRect>("InfoPanel/StatsFrame/SkinsBody/ScrollContainer/CardsMargin/CardsFlow/CardHat/HatContent/HatTexture");
+        _lockIcon = GetNodeOrNull<TextureRect>("InfoPanel/StatsFrame/SkinsBody/ScrollContainer/CardsMargin/CardsFlow/CardHat/LockLayer/LockIcon");
 
         if (_cardHat != null) _styleSkinCardNormal = _cardHat.GetThemeStylebox("panel");
         if (_cardOutfit != null) _styleSkinCardActive = _cardOutfit.GetThemeStylebox("panel");
@@ -530,17 +557,13 @@ public partial class CharacterScreen : Control
         _avatarButtons.Clear();
 
         int totalChars = _characters?.Length ?? 0;
-        var templateCard = GetNodeOrNull<PanelContainer>("AvatarList/Avatar3")
-            ?? GetNodeOrNull<PanelContainer>("AvatarList/Avatar1");
-        if (_avatarList is HBoxContainer hbox && totalChars >= 5)
-        {
-            hbox.AddThemeConstantOverride("separation", 12);
-        }
+        var templateCard = _avatarList?.GetNodeOrNull<PanelContainer>("Avatar4")
+            ?? _avatarList?.GetNodeOrNull<PanelContainer>("Avatar1");
 
         for (int i = 0; i < totalChars; i++)
         {
             int index = i;
-            var card = GetNodeOrNull<PanelContainer>($"AvatarList/Avatar{i}");
+            var card = _avatarList?.GetNodeOrNull<PanelContainer>($"Avatar{i}");
             if (card == null && templateCard != null && _avatarList != null)
             {
                 card = templateCard.Duplicate() as PanelContainer;
@@ -554,10 +577,6 @@ public partial class CharacterScreen : Control
             _avatarCards.Add(card);
             if (card != null)
             {
-                if (totalChars >= 5)
-                {
-                    card.CustomMinimumSize = new Vector2(102, 92);
-                }
                 var icon = card.GetNodeOrNull<TextureRect>("AvatarIcon");
                 var lockIcon = card.GetNodeOrNull<TextureRect>("LockCenter/LockIcon");
                 var btn = card.GetNodeOrNull<Button>("AvatarBtn");
@@ -582,7 +601,7 @@ public partial class CharacterScreen : Control
         }
         UpdateResponsiveLayout();
 
-        _charLockedOverlay = GetNodeOrNull<Control>("InfoPanel/MainVBox/BodyMargin/CharacterLockedOverlay")
+        _charLockedOverlay = GetNodeOrNull<Control>("InfoPanel/StatsFrame/CharacterLockedOverlay")
             ?? GetNodeOrNull<Control>("InfoPanel/CharacterLockedOverlay");
         _charBigLockIcon = _charLockedOverlay?.FindChild("BigLockIcon", true, false) as TextureRect;
         _charLockedCurrencyIcon = _charLockedOverlay?.FindChild("CoinIcon", true, false) as TextureRect;
@@ -627,6 +646,7 @@ public partial class CharacterScreen : Control
         // Cập nhật tên và vai trò
         if (_nameValueLabel != null) _nameValueLabel.Text = character.Name;
         if (_roleValueLabel != null) _roleValueLabel.Text = character.Role;
+        if (_roleBadgeLabel != null) _roleBadgeLabel.Text = character.Role;
 
         // Cập nhật chỉ số
         _currentDamage = character.Damage;
@@ -1205,32 +1225,51 @@ public partial class CharacterScreen : Control
         var viewportSize = GetViewportRect().Size;
         var center = viewportSize / 2f;
 
-        // 1. Căn nhân vật (Bà 7) luôn đồng bộ 100% với vòng tròn ma thuật của background
+        // Trục sân khấu căn giữa khoảng trống giữa LeftSidebar (~280px) và InfoPanel bên phải (~748px từ mép phải)
+        const float sidebarW = 280f;
+        const float infoRightMargin = 72f;
+        const float infoPanelW = 676f;
+        float rightEdgeOfStage = Mathf.Max(sidebarW + 400f, viewportSize.X - infoRightMargin - infoPanelW);
+        float stageCenterX = (sidebarW + rightEdgeOfStage) * 0.5f;
+        float stageOffsetFromCenter = stageCenterX - center.X;
+
+        // 1. Căn bục Trống Đồng ngay trên thanh dock 5 nhân vật
+        if (_pedestal != null)
+        {
+            const float pedestalW = 496f;
+            const float pedestalH = 170f;
+            _pedestal.AnchorLeft = 0.5f;
+            _pedestal.AnchorRight = 0.5f;
+            _pedestal.AnchorTop = 1.0f;
+            _pedestal.AnchorBottom = 1.0f;
+            _pedestal.OffsetLeft = stageOffsetFromCenter - pedestalW * 0.5f;
+            _pedestal.OffsetRight = stageOffsetFromCenter + pedestalW * 0.5f;
+            _pedestal.OffsetBottom = -172f;
+            _pedestal.OffsetTop = -172f - pedestalH;
+        }
+
+        // 2. Căn nhân vật đứng đúng chính giữa vòng tròn mặt trên bục Trống Đồng
         if (_characterDisplay != null)
         {
-            _characterDisplay.Position = new Vector2(center.X - 137f, center.Y + 15f);
+            _characterDisplay.Position = new Vector2(stageCenterX, viewportSize.Y - 518f);
         }
 
-        // 2. Căn hàng Avatar (4 hoặc 5+ nhân vật) luôn nằm ngay ngắn dưới chân nhân vật và cách đáy an toàn
-        if (_avatarList != null)
+        // 3. Căn thanh dock 5 ô nhân vật ngay dưới bục Trống Đồng
+        if (_avatarDock != null)
         {
-            _avatarList.AnchorLeft = 0.5f;
-            _avatarList.AnchorRight = 0.5f;
-            _avatarList.AnchorTop = 1.0f;
-            _avatarList.AnchorBottom = 1.0f;
-
-            int count = Mathf.Max(4, _avatarCards.Count);
-            float cardW = count >= 5 ? 102f : 114f;
-            float sep = count >= 5 ? 12f : 16f;
-            float totalW = count * cardW + (count - 1) * sep;
-            float halfWidth = totalW * 0.5f;
-            _avatarList.OffsetLeft = -137f - halfWidth;
-            _avatarList.OffsetRight = -137f + halfWidth;
-            _avatarList.OffsetTop = -156f;
-            _avatarList.OffsetBottom = -60f;
+            const float dockW = 678f;
+            const float dockH = 148f;
+            _avatarDock.AnchorLeft = 0.5f;
+            _avatarDock.AnchorRight = 0.5f;
+            _avatarDock.AnchorTop = 1.0f;
+            _avatarDock.AnchorBottom = 1.0f;
+            _avatarDock.OffsetLeft = stageOffsetFromCenter - dockW * 0.5f;
+            _avatarDock.OffsetRight = stageOffsetFromCenter + dockW * 0.5f;
+            _avatarDock.OffsetBottom = -28f;
+            _avatarDock.OffsetTop = -28f - dockH;
         }
 
-        // 3. Căn bảng thông số (InfoPanel) bám mép phải với khoảng đệm an toàn
+        // 4. Căn bảng thông số (InfoPanel) bám mép phải với khoảng đệm an toàn
         if (_infoPanel != null)
         {
             _infoPanel.AnchorLeft = 1.0f;
@@ -1238,10 +1277,10 @@ public partial class CharacterScreen : Control
             _infoPanel.AnchorTop = 0.0f;
             _infoPanel.AnchorBottom = 0.0f;
 
-            _infoPanel.OffsetRight = -80f;
-            _infoPanel.OffsetLeft = -700f; // Rộng 620px
-            _infoPanel.OffsetTop = 150f;
-            _infoPanel.OffsetBottom = 760f; // Cao 610px
+            _infoPanel.OffsetRight = -infoRightMargin;
+            _infoPanel.OffsetLeft = -(infoRightMargin + infoPanelW);
+            _infoPanel.OffsetTop = 152f;
+            _infoPanel.OffsetBottom = Mathf.Min(viewportSize.Y - 96f, 886f);
         }
     }
 
@@ -1272,7 +1311,7 @@ public partial class CharacterScreen : Control
 
     private void SetUpgradeButtonsState(bool enabled)
     {
-        var color = enabled ? new Color(1f, 1f, 1f, 1f) : new Color(1f, 1f, 1f, 0.35f);
+        var color = enabled ? new Color(1f, 1f, 1f, 1f) : new Color(1f, 1f, 1f, 0.82f);
 
         SetButtonState(_btnUpgradeDamage, enabled, color);
         SetButtonState(_btnUpgradeHealth, enabled, color);
