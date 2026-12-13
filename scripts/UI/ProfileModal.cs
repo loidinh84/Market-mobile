@@ -40,9 +40,9 @@ public partial class ProfileModal : Control
 	};
 
 	/// <summary>
-	/// Bật true để chạm vào huy hiệu Rank trên cuộn cờ sẽ xoay xem trước đủ 7 bậc rank mẫu.
+	/// Mặc định tắt (false) để người chơi không thể tự bấm đổi bậc Rank hiển thị.
 	/// </summary>
-	[Export] public bool AllowClickToPreviewRanks { get; set; } = true;
+	[Export] public bool AllowClickToPreviewRanks { get; set; } = false;
 
 	private Control _backdrop;
 	private Control _dialogFrame;

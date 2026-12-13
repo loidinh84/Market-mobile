@@ -498,6 +498,11 @@ public partial class MatchSummaryScreen : Control
 
 	private void OnHomePressed()
 	{
+		var rt = RealtimeMatchClient.Instance;
+		if (rt != null && string.Equals(rt.ActiveBattlePhase, "ended", System.StringComparison.OrdinalIgnoreCase))
+		{
+			rt.ClearBattleState();
+		}
 		GetTree().ChangeSceneToFile("res://scenes/ui/lobby_screen.tscn");
 	}
 

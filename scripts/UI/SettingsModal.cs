@@ -27,6 +27,7 @@ public partial class SettingsModal : Control
 	private Label _langBtnLabel;
 	private Button _logoutBtn;
 	private Button _deleteAccountBtn;
+	private Button _privacyPolicyBtn;
 
 	// Popup xác nhận xóa tài khoản 2 bước chuẩn Google Play (căn nửa trên tránh bàn phím Android)
 	private Control _deleteConfirmOverlay;
@@ -337,6 +338,31 @@ public partial class SettingsModal : Control
 
 			actionsHBox.AddChild(_deleteAccountBtn);
 			logoutRow.AddChild(actionsHBox);
+
+			var mainVBox = GetNodeOrNull<VBoxContainer>("Center/DialogFrame/BodyRoot/MainVBox");
+			if (mainVBox != null)
+			{
+				var legalRow = new CenterContainer { Name = "LegalLinksRow" };
+				_privacyPolicyBtn = new Button
+				{
+					Name = "PrivacyPolicyBtn",
+					Text = "Chính sách quyền riêng tư",
+					Flat = true,
+					FocusMode = FocusModeEnum.None,
+					MouseDefaultCursorShape = CursorShape.PointingHand
+				};
+				if (OrcishFont != null) _privacyPolicyBtn.AddThemeFontOverride("font", OrcishFont);
+				_privacyPolicyBtn.AddThemeFontSizeOverride("font_size", 22);
+				_privacyPolicyBtn.AddThemeColorOverride("font_color", new Color(0.95f, 0.89f, 0.72f, 0.92f));
+				_privacyPolicyBtn.AddThemeColorOverride("font_hover_color", new Color(1f, 0.96f, 0.82f, 1f));
+				_privacyPolicyBtn.AddThemeColorOverride("font_pressed_color", new Color(1f, 0.86f, 0.48f, 1f));
+				_privacyPolicyBtn.AddThemeColorOverride("font_outline_color", new Color(0.14f, 0.08f, 0.05f, 0.85f));
+				_privacyPolicyBtn.AddThemeConstantOverride("outline_size", 3);
+				_privacyPolicyBtn.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+				_privacyPolicyBtn.Pressed += OnPrivacyPolicyPressed;
+				legalRow.AddChild(_privacyPolicyBtn);
+				mainVBox.AddChild(legalRow);
+			}
 		}
 
 		// Popup xác nhận xóa tài khoản (đặt ở nửa trên màn hình để bàn phím ảo Android không che ô mật khẩu)
@@ -602,6 +628,8 @@ public partial class SettingsModal : Control
 
 			if (res.Success)
 			{
+				RealtimeMatchClient.Instance?.Disconnect();
+				PlayerDataManager.Instance?.ResetAllData();
 				PlayerDataManager.Instance?.ClearOnlineSession();
 				SetDeleteStatus("Tài khoản đã được xóa vĩnh viễn!", new Color(0.48f, 0.96f, 0.68f, 1f));
 				await ToSignal(GetTree().CreateTimer(0.6), SceneTreeTimer.SignalName.Timeout);
@@ -627,6 +655,13 @@ public partial class SettingsModal : Control
 				_deleteConfirmBtn.Text = "Xác nhận xóa";
 			}
 		}
+	}
+
+	private void OnPrivacyPolicyPressed()
+	{
+		var api = ApiClient.Instance ?? GetNodeOrNull<ApiClient>("/root/ApiClient");
+		string url = api?.PrivacyPolicyUrl ?? $"{ApiClient.ProductionBaseUrl}/privacy";
+		OS.ShellOpen(url);
 	}
 
 	private void SetDeleteStatus(string text, Color color)
