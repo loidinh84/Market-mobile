@@ -27,6 +27,7 @@ public partial class EventsScreen : Control
 	private LineEdit _giftcodeInput;
 	private Button _giftcodeRedeemBtn;
 	private readonly HashSet<string> _redeemedGiftcodes = new(StringComparer.OrdinalIgnoreCase);
+	private bool _isRedeemingGiftcode = false;
 	private BaseButton _backBtn;
 	private Button _ratesBtn;
 	private Button _rulesBtn;
@@ -847,10 +848,22 @@ public partial class EventsScreen : Control
 
 	private void OnRedeemGiftcodePressed()
 	{
+		if (_isRedeemingGiftcode) return;
 		string code = (_giftcodeInput?.Text ?? string.Empty).Trim().ToUpperInvariant();
 		if (string.IsNullOrEmpty(code))
 		{
 			ShowToast("Vui lòng nhập mã Giftcode!");
+			return;
+		}
+
+		if (_data != null && _data.IsOnlineSession && ApiClient.Instance != null)
+		{
+			if (_data.HasClaimedGiftcode(code))
+			{
+				ShowToast($"Mã {code} đã được sử dụng trước đó!");
+				return;
+			}
+			_ = RedeemGiftcodeOnlineAsync(code);
 			return;
 		}
 
@@ -881,6 +894,41 @@ public partial class EventsScreen : Control
 			default:
 				ShowToast("Mã Giftcode không hợp lệ hoặc đã hết hạn!");
 				break;
+		}
+	}
+
+	private async Task RedeemGiftcodeOnlineAsync(string code)
+	{
+		var api = ApiClient.Instance;
+		if (api == null || _data == null) return;
+
+		_isRedeemingGiftcode = true;
+		if (_giftcodeRedeemBtn != null) _giftcodeRedeemBtn.Disabled = true;
+		try
+		{
+			var res = await api.RedeemGiftcodeAsync(code);
+			if (!IsInstanceValid(this) || !IsInsideTree()) return;
+
+			if (res.Success && res.Data != null)
+			{
+				_redeemedGiftcodes.Add(code);
+				_data.ApplyServerGiftcodeRedeemed(res.Data);
+				if (_giftcodeInput != null) _giftcodeInput.Text = string.Empty;
+				ShowToast(string.IsNullOrWhiteSpace(res.Data.Message)
+					? "Nhận quà Giftcode thành công!"
+					: res.Data.Message);
+			}
+			else
+			{
+				ShowToast(string.IsNullOrWhiteSpace(res.Message)
+					? "Mã Giftcode không hợp lệ hoặc đã hết hạn!"
+					: res.Message);
+			}
+		}
+		finally
+		{
+			_isRedeemingGiftcode = false;
+			if (IsInstanceValid(_giftcodeRedeemBtn)) _giftcodeRedeemBtn.Disabled = false;
 		}
 	}
 

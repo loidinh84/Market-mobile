@@ -22,6 +22,7 @@ public partial class MatchFoundOverlay : Control
 
 	private sealed class PlayerSlotWidget
 	{
+		public string PlayerId;
 		public Control Root;
 		public TextureRect BarBg;
 		public TextureRect AvatarFrame;
@@ -541,7 +542,8 @@ public partial class MatchFoundOverlay : Control
 				Texture2D badge = isRanked
 					? GD.Load<Texture2D>(ProfileModal.RankTiers[Mathf.Clamp(p.RankTier, 0, ProfileModal.RankTiers.Length - 1)].TexturePath)
 					: null;
-				var slot = CreatePlayerBarWidget(name, isLeftSide: true, barW, barH, badge, autoReadyAt: 0f);
+				var slot = CreatePlayerBarWidget(name, isLeftSide: true, barW, barH, badge, autoReadyAt: 0f,
+					avatarTex: PlayerAvatarCatalog.GetTexture(p.AvatarStyleIndex), playerId: p.Id);
 				_leftTeamVBox?.AddChild(slot.Root);
 				_slots.Add(slot);
 			}
@@ -552,7 +554,8 @@ public partial class MatchFoundOverlay : Control
 				Texture2D badge = isRanked
 					? GD.Load<Texture2D>(ProfileModal.RankTiers[Mathf.Clamp(p.RankTier, 0, ProfileModal.RankTiers.Length - 1)].TexturePath)
 					: null;
-				var slot = CreatePlayerBarWidget(name, isLeftSide: false, barW, barH, badge, autoReadyAt: 0f);
+				var slot = CreatePlayerBarWidget(name, isLeftSide: false, barW, barH, badge, autoReadyAt: 0f,
+					avatarTex: PlayerAvatarCatalog.GetTexture(p.AvatarStyleIndex), playerId: p.Id);
 				_rightTeamVBox?.AddChild(slot.Root);
 				_slots.Add(slot);
 			}
@@ -560,7 +563,8 @@ public partial class MatchFoundOverlay : Control
 		}
 
 		// Slot 0: Bạn (bên trái)
-		var selfSlot = CreatePlayerBarWidget("Bạn", isLeftSide: true, barW, barH, defaultRankBadgeTex, autoReadyAt: 0f);
+		var selfSlot = CreatePlayerBarWidget("Bạn", isLeftSide: true, barW, barH, defaultRankBadgeTex, autoReadyAt: 0f,
+			avatarTex: PlayerAvatarCatalog.GetTexture(data?.AvatarStyleIndex ?? 0));
 		_leftTeamVBox?.AddChild(selfSlot.Root);
 		_slots.Add(selfSlot);
 
@@ -595,7 +599,9 @@ public partial class MatchFoundOverlay : Control
 		float barW,
 		float barH,
 		Texture2D rankBadgeTex,
-		float autoReadyAt)
+		float autoReadyAt,
+		Texture2D avatarTex = null,
+		string playerId = null)
 	{
 		var root = new Control
 		{
@@ -640,17 +646,18 @@ public partial class MatchFoundOverlay : Control
 		PlaceRect(avatarClip, ringCenterX - innerDiam * 0.5f, ringCenterY - innerDiam * 0.5f, innerDiam, innerDiam);
 		root.AddChild(avatarClip);
 
-		if (TexAvatar != null)
+		var resolvedAvatar = avatarTex ?? TexAvatar;
+		if (resolvedAvatar != null)
 		{
-			var avatarTex = new TextureRect
+			var avatarNode = new TextureRect
 			{
 				ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
 				StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
 				MouseFilter = MouseFilterEnum.Ignore,
-				Texture = TexAvatar
+				Texture = resolvedAvatar
 			};
-			avatarTex.SetAnchorsPreset(LayoutPreset.FullRect);
-			avatarClip.AddChild(avatarTex);
+			avatarNode.SetAnchorsPreset(LayoutPreset.FullRect);
+			avatarClip.AddChild(avatarNode);
 		}
 
 		// Viền tròn vàng (chờ) / xanh ngọc (sẵn sàng) chồng khít lên vòng tròn trên thanh
@@ -742,6 +749,7 @@ public partial class MatchFoundOverlay : Control
 
 		return new PlayerSlotWidget
 		{
+			PlayerId = playerId,
 			Root = root,
 			BarBg = barBg,
 			AvatarFrame = avatarFrame,
@@ -771,7 +779,7 @@ public partial class MatchFoundOverlay : Control
 		if (_isOnlineMode)
 		{
 			string selfId = RealtimeMatchClient.Instance?.SelfPlayerId ?? string.Empty;
-			int selfIdx = _onlinePlayers.FindIndex(p => !string.IsNullOrEmpty(selfId) && p.Id == selfId);
+			int selfIdx = _slots.FindIndex(s => !string.IsNullOrEmpty(selfId) && s.PlayerId == selfId);
 			if (selfIdx >= 0 && selfIdx < _slots.Count) SetSlotReady(_slots[selfIdx], true);
 			else if (_slots.Count > 0) SetSlotReady(_slots[0], true);
 

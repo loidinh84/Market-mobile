@@ -118,8 +118,10 @@ public partial class BattleMatchController : Node
 	private bool _matchEnded = false;
 	private bool _isPaused = false;
 	private bool _pausedByBranchPicker = false;
+	private bool _isUnlimitedMatchTime = false;
 	private float _matchDurationTotal = 300f;
 	private float _matchTimeRemaining = 300f;
+	private float _matchElapsedSeconds = 0f;
 	private bool _suddenDeathAnnounced = false;
 
 	private int _allyMaxHp = 1500;
@@ -549,13 +551,25 @@ public partial class BattleMatchController : Node
 
 		_hud?.BindCharacterLineup(_lineup);
 
-		// Nạp 3 ô Vật phẩm mang vào trận (ưu tiên đúng danh sách người chơi chọn ở PreMatchPrepScreen; nếu rỗng thì nạp mặc định 3 món Figma)
+		// Nạp 3 ô Vật phẩm mang vào trận (ưu tiên đúng danh sách người chơi chọn ở PreMatchPrepScreen; tắt hoàn toàn nếu phòng Custom tắt vật phẩm)
+		bool allowConsumables = _data == null || _data.SelectedPlayType != PlayMatchType.Custom || _data.CustomAllowConsumables;
 		string[] chosenItems = _data?.ActiveMatchItemIds;
 		string[] fallbackItems = { "item_boost_ccd", "item_boost_cct", "item_boost_spawn" };
 		bool hasChosen = chosenItems != null && chosenItems.Length > 0;
 
 		for (int i = 0; i < _equippedItems.Length; i++)
 		{
+			if (!allowConsumables)
+			{
+				_equippedItems[i] = new EquippedItemRuntime
+				{
+					ItemId = null,
+					Meta = null,
+					UsesLeft = 0,
+					ActiveRemaining = 0f
+				};
+				continue;
+			}
 			string itemId = hasChosen
 				? (i < chosenItems.Length ? chosenItems[i] : null)
 				: fallbackItems[i];
@@ -577,8 +591,12 @@ public partial class BattleMatchController : Node
 		_matchEnded = false;
 		_isPaused = false;
 		bool isCustom = _data != null && _data.SelectedPlayType == PlayMatchType.Custom;
-		_matchDurationTotal = isCustom && _data.CustomMatchMinutes > 0 ? _data.CustomMatchMinutes * 60f : 300f;
+		_isUnlimitedMatchTime = isCustom && _data.CustomMatchMinutes == 0;
+		_matchDurationTotal = _isUnlimitedMatchTime
+			? 0f
+			: (isCustom && _data.CustomMatchMinutes > 0 ? _data.CustomMatchMinutes * 60f : 300f);
 		_matchTimeRemaining = _matchDurationTotal;
+		_matchElapsedSeconds = 0f;
 		_suddenDeathAnnounced = false;
 
 		_allyMaxHp = 1500;
@@ -673,25 +691,29 @@ public partial class BattleMatchController : Node
 
 	private void UpdateTimersAndBuffs(float dt)
 	{
-		_matchTimeRemaining = Mathf.Max(0f, _matchTimeRemaining - dt);
-		bool isSuddenDeath = _matchTimeRemaining <= 90f;
-		if (isSuddenDeath && !_suddenDeathAnnounced)
+		_matchElapsedSeconds += dt;
+		if (!_isUnlimitedMatchTime)
 		{
-			_suddenDeathAnnounced = true;
-			_hud?.ShowEventBanner("Giờ chợ tan! Tốc độ củ cải x2!", new Color(1f, 0.90f, 0.36f, 1f), 3.0f);
-		}
-
-		if (_matchTimeRemaining <= 0f)
-		{
-			// Trong PvP online, chỉ Đội 1 (Host) quyết định hết giờ để tránh 2 máy lệch nhau báo 2 kết quả trái ngược
-			if (IsPvpClient)
+			_matchTimeRemaining = Mathf.Max(0f, _matchTimeRemaining - dt);
+			bool isSuddenDeath = _matchTimeRemaining <= 90f;
+			if (isSuddenDeath && !_suddenDeathAnnounced)
 			{
-				_matchTimeRemaining = 0f;
+				_suddenDeathAnnounced = true;
+				_hud?.ShowEventBanner("Giờ chợ tan! Tốc độ củ cải x2!", new Color(1f, 0.90f, 0.36f, 1f), 3.0f);
+			}
+
+			if (_matchTimeRemaining <= 0f)
+			{
+				// Trong PvP online, chỉ Đội 1 (Host) quyết định hết giờ để tránh 2 máy lệch nhau báo 2 kết quả trái ngược
+				if (IsPvpClient)
+				{
+					_matchTimeRemaining = 0f;
+					return;
+				}
+				bool allyWins = _allyHp >= _enemyHp;
+				EndMatch(allyWins, allyWins ? "Hết giờ — Chợ Ta giữ vững máu cao hơn!" : "Hết giờ — Chợ Địch còn nhiều máu hơn!");
 				return;
 			}
-			bool allyWins = _allyHp >= _enemyHp;
-			EndMatch(allyWins, allyWins ? "Hết giờ — Chợ Ta giữ vững máu cao hơn!" : "Hết giờ — Chợ Địch còn nhiều máu hơn!");
-			return;
 		}
 
 		if (_defenseBurstCooldown > 0f) _defenseBurstCooldown = Mathf.Max(0f, _defenseBurstCooldown - dt);
@@ -789,7 +811,7 @@ public partial class BattleMatchController : Node
 		if (_economy == null) return;
 		float gardenMult = 1f + _gardenLevel * 0.16f;
 		float midMult = _midFlagOwner > 0 ? 1.20f : 1.0f;
-		float suddenMult = _matchTimeRemaining <= 90f ? 2.0f : 1.0f;
+		float suddenMult = (!_isUnlimitedMatchTime && _matchTimeRemaining <= 90f) ? 2.0f : 1.0f;
 
 		_economy.MaxRedRadish = 15 + _gardenLevel * 3;
 		_economy.MaxWhiteRadish = 10 + _gardenLevel * 2;
@@ -817,11 +839,11 @@ public partial class BattleMatchController : Node
 			BotDifficulty.Medium => 5.4f,
 			_ => 6.6f
 		};
-		if (_matchTimeRemaining <= 90f) baseInterval *= 0.72f;
+		if (!_isUnlimitedMatchTime && _matchTimeRemaining <= 90f) baseInterval *= 0.72f;
 		_enemySpawnTimer = baseInterval + (float)GD.RandRange(-0.5, 0.8);
 
 		// Enemy tự lên cấp Chợ & chọn nhánh thực phẩm phòng thủ giữa trận cho kịch tính
-		float elapsed = _matchDurationTotal - _matchTimeRemaining;
+		float elapsed = _isUnlimitedMatchTime ? _matchElapsedSeconds : (_matchDurationTotal - _matchTimeRemaining);
 		if (elapsed > 150f && _enemyMarketLevel < 3)
 		{
 			_enemyMarketLevel = 3;
@@ -1710,6 +1732,8 @@ public partial class BattleMatchController : Node
 			Position = spawnPos
 		};
 		unit.Initialize(profile, isAlly, laneY, statMult, unitLevel, flankSide, AllyBasePos.Y);
+		Color unitTint = CharacterVisualCatalog.GetEffectiveTintWithSkin(profile, isAlly ? _data?.EquippedShopSkinId : null);
+		unit.ApplyVisualTint(unitTint);
 
 		// Bù trễ mạng khi nhận lính PvP từ máy đối thủ để 2 màn hình khớp vị trí trên cầu ngay từ frame đầu
 		if (!explicitPosOverride.HasValue && !isLooter && latencyCatchupSec > 0.01f)
@@ -1728,6 +1752,7 @@ public partial class BattleMatchController : Node
 	private void OnItemSlotPressed(int slotIndex)
 	{
 		if (_isPaused || _matchEnded) return;
+		if (_data != null && _data.SelectedPlayType == PlayMatchType.Custom && !_data.CustomAllowConsumables) return;
 		if (slotIndex < 0 || slotIndex >= _equippedItems.Length) return;
 		if (_sharedItemCooldown > 0.05f) return;
 
@@ -1737,8 +1762,9 @@ public partial class BattleMatchController : Node
 		int qty = GetEffectiveItemInventoryQty(slot.ItemId);
 		if (qty <= 0) return;
 
-		// Nếu có PlayerDataManager thật và vật phẩm là tiêu hao, trừ 1 trong túi
-		if (_data != null && slot.Meta != null && slot.Meta.IsConsumable && _data.GetItemQuantity(slot.ItemId) > 0)
+		// Nếu vật phẩm đã được server trừ khi bắt đầu trận online (Bot/PvP) thì không trừ trùng lần 2
+		bool preConsumedByServer = _data != null && _data.IsMatchItemPreConsumedByServer(slot.ItemId);
+		if (!preConsumedByServer && _data != null && slot.Meta != null && slot.Meta.IsConsumable && _data.GetItemQuantity(slot.ItemId) > 0)
 		{
 			_data.TryConsumeItem(slot.ItemId, 1);
 		}
@@ -2090,7 +2116,7 @@ public partial class BattleMatchController : Node
 		if (_economy != null) _economy.IsPaused = true;
 		_hud?.HideDefenseBranchPicker();
 
-		float elapsedSecF = Mathf.Max(1f, _matchDurationTotal - _matchTimeRemaining);
+		float elapsedSecF = Mathf.Max(1f, _isUnlimitedMatchTime ? _matchElapsedSeconds : (_matchDurationTotal - _matchTimeRemaining));
 		int elapsedSec = Mathf.RoundToInt(elapsedSecF);
 		int totalDmg = Mathf.Max(1, _totalUnitDamageDealt + _totalBaseDefenseDamageDealt);
 		float baseSharePct = (_totalBaseDefenseDamageDealt * 100f) / totalDmg;
@@ -2103,7 +2129,8 @@ public partial class BattleMatchController : Node
 		         $"baseDmgShare={baseSharePct:0.0}% ({_totalBaseDefenseDamageDealt}/{totalDmg}) " +
 		         $"freezeTotal={_totalEnemyFreezeSeconds:0.1}s tienLePerMin={cashPerMin:0.0} | {subtitle}");
 
-		bool isDraw = _matchTimeRemaining <= 0f && _allyHp == _enemyHp;
+		bool isDraw = !_isUnlimitedMatchTime && _matchTimeRemaining <= 0f && _allyHp == _enemyHp;
+		_data?.ClearPreConsumedOnlineMatchItems();
 		string resultStr = isDraw ? "draw" : (victory ? "win" : "lose");
 		PlayMatchType currentPlayType = IsOnlinePvp
 			? _realtime.ActivePlayType
@@ -2281,6 +2308,11 @@ public partial class BattleMatchController : Node
 	private void GrantMatchGold(int amount, Vector2 worldDropPos)
 	{
 		if (amount <= 0 || _economy == null) return;
+		if (string.Equals(_data?.EquippedShopSkinId, "skin_apron_gold", StringComparison.OrdinalIgnoreCase))
+		{
+			int bonus = amount >= 10 ? Mathf.Max(1, Mathf.RoundToInt(amount * 0.05f)) : 0;
+			amount += bonus;
+		}
 		_totalGoldEarned += amount;
 		_economy.AddKillGold(amount);
 		_hud?.SpawnFlyingBillFromWorld(worldDropPos, amount, showRewardPopup: true);
@@ -2320,6 +2352,7 @@ public partial class BattleMatchController : Node
 			_data.ActiveServerMatchId = string.Empty;
 			_ = ApiClient.Instance.FinishMatchAsync(abandonedId, "left");
 		}
+		_data?.ClearPreConsumedOnlineMatchItems();
 		_isPaused = false;
 		GetTree().ChangeSceneToFile("res://scenes/ui/lobby_screen.tscn");
 	}
@@ -2418,7 +2451,7 @@ public partial class BattleMatchController : Node
 			t1Max = _allyMaxHp,
 			t2Hp = _enemyHp,
 			t2Max = _enemyMaxHp,
-			timeRem = _matchTimeRemaining,
+			timeRem = _isUnlimitedMatchTime ? -1f : _matchTimeRemaining,
 			flagOwner = _midFlagOwner,
 			flagProg = _midFlagCaptureProgress,
 			t1Lv = _marketLevel,
@@ -2499,7 +2532,9 @@ public partial class BattleMatchController : Node
 		int t1Hp = Mathf.Clamp(ReadJsonInt(data, "t1Hp", _enemyHp), 0, t1Max);
 		int t2Max = Mathf.Clamp(ReadJsonInt(data, "t2Max", _allyMaxHp), 500, 10000);
 		int t2Hp = Mathf.Clamp(ReadJsonInt(data, "t2Hp", _allyHp), 0, t2Max);
-		float timeRem = Mathf.Clamp(ReadJsonFloat(data, "timeRem", _matchTimeRemaining), 0f, _matchDurationTotal);
+		float rawTimeRem = ReadJsonFloat(data, "timeRem", _isUnlimitedMatchTime ? -1f : _matchTimeRemaining);
+		bool unlimitedFromHost = _isUnlimitedMatchTime || rawTimeRem < 0f;
+		float timeRem = unlimitedFromHost ? 0f : Mathf.Clamp(rawTimeRem, 0f, Mathf.Max(1f, _matchDurationTotal));
 		int hostFlagOwner = ReadJsonInt(data, "flagOwner", 0);
 		float hostFlagProg = Mathf.Clamp(ReadJsonFloat(data, "flagProg", 0f), -1f, 1f);
 		int t1Lv = Mathf.Clamp(ReadJsonInt(data, "t1Lv", _enemyMarketLevel), 1, 3);
@@ -2538,7 +2573,7 @@ public partial class BattleMatchController : Node
 			_hud?.FlashAllyBaseDamage();
 		}
 
-		if (Mathf.Abs(_matchTimeRemaining - timeRem) > 0.15f)
+		if (!unlimitedFromHost && Mathf.Abs(_matchTimeRemaining - timeRem) > 0.15f)
 		{
 			_matchTimeRemaining = timeRem;
 		}
@@ -2621,7 +2656,7 @@ public partial class BattleMatchController : Node
 		{
 			EndMatch(victory: true, "Bạn đã phá sập Chợ Địch và làm chủ phiên chợ!");
 		}
-		else if (_matchTimeRemaining <= 0.01f)
+		else if (!unlimitedFromHost && _matchTimeRemaining <= 0.01f)
 		{
 			bool allyWins = _allyHp >= _enemyHp;
 			EndMatch(allyWins, allyWins ? "Hết giờ — Chợ Ta giữ vững máu cao hơn!" : "Hết giờ — Chợ Địch còn nhiều máu hơn!");
@@ -2920,7 +2955,8 @@ public partial class BattleMatchController : Node
 			out int fallbackR,
 			out int fallbackE,
 			out int fallbackRp);
-		int elapsedSec = Mathf.Max(1, Mathf.RoundToInt(_matchDurationTotal - _matchTimeRemaining));
+		int elapsedSec = Mathf.Max(1, Mathf.RoundToInt(_isUnlimitedMatchTime ? _matchElapsedSeconds : (_matchDurationTotal - _matchTimeRemaining)));
+		_data?.ClearPreConsumedOnlineMatchItems();
 		int cDelta = finishDto.Rewards?.CoinsDelta ?? fallbackC;
 		int rDelta = finishDto.Rewards?.RauDelta ?? fallbackR;
 		int eDelta = finishDto.Rewards?.ExpDelta ?? fallbackE;
@@ -2998,7 +3034,7 @@ public partial class BattleMatchController : Node
 		_hud.UpdateMatchHeader(
 			_allyHp, _allyMaxHp, _marketLevel,
 			_enemyHp, _enemyMaxHp, _enemyMarketLevel,
-			_matchTimeRemaining, _matchTimeRemaining <= 90f, _midFlagOwner);
+			_isUnlimitedMatchTime ? -1f : _matchTimeRemaining, !_isUnlimitedMatchTime && _matchTimeRemaining <= 90f, _midFlagOwner);
 
 		OnRadishesChanged(_economy.RedRadish, _economy.WhiteRadish, _economy.RedProgress, _economy.WhiteProgress);
 		SyncLooterActiveCapHud();
@@ -3248,6 +3284,10 @@ public partial class BattleMatchController : Node
 	private int GetEffectiveItemInventoryQty(string itemId)
 	{
 		if (_data == null) return 3;
+		if (_data.IsMatchItemPreConsumedByServer(itemId))
+		{
+			return Mathf.Max(1, _data.GetItemQuantity(itemId));
+		}
 		int realQty = _data.GetItemQuantity(itemId);
 		return realQty > 0 ? realQty : 0;
 	}

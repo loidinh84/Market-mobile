@@ -203,8 +203,12 @@ public partial class RealtimeMatchClient : Node
 	public event Action<string, string, bool> MatchCancelled;
 	public event Action<RealtimeCustomRoomDto> CustomRoomUpdated;
 	public event Action CustomRoomLeft;
+	public event Action<string, string> CustomKicked;
 	public event Action<RealtimeCustomInviteDto> CustomInviteReceived;
 	public event Action<string> CustomInviteSent;
+	public event Action<string, string, string> FriendRequestReceived;
+	public event Action<string, string, string> FriendRequestAccepted;
+	public event Action<JsonElement> MarketListingSold;
 	public event Action<string, string, PlayMatchType, TeamMode, string, int, int, List<RealtimePlayerDto>> BattleCreated;
 	public event Action<string, string, int, int> BattleLoadoutProgress;
 	public event Action<string, string, List<RealtimePlayerDto>> BattleStarted;
@@ -427,6 +431,12 @@ public partial class RealtimeMatchClient : Node
 	public void SendCustomLeave()
 	{
 		SendMessage("custom_leave", new { });
+	}
+
+	public void SendCustomKick(string targetPlayerId)
+	{
+		if (string.IsNullOrWhiteSpace(targetPlayerId)) return;
+		SendMessage("custom_kick", new { targetPlayerId = targetPlayerId.Trim() });
 	}
 
 	public void SendCustomStart()
@@ -763,6 +773,10 @@ public partial class RealtimeMatchClient : Node
 			{
 				var room = DeserializeSelf<RealtimeCustomRoomDto>(payload);
 				ActiveCustomRoom = room;
+				if (room?.CustomConfig != null)
+				{
+					ActiveCustomConfig = room.CustomConfig;
+				}
 				if (room != null) CustomRoomUpdated?.Invoke(room);
 				break;
 			}
@@ -771,6 +785,15 @@ public partial class RealtimeMatchClient : Node
 				ActiveCustomRoom = null;
 				CustomRoomLeft?.Invoke();
 				break;
+
+			case "custom_kicked":
+			{
+				ActiveCustomRoom = null;
+				string roomCode = GetString(payload, "roomCode");
+				string reason = GetString(payload, "reason", "Bạn đã bị mời ra khỏi phòng Custom!");
+				CustomKicked?.Invoke(roomCode, reason);
+				break;
+			}
 
 			case "custom_invite_received":
 			{
@@ -806,9 +829,15 @@ public partial class RealtimeMatchClient : Node
 				if (data != null)
 				{
 					data.ActiveServerMatchId = ActiveMatchId;
+					int specCount = ReadCustomInt(ActiveCustomConfig, "spectatorCount", "spectatorSeats", data.CustomSpectatorCount);
+					int matchMins = ReadCustomInt(ActiveCustomConfig, "matchMinutes", null, data.CustomMatchMinutes);
+					int startRed = ReadCustomInt(ActiveCustomConfig, "startingRedRadish", null, data.CustomStartingRedRadish);
+					int startWhite = ReadCustomInt(ActiveCustomConfig, "startingWhiteRadish", null, data.CustomStartingWhiteRadish);
+					bool allowCons = ReadCustomBool(ActiveCustomConfig, "allowConsumables", null, data.CustomAllowConsumables);
+					bool isPriv = ReadCustomBool(ActiveCustomConfig, "isPrivate", "isPrivateRoom", data.CustomIsPrivate);
+
 					data.SetMatchConfiguration(ActivePlayType, ActiveTeamMode, ActiveMapId, data.SelectedBotDifficulty,
-						data.CustomSpectatorCount, data.CustomMatchMinutes, data.CustomStartingRedRadish,
-						data.CustomStartingWhiteRadish, data.CustomAllowConsumables, data.CustomIsPrivate);
+						specCount, matchMins, startRed, startWhite, allowCons, isPriv, syncToServer: false);
 				}
 
 				BattleCreated?.Invoke(ActiveRoomId, ActiveMatchId, ActivePlayType, ActiveTeamMode, ActiveMapId, ActiveYourTeam, ActivePrepTimeoutSeconds, ActivePlayers);
@@ -839,6 +868,11 @@ public partial class RealtimeMatchClient : Node
 				if (players != null && players.Count > 0)
 				{
 					ActivePlayers = players;
+					var selfPlayer = players.Find(p => !string.IsNullOrEmpty(SelfPlayerId) && p.Id == SelfPlayerId);
+					if (selfPlayer?.Loadout?.ItemIds != null)
+					{
+						PlayerDataManager.Instance?.MarkOnlineMatchItemsPreConsumed(selfPlayer.Loadout.ItemIds);
+					}
 				}
 				BattleStarted?.Invoke(ActiveRoomId, ActiveMatchId, ActivePlayers);
 				break;
@@ -963,7 +997,41 @@ public partial class RealtimeMatchClient : Node
 				}
 				break;
 			}
+
+			case "friend_request_received":
+				FriendRequestReceived?.Invoke(
+					GetString(payload, "fromPlayerId"),
+					GetString(payload, "fromDisplayName", "Người chơi"),
+					GetString(payload, "fromPlayerCode"));
+				break;
+
+			case "friend_request_accepted":
+				FriendRequestAccepted?.Invoke(
+					GetString(payload, "byPlayerId"),
+					GetString(payload, "byDisplayName", "Người chơi"),
+					GetString(payload, "byPlayerCode"));
+				break;
+
+			case "market_listing_sold":
+				MarketListingSold?.Invoke(payload.Clone());
+				break;
 		}
+	}
+
+	private static int ReadCustomInt(Dictionary<string, JsonElement> cfg, string key, string legacyKey, int fallback)
+	{
+		if (cfg == null) return fallback;
+		if (cfg.TryGetValue(key, out var el) && el.ValueKind == JsonValueKind.Number && el.TryGetInt32(out int v)) return v;
+		if (!string.IsNullOrEmpty(legacyKey) && cfg.TryGetValue(legacyKey, out var leg) && leg.ValueKind == JsonValueKind.Number && leg.TryGetInt32(out int lv)) return lv;
+		return fallback;
+	}
+
+	private static bool ReadCustomBool(Dictionary<string, JsonElement> cfg, string key, string legacyKey, bool fallback)
+	{
+		if (cfg == null) return fallback;
+		if (cfg.TryGetValue(key, out var el) && (el.ValueKind == JsonValueKind.True || el.ValueKind == JsonValueKind.False)) return el.GetBoolean();
+		if (!string.IsNullOrEmpty(legacyKey) && cfg.TryGetValue(legacyKey, out var leg) && (leg.ValueKind == JsonValueKind.True || leg.ValueKind == JsonValueKind.False)) return leg.GetBoolean();
+		return fallback;
 	}
 
 	private async Task RefreshAccessTokenBeforeReconnectAsync()
