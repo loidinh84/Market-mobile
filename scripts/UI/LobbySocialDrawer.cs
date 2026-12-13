@@ -49,6 +49,7 @@ public partial class LobbySocialDrawer : Control
 		public string MessageId { get; init; }
 		public string SenderId { get; init; }
 		public string Sender { get; init; }
+		public int SenderAvatarStyleIndex { get; init; } = 0;
 		public string Text { get; init; }
 		public string StickerId { get; init; }
 		public bool IsSelf { get; init; }
@@ -1678,7 +1679,7 @@ public partial class LobbySocialDrawer : Control
 
 		var avatarFrame = new PanelContainer { CustomMinimumSize = new Vector2(56, 56), SizeFlagsVertical = SizeFlags.ShrinkBegin, MouseFilter = MouseFilterEnum.Ignore };
 		avatarFrame.AddThemeStyleboxOverride("panel", _avatarFrame);
-		avatarFrame.AddChild(new TextureRect { Texture = TexAvatar, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = MouseFilterEnum.Ignore });
+		avatarFrame.AddChild(new TextureRect { Texture = PlayerAvatarCatalog.GetTexture(msg.SenderAvatarStyleIndex) ?? TexAvatar, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered, MouseFilter = MouseFilterEnum.Ignore });
 		row.AddChild(avatarFrame);
 
 		var otherCol = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Pass };
@@ -2013,7 +2014,7 @@ public partial class LobbySocialDrawer : Control
 		AppendChatMessage(_activeThreadId, "Bạn", txt, isSelf: true);
 	}
 
-	private void AppendChatMessage(string threadId, string sender, string text, bool isSelf, string stickerId = null, string messageId = null, string timeLabel = null, bool isSystemNotice = false, bool isErrorNotice = false, string senderId = null)
+	private void AppendChatMessage(string threadId, string sender, string text, bool isSelf, string stickerId = null, string messageId = null, string timeLabel = null, bool isSystemNotice = false, bool isErrorNotice = false, string senderId = null, int senderAvatarStyleIndex = 0)
 	{
 		if (!_threads.TryGetValue(threadId, out var thread)) return;
 
@@ -2030,6 +2031,7 @@ public partial class LobbySocialDrawer : Control
 			MessageId = messageId,
 			SenderId = senderId,
 			Sender = sender,
+			SenderAvatarStyleIndex = senderAvatarStyleIndex,
 			Text = text,
 			StickerId = stickerId,
 			IsSelf = isSelf,
@@ -2088,6 +2090,12 @@ public partial class LobbySocialDrawer : Control
 		return friend.IsInMatch ? "Đang trong trận" : "Trực tuyến";
 	}
 
+	public void NotifyOnlineSocialChanged()
+	{
+		if (!IsInstanceValid(this) || !IsInsideTree() || !IsOnlineFriendsMode()) return;
+		_ = RefreshServerFriendsAndChatsAsync();
+	}
+
 	private async Task RefreshServerFriendsAndChatsAsync()
 	{
 		await RefreshServerFriendsOverviewAsync();
@@ -2136,6 +2144,7 @@ public partial class LobbySocialDrawer : Control
 						MessageId = m.Id,
 						SenderId = m.SenderId,
 						Sender = sender,
+						SenderAvatarStyleIndex = m.SenderAvatarStyleIndex,
 						Text = m.Text ?? string.Empty,
 						StickerId = m.StickerId,
 						IsSelf = m.IsSelf,
@@ -2211,6 +2220,7 @@ public partial class LobbySocialDrawer : Control
 						MessageId = m.Id,
 						SenderId = m.SenderId,
 						Sender = sender,
+						SenderAvatarStyleIndex = m.SenderAvatarStyleIndex,
 						Text = m.Text ?? string.Empty,
 						StickerId = m.StickerId,
 						IsSelf = m.IsSelf,
@@ -2295,7 +2305,8 @@ public partial class LobbySocialDrawer : Control
 			stickerId: evt.Message.StickerId,
 			messageId: evt.Message.Id,
 			timeLabel: FormatServerTime(evt.Message.CreatedAt),
-			senderId: evt.Message.SenderId);
+			senderId: evt.Message.SenderId,
+			senderAvatarStyleIndex: evt.Message.SenderAvatarStyleIndex);
 
 		bool viewingNow = Visible && _activeThreadId == WorldThreadId;
 		if (!evt.Message.IsSelf && !viewingNow)
@@ -2340,7 +2351,8 @@ public partial class LobbySocialDrawer : Control
 			stickerId: evt.Message.StickerId,
 			messageId: evt.Message.Id,
 			timeLabel: FormatServerTime(evt.Message.CreatedAt),
-			senderId: evt.Message.SenderId);
+			senderId: evt.Message.SenderId,
+			senderAvatarStyleIndex: evt.Message.SenderAvatarStyleIndex);
 
 		bool viewingNow = Visible && _activeThreadId == TeamThreadId;
 		if (!evt.Message.IsSelf && !viewingNow)
@@ -2487,6 +2499,7 @@ public partial class LobbySocialDrawer : Control
 								MessageId = m.Id,
 								SenderId = m.SenderId,
 								Sender = m.IsSelf ? "Bạn" : (m.SenderName ?? thread.Title),
+								SenderAvatarStyleIndex = m.SenderAvatarStyleIndex,
 								Text = m.Text ?? string.Empty,
 								StickerId = m.StickerId,
 								IsSelf = m.IsSelf,
@@ -2651,7 +2664,8 @@ public partial class LobbySocialDrawer : Control
 			stickerId: evt.Message.StickerId,
 			messageId: evt.Message.Id,
 			timeLabel: FormatServerTime(evt.Message.CreatedAt),
-			senderId: evt.Message.SenderId);
+			senderId: evt.Message.SenderId,
+			senderAvatarStyleIndex: evt.Message.SenderAvatarStyleIndex);
 
 		bool viewingNow = Visible && _activeThreadId == friendId;
 		if (!evt.Message.IsSelf)
@@ -3384,9 +3398,9 @@ public partial class LobbySocialDrawer : Control
 
 		var tex = new TextureRect
 		{
-			Texture = TexAvatar,
+			Texture = PlayerAvatarCatalog.GetTexture(friend?.AvatarStyleIndex ?? 0) ?? TexAvatar,
 			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-			StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+			StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
 			Modulate = friend.IsOnline ? Colors.White : new Color(0.62f, 0.62f, 0.70f, 0.85f),
 			MouseFilter = MouseFilterEnum.Ignore
 		};

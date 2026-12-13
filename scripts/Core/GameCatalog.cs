@@ -82,6 +82,7 @@ public sealed class FriendMeta
 	public string Id { get; init; }
 	public string PlayerCode { get; init; }
 	public string Name { get; init; }
+	public int AvatarStyleIndex { get; init; } = 0;
 	public int Level { get; init; } = 1;
 	public int RankTier { get; init; } = 0;
 	public string RelationshipStatus { get; init; } = "none";

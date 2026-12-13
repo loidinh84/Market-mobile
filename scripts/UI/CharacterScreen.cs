@@ -122,6 +122,14 @@ public partial class CharacterScreen : Control
     [Export] public int PlayerCoins { get; set; } = 123456;
     [Export] public int PlayerRau { get; set; } = 123456;
 
+    private sealed class SkinCardWidget
+    {
+        public SkinItemMeta Meta { get; init; }
+        public PanelContainer Card { get; init; }
+        public TextureRect Icon { get; init; }
+        public TextureRect LockIcon { get; init; }
+    }
+
     private PanelContainer _cardOutfit;
     private PanelContainer _cardHat;
     private Button _btnOutfit;
@@ -130,6 +138,9 @@ public partial class CharacterScreen : Control
     private TextureRect _lockIcon;
     private StyleBox _styleSkinCardNormal;
     private StyleBox _styleSkinCardActive;
+    private readonly List<SkinCardWidget> _skinCards = new();
+    private string _equippedSkinId = "outfit_default";
+    private SkinItemMeta _pendingQuickBuySkin;
     private bool _isHatUnlocked = false;
     private int _equippedSkinIndex = 0; // 0 = Áo dài đỏ, 1 = Nón hồng
     private int _playerCoins = 123456;
@@ -137,6 +148,7 @@ public partial class CharacterScreen : Control
     private const int HatUnlockPrice = 1500;
     private Texture2D _goldIconTexture;
     private Texture2D _rauIconTexture;
+    private Font _orcishFont;
 
     // Quick Buy Modal nodes
     private Control _quickBuyModal;
@@ -145,6 +157,10 @@ public partial class CharacterScreen : Control
     private Button _modalCloseBtn;
     private Button _modalCancelBtn;
     private Button _modalBuyBtn;
+    private TextureRect _modalItemTexture;
+    private Label _modalItemNameLabel;
+    private Label _modalItemDescLabel;
+    private TextureRect _modalPriceIcon;
     private Label _modalPriceLabel;
     private Label _modalBalanceLabel;
     private Tween _quickBuyTween;
@@ -203,19 +219,15 @@ public partial class CharacterScreen : Control
             _playerRau = _data.Rau;
             _isHatUnlocked = _data.IsHatUnlocked;
             _equippedSkinIndex = _data.EquippedSkinIndex;
+            _equippedSkinId = string.IsNullOrWhiteSpace(_data.EquippedShopSkinId)
+                ? (_equippedSkinIndex == 1 ? "hat_pink" : "outfit_default")
+                : _data.EquippedShopSkinId;
         }
 
         _coinBar?.SetCoins(_playerCoins, animate: false);
         _rauBar?.SetCoins(_playerRau, animate: false);
 
-        if (_lockIcon != null) _lockIcon.Visible = !_isHatUnlocked;
-        if (_hatTexture != null)
-        {
-            _hatTexture.Modulate = _isHatUnlocked
-                ? new Color(1f, 1f, 1f, 1f)
-                : new Color(0.55f, 0.55f, 0.65f, 0.7f);
-        }
-        ApplySkinCardSelection();
+        RefreshAllSkinCardsState();
 
         int fallbackIndex = _data?.SelectedCharacterIndex ?? _selectedCharIndex;
         int targetIndex = _data != null ? _data.ConsumePendingPreviewCharacterIndex(fallbackIndex) : fallbackIndex;
@@ -249,17 +261,23 @@ public partial class CharacterScreen : Control
             _playerRau = _data.Rau;
             _isHatUnlocked = _data.IsHatUnlocked;
             _equippedSkinIndex = _data.EquippedSkinIndex;
+            _equippedSkinId = string.IsNullOrWhiteSpace(_data.EquippedShopSkinId)
+                ? (_equippedSkinIndex == 1 ? "hat_pink" : "outfit_default")
+                : _data.EquippedShopSkinId;
             _data.CurrenciesChanged += OnSharedCurrenciesChanged;
+            _data.InventoryChanged += OnSharedInventoryChanged;
         }
         else
         {
             _characters = PlayerDataManager.CreateDefaultCharacters();
             _playerCoins = PlayerCoins;
             _playerRau = PlayerRau;
+            _equippedSkinId = "outfit_default";
         }
 
         _goldIconTexture = GD.Load<Texture2D>("res://assets/sprites/icons/coin.png");
         _rauIconTexture = GD.Load<Texture2D>("res://assets/sprites/icons/rau.png");
+        _orcishFont = GD.Load<Font>("res://assets/fonts/FZ-Orcish.ttf");
 
         _btnUpgradeDamage ??= GetNodeOrNull<BaseButton>("InfoPanel/StatsFrame/BodyVBox/StatsInnerBox/InnerVBox/StatsRowsVBox/StatDamageRow/BtnUpgradeDamage");
         _btnUpgradeHealth ??= GetNodeOrNull<BaseButton>("InfoPanel/StatsFrame/BodyVBox/StatsInnerBox/InnerVBox/StatsRowsVBox/StatHealthRow/BtnUpgradeHealth");
@@ -461,6 +479,7 @@ public partial class CharacterScreen : Control
 
     private void SetupSkinsAndModal()
     {
+        var cardsFlow = GetNodeOrNull<HFlowContainer>("InfoPanel/StatsFrame/SkinsBody/ScrollContainer/CardsMargin/CardsFlow");
         _cardOutfit = GetNodeOrNull<PanelContainer>("InfoPanel/StatsFrame/SkinsBody/ScrollContainer/CardsMargin/CardsFlow/CardOutfit");
         _cardHat = GetNodeOrNull<PanelContainer>("InfoPanel/StatsFrame/SkinsBody/ScrollContainer/CardsMargin/CardsFlow/CardHat");
         _btnOutfit = GetNodeOrNull<Button>("InfoPanel/StatsFrame/SkinsBody/ScrollContainer/CardsMargin/CardsFlow/CardOutfit/OutfitBtn");
@@ -471,16 +490,91 @@ public partial class CharacterScreen : Control
         if (_cardHat != null) _styleSkinCardNormal = _cardHat.GetThemeStylebox("panel");
         if (_cardOutfit != null) _styleSkinCardActive = _cardOutfit.GetThemeStylebox("panel");
 
-        if (_btnOutfit != null) _btnOutfit.Pressed += OnOutfitCardClicked;
-        if (_btnHat != null) _btnHat.Pressed += OnHatCardClicked;
+        _skinCards.Clear();
+        SkinItemMeta outfitMeta = FindSkinMeta("outfit_default");
+        SkinItemMeta hatMeta = FindSkinMeta("hat_pink");
+
+        if (_cardOutfit != null && outfitMeta != null)
+        {
+            var outfitTex = _cardOutfit.GetNodeOrNull<TextureRect>("OutfitContent/OutfitTexture");
+            _cardOutfit.TooltipText = $"{outfitMeta.Name} — {outfitMeta.Summary}";
+            _skinCards.Add(new SkinCardWidget { Meta = outfitMeta, Card = _cardOutfit, Icon = outfitTex, LockIcon = null });
+            if (_btnOutfit != null) _btnOutfit.Pressed += () => OnSkinCardClicked(outfitMeta);
+        }
+
+        if (_cardHat != null && hatMeta != null)
+        {
+            _cardHat.TooltipText = $"{hatMeta.Name} — {hatMeta.Summary}";
+            _skinCards.Add(new SkinCardWidget { Meta = hatMeta, Card = _cardHat, Icon = _hatTexture, LockIcon = _lockIcon });
+            if (_btnHat != null) _btnHat.Pressed += () => OnSkinCardClicked(hatMeta);
+        }
+
+        // Bổ sung các trang phục còn lại từ GameCatalog.Skins (Áo Dài Hoàng Kim, Nón Ngọc Bích, Áo Dài Chợ Đêm...)
+        if (cardsFlow != null && _cardHat != null)
+        {
+            foreach (var skinMeta in GameCatalog.Skins)
+            {
+                if (skinMeta == null || skinMeta.Id == "outfit_default" || skinMeta.Id == "hat_pink") continue;
+                var extraCard = _cardHat.Duplicate() as PanelContainer;
+                if (extraCard == null) continue;
+
+                extraCard.Name = $"CardSkin_{skinMeta.Id}";
+                extraCard.TooltipText = $"{skinMeta.Name} — {skinMeta.Summary}";
+
+                var iconRect = extraCard.GetNodeOrNull<TextureRect>("HatContent/HatTexture");
+                var lockRect = extraCard.GetNodeOrNull<TextureRect>("LockLayer/LockIcon");
+                var btn = extraCard.GetNodeOrNull<Button>("HatBtn");
+
+                if (iconRect != null && !string.IsNullOrEmpty(skinMeta.IconPath))
+                {
+                    var tex = GD.Load<Texture2D>(skinMeta.IconPath);
+                    if (tex != null) iconRect.Texture = tex;
+                }
+
+                // Nhãn tên gọn bên dưới thẻ để phân biệt nhanh các trang phục cùng form
+                var lockLayer = extraCard.GetNodeOrNull<Control>("LockLayer");
+                if (lockLayer != null)
+                {
+                    var caption = new Label
+                    {
+                        Text = skinMeta.Name,
+                        HorizontalAlignment = HorizontalAlignment.Center,
+                        VerticalAlignment = VerticalAlignment.Bottom,
+                        ClipText = true,
+                        MouseFilter = MouseFilterEnum.Ignore
+                    };
+                    caption.SetAnchorsPreset(LayoutPreset.BottomWide);
+                    caption.OffsetLeft = 8;
+                    caption.OffsetRight = -8;
+                    caption.OffsetTop = -30;
+                    caption.OffsetBottom = -6;
+                    if (_orcishFont != null) caption.AddThemeFontOverride("font", _orcishFont);
+                    caption.AddThemeFontSizeOverride("font_size", 17);
+                    caption.AddThemeColorOverride("font_color", new Color(1f, 0.97f, 0.88f, 1f));
+                    caption.AddThemeColorOverride("font_outline_color", new Color(0.06f, 0.08f, 0.14f, 0.95f));
+                    caption.AddThemeConstantOverride("outline_size", 3);
+                    lockLayer.AddChild(caption);
+                }
+
+                var capturedSkin = skinMeta;
+                if (btn != null)
+                {
+                    btn.Pressed += () => OnSkinCardClicked(capturedSkin);
+                }
+
+                cardsFlow.AddChild(extraCard);
+                _skinCards.Add(new SkinCardWidget
+                {
+                    Meta = skinMeta,
+                    Card = extraCard,
+                    Icon = iconRect,
+                    LockIcon = lockRect
+                });
+            }
+        }
 
         // Khôi phục trạng thái trang phục đã mua/trang bị từ PlayerDataManager
-        if (_isHatUnlocked)
-        {
-            if (_lockIcon != null) _lockIcon.Visible = false;
-            if (_hatTexture != null) _hatTexture.Modulate = new Color(1f, 1f, 1f, 1f);
-        }
-        ApplySkinCardSelection();
+        RefreshAllSkinCardsState();
 
         // Modal nodes
         _quickBuyModal = GetNodeOrNull<Control>("QuickBuyModal");
@@ -489,6 +583,10 @@ public partial class CharacterScreen : Control
         _modalCloseBtn = GetNodeOrNull<Button>("QuickBuyModal/Center/DialogBox/DialogVBox/HeaderHBox/CloseBtn");
         _modalCancelBtn = GetNodeOrNull<Button>("QuickBuyModal/Center/DialogBox/DialogVBox/ActionsHBox/CancelBtn");
         _modalBuyBtn = GetNodeOrNull<Button>("QuickBuyModal/Center/DialogBox/DialogVBox/ActionsHBox/BuyBtn");
+        _modalItemTexture = GetNodeOrNull<TextureRect>("QuickBuyModal/Center/DialogBox/DialogVBox/PreviewHBox/PreviewBox/ItemTexture");
+        _modalItemNameLabel = GetNodeOrNull<Label>("QuickBuyModal/Center/DialogBox/DialogVBox/PreviewHBox/InfoVBox/ItemName");
+        _modalItemDescLabel = GetNodeOrNull<Label>("QuickBuyModal/Center/DialogBox/DialogVBox/PreviewHBox/InfoVBox/ItemDesc");
+        _modalPriceIcon = GetNodeOrNull<TextureRect>("QuickBuyModal/Center/DialogBox/DialogVBox/PriceHBox/CoinIcon");
         _modalPriceLabel = GetNodeOrNull<Label>("QuickBuyModal/Center/DialogBox/DialogVBox/PriceHBox/PriceLabel");
         _modalBalanceLabel = GetNodeOrNull<Label>("QuickBuyModal/Center/DialogBox/DialogVBox/BalanceLabel");
 
@@ -665,18 +763,7 @@ public partial class CharacterScreen : Control
             {
                 CharacterVisualCatalog.ApplyToStageSprite(stageAnim, character.Id, _characterDisplayBaseScale);
             }
-            Color effectiveTint = CharacterVisualCatalog.GetEffectiveTint(character);
-            var targetColor = character.IsUnlocked ? effectiveTint : effectiveTint * new Color(0.7f, 0.7f, 0.75f, 0.85f);
-            if (animate)
-            {
-                var tween = _characterDisplay.CreateTween();
-                tween.TweenProperty(_characterDisplay, "modulate", targetColor, 0.2f)
-                    .SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
-            }
-            else
-            {
-                _characterDisplay.Modulate = targetColor;
-            }
+            ApplyCharacterStageTint(animate);
         }
 
         // Cập nhật giao diện Lock Overlay trên InfoPanel
@@ -906,60 +993,159 @@ public partial class CharacterScreen : Control
         if (_characterDisplay != null && charIndex == _selectedCharIndex)
         {
             var displayTween = _characterDisplay.CreateTween();
-            displayTween.TweenProperty(_characterDisplay, "modulate", CharacterVisualCatalog.GetEffectiveTint(character), 0.25f);
+            displayTween.TweenProperty(
+                _characterDisplay,
+                "modulate",
+                CharacterVisualCatalog.GetEffectiveTintWithSkin(character, _equippedSkinId),
+                0.25f);
         }
 
         // 5. Bật nút nâng cấp
         if (_upgradeBtn != null && charIndex == _selectedCharIndex) _upgradeBtn.Disabled = false;
     }
 
-    private void OnOutfitCardClicked()
+    private static SkinItemMeta FindSkinMeta(string skinId)
     {
-        _equippedSkinIndex = 0;
-        _data?.SetEquippedSkin(0);
-        ApplySkinCardSelection();
+        foreach (var s in GameCatalog.Skins)
+        {
+            if (s != null && string.Equals(s.Id, skinId, StringComparison.OrdinalIgnoreCase))
+            {
+                return s;
+            }
+        }
+        return null;
     }
 
-    private void OnHatCardClicked()
+    private bool IsSkinUnlockedLocal(string skinId)
     {
-        if (!_isHatUnlocked)
+        if (string.Equals(skinId, "outfit_default", StringComparison.OrdinalIgnoreCase)) return true;
+        if (_data != null) return _data.IsSkinUnlocked(skinId);
+        return string.Equals(skinId, "hat_pink", StringComparison.OrdinalIgnoreCase) && _isHatUnlocked;
+    }
+
+    private void ApplyCharacterStageTint(bool animate = false)
+    {
+        if (_characterDisplay == null || _characters == null || _selectedCharIndex < 0 || _selectedCharIndex >= _characters.Length)
+            return;
+
+        var character = _characters[_selectedCharIndex];
+        Color effectiveTint = CharacterVisualCatalog.GetEffectiveTintWithSkin(character, _equippedSkinId);
+        Color targetColor = character.IsUnlocked
+            ? effectiveTint
+            : effectiveTint * new Color(0.7f, 0.7f, 0.75f, 0.85f);
+
+        if (animate)
         {
-            OpenQuickBuyModal();
+            var tween = _characterDisplay.CreateTween();
+            tween.TweenProperty(_characterDisplay, "modulate", targetColor, 0.2f)
+                .SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
         }
         else
         {
-            _equippedSkinIndex = 1;
-            _data?.SetEquippedSkin(1);
-            ApplySkinCardSelection();
+            _characterDisplay.Modulate = targetColor;
         }
+    }
+
+    private void OnSkinCardClicked(SkinItemMeta skin)
+    {
+        if (skin == null) return;
+        if (!IsSkinUnlockedLocal(skin.Id))
+        {
+            OpenQuickBuyModal(skin);
+            return;
+        }
+
+        _equippedSkinId = skin.Id;
+        if (skin.Id == "outfit_default") _equippedSkinIndex = 0;
+        else if (skin.Id == "hat_pink") _equippedSkinIndex = 1;
+
+        _data?.TryEquipShopSkin(skin.Id);
+        ApplySkinCardSelection();
+        ApplyCharacterStageTint(animate: true);
+    }
+
+    private void RefreshAllSkinCardsState()
+    {
+        if (_data != null)
+        {
+            _isHatUnlocked = _data.IsHatUnlocked;
+            _equippedSkinIndex = _data.EquippedSkinIndex;
+            if (!string.IsNullOrWhiteSpace(_data.EquippedShopSkinId))
+            {
+                _equippedSkinId = _data.EquippedShopSkinId;
+            }
+        }
+
+        foreach (var w in _skinCards)
+        {
+            bool unlocked = IsSkinUnlockedLocal(w.Meta.Id);
+            if (w.LockIcon != null) w.LockIcon.Visible = !unlocked;
+            if (w.Icon != null)
+            {
+                Color baseTint = w.Meta.IconTint;
+                w.Icon.Modulate = unlocked
+                    ? baseTint
+                    : new Color(baseTint.R * 0.55f, baseTint.G * 0.55f, baseTint.B * 0.65f, 0.72f);
+            }
+        }
+
+        ApplySkinCardSelection();
     }
 
     private void ApplySkinCardSelection()
     {
-        if (_cardOutfit != null && _styleSkinCardActive != null && _styleSkinCardNormal != null)
+        if (_styleSkinCardActive == null || _styleSkinCardNormal == null) return;
+
+        foreach (var w in _skinCards)
         {
-            _cardOutfit.AddThemeStyleboxOverride("panel", _equippedSkinIndex == 0 ? _styleSkinCardActive : _styleSkinCardNormal);
-        }
-        if (_cardHat != null && _styleSkinCardActive != null && _styleSkinCardNormal != null)
-        {
-            _cardHat.AddThemeStyleboxOverride("panel", _equippedSkinIndex == 1 ? _styleSkinCardActive : _styleSkinCardNormal);
+            if (w.Card == null) continue;
+            bool isSelected = string.Equals(w.Meta.Id, _equippedSkinId, StringComparison.OrdinalIgnoreCase);
+            w.Card.AddThemeStyleboxOverride("panel", isSelected ? _styleSkinCardActive : _styleSkinCardNormal);
         }
     }
 
-    private void OpenQuickBuyModal()
+    private void OpenQuickBuyModal(SkinItemMeta skin)
     {
-        if (_quickBuyModal == null) return;
-        bool hasEnough = _playerCoins >= HatUnlockPrice;
+        if (_quickBuyModal == null || skin == null) return;
+        _pendingQuickBuySkin = skin;
+
+        if (_modalItemTexture != null && !string.IsNullOrEmpty(skin.IconPath))
+        {
+            var tex = GD.Load<Texture2D>(skin.IconPath);
+            if (tex != null) _modalItemTexture.Texture = tex;
+            _modalItemTexture.Modulate = skin.IconTint;
+        }
+        if (_modalItemNameLabel != null) _modalItemNameLabel.Text = skin.Name;
+        if (_modalItemDescLabel != null)
+        {
+            _modalItemDescLabel.Text = !string.IsNullOrWhiteSpace(skin.Summary)
+                ? $"{skin.Summary}\n{skin.Description}"
+                : skin.Description;
+        }
+
+        string unit = GetCurrencyName(skin.Currency);
+        int balance = GetBalance(skin.Currency);
+        bool hasEnough = balance >= skin.Price;
+
+        if (_modalPriceIcon != null)
+        {
+            var curIcon = GetCurrencyIcon(skin.Currency);
+            if (curIcon != null) _modalPriceIcon.Texture = curIcon;
+        }
+        if (_modalPriceLabel != null)
+        {
+            _modalPriceLabel.Text = $"{skin.Price:N0} {unit}";
+        }
         if (_modalBalanceLabel != null)
         {
             if (hasEnough)
             {
-                _modalBalanceLabel.Text = $"Số dư hiện tại: {_playerCoins:N0} Vàng";
+                _modalBalanceLabel.Text = $"Số dư hiện tại: {balance:N0} {unit}";
                 _modalBalanceLabel.AddThemeColorOverride("font_color", new Color(0.65f, 0.6f, 0.8f, 1f));
             }
             else
             {
-                _modalBalanceLabel.Text = $"Số dư hiện tại: {_playerCoins:N0} Vàng (Không đủ)";
+                _modalBalanceLabel.Text = $"Số dư hiện tại: {balance:N0} {unit} (Không đủ)";
                 _modalBalanceLabel.AddThemeColorOverride("font_color", new Color(1f, 0.42f, 0.42f, 1f));
             }
         }
@@ -975,38 +1161,41 @@ public partial class CharacterScreen : Control
     private void ConfirmQuickBuy()
     {
         if (_isApiBusy) return;
+        var skin = _pendingQuickBuySkin ?? FindSkinMeta("hat_pink");
+        if (skin == null) return;
 
         if (_data != null && _data.IsOnlineSession && ApiClient.Instance != null)
         {
-            _ = BuyHatOnlineAsync();
+            _ = BuySkinOnlineAsync(skin);
             return;
         }
 
         bool unlocked = _data != null
-            ? _data.TryUnlockHat(HatUnlockPrice)
-            : TrySpendCoinsLocal(HatUnlockPrice);
+            ? _data.TryBuyShopSkin(skin.Id, skin.Currency, skin.Price)
+            : TrySpendCurrencyLocal(skin.Currency, skin.Price);
 
         if (unlocked)
         {
-            PlayHatUnlockedEffects();
+            if (skin.Id == "hat_pink") _isHatUnlocked = true;
+            PlaySkinUnlockedEffects(skin.Id);
         }
         else
         {
-            // Không đủ tiền: Đóng QuickBuyModal và hiển thị Modal Không Đủ Vàng!
             CloseQuickBuyModal();
+            string unit = GetCurrencyName(skin.Currency);
             OpenFailModal(
-                HatUnlockPrice,
-                "Bạn không có đủ Vàng để mở khóa trang phục Nón Hoa Hồng!",
-                CurrencyType.Gold,
+                skin.Price,
+                $"Bạn không có đủ {unit} để mở khóa trang phục {skin.Name}!",
+                skin.Currency,
                 "Giá mở khóa:"
             );
         }
     }
 
-    private async Task BuyHatOnlineAsync()
+    private async Task BuySkinOnlineAsync(SkinItemMeta skin)
     {
         var api = ApiClient.Instance;
-        if (api == null || _data == null) return;
+        if (api == null || _data == null || skin == null) return;
 
         _isApiBusy = true;
         string originalBtnText = _modalBuyBtn?.Text ?? "Mua Ngay";
@@ -1018,13 +1207,13 @@ public partial class CharacterScreen : Control
 
         try
         {
-            var res = await api.BuySkinAsync("hat_pink", CurrencyType.Gold);
+            var res = await api.BuySkinAsync(skin.Id, skin.Currency);
             if (!IsInstanceValid(this) || !IsInsideTree()) return;
 
             if (res.Success && res.Data != null)
             {
-                _data.ApplyServerSkinUnlock(res.Data, CurrencyType.Gold, autoEquip: true);
-                PlayHatUnlockedEffects();
+                _data.ApplyServerSkinUnlock(res.Data, skin.Currency, autoEquip: true);
+                PlaySkinUnlockedEffects(skin.Id);
             }
             else
             {
@@ -1035,11 +1224,11 @@ public partial class CharacterScreen : Control
                     if (!IsInstanceValid(this) || !IsInsideTree()) return;
                 }
                 OpenFailModal(
-                    HatUnlockPrice,
+                    skin.Price,
                     string.IsNullOrWhiteSpace(res.Message)
-                        ? "Không thể mở khóa trang phục Nón Hoa Hồng!"
+                        ? $"Không thể mở khóa trang phục {skin.Name}!"
                         : res.Message,
-                    CurrencyType.Gold,
+                    skin.Currency,
                     "Giá mở khóa:"
                 );
             }
@@ -1055,39 +1244,53 @@ public partial class CharacterScreen : Control
         }
     }
 
-    private void PlayHatUnlockedEffects()
+    private void PlaySkinUnlockedEffects(string skinId)
     {
-        _isHatUnlocked = true;
-        _equippedSkinIndex = 1;
+        if (skinId == "hat_pink")
+        {
+            _isHatUnlocked = true;
+            _equippedSkinIndex = 1;
+        }
+        _equippedSkinId = skinId;
 
         CloseQuickBuyModal();
 
-        // Hiệu ứng mở khóa hoành tráng trên thẻ Nón hồng:
-        // 1. Ổ khóa nảy bung lên và tan biến (fade out)
-        if (_lockIcon != null)
+        SkinCardWidget target = null;
+        foreach (var w in _skinCards)
         {
-            _lockIcon.PivotOffset = _lockIcon.Size / 2f;
-            var lockTween = _lockIcon.CreateTween().SetParallel(true);
-            lockTween.TweenProperty(_lockIcon, "scale", new Vector2(1.5f, 1.5f), 0.22f)
+            if (string.Equals(w.Meta.Id, skinId, StringComparison.OrdinalIgnoreCase))
+            {
+                target = w;
+                break;
+            }
+        }
+
+        if (target?.LockIcon != null)
+        {
+            var lockIcon = target.LockIcon;
+            lockIcon.PivotOffset = lockIcon.Size / 2f;
+            var lockTween = lockIcon.CreateTween().SetParallel(true);
+            lockTween.TweenProperty(lockIcon, "scale", new Vector2(1.5f, 1.5f), 0.22f)
                 .SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
-            lockTween.TweenProperty(_lockIcon, "modulate:a", 0.0f, 0.22f)
+            lockTween.TweenProperty(lockIcon, "modulate:a", 0.0f, 0.22f)
                 .SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
             lockTween.Chain().TweenCallback(Callable.From(() =>
             {
-                _lockIcon.Visible = false;
+                lockIcon.Visible = false;
+                lockIcon.Scale = Vector2.One;
+                lockIcon.Modulate = Colors.White;
             }));
         }
 
-        // 2. Chiếc nón sáng rực rỡ từ 50% lên 100% full màu
-        if (_hatTexture != null)
+        if (target?.Icon != null)
         {
-            var hatTween = _hatTexture.CreateTween();
-            hatTween.TweenProperty(_hatTexture, "modulate", new Color(1f, 1f, 1f, 1f), 0.25f)
+            var iconTween = target.Icon.CreateTween();
+            iconTween.TweenProperty(target.Icon, "modulate", target.Meta.IconTint, 0.25f)
                 .SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
         }
 
-        // 3. Tự động khoác lên người: gán viền active cho CardHat
         ApplySkinCardSelection();
+        ApplyCharacterStageTint(animate: true);
     }
 
     private void OpenFailModal(int price, string message, CurrencyType currency = CurrencyType.Gold, string costTitle = "Giá mở khóa:")
@@ -1188,6 +1391,13 @@ public partial class CharacterScreen : Control
         _rauBar?.SetCoins(_playerRau, animate: true);
     }
 
+    private void OnSharedInventoryChanged()
+    {
+        if (!IsInstanceValid(this) || !IsInsideTree()) return;
+        RefreshAllSkinCardsState();
+        ApplyCharacterStageTint(animate: false);
+    }
+
     private bool TrySpendCoinsLocal(int amount) => TrySpendCurrencyLocal(CurrencyType.Gold, amount);
 
     private bool TrySpendCurrencyLocal(CurrencyType currency, int amount)
@@ -1213,6 +1423,7 @@ public partial class CharacterScreen : Control
         if (_data != null)
         {
             _data.CurrenciesChanged -= OnSharedCurrenciesChanged;
+            _data.InventoryChanged -= OnSharedInventoryChanged;
         }
         if (GetViewport() != null)
         {

@@ -311,6 +311,13 @@ public partial class BattleUnit : Node2D
 		MouseFilter = Control.MouseFilterEnum.Ignore
 	};
 
+	public void ApplyVisualTint(Color tint)
+	{
+		if (_sprite == null) return;
+		float alpha = _sprite.Modulate.A;
+		_sprite.Modulate = new Color(tint.R, tint.G, tint.B, alpha);
+	}
+
 	public void UpgradeLevelInMatch(int newLevel, float hpBoostFraction = 0.12f)
 	{
 		if (IsDead || newLevel <= UnitLevel) return;

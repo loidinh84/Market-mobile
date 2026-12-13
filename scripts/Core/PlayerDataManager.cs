@@ -207,9 +207,29 @@ public partial class PlayerDataManager : Node
     private readonly HashSet<string> _unlockedExtraSkins = new();
     private readonly HashSet<int> _claimedGachaMilestones = new();
     private readonly HashSet<int> _claimedSeasonRankRewards = new();
+    private readonly HashSet<string> _redeemedGiftcodes = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _preConsumedOnlineMatchItems = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<MarketTradeListing> _playerMarketListings = new();
     private string _lastAppliedFinishedMatchId = string.Empty;
     private bool _realtimeBattleHooked = false;
+
+    public bool IsMatchItemPreConsumedByServer(string itemId) =>
+        !string.IsNullOrEmpty(itemId) && _preConsumedOnlineMatchItems.Contains(itemId);
+
+    public void ClearPreConsumedOnlineMatchItems() => _preConsumedOnlineMatchItems.Clear();
+
+    public void MarkOnlineMatchItemsPreConsumed(IEnumerable<string> itemIds)
+    {
+        _preConsumedOnlineMatchItems.Clear();
+        if (itemIds == null) return;
+        foreach (string id in itemIds)
+        {
+            if (!string.IsNullOrWhiteSpace(id)) _preConsumedOnlineMatchItems.Add(id);
+        }
+    }
+
+    public bool HasClaimedGiftcode(string code) =>
+        !string.IsNullOrWhiteSpace(code) && _redeemedGiftcodes.Contains(code.Trim().ToUpperInvariant());
     public CharacterProfile[] Characters => _characters;
     public IReadOnlyList<MarketTradeListing> PlayerMarketListings => _playerMarketListings;
     public IReadOnlyDictionary<string, int> ItemQuantities => _itemQuantities;
@@ -443,6 +463,8 @@ public partial class PlayerDataManager : Node
         _unlockedExtraSkins.Clear();
         _claimedGachaMilestones.Clear();
         _claimedSeasonRankRewards.Clear();
+        _redeemedGiftcodes.Clear();
+        _preConsumedOnlineMatchItems.Clear();
         _playerMarketListings.Clear();
         _characters = CreateDefaultCharacters();
     }
@@ -614,7 +636,8 @@ public partial class PlayerDataManager : Node
         int customStartingRedRadish,
         int customStartingWhiteRadish,
         bool customAllowConsumables,
-        bool customIsPrivate)
+        bool customIsPrivate,
+        bool syncToServer = true)
     {
         if (playType == PlayMatchType.Ranked && !IsRankedUnlocked)
         {
@@ -641,7 +664,7 @@ public partial class PlayerDataManager : Node
         EmitSignal(SignalName.MatchConfigChanged);
         SaveToDisk();
 
-        if (IsOnlineSession && ApiClient.Instance != null)
+        if (syncToServer && IsOnlineSession && ApiClient.Instance != null)
         {
             var customCfg = new Dictionary<string, object>
             {
@@ -1387,6 +1410,32 @@ public partial class PlayerDataManager : Node
         AvatarStyleIndex = clamped;
         SaveToDisk();
         EmitSignal(SignalName.ProfileChanged, PlayerName, AvatarStyleIndex);
+
+        if (IsOnlineSession && ApiClient.Instance != null)
+        {
+            _ = ApiClient.Instance.UpdateAvatarAsync(clamped);
+        }
+    }
+
+    public void ApplyServerGiftcodeRedeemed(RedeemGiftcodeResultDto dto)
+    {
+        if (dto == null) return;
+        if (!string.IsNullOrWhiteSpace(dto.Code))
+        {
+            _redeemedGiftcodes.Add(dto.Code.Trim().ToUpperInvariant());
+        }
+        if (dto.Balance != null)
+        {
+            ApplyServerBalance(dto.Balance);
+        }
+        if (dto.GachaTickets >= 0 && (dto.Reward?.GachaTickets ?? 0) > 0)
+        {
+            GachaTickets = dto.GachaTickets;
+            RecordRecentItem("res_gacha_ticket");
+            EmitSignal(SignalName.GachaStateChanged, GachaTickets, GachaPityCount);
+        }
+        SaveToDisk();
+        EmitSignal(SignalName.CurrenciesChanged, Coins, Rau);
     }
 
     public void AddPlayerExp(int amount)
@@ -1579,6 +1628,8 @@ public partial class PlayerDataManager : Node
         ServerUserId = string.Empty;
         ActiveServerMatchId = string.Empty;
         _lastAppliedFinishedMatchId = string.Empty;
+        _preConsumedOnlineMatchItems.Clear();
+        _redeemedGiftcodes.Clear();
         LastMatchSummary = null;
     }
 
@@ -2486,6 +2537,7 @@ public partial class PlayerDataManager : Node
     {
         if (dto == null) return;
         ActiveServerMatchId = dto.MatchId ?? string.Empty;
+        _preConsumedOnlineMatchItems.Clear();
 
         bool inventoryChanged = false;
         if (dto.Loadout?.ItemIds != null)
@@ -2493,6 +2545,7 @@ public partial class PlayerDataManager : Node
             foreach (string itemId in dto.Loadout.ItemIds)
             {
                 if (string.IsNullOrWhiteSpace(itemId)) continue;
+                _preConsumedOnlineMatchItems.Add(itemId);
                 int next = GetItemQuantity(itemId) - 1;
                 if (next <= 0) _itemQuantities.Remove(itemId);
                 else _itemQuantities[itemId] = next;
@@ -2510,6 +2563,7 @@ public partial class PlayerDataManager : Node
     public void ApplyServerMatchFinished(FinishMatchResultDto dto)
     {
         ActiveServerMatchId = string.Empty;
+        _preConsumedOnlineMatchItems.Clear();
         if (dto == null) return;
 
         bool alreadyApplied = !string.IsNullOrWhiteSpace(dto.MatchId)
@@ -2583,6 +2637,7 @@ public partial class PlayerDataManager : Node
             Id = dto.PlayerId ?? string.Empty,
             PlayerCode = !string.IsNullOrWhiteSpace(dto.PlayerCode) ? dto.PlayerCode : dto.PlayerId,
             Name = !string.IsNullOrWhiteSpace(dto.DisplayName) ? dto.DisplayName.Trim() : "Tiểu thương",
+            AvatarStyleIndex = PlayerAvatarCatalog.ClampIndex(dto.AvatarStyleIndex),
             Level = Mathf.Max(1, dto.Level),
             RankTier = Mathf.Clamp(dto.RankTier, 0, 6),
             RelationshipStatus = !string.IsNullOrWhiteSpace(dto.RelationshipStatus) ? dto.RelationshipStatus : (dto.Status ?? "none"),
@@ -2719,6 +2774,7 @@ public partial class PlayerDataManager : Node
         }
 
         // Đồng bộ quà nhận một lần từ server
+        _redeemedGiftcodes.Clear();
         if (dto.OneTimeClaims != null)
         {
             var claims = new HashSet<string>(dto.OneTimeClaims, StringComparer.OrdinalIgnoreCase);
@@ -2727,6 +2783,14 @@ public partial class PlayerDataManager : Node
             HasReceivedLuckBagGift = claims.Contains("luck_bag_gift") || HasReceivedLuckBagGift;
             HasReceivedRenameCardGift = claims.Contains("rename_card_gift") || HasReceivedRenameCardGift;
             HasReceivedBattleBoostersGift = claims.Contains("battle_boosters_gift") || HasReceivedBattleBoostersGift;
+
+            foreach (string key in claims)
+            {
+                if (key.StartsWith("giftcode:", StringComparison.OrdinalIgnoreCase) && key.Length > 9)
+                {
+                    _redeemedGiftcodes.Add(key.Substring(9).Trim().ToUpperInvariant());
+                }
+            }
         }
 
         // Đồng bộ mốc thưởng Rank đã nhận

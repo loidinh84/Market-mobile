@@ -211,7 +211,7 @@ public partial class LobbyScreen : Control
 				{
 					CharacterVisualCatalog.ApplyToStageSprite(stageAnim, activeCharacter.Id, _characterDisplayBaseScale);
 				}
-				_characterDisplay.Modulate = CharacterVisualCatalog.GetEffectiveTint(activeCharacter);
+				_characterDisplay.Modulate = CharacterVisualCatalog.GetEffectiveTintWithSkin(activeCharacter, _data.EquippedShopSkinId);
 			}
 			if (_heroNameLabel != null && activeCharacter != null)
 			{
@@ -882,7 +882,7 @@ public partial class LobbyScreen : Control
 			{
 				CharacterVisualCatalog.ApplyToStageSprite(stageAnim, activeCharacter.Id, _characterDisplayBaseScale);
 			}
-			_characterDisplay.Modulate = CharacterVisualCatalog.GetEffectiveTint(activeCharacter);
+			_characterDisplay.Modulate = CharacterVisualCatalog.GetEffectiveTintWithSkin(activeCharacter, _data.EquippedShopSkinId);
 		}
 		if (_heroNameLabel != null && activeCharacter != null)
 		{
@@ -902,7 +902,7 @@ public partial class LobbyScreen : Control
 
 	private void FadeInLobbyNodes()
 	{
-		var activeColor = CharacterVisualCatalog.GetEffectiveTint(_data?.ActiveCharacter);
+		var activeColor = CharacterVisualCatalog.GetEffectiveTintWithSkin(_data?.ActiveCharacter, _data?.EquippedShopSkinId);
 		Control[] controls = { _topBar, _nameBanner, _rightColumn, _chatBox, _heroStageAnchor };
 
 		_tabContentTween = CreateTween().SetParallel(true).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
@@ -1000,8 +1000,13 @@ public partial class LobbyScreen : Control
 		_realtime.BattleCreated += OnRealtimeBattleCreated;
 		_realtime.CustomRoomUpdated += OnRealtimeCustomRoomUpdated;
 		_realtime.CustomRoomLeft += OnRealtimeCustomRoomLeft;
+		_realtime.CustomKicked += OnRealtimeCustomKicked;
 		_realtime.CustomInviteReceived += OnRealtimeCustomInviteReceived;
 		_realtime.ServerErrorReceived += OnRealtimeServerError;
+		_realtime.KickedReceived += OnRealtimeKicked;
+		_realtime.FriendRequestReceived += OnRealtimeFriendRequestReceived;
+		_realtime.FriendRequestAccepted += OnRealtimeFriendRequestAccepted;
+		_realtime.MarketListingSold += OnRealtimeMarketListingSold;
 	}
 
 	private void UnbindRealtimeEvents()
@@ -1012,8 +1017,13 @@ public partial class LobbyScreen : Control
 		_realtime.BattleCreated -= OnRealtimeBattleCreated;
 		_realtime.CustomRoomUpdated -= OnRealtimeCustomRoomUpdated;
 		_realtime.CustomRoomLeft -= OnRealtimeCustomRoomLeft;
+		_realtime.CustomKicked -= OnRealtimeCustomKicked;
 		_realtime.CustomInviteReceived -= OnRealtimeCustomInviteReceived;
 		_realtime.ServerErrorReceived -= OnRealtimeServerError;
+		_realtime.KickedReceived -= OnRealtimeKicked;
+		_realtime.FriendRequestReceived -= OnRealtimeFriendRequestReceived;
+		_realtime.FriendRequestAccepted -= OnRealtimeFriendRequestAccepted;
+		_realtime.MarketListingSold -= OnRealtimeMarketListingSold;
 	}
 
 	private void OnRealtimeMatchFound(
@@ -1084,6 +1094,69 @@ public partial class LobbyScreen : Control
 		{
 			RefreshCustomRoomModal(null);
 		}
+	}
+
+	private void OnRealtimeCustomKicked(string roomCode, string reason)
+	{
+		if (_customRoomModal != null)
+		{
+			_customRoomModal.Visible = false;
+		}
+		ShowLobbyToast(string.IsNullOrWhiteSpace(reason) ? "Bạn đã bị mời ra khỏi phòng Custom!" : reason);
+	}
+
+	private async void OnRealtimeKicked(string reason)
+	{
+		string msg = string.IsNullOrWhiteSpace(reason)
+			? "Phiên đăng nhập đã kết thúc. Vui lòng đăng nhập lại!"
+			: reason;
+		ShowLobbyToast(msg);
+
+		_matchmaking?.StopSearchFromServer();
+		_realtime?.Disconnect();
+		ApiClient.Instance?.ClearSession();
+		_data?.ClearOnlineSession();
+
+		await ToSignal(GetTree().CreateTimer(1.2), SceneTreeTimer.SignalName.Timeout);
+		if (!IsInstanceValid(this) || !IsInsideTree()) return;
+		GetTree().ChangeSceneToFile("res://scenes/ui/login_screen.tscn");
+	}
+
+	private void OnRealtimeFriendRequestReceived(string fromPlayerId, string fromName, string fromCode)
+	{
+		ShowLobbyToast($"{fromName} vừa gửi lời mời kết bạn!");
+		if (IsInstanceValid(_socialDrawer))
+		{
+			_socialDrawer.NotifyOnlineSocialChanged();
+		}
+	}
+
+	private void OnRealtimeFriendRequestAccepted(string byPlayerId, string byName, string byCode)
+	{
+		ShowLobbyToast($"{byName} đã đồng ý lời mời kết bạn!");
+		if (IsInstanceValid(_socialDrawer))
+		{
+			_socialDrawer.NotifyOnlineSocialChanged();
+		}
+	}
+
+	private void OnRealtimeMarketListingSold(System.Text.Json.JsonElement payload)
+	{
+		string buyerName = "Tiểu thương";
+		if (payload.ValueKind == System.Text.Json.JsonValueKind.Object)
+		{
+			if (payload.TryGetProperty("buyerName", out var bEl) && bEl.ValueKind == System.Text.Json.JsonValueKind.String)
+			{
+				buyerName = bEl.GetString() ?? buyerName;
+			}
+			if (payload.TryGetProperty("sellerBalance", out var balEl) && balEl.ValueKind == System.Text.Json.JsonValueKind.Object && _data != null)
+			{
+				int nextCoins = balEl.TryGetProperty("coins", out var cEl) && cEl.TryGetInt32(out int cv) ? cv : _data.Coins;
+				int nextRau = balEl.TryGetProperty("rau", out var rEl) && rEl.TryGetInt32(out int rv) ? rv : _data.Rau;
+				_data.SetBalances(nextCoins, nextRau, save: true);
+			}
+		}
+		ShowLobbyToast($"{buyerName} vừa mua hàng trên sạp Chợ phiên của bạn!");
 	}
 
 	private void OnRealtimeCustomInviteReceived(RealtimeCustomInviteDto invite)
@@ -1445,6 +1518,7 @@ public partial class LobbyScreen : Control
 		int team1Count = 0;
 		int team2Count = 0;
 		string selfId = _realtime?.SelfPlayerId ?? string.Empty;
+		bool isHost = !string.IsNullOrEmpty(selfId) && room.HostId == selfId;
 
 		if (room.Members != null)
 		{
@@ -1457,18 +1531,45 @@ public partial class LobbyScreen : Control
 				var targetBox = isTeam1 ? _customTeam1VBox : _customTeam2VBox;
 				string hostTag = m.IsHost ? " [Chủ phòng]" : "";
 				string meTag = !string.IsNullOrEmpty(selfId) && m.Id == selfId ? " (Bạn)" : "";
+
+				var memberRow = new HBoxContainer();
+				memberRow.AddThemeConstantOverride("separation", 10);
+
+				var avRect = new TextureRect
+				{
+					Texture = PlayerAvatarCatalog.GetTexture(m.AvatarStyleIndex),
+					CustomMinimumSize = new Vector2(36, 36),
+					SizeFlagsVertical = SizeFlags.ShrinkCenter,
+					ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+					StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered
+				};
+				memberRow.AddChild(avRect);
+
 				var rowLbl = new Label
 				{
-					Text = $"• {m.DisplayName}{meTag}{hostTag}  (Lv.{m.Level})"
+					Text = $"{m.DisplayName}{meTag}{hostTag} (Lv.{m.Level})",
+					SizeFlagsHorizontal = SizeFlags.ExpandFill,
+					VerticalAlignment = VerticalAlignment.Center,
+					ClipText = true
 				};
 				if (LobbyOrcishFont != null) rowLbl.AddThemeFontOverride("font", LobbyOrcishFont);
-				rowLbl.AddThemeFontSizeOverride("font_size", 24);
+				rowLbl.AddThemeFontSizeOverride("font_size", 22);
 				rowLbl.AddThemeColorOverride("font_color", Colors.White);
-				targetBox?.AddChild(rowLbl);
+				memberRow.AddChild(rowLbl);
+
+				if (isHost && !m.IsHost && !string.IsNullOrEmpty(m.Id) && m.Id != selfId)
+				{
+					string targetId = m.Id;
+					var kickBtn = MakeRealtimeButton("Mời ra", new Color(0.66f, 0.20f, 0.22f, 1f), new Vector2(92, 34));
+					kickBtn.AddThemeFontSizeOverride("font_size", 18);
+					kickBtn.Pressed += () => _realtime?.SendCustomKick(targetId);
+					memberRow.AddChild(kickBtn);
+				}
+
+				targetBox?.AddChild(memberRow);
 			}
 		}
 
-		bool isHost = !string.IsNullOrEmpty(selfId) && room.HostId == selfId;
 		bool canStart = isHost && team1Count >= 1 && team2Count >= 1;
 		if (_customStartBtn != null)
 		{

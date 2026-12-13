@@ -100,6 +100,26 @@ public static class CharacterVisualCatalog
 		return HasCustomVisual(profile.Id) ? Colors.White : profile.Tint;
 	}
 
+	public static Color GetSkinTint(string skinId) => skinId switch
+	{
+		"hat_pink" => new Color(1.04f, 0.93f, 0.98f, 1f),
+		"skin_apron_gold" => new Color(1.06f, 0.95f, 0.64f, 1f),
+		"skin_hat_jade" => new Color(0.82f, 1.05f, 0.95f, 1f),
+		"skin_night_violet" => new Color(0.86f, 0.78f, 1.08f, 1f),
+		_ => Colors.White
+	};
+
+	public static Color GetEffectiveTintWithSkin(CharacterProfile profile, string skinId)
+	{
+		Color baseTint = GetEffectiveTint(profile);
+		Color skinTint = GetSkinTint(skinId);
+		return new Color(
+			Mathf.Clamp(baseTint.R * skinTint.R, 0f, 1.2f),
+			Mathf.Clamp(baseTint.G * skinTint.G, 0f, 1.2f),
+			Mathf.Clamp(baseTint.B * skinTint.B, 0f, 1.2f),
+			baseTint.A);
+	}
+
 	public static string GetPortraitPath(int characterId)
 	{
 		var spec = GetSpec(characterId);

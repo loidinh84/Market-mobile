@@ -471,6 +471,69 @@ public sealed class FinishMatchResultDto
 	public BalanceDto Balance { get; set; }
 }
 
+public sealed class UpdateAvatarResultDto
+{
+	public int AvatarStyleIndex { get; set; }
+}
+
+public sealed class GiftcodeRewardDto
+{
+	public int Coins { get; set; }
+	public int Rau { get; set; }
+	public int GachaTickets { get; set; }
+}
+
+public sealed class RedeemGiftcodeResultDto
+{
+	public string Code { get; set; }
+	public string ClaimKey { get; set; }
+	public GiftcodeRewardDto Reward { get; set; }
+	public BalanceDto Balance { get; set; }
+	public int GachaTickets { get; set; }
+	public string Message { get; set; }
+}
+
+public sealed class MatchHistoryParticipantDto
+{
+	public string PlayerId { get; set; }
+	public string PlayerCode { get; set; }
+	public string DisplayName { get; set; }
+	public int AvatarStyleIndex { get; set; }
+	public int Level { get; set; }
+	public int RankTier { get; set; }
+	public int Team { get; set; }
+	public bool IsSelf { get; set; }
+	public string Result { get; set; }
+}
+
+public sealed class MatchHistoryItemDto
+{
+	public string MatchId { get; set; }
+	public string PlayType { get; set; }
+	public string TeamMode { get; set; }
+	public string MapId { get; set; }
+	public string MapName { get; set; }
+	public string BotDifficulty { get; set; }
+	public int Team { get; set; }
+	public int? WinnerTeam { get; set; }
+	public string Result { get; set; }
+	public int CoinsDelta { get; set; }
+	public int RauDelta { get; set; }
+	public int ExpDelta { get; set; }
+	public int RpDelta { get; set; }
+	public int? DurationSeconds { get; set; }
+	public List<MatchHistoryParticipantDto> Participants { get; set; } = new();
+	public List<MatchHistoryParticipantDto> Opponents { get; set; } = new();
+	public string StartedAt { get; set; }
+	public string EndedAt { get; set; }
+}
+
+public sealed class MatchHistoryPageDto
+{
+	public List<MatchHistoryItemDto> Items { get; set; } = new();
+	public PaginationDto Pagination { get; set; }
+}
+
 public sealed class FriendPeerDto
 {
 	public string PlayerId { get; set; }
@@ -905,6 +968,16 @@ public partial class ApiClient : Node
 		return SendAuthorizedAsync<RenameResultDto>(HttpMethod.Patch, "/api/player/name", new { displayName });
 	}
 
+	public Task<ApiResult<UpdateAvatarResultDto>> UpdateAvatarAsync(int avatarStyleIndex)
+	{
+		return SendAuthorizedAsync<UpdateAvatarResultDto>(HttpMethod.Patch, "/api/player/avatar", new { avatarStyleIndex });
+	}
+
+	public Task<ApiResult<RedeemGiftcodeResultDto>> RedeemGiftcodeAsync(string code)
+	{
+		return SendAuthorizedAsync<RedeemGiftcodeResultDto>(HttpMethod.Post, "/api/player/giftcode", new { code });
+	}
+
 	public Task<ApiResult<SelectCharacterResultDto>> SelectCharacterAsync(int characterId)
 	{
 		return SendAuthorizedAsync<SelectCharacterResultDto>(HttpMethod.Patch, "/api/player/selected-character", new { characterId });
@@ -1092,6 +1165,12 @@ public partial class ApiClient : Node
 	public Task<ApiResult<FinishMatchResultDto>> FinishMatchAsync(string matchId, string result)
 	{
 		return SendAuthorizedAsync<FinishMatchResultDto>(HttpMethod.Post, $"/api/matches/{matchId}/finish", new { result });
+	}
+
+	public Task<ApiResult<MatchHistoryPageDto>> GetMatchHistoryAsync(int page = 1, int limit = 20)
+	{
+		string path = $"/api/matches/history?page={Math.Max(1, page)}&limit={Math.Clamp(limit, 1, 50)}";
+		return SendAuthorizedAsync<MatchHistoryPageDto>(HttpMethod.Get, path, null);
 	}
 
 	public Task<ApiResult<FriendsOverviewDto>> GetFriendsOverviewAsync()
