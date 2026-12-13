@@ -2103,16 +2103,30 @@ public partial class BattleMatchController : Node
 		         $"baseDmgShare={baseSharePct:0.0}% ({_totalBaseDefenseDamageDealt}/{totalDmg}) " +
 		         $"freezeTotal={_totalEnemyFreezeSeconds:0.1}s tienLePerMin={cashPerMin:0.0} | {subtitle}");
 
-		int defaultCoins = victory ? 250 : 80;
-		int defaultRau = victory ? 45 : 15;
-		int defaultExp = victory ? 200 : 80;
-		int defaultRp = victory ? 25 : -15;
+		bool isDraw = _matchTimeRemaining <= 0f && _allyHp == _enemyHp;
+		string resultStr = isDraw ? "draw" : (victory ? "win" : "lose");
+		PlayMatchType currentPlayType = IsOnlinePvp
+			? _realtime.ActivePlayType
+			: (_data?.SelectedPlayType ?? PlayMatchType.Bot);
+		PlayerDataManager.GetExpectedMatchRewards(
+			currentPlayType,
+			resultStr,
+			out int defaultCoins,
+			out int defaultRau,
+			out int defaultExp,
+			out int defaultRp);
 
 		if (IsOnlinePvp)
 		{
-			BuildAndStoreMatchSummary(victory, elapsedSec, defaultCoins, defaultRau, defaultExp, defaultRp);
-			bool isDraw = _matchTimeRemaining <= 0f && _allyHp == _enemyHp;
-			string resultStr = isDraw ? "draw" : (victory ? "win" : "lose");
+			BuildAndStoreMatchSummary(
+				victory,
+				elapsedSec,
+				defaultCoins,
+				defaultRau,
+				defaultExp,
+				defaultRp,
+				matchId: _realtime.ActiveMatchId,
+				playType: currentPlayType);
 			int? winnerTeam = isDraw
 				? null
 				: (victory ? _realtime.ActiveYourTeam : (_realtime.ActiveYourTeam == 1 ? 2 : 1));
@@ -2125,28 +2139,54 @@ public partial class BattleMatchController : Node
 		}
 		else if (_data != null && _data.IsOnlineSession && ApiClient.Instance != null && !string.IsNullOrWhiteSpace(_data.ActiveServerMatchId))
 		{
-			BuildAndStoreMatchSummary(victory, elapsedSec, defaultCoins, defaultRau, defaultExp, defaultRp);
-			bool isDraw = _matchTimeRemaining <= 0f && _allyHp == _enemyHp;
-			string resultStr = isDraw ? "draw" : (victory ? "win" : "lose");
 			string matchId = _data.ActiveServerMatchId;
 			_data.ActiveServerMatchId = string.Empty;
-			_ = FinishServerMatchAsync(matchId, resultStr);
+			BuildAndStoreMatchSummary(
+				victory,
+				elapsedSec,
+				defaultCoins,
+				defaultRau,
+				defaultExp,
+				defaultRp,
+				matchId: matchId,
+				playType: currentPlayType);
+			// Gửi kết quả qua Autoload PlayerDataManager để không bị hủy khi người chơi bấm Tiếp tục chuyển sang MatchSummaryScreen
+			_ = _data.SubmitBotMatchFinishAsync(matchId, resultStr);
 		}
 		else
 		{
 			if (_data != null)
 			{
 				_data.RecordOfflineMatchResult(victory, out int cDelta, out int rDelta, out int eDelta, out int rpDelta);
-				BuildAndStoreMatchSummary(victory, elapsedSec, cDelta, rDelta, eDelta, rpDelta);
+				BuildAndStoreMatchSummary(
+					victory,
+					elapsedSec,
+					cDelta,
+					rDelta,
+					eDelta,
+					rpDelta,
+					matchId: string.Empty,
+					playType: currentPlayType);
 			}
 		}
 
 		_hud?.ShowMatchResult(victory);
 	}
 
-	private void BuildAndStoreMatchSummary(bool victory, int durationSec, int coinsDelta, int rauDelta, int expDelta, int rpDelta)
+	private void BuildAndStoreMatchSummary(
+		bool victory,
+		int durationSec,
+		int coinsDelta,
+		int rauDelta,
+		int expDelta,
+		int rpDelta,
+		string matchId = "",
+		PlayMatchType? playType = null)
 	{
 		if (_data == null) return;
+
+		PlayMatchType effectivePlayType = playType
+			?? (IsOnlinePvp ? _realtime.ActivePlayType : _data.SelectedPlayType);
 
 		string selfName = _data.PlayerName;
 		int selfLevel = _data.PlayerLevel;
@@ -2171,11 +2211,14 @@ public partial class BattleMatchController : Node
 			}
 		}
 
-		int oppRpDelta = victory ? -18 : 25;
+		int oppRpDelta = effectivePlayType == PlayMatchType.Ranked
+			? (victory ? -20 : 35)
+			: 0;
 		string modeText = _data.SelectedTeamMode == TeamMode.Solo1v1 ? "1v1" : "2v2";
 
 		var summary = new MatchSummaryData
 		{
+			MatchId = matchId ?? string.Empty,
 			Victory = victory,
 			IsOnlinePvp = IsOnlinePvp,
 			TeamModeLabel = modeText,
@@ -2222,30 +2265,17 @@ public partial class BattleMatchController : Node
 
 	private void OpenMatchSummaryScreen()
 	{
-		if (IsOnlinePvp)
+		if (IsOnlinePvp && _realtime != null)
 		{
-			_realtime?.ClearBattleState();
+			_realtime.SetBattleSceneAttached(false);
+			// Chỉ xóa trạng thái phòng khi server đã trả battle_ended; nếu chưa kịp về thì PlayerDataManager sẽ tự nhận & cập nhật trực tiếp lên MatchSummaryScreen
+			if (string.Equals(_realtime.ActiveBattlePhase, "ended", StringComparison.OrdinalIgnoreCase))
+			{
+				_realtime.ClearBattleState();
+			}
 		}
 		_isPaused = false;
 		GetTree().ChangeSceneToFile("res://scenes/ui/match_summary_screen.tscn");
-	}
-
-	private async Task FinishServerMatchAsync(string matchId, string resultStr)
-	{
-		var api = ApiClient.Instance;
-		if (api == null || _data == null || string.IsNullOrWhiteSpace(matchId)) return;
-
-		var res = await api.FinishMatchAsync(matchId, resultStr);
-		if (!IsInstanceValid(this) || !IsInsideTree()) return;
-
-		if (res.Success && res.Data != null)
-		{
-			_data.ApplyServerMatchFinished(res.Data);
-		}
-		else
-		{
-			GD.PushWarning($"[BattleMatchController] Không lưu được kết quả trận {matchId}: {res.Message}");
-		}
 	}
 
 	private void GrantMatchGold(int amount, Vector2 worldDropPos)
@@ -2880,12 +2910,30 @@ public partial class BattleMatchController : Node
 		}
 
 		var finishDto = ended.ToFinishMatchResultDto();
+		PlayMatchType endedPlayType = Enum.TryParse<PlayMatchType>(ended.PlayType, ignoreCase: true, out var parsedType)
+			? parsedType
+			: (_realtime?.ActivePlayType ?? _data?.SelectedPlayType ?? PlayMatchType.Normal);
+		PlayerDataManager.GetExpectedMatchRewards(
+			endedPlayType,
+			ended.Result,
+			out int fallbackC,
+			out int fallbackR,
+			out int fallbackE,
+			out int fallbackRp);
 		int elapsedSec = Mathf.Max(1, Mathf.RoundToInt(_matchDurationTotal - _matchTimeRemaining));
-		int cDelta = finishDto.Rewards?.CoinsDelta ?? (victory ? 250 : 80);
-		int rDelta = finishDto.Rewards?.RauDelta ?? (victory ? 45 : 15);
-		int eDelta = finishDto.Rewards?.ExpDelta ?? (victory ? 200 : 80);
-		int rpDelta = finishDto.Rewards?.RpDelta ?? (victory ? 25 : -15);
-		BuildAndStoreMatchSummary(victory, elapsedSec, cDelta, rDelta, eDelta, rpDelta);
+		int cDelta = finishDto.Rewards?.CoinsDelta ?? fallbackC;
+		int rDelta = finishDto.Rewards?.RauDelta ?? fallbackR;
+		int eDelta = finishDto.Rewards?.ExpDelta ?? fallbackE;
+		int rpDelta = finishDto.Rewards?.RpDelta ?? fallbackRp;
+		BuildAndStoreMatchSummary(
+			victory,
+			elapsedSec,
+			cDelta,
+			rDelta,
+			eDelta,
+			rpDelta,
+			matchId: ended.MatchId ?? _realtime?.ActiveMatchId ?? string.Empty,
+			playType: endedPlayType);
 
 		_data?.ApplyServerMatchFinished(finishDto);
 		_hud?.ShowMatchResult(victory);

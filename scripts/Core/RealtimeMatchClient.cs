@@ -190,6 +190,7 @@ public partial class RealtimeMatchClient : Node
 
 	public bool HasActiveBattle => !string.IsNullOrEmpty(ActiveRoomId);
 	public bool IsInOnlinePvpMatch => HasActiveBattle && ActivePlayType != PlayMatchType.Bot;
+	public bool IsBattleSceneAttached => _battleSceneAttached;
 
 	// Main-thread events
 	public event Action<bool> ConnectionStateChanged;

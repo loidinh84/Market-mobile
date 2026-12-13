@@ -459,6 +459,33 @@ public partial class LoginScreen : Control
 		_statusLabel.AddThemeConstantOverride("outline_size", 4);
 		statusRow.AddChild(_statusLabel);
 		_mainVBox.AddChild(statusRow);
+
+		// 4. Liên kết Chính sách quyền riêng tư gọn ở góc dưới phải (chuẩn Google Play)
+		var privacyBtn = new Button
+		{
+			Name = "PrivacyPolicyLinkBtn",
+			Text = "Chính sách quyền riêng tư",
+			Flat = true,
+			FocusMode = FocusModeEnum.None,
+			MouseDefaultCursorShape = CursorShape.PointingHand
+		};
+		privacyBtn.AnchorLeft = 1f;
+		privacyBtn.AnchorRight = 1f;
+		privacyBtn.AnchorTop = 1f;
+		privacyBtn.AnchorBottom = 1f;
+		privacyBtn.OffsetLeft = -340f;
+		privacyBtn.OffsetRight = -24f;
+		privacyBtn.OffsetTop = -58f;
+		privacyBtn.OffsetBottom = -14f;
+		privacyBtn.AddThemeFontSizeOverride("font_size", 22);
+		privacyBtn.AddThemeColorOverride("font_color", new Color(0.96f, 0.92f, 0.80f, 0.92f));
+		privacyBtn.AddThemeColorOverride("font_hover_color", ColorGold);
+		privacyBtn.AddThemeColorOverride("font_pressed_color", ColorGold);
+		privacyBtn.AddThemeColorOverride("font_outline_color", new Color(0f, 0f, 0f, 0.85f));
+		privacyBtn.AddThemeConstantOverride("outline_size", 4);
+		privacyBtn.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+		privacyBtn.Pressed += OnPrivacyPolicyLinkPressed;
+		AddChild(privacyBtn);
 	}
 
 	private void BuildServerConfigUi()
@@ -1002,6 +1029,13 @@ public partial class LoginScreen : Control
 		ShowStatus(
 			registerMode ? "Điền thông tin để tạo tài khoản tiểu thương mới." : string.Empty,
 			ColorInfo);
+	}
+
+	private void OnPrivacyPolicyLinkPressed()
+	{
+		var api = GetApiClient();
+		string url = api?.PrivacyPolicyUrl ?? $"{ApiClient.ProductionBaseUrl}/privacy";
+		OS.ShellOpen(url);
 	}
 
 	private void OnGoogleButtonPressed()

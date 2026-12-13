@@ -16,6 +16,7 @@ public sealed class MatchSummaryPlayerRow
 
 public sealed class MatchSummaryData
 {
+	public string MatchId { get; set; } = string.Empty;
 	public bool Victory { get; set; } = true;
 	public bool IsOnlinePvp { get; set; } = false;
 	public string TeamModeLabel { get; set; } = "1v1";
