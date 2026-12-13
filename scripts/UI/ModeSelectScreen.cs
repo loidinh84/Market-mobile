@@ -238,6 +238,39 @@ public partial class ModeSelectScreen : Control
 		_backBtn = GetNodeOrNull<BaseButton>("SafeMargin/RootVBox/HeaderRow/BackBtn");
 		_rulesBtn = GetNodeOrNull<Button>("SafeMargin/RootVBox/HeaderRow/RulesBtn");
 
+		// Nút BXH Mùa trên thanh tiêu đề để mọi cấp độ đều xem được bảng xếp hạng & mốc thưởng
+		var headerRow = GetNodeOrNull<HBoxContainer>("SafeMargin/RootVBox/HeaderRow");
+		if (headerRow != null && _rulesBtn != null)
+		{
+			var lbBtn = new Button
+			{
+				Name = "HeaderLeaderboardBtn",
+				Text = "BXH Mùa",
+				CustomMinimumSize = new Vector2(158, 52),
+				FocusMode = FocusModeEnum.None,
+				MouseDefaultCursorShape = CursorShape.PointingHand
+			};
+			var rulesFont = _rulesBtn.GetThemeFont("font");
+			if (rulesFont != null) lbBtn.AddThemeFontOverride("font", rulesFont);
+			lbBtn.AddThemeFontSizeOverride("font_size", 24);
+			lbBtn.AddThemeColorOverride("font_color", new Color(1f, 0.94f, 0.72f, 1f));
+			var lbStyle = new StyleBoxFlat
+			{
+				BgColor = new Color(0.56f, 0.36f, 0.08f, 0.94f),
+				BorderWidthLeft = 2, BorderWidthTop = 2, BorderWidthRight = 2, BorderWidthBottom = 2,
+				BorderColor = new Color(1f, 0.84f, 0.38f, 0.95f),
+				CornerRadiusTopLeft = 12, CornerRadiusTopRight = 12, CornerRadiusBottomRight = 12, CornerRadiusBottomLeft = 12,
+				ContentMarginLeft = 16, ContentMarginRight = 16, ContentMarginTop = 6, ContentMarginBottom = 6
+			};
+			lbBtn.AddThemeStyleboxOverride("normal", lbStyle);
+			lbBtn.AddThemeStyleboxOverride("hover", lbStyle);
+			lbBtn.AddThemeStyleboxOverride("pressed", lbStyle);
+			lbBtn.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+			lbBtn.Pressed += OpenSeasonRewardModal;
+			headerRow.AddChild(lbBtn);
+			headerRow.MoveChild(lbBtn, _rulesBtn.GetIndex());
+		}
+
 		_tabNormal = GetNodeOrNull<TextureButton>("SafeMargin/RootVBox/MainSplit/LeftCol/TabNormal");
 		_tabRanked = GetNodeOrNull<TextureButton>("SafeMargin/RootVBox/MainSplit/LeftCol/RankGroup/TabRanked");
 		_rankLockIcon = GetNodeOrNull<TextureRect>("SafeMargin/RootVBox/MainSplit/LeftCol/RankGroup/TabRanked/LockIcon");
@@ -1277,7 +1310,7 @@ public partial class ModeSelectScreen : Control
 		_isLoadingLeaderboard = true;
 		try
 		{
-			var res = await api.GetSeasonLeaderboardAsync(page: 1, limit: 10);
+			var res = await api.GetSeasonLeaderboardAsync(page: 1, limit: 50);
 			if (!IsInstanceValid(this) || !IsInsideTree()) return;
 			if (res.Success && res.Data != null)
 			{
@@ -2376,12 +2409,12 @@ public partial class ModeSelectScreen : Control
 				_pendingOnlineInviteFriendName = friend.Name;
 				var customCfg = new Dictionary<string, object>
 				{
-					["spectatorSeats"] = _draftSpectators,
+					["spectatorCount"] = _draftSpectators,
 					["matchMinutes"] = _draftMinutes,
 					["startingRedRadish"] = _draftRedRadish,
 					["startingWhiteRadish"] = _draftWhiteRadish,
 					["allowConsumables"] = _draftAllowConsumables,
-					["isPrivateRoom"] = _draftIsPrivate
+					["isPrivate"] = _draftIsPrivate
 				};
 				rt.SendCustomCreate(_draftTeamMode, _draftMapId, customCfg);
 				ShowToast($"Đang tạo phòng Custom & mời {friend.Name}...");

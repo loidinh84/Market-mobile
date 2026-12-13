@@ -915,18 +915,26 @@ public partial class BattleHud : CanvasLayer
 
 		if (_timerLabel != null)
 		{
-			int totalSec = Mathf.Max(0, Mathf.CeilToInt(remainingSeconds));
-			int mins = totalSec / 60;
-			int secs = totalSec % 60;
-			_timerLabel.Text = $"{mins:00}:{secs:00}";
-			_timerLabel.AddThemeColorOverride("font_color", isSuddenDeath
-				? new Color(1f, 0.88f, 0.24f, 1f)
-				: new Color(1f, 0.98f, 0.92f, 1f));
+			if (remainingSeconds < 0f)
+			{
+				_timerLabel.Text = "∞";
+				_timerLabel.AddThemeColorOverride("font_color", new Color(1f, 0.98f, 0.92f, 1f));
+			}
+			else
+			{
+				int totalSec = Mathf.Max(0, Mathf.CeilToInt(remainingSeconds));
+				int mins = totalSec / 60;
+				int secs = totalSec % 60;
+				_timerLabel.Text = $"{mins:00}:{secs:00}";
+				_timerLabel.AddThemeColorOverride("font_color", isSuddenDeath
+					? new Color(1f, 0.88f, 0.24f, 1f)
+					: new Color(1f, 0.98f, 0.92f, 1f));
+			}
 		}
 
 		if (_phaseTagLabel != null)
 		{
-			_phaseTagLabel.Visible = isSuddenDeath;
+			_phaseTagLabel.Visible = remainingSeconds >= 0f && isSuddenDeath;
 		}
 
 		if (_midControlLabel != null)
