@@ -109,7 +109,7 @@ public partial class MatchLoadingScreen : Control
 			_realtime.BattleLoadProgress += OnRealtimeBattleLoadProgress;
 			_realtime.BattleGoReceived += OnRealtimeBattleGo;
 		}
-		else if (_data != null && _data.IsOnlineSession && ApiClient.Instance != null)
+		else if (_data != null && _data.IsOnlineSession && _data.SelectedPlayType == PlayMatchType.Bot && ApiClient.Instance != null)
 		{
 			_ = RegisterServerMatchStartAsync();
 		}

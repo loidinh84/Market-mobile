@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text.Json;
+using System.Threading.Tasks;
 using Godot;
 
 namespace MarketMobile.Core;
@@ -207,6 +208,8 @@ public partial class PlayerDataManager : Node
     private readonly HashSet<int> _claimedGachaMilestones = new();
     private readonly HashSet<int> _claimedSeasonRankRewards = new();
     private readonly List<MarketTradeListing> _playerMarketListings = new();
+    private string _lastAppliedFinishedMatchId = string.Empty;
+    private bool _realtimeBattleHooked = false;
     public CharacterProfile[] Characters => _characters;
     public IReadOnlyList<MarketTradeListing> PlayerMarketListings => _playerMarketListings;
     public IReadOnlyDictionary<string, int> ItemQuantities => _itemQuantities;
@@ -278,11 +281,115 @@ public partial class PlayerDataManager : Node
         LoadFromDisk();
     }
 
+    public override void _Ready()
+    {
+        CallDeferred(MethodName.HookRealtimeBattleEnded);
+    }
+
     public override void _ExitTree()
     {
+        UnhookRealtimeBattleEnded();
         if (Instance == this)
         {
             Instance = null;
+        }
+    }
+
+    private void HookRealtimeBattleEnded()
+    {
+        if (_realtimeBattleHooked) return;
+        var rt = RealtimeMatchClient.Instance ?? GetNodeOrNull<RealtimeMatchClient>("/root/RealtimeMatchClient");
+        if (rt == null) return;
+        rt.BattleEnded += OnAutoloadRealtimeBattleEnded;
+        _realtimeBattleHooked = true;
+    }
+
+    private void UnhookRealtimeBattleEnded()
+    {
+        if (!_realtimeBattleHooked) return;
+        var rt = RealtimeMatchClient.Instance ?? GetNodeOrNull<RealtimeMatchClient>("/root/RealtimeMatchClient");
+        if (rt != null)
+        {
+            rt.BattleEnded -= OnAutoloadRealtimeBattleEnded;
+        }
+        _realtimeBattleHooked = false;
+    }
+
+    private void OnAutoloadRealtimeBattleEnded(RealtimeBattleEndedDto ended)
+    {
+        if (ended == null) return;
+        ApplyServerMatchFinished(ended.ToFinishMatchResultDto());
+        var rt = RealtimeMatchClient.Instance;
+        if (rt != null && !rt.IsBattleSceneAttached)
+        {
+            rt.ClearBattleState();
+        }
+    }
+
+    public async Task SubmitBotMatchFinishAsync(string matchId, string resultStr)
+    {
+        var api = ApiClient.Instance;
+        if (api == null || string.IsNullOrWhiteSpace(matchId)) return;
+
+        var res = await api.FinishMatchAsync(matchId, resultStr);
+        if (!IsInstanceValid(this)) return;
+
+        if (res.Success && res.Data != null)
+        {
+            ApplyServerMatchFinished(res.Data);
+        }
+        else
+        {
+            GD.PushWarning($"[PlayerDataManager] Không lưu được kết quả trận Bot {matchId}: {res.Message}");
+        }
+    }
+
+    public static void GetExpectedMatchRewards(
+        PlayMatchType playType,
+        string result,
+        out int coins,
+        out int rau,
+        out int exp,
+        out int rp)
+    {
+        rau = 0;
+        string key = (result ?? "lose").Trim().ToLowerInvariant();
+        switch (playType)
+        {
+            case PlayMatchType.Bot:
+                (coins, exp, rp) = key switch
+                {
+                    "win" => (80, 90, 0),
+                    "draw" => (40, 50, 0),
+                    "lose" => (25, 35, 0),
+                    _ => (0, 0, 0)
+                };
+                break;
+            case PlayMatchType.Normal:
+                (coins, exp, rp) = key switch
+                {
+                    "win" => (150, 160, 0),
+                    "draw" => (75, 80, 0),
+                    "lose" => (50, 60, 0),
+                    _ => (0, 0, 0)
+                };
+                break;
+            case PlayMatchType.Ranked:
+                (coins, exp, rp) = key switch
+                {
+                    "win" => (220, 220, 35),
+                    "draw" => (100, 100, 5),
+                    "lose" => (60, 80, -20),
+                    "left" => (0, 0, -35),
+                    _ => (0, 0, 0)
+                };
+                break;
+            case PlayMatchType.Custom:
+            default:
+                coins = 0;
+                exp = 0;
+                rp = 0;
+                break;
         }
     }
 
@@ -1338,13 +1445,13 @@ public partial class PlayerDataManager : Node
 
     public void RecordOfflineMatchResult(bool isWin, out int coinsDelta, out int rauDelta, out int expDelta, out int rpDelta)
     {
-        coinsDelta = isWin ? 250 : 80;
-        rauDelta = isWin ? 45 : 15;
-        expDelta = isWin ? 200 : 80;
-        rpDelta = isWin ? 25 : -15;
+        GetExpectedMatchRewards(SelectedPlayType, isWin ? "win" : "lose", out coinsDelta, out rauDelta, out expDelta, out rpDelta);
 
-        TotalMatches++;
-        if (isWin) TotalWins++;
+        if (SelectedPlayType != PlayMatchType.Custom)
+        {
+            TotalMatches++;
+            if (isWin) TotalWins++;
+        }
 
         Coins += coinsDelta;
         Rau += rauDelta;
@@ -1356,7 +1463,10 @@ public partial class PlayerDataManager : Node
             PlayerLevel++;
         }
 
-        CurrentRankPoints = Mathf.Max(0, CurrentRankPoints + rpDelta);
+        if (SelectedPlayType == PlayMatchType.Ranked)
+        {
+            CurrentRankPoints = Mathf.Max(0, CurrentRankPoints + rpDelta);
+        }
         SaveToDisk();
         EmitSignal(SignalName.CurrenciesChanged, Coins, Rau);
         EmitSignal(SignalName.ProfileChanged, PlayerName, AvatarStyleIndex);
@@ -1467,6 +1577,9 @@ public partial class PlayerDataManager : Node
     {
         IsOnlineSession = false;
         ServerUserId = string.Empty;
+        ActiveServerMatchId = string.Empty;
+        _lastAppliedFinishedMatchId = string.Empty;
+        LastMatchSummary = null;
     }
 
     public void ApplyServerBootstrap(BootstrapDataDto dto)
@@ -2399,32 +2512,48 @@ public partial class PlayerDataManager : Node
         ActiveServerMatchId = string.Empty;
         if (dto == null) return;
 
-        ApplyServerBalance(dto.Balance);
+        bool alreadyApplied = !string.IsNullOrWhiteSpace(dto.MatchId)
+            && string.Equals(_lastAppliedFinishedMatchId, dto.MatchId, StringComparison.OrdinalIgnoreCase);
 
-        if (dto.Progression != null)
+        if (!alreadyApplied)
         {
-            PlayerLevel = Mathf.Max(1, dto.Progression.Level);
-            PlayerExp = Mathf.Max(0, dto.Progression.Exp);
-            CurrentSeasonRankIndex = Mathf.Clamp(dto.Progression.RankTier, 0, 6);
-            CurrentRankPoints = Mathf.Max(0, dto.Progression.RankPoints);
-            HighestRankIndex = Mathf.Clamp(Mathf.Max(dto.Progression.HighestRankTier, CurrentSeasonRankIndex), 0, 6);
-        }
-
-        if (!string.Equals(dto.PlayType, "Custom", StringComparison.OrdinalIgnoreCase))
-        {
-            TotalMatches++;
-            if (string.Equals(dto.Result, "win", StringComparison.OrdinalIgnoreCase))
+            if (!string.IsNullOrWhiteSpace(dto.MatchId))
             {
-                TotalWins++;
+                _lastAppliedFinishedMatchId = dto.MatchId;
             }
+
+            ApplyServerBalance(dto.Balance);
+
+            if (dto.Progression != null)
+            {
+                PlayerLevel = Mathf.Max(1, dto.Progression.Level);
+                PlayerExp = Mathf.Max(0, dto.Progression.Exp);
+                CurrentSeasonRankIndex = Mathf.Clamp(dto.Progression.RankTier, 0, 6);
+                CurrentRankPoints = Mathf.Max(0, dto.Progression.RankPoints);
+                HighestRankIndex = Mathf.Clamp(Mathf.Max(dto.Progression.HighestRankTier, CurrentSeasonRankIndex), 0, 6);
+            }
+
+            if (!string.Equals(dto.PlayType, "Custom", StringComparison.OrdinalIgnoreCase))
+            {
+                TotalMatches++;
+                if (string.Equals(dto.Result, "win", StringComparison.OrdinalIgnoreCase))
+                {
+                    TotalWins++;
+                }
+            }
+
+            SaveToDisk();
+            EmitSignal(SignalName.CurrenciesChanged, Coins, Rau);
+            EmitSignal(SignalName.ProfileChanged, PlayerName, AvatarStyleIndex);
+            EmitSignal(SignalName.SeasonRewardsChanged);
         }
 
-        SaveToDisk();
-        EmitSignal(SignalName.CurrenciesChanged, Coins, Rau);
-        EmitSignal(SignalName.ProfileChanged, PlayerName, AvatarStyleIndex);
-        EmitSignal(SignalName.SeasonRewardsChanged);
+        bool summaryMatches = LastMatchSummary != null
+            && (string.IsNullOrWhiteSpace(dto.MatchId)
+                || string.IsNullOrWhiteSpace(LastMatchSummary.MatchId)
+                || string.Equals(LastMatchSummary.MatchId, dto.MatchId, StringComparison.OrdinalIgnoreCase));
 
-        if (LastMatchSummary != null)
+        if (summaryMatches)
         {
             if (dto.Rewards != null)
             {

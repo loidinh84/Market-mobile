@@ -47,6 +47,7 @@ public partial class LobbySocialDrawer : Control
 	private sealed class ChatEntry
 	{
 		public string MessageId { get; init; }
+		public string SenderId { get; init; }
 		public string Sender { get; init; }
 		public string Text { get; init; }
 		public string StickerId { get; init; }
@@ -153,6 +154,22 @@ public partial class LobbySocialDrawer : Control
 	private Label _confirmDeleteLabel;
 	private Button _cancelDeleteBtn;
 	private Button _confirmDeleteBtn;
+
+	// Popup Báo cáo vi phạm chat (UGC Safety / Google Play)
+	private Control _reportOverlay;
+	private Label _reportTargetLabel;
+	private Label _reportExcerptLabel;
+	private Label _reportStatusLabel;
+	private Button _reportSubmitBtn;
+	private Button _reportBlockBtn;
+	private Button _reportCancelBtn;
+	private readonly Dictionary<string, Button> _reportReasonBtns = new();
+	private string _selectedReportReason = "profanity";
+	private string _pendingReportTargetId;
+	private string _pendingReportTargetName;
+	private string _pendingReportMessageId;
+	private string _pendingReportChannel = "world";
+	private bool _isSubmittingReport = false;
 
 	private readonly List<FriendMeta> _friends = new();
 	private readonly List<FriendMeta> _requests = new();
@@ -288,6 +305,7 @@ public partial class LobbySocialDrawer : Control
 		if (msgVBar != null) msgVBar.Changed += OnMessagesScrollBarChanged;
 
 		WireSignals();
+		BuildReportAbuseOverlay();
 
 		if (_dropdownBackdrop != null) _dropdownBackdrop.Visible = false;
 		if (_menuDropdown != null) _menuDropdown.Visible = false;
@@ -987,6 +1005,7 @@ public partial class LobbySocialDrawer : Control
 		_inertiaScroll = null;
 		SaveCurrentDraft();
 		CloseDeleteConfirm();
+		CloseReportModal();
 		CloseMenuDropdown();
 		SetStickerTrayOpen(false);
 		if (!Visible || _drawerShell == null) return;
@@ -1665,11 +1684,38 @@ public partial class LobbySocialDrawer : Control
 		var otherCol = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Pass };
 		otherCol.AddThemeConstantOverride("separation", 4);
 
+		var otherMetaRow = new HBoxContainer { MouseFilter = MouseFilterEnum.Pass };
+		otherMetaRow.AddThemeConstantOverride("separation", 10);
+
 		var otherMetaLbl = new Label { Text = $"{msg.Sender} · {msg.TimeLabel}", MouseFilter = MouseFilterEnum.Ignore };
 		otherMetaLbl.AddThemeFontOverride("font", OrcishFont);
 		otherMetaLbl.AddThemeFontSizeOverride("font_size", 21);
 		otherMetaLbl.AddThemeColorOverride("font_color", new Color(0.45f, 0.32f, 0.22f, 1f));
-		otherCol.AddChild(otherMetaLbl);
+		otherMetaRow.AddChild(otherMetaLbl);
+
+		if (IsOnlineFriendsMode() && !string.IsNullOrWhiteSpace(msg.SenderId))
+		{
+			var capturedMsg = msg;
+			var reportBtn = new Button
+			{
+				Text = "Báo cáo",
+				FocusMode = FocusModeEnum.None,
+				MouseFilter = MouseFilterEnum.Pass,
+				MouseDefaultCursorShape = CursorShape.PointingHand
+			};
+			reportBtn.AddThemeFontOverride("font", OrcishFont);
+			reportBtn.AddThemeFontSizeOverride("font_size", 17);
+			var reportStyle = MakeBox(new Color(0.95f, 0.86f, 0.84f, 0.92f), new Color(0.76f, 0.28f, 0.24f, 0.72f), 1, 8, 8, 2, 2);
+			ApplyButtonStyle(reportBtn, reportStyle, new Color(0.62f, 0.14f, 0.14f, 1f));
+			reportBtn.Pressed += () =>
+			{
+				if (_suppressClickAfterDrag) return;
+				OpenReportModal(capturedMsg);
+			};
+			otherMetaRow.AddChild(reportBtn);
+		}
+
+		otherCol.AddChild(otherMetaRow);
 		otherCol.AddChild(BuildChatMessageBody(msg));
 
 		row.AddChild(otherCol);
@@ -1967,7 +2013,7 @@ public partial class LobbySocialDrawer : Control
 		AppendChatMessage(_activeThreadId, "Bạn", txt, isSelf: true);
 	}
 
-	private void AppendChatMessage(string threadId, string sender, string text, bool isSelf, string stickerId = null, string messageId = null, string timeLabel = null, bool isSystemNotice = false, bool isErrorNotice = false)
+	private void AppendChatMessage(string threadId, string sender, string text, bool isSelf, string stickerId = null, string messageId = null, string timeLabel = null, bool isSystemNotice = false, bool isErrorNotice = false, string senderId = null)
 	{
 		if (!_threads.TryGetValue(threadId, out var thread)) return;
 
@@ -1982,6 +2028,7 @@ public partial class LobbySocialDrawer : Control
 		var entry = new ChatEntry
 		{
 			MessageId = messageId,
+			SenderId = senderId,
 			Sender = sender,
 			Text = text,
 			StickerId = stickerId,
@@ -2087,6 +2134,7 @@ public partial class LobbySocialDrawer : Control
 					worldThread.Messages.Add(new ChatEntry
 					{
 						MessageId = m.Id,
+						SenderId = m.SenderId,
 						Sender = sender,
 						Text = m.Text ?? string.Empty,
 						StickerId = m.StickerId,
@@ -2161,6 +2209,7 @@ public partial class LobbySocialDrawer : Control
 					teamThread.Messages.Add(new ChatEntry
 					{
 						MessageId = m.Id,
+						SenderId = m.SenderId,
 						Sender = sender,
 						Text = m.Text ?? string.Empty,
 						StickerId = m.StickerId,
@@ -2245,7 +2294,8 @@ public partial class LobbySocialDrawer : Control
 			isSelf: evt.Message.IsSelf,
 			stickerId: evt.Message.StickerId,
 			messageId: evt.Message.Id,
-			timeLabel: FormatServerTime(evt.Message.CreatedAt));
+			timeLabel: FormatServerTime(evt.Message.CreatedAt),
+			senderId: evt.Message.SenderId);
 
 		bool viewingNow = Visible && _activeThreadId == WorldThreadId;
 		if (!evt.Message.IsSelf && !viewingNow)
@@ -2289,7 +2339,8 @@ public partial class LobbySocialDrawer : Control
 			isSelf: evt.Message.IsSelf,
 			stickerId: evt.Message.StickerId,
 			messageId: evt.Message.Id,
-			timeLabel: FormatServerTime(evt.Message.CreatedAt));
+			timeLabel: FormatServerTime(evt.Message.CreatedAt),
+			senderId: evt.Message.SenderId);
 
 		bool viewingNow = Visible && _activeThreadId == TeamThreadId;
 		if (!evt.Message.IsSelf && !viewingNow)
@@ -2434,6 +2485,7 @@ public partial class LobbySocialDrawer : Control
 							thread.Messages.Add(new ChatEntry
 							{
 								MessageId = m.Id,
+								SenderId = m.SenderId,
 								Sender = m.IsSelf ? "Bạn" : (m.SenderName ?? thread.Title),
 								Text = m.Text ?? string.Empty,
 								StickerId = m.StickerId,
@@ -2598,7 +2650,8 @@ public partial class LobbySocialDrawer : Control
 			isSelf: evt.Message.IsSelf,
 			stickerId: evt.Message.StickerId,
 			messageId: evt.Message.Id,
-			timeLabel: FormatServerTime(evt.Message.CreatedAt));
+			timeLabel: FormatServerTime(evt.Message.CreatedAt),
+			senderId: evt.Message.SenderId);
 
 		bool viewingNow = Visible && _activeThreadId == friendId;
 		if (!evt.Message.IsSelf)
@@ -3447,6 +3500,290 @@ public partial class LobbySocialDrawer : Control
 		_pendingDeleteTargetId = null;
 		_pendingDeleteIsConversation = false;
 		if (_confirmDeleteOverlay != null) _confirmDeleteOverlay.Visible = false;
+	}
+
+	// ============================================================
+	// Popup Báo cáo vi phạm chat (Report / Block UGC)
+	// ============================================================
+
+	private void BuildReportAbuseOverlay()
+	{
+		_reportOverlay = new Control
+		{
+			Name = "ReportAbuseOverlay",
+			Visible = false
+		};
+		_reportOverlay.SetAnchorsPreset(LayoutPreset.FullRect);
+
+		var dim = new ColorRect
+		{
+			Color = new Color(0f, 0f, 0f, 0.65f),
+			MouseFilter = MouseFilterEnum.Stop
+		};
+		dim.SetAnchorsPreset(LayoutPreset.FullRect);
+		dim.GuiInput += (@event) =>
+		{
+			if (IsPointerPress(@event) && !_isSubmittingReport)
+			{
+				dim.AcceptEvent();
+				CloseReportModal();
+			}
+		};
+		_reportOverlay.AddChild(dim);
+
+		var center = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore };
+		center.SetAnchorsPreset(LayoutPreset.FullRect);
+		_reportOverlay.AddChild(center);
+
+		var card = new PanelContainer
+		{
+			CustomMinimumSize = new Vector2(680, 0),
+			MouseFilter = MouseFilterEnum.Stop
+		};
+		card.AddThemeStyleboxOverride("panel", MakeBox(new Color(0.99f, 0.96f, 0.90f, 0.99f), new Color(0.76f, 0.36f, 0.28f, 0.90f), 3, 20, 28, 22, 22));
+		center.AddChild(card);
+
+		var vbox = new VBoxContainer();
+		vbox.AddThemeConstantOverride("separation", 14);
+		card.AddChild(vbox);
+
+		var titleLbl = new Label
+		{
+			Text = "BÁO CÁO VI PHẠM NGÔN TỪ",
+			HorizontalAlignment = HorizontalAlignment.Center
+		};
+		titleLbl.AddThemeFontOverride("font", OrcishFont);
+		titleLbl.AddThemeFontSizeOverride("font_size", 32);
+		titleLbl.AddThemeColorOverride("font_color", new Color(0.68f, 0.14f, 0.14f, 1f));
+		vbox.AddChild(titleLbl);
+
+		_reportTargetLabel = new Label
+		{
+			Text = string.Empty,
+			HorizontalAlignment = HorizontalAlignment.Center
+		};
+		_reportTargetLabel.AddThemeFontOverride("font", OrcishFont);
+		_reportTargetLabel.AddThemeFontSizeOverride("font_size", 24);
+		_reportTargetLabel.AddThemeColorOverride("font_color", new Color(0.22f, 0.15f, 0.11f, 1f));
+		vbox.AddChild(_reportTargetLabel);
+
+		var excerptPanel = new PanelContainer();
+		excerptPanel.AddThemeStyleboxOverride("panel", MakeBox(new Color(0.94f, 0.90f, 0.83f, 0.95f), new Color(0.76f, 0.68f, 0.56f, 0.8f), 1, 12, 14, 10, 10));
+		_reportExcerptLabel = new Label
+		{
+			Text = string.Empty,
+			AutowrapMode = TextServer.AutowrapMode.WordSmart,
+			CustomMinimumSize = new Vector2(580, 0)
+		};
+		_reportExcerptLabel.AddThemeFontOverride("font", OrcishFont);
+		_reportExcerptLabel.AddThemeFontSizeOverride("font_size", 22);
+		_reportExcerptLabel.AddThemeColorOverride("font_color", new Color(0.30f, 0.22f, 0.16f, 1f));
+		excerptPanel.AddChild(_reportExcerptLabel);
+		vbox.AddChild(excerptPanel);
+
+		var reasonsGrid = new GridContainer { Columns = 2 };
+		reasonsGrid.AddThemeConstantOverride("h_separation", 12);
+		reasonsGrid.AddThemeConstantOverride("v_separation", 10);
+		(string Code, string Label)[] reasons =
+		{
+			("profanity", "Ngôn từ thô tục"),
+			("spam", "Spam / Quấy rối"),
+			("scam_gambling", "Cá cược / Lừa đảo"),
+			("harassment", "Xúc phạm / Đe dọa")
+		};
+		foreach (var r in reasons)
+		{
+			string code = r.Code;
+			var btn = new Button
+			{
+				Text = r.Label,
+				CustomMinimumSize = new Vector2(0, 52),
+				SizeFlagsHorizontal = SizeFlags.ExpandFill,
+				FocusMode = FocusModeEnum.None,
+				MouseDefaultCursorShape = CursorShape.PointingHand
+			};
+			btn.AddThemeFontOverride("font", OrcishFont);
+			btn.AddThemeFontSizeOverride("font_size", 23);
+			btn.Pressed += () =>
+			{
+				_selectedReportReason = code;
+				RefreshReportReasonButtons();
+			};
+			_reportReasonBtns[code] = btn;
+			reasonsGrid.AddChild(btn);
+		}
+		vbox.AddChild(reasonsGrid);
+
+		_reportStatusLabel = new Label
+		{
+			Text = string.Empty,
+			HorizontalAlignment = HorizontalAlignment.Center,
+			AutowrapMode = TextServer.AutowrapMode.WordSmart,
+			CustomMinimumSize = new Vector2(580, 26)
+		};
+		_reportStatusLabel.AddThemeFontOverride("font", OrcishFont);
+		_reportStatusLabel.AddThemeFontSizeOverride("font_size", 21);
+		_reportStatusLabel.AddThemeColorOverride("font_color", new Color(0.68f, 0.16f, 0.16f, 1f));
+		vbox.AddChild(_reportStatusLabel);
+
+		var actionsRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+		actionsRow.AddThemeConstantOverride("separation", 12);
+
+		_reportCancelBtn = CreatePillButton("Hủy", _btnMuted, Colors.White, 136);
+		_reportCancelBtn.Pressed += CloseReportModal;
+		actionsRow.AddChild(_reportCancelBtn);
+
+		_reportSubmitBtn = CreatePillButton("Gửi báo cáo", _btnBlue, Colors.White, 200);
+		_reportSubmitBtn.Pressed += () => _ = SubmitReportAbuseAsync(alsoBlock: false);
+		actionsRow.AddChild(_reportSubmitBtn);
+
+		_reportBlockBtn = CreatePillButton("Báo cáo & Chặn", _btnRed, Colors.White, 232);
+		_reportBlockBtn.Pressed += () => _ = SubmitReportAbuseAsync(alsoBlock: true);
+		actionsRow.AddChild(_reportBlockBtn);
+
+		vbox.AddChild(actionsRow);
+		AddChild(_reportOverlay);
+		RefreshReportReasonButtons();
+	}
+
+	private void RefreshReportReasonButtons()
+	{
+		var activeStyle = MakeBox(new Color(0.76f, 0.22f, 0.20f, 1f), new Color(0.46f, 0.08f, 0.08f, 1f), 2, 12, 12, 8, 8);
+		var idleStyle = MakeBox(new Color(0.92f, 0.87f, 0.79f, 1f), new Color(0.72f, 0.64f, 0.54f, 0.9f), 2, 12, 12, 8, 8);
+		foreach (var kv in _reportReasonBtns)
+		{
+			bool sel = kv.Key == _selectedReportReason;
+			ApplyButtonStyle(kv.Value, sel ? activeStyle : idleStyle, sel ? Colors.White : new Color(0.24f, 0.17f, 0.13f, 1f));
+		}
+	}
+
+	private void OpenReportModal(ChatEntry entry)
+	{
+		if (entry == null || string.IsNullOrWhiteSpace(entry.SenderId) || _reportOverlay == null) return;
+
+		_pendingReportTargetId = entry.SenderId;
+		_pendingReportTargetName = string.IsNullOrWhiteSpace(entry.Sender) ? "Người chơi" : entry.Sender;
+		_pendingReportMessageId = entry.MessageId;
+		_pendingReportChannel = _activeThreadId switch
+		{
+			WorldThreadId => "world",
+			TeamThreadId => "team",
+			_ => "direct"
+		};
+		_selectedReportReason = "profanity";
+		RefreshReportReasonButtons();
+
+		if (_reportTargetLabel != null)
+		{
+			_reportTargetLabel.Text = $"Người chơi: {_pendingReportTargetName}";
+		}
+		if (_reportExcerptLabel != null)
+		{
+			string preview = !string.IsNullOrEmpty(entry.StickerId) ? "[Nhãn dán]" : (entry.Text ?? string.Empty);
+			if (preview.Length > 140) preview = preview.Substring(0, 140) + "...";
+			_reportExcerptLabel.Text = $"Nội dung: \"{preview}\"";
+		}
+		if (_reportStatusLabel != null)
+		{
+			_reportStatusLabel.Text = string.Empty;
+		}
+		_reportOverlay.Visible = true;
+		_reportOverlay.MoveToFront();
+	}
+
+	private void CloseReportModal()
+	{
+		if (_isSubmittingReport) return;
+		_pendingReportTargetId = null;
+		_pendingReportTargetName = null;
+		_pendingReportMessageId = null;
+		if (_reportOverlay != null) _reportOverlay.Visible = false;
+	}
+
+	private async Task SubmitReportAbuseAsync(bool alsoBlock)
+	{
+		if (_isSubmittingReport || string.IsNullOrWhiteSpace(_pendingReportTargetId)) return;
+		var api = ApiClient.Instance;
+		if (api == null) return;
+
+		string targetId = _pendingReportTargetId;
+		string targetName = _pendingReportTargetName ?? "Người chơi";
+		string messageId = _pendingReportMessageId;
+		string channel = _pendingReportChannel;
+		string reason = _selectedReportReason;
+		string activeThreadSnapshot = _activeThreadId;
+
+		_isSubmittingReport = true;
+		if (_reportSubmitBtn != null) _reportSubmitBtn.Disabled = true;
+		if (_reportBlockBtn != null) _reportBlockBtn.Disabled = true;
+		if (_reportCancelBtn != null) _reportCancelBtn.Disabled = true;
+		if (_reportStatusLabel != null)
+		{
+			_reportStatusLabel.Text = "Đang gửi báo cáo...";
+			_reportStatusLabel.AddThemeColorOverride("font_color", new Color(0.45f, 0.30f, 0.10f, 1f));
+		}
+
+		try
+		{
+			var res = await api.ReportChatAbuseAsync(
+				targetPlayerId: targetId,
+				messageId: messageId,
+				channel: channel,
+				reason: reason,
+				alsoBlock: alsoBlock);
+			if (!IsInstanceValid(this) || !IsInsideTree()) return;
+
+			if (!res.Success)
+			{
+				if (_reportStatusLabel != null)
+				{
+					_reportStatusLabel.Text = string.IsNullOrWhiteSpace(res.Message)
+						? "Không thể gửi báo cáo lúc này!"
+						: res.Message;
+					_reportStatusLabel.AddThemeColorOverride("font_color", new Color(0.72f, 0.14f, 0.14f, 1f));
+				}
+				return;
+			}
+
+			string notice = res.Data?.Message
+				?? (alsoBlock
+					? $"Đã báo cáo và chặn {targetName}!"
+					: $"Đã gửi báo cáo vi phạm về {targetName}. Cảm ơn bạn!");
+
+			if (alsoBlock)
+			{
+				if (_threads.TryGetValue(WorldThreadId, out var wThread))
+					wThread.Messages.RemoveAll(m => m.SenderId == targetId);
+				if (_threads.TryGetValue(TeamThreadId, out var tThread))
+					tThread.Messages.RemoveAll(m => m.SenderId == targetId);
+				_threads.Remove(targetId);
+				_threadOrder.Remove(targetId);
+				if (_activeThreadId == targetId) _activeThreadId = WorldThreadId;
+				_ = RefreshServerFriendsOverviewAsync();
+			}
+
+			if (_threads.ContainsKey(activeThreadSnapshot))
+			{
+				AppendChatMessage(
+					activeThreadSnapshot,
+					"Hệ thống",
+					$"🛡️ {notice}",
+					isSelf: false,
+					isSystemNotice: true,
+					isErrorNotice: false);
+			}
+
+			_isSubmittingReport = false;
+			CloseReportModal();
+			RefreshAllDrawerUI();
+		}
+		finally
+		{
+			_isSubmittingReport = false;
+			if (IsInstanceValid(_reportSubmitBtn)) _reportSubmitBtn.Disabled = false;
+			if (IsInstanceValid(_reportBlockBtn)) _reportBlockBtn.Disabled = false;
+			if (IsInstanceValid(_reportCancelBtn)) _reportCancelBtn.Disabled = false;
+		}
 	}
 
 	private static void ApplyButtonStyle(Button btn, StyleBoxFlat style, Color fontColor)

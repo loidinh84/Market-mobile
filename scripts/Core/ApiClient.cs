@@ -550,6 +550,13 @@ public sealed class ChatMessagesPageDto
 	public string NextBeforeId { get; set; }
 }
 
+public sealed class ReportChatAbuseResultDto
+{
+	public string ReportId { get; set; }
+	public bool Blocked { get; set; }
+	public string Message { get; set; }
+}
+
 public sealed class SendChatMessageResultDto
 {
 	public string ConversationId { get; set; }
@@ -715,6 +722,9 @@ public partial class ApiClient : Node
 	private readonly SemaphoreSlim _refreshLock = new(1, 1);
 
 	public string BaseUrl { get; private set; } = DefaultBaseUrl;
+	public string EffectiveBaseUrl => (AllowCustomServerConfig ? BaseUrl : ProductionBaseUrl).TrimEnd('/');
+	public string PrivacyPolicyUrl => $"{EffectiveBaseUrl}/privacy";
+	public string DeleteAccountWebUrl => $"{EffectiveBaseUrl}/delete-account";
 	public string AccessToken { get; private set; } = string.Empty;
 	public string RefreshToken { get; private set; } = string.Empty;
 	public string CurrentUserId { get; private set; } = string.Empty;
@@ -1195,6 +1205,26 @@ public partial class ApiClient : Node
 		if (!string.IsNullOrWhiteSpace(text)) body["text"] = text;
 		if (!string.IsNullOrWhiteSpace(stickerId)) body["stickerId"] = stickerId;
 		return SendAuthorizedAsync<SendChatMessageResultDto>(HttpMethod.Post, "/api/chat/team/messages", body);
+	}
+
+	public Task<ApiResult<ReportChatAbuseResultDto>> ReportChatAbuseAsync(
+		string targetPlayerId,
+		string messageId = null,
+		string channel = "world",
+		string reason = "profanity",
+		string details = null,
+		bool alsoBlock = false)
+	{
+		var body = new Dictionary<string, object>
+		{
+			["targetPlayerId"] = targetPlayerId,
+			["channel"] = string.IsNullOrWhiteSpace(channel) ? "world" : channel,
+			["reason"] = string.IsNullOrWhiteSpace(reason) ? "profanity" : reason,
+			["alsoBlock"] = alsoBlock
+		};
+		if (!string.IsNullOrWhiteSpace(messageId)) body["messageId"] = messageId;
+		if (!string.IsNullOrWhiteSpace(details)) body["details"] = details.Trim();
+		return SendAuthorizedAsync<ReportChatAbuseResultDto>(HttpMethod.Post, "/api/chat/report", body);
 	}
 
 	public Task<ApiResult<MatchPreferencesDto>> UpdateMatchPreferencesAsync(
