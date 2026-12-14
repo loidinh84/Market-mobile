@@ -316,6 +316,8 @@ public partial class LobbySocialDrawer : Control
 		Visible = false;
 
 		UIButtonHelper.AttachToAllButtons(this);
+		MobileUiHelper.AttachKeyboardAvoidance(_drawerShell, _chatInput);
+		MobileUiHelper.AttachKeyboardAvoidance(_socialDialogBox, _searchInput);
 		RefreshAllDrawerUI();
 
 		if (IsOnlineFriendsMode())

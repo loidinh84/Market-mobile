@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using MarketMobile.Core;
+using MarketMobile.Utils;
 
 namespace MarketMobile.UI;
 
@@ -116,6 +117,7 @@ public partial class FriendsScreen : Control
         var searchBtn = GetNodeOrNull<Button>("RightContent/FindFriendPanel/SearchHBox/SearchBtn");
         if (searchBtn != null) searchBtn.Pressed += RefreshSearch;
         if (_searchInput != null) _searchInput.TextSubmitted += (_) => RefreshSearch();
+        MobileUiHelper.AttachKeyboardAvoidance(GetNodeOrNull<Control>("RightContent"), _searchInput);
 
         var cancelDelBtn = GetNodeOrNull<Button>("ConfirmDeleteOverlay/DialogPanel/VBox/ButtonsHBox/CancelBtn");
         var confirmDelBtn = GetNodeOrNull<Button>("ConfirmDeleteOverlay/DialogPanel/VBox/ButtonsHBox/ConfirmBtn");
