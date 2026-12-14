@@ -28,6 +28,12 @@ public sealed class RealtimePlayerLoadoutDto
 	public List<RealtimePlayerLoadoutCharDto> Characters { get; set; } = new();
 }
 
+public sealed class RealtimePrepPreviewDto
+{
+	public List<int> CharacterIds { get; set; } = new();
+	public List<string> ItemIds { get; set; } = new();
+}
+
 public sealed class RealtimePlayerDto
 {
 	public string Id { get; set; }
@@ -40,6 +46,28 @@ public sealed class RealtimePlayerDto
 	public int Team { get; set; }
 	public bool IsHost { get; set; }
 	public RealtimePlayerLoadoutDto Loadout { get; set; }
+	public RealtimePrepPreviewDto PrepPreview { get; set; }
+}
+
+public sealed class RealtimeBattleRejoinDto
+{
+	public bool InBattle { get; set; }
+	public bool AutoDetected { get; set; }
+	public string RoomId { get; set; }
+	public string MatchId { get; set; }
+	public string Phase { get; set; }
+	public PlayMatchType PlayType { get; set; } = PlayMatchType.Normal;
+	public TeamMode TeamMode { get; set; } = TeamMode.Solo1v1;
+	public string MapId { get; set; } = "map_cho_dau_moi";
+	public int YourTeam { get; set; } = 1;
+	public string HostPlayerId { get; set; } = string.Empty;
+	public int HostTeam { get; set; } = 1;
+	public int PrepRemainingSeconds { get; set; }
+	public bool GoSent { get; set; }
+	public long ServerGoTime { get; set; }
+	public List<string> ReadyPlayerIds { get; set; } = new();
+	public List<RealtimePlayerDto> Players { get; set; } = new();
+	public RealtimeBattleActionDto LastStateSync { get; set; }
 }
 
 public sealed class RealtimeCustomRoomDto
@@ -180,17 +208,27 @@ public partial class RealtimeMatchClient : Node
 	public TeamMode ActiveTeamMode { get; private set; } = TeamMode.Solo1v1;
 	public string ActiveMapId { get; private set; } = "map_cho_dau_moi";
 	public int ActiveYourTeam { get; private set; } = 1;
+	public string ActiveHostPlayerId { get; private set; } = string.Empty;
+	public int ActiveHostTeam { get; private set; } = 1;
 	public int ActivePrepTimeoutSeconds { get; private set; } = 35;
 	public string ActiveBattlePhase { get; private set; } = string.Empty;
 	public Dictionary<string, JsonElement> ActiveCustomConfig { get; private set; }
 	public List<RealtimePlayerDto> ActivePlayers { get; private set; } = new();
+	public HashSet<string> ActiveReadyPlayerIds { get; } = new();
+	public Dictionary<string, RealtimePrepPreviewDto> ActivePrepPreviews { get; } = new();
 	public RealtimeBattleEndedDto LastBattleEnded { get; private set; }
+	public RealtimeBattleRejoinDto PendingRejoin { get; private set; }
 	public bool HasReceivedBattleGo { get; private set; }
 	public long ServerGoTimeMs { get; private set; }
 
 	public bool HasActiveBattle => !string.IsNullOrEmpty(ActiveRoomId);
 	public bool IsInOnlinePvpMatch => HasActiveBattle && ActivePlayType != PlayMatchType.Bot;
 	public bool IsBattleSceneAttached => _battleSceneAttached;
+	public bool IsLocalBattleHost =>
+		!IsInOnlinePvpMatch ||
+		(!string.IsNullOrEmpty(ActiveHostPlayerId) && !string.IsNullOrEmpty(SelfPlayerId)
+			? string.Equals(ActiveHostPlayerId, SelfPlayerId, StringComparison.Ordinal)
+			: ActiveYourTeam == 1);
 
 	// Main-thread events
 	public event Action<bool> ConnectionStateChanged;
@@ -210,13 +248,17 @@ public partial class RealtimeMatchClient : Node
 	public event Action<string, string, string> FriendRequestAccepted;
 	public event Action<JsonElement> MarketListingSold;
 	public event Action<string, string, PlayMatchType, TeamMode, string, int, int, List<RealtimePlayerDto>> BattleCreated;
+	public event Action<string, string, List<int>, List<string>> BattlePrepSelectionReceived;
 	public event Action<string, string, int, int> BattleLoadoutProgress;
 	public event Action<string, string, List<RealtimePlayerDto>> BattleStarted;
 	public event Action<string, int, int> BattleLoadProgress;
 	public event Action<string, long> BattleGoReceived;
+	public event Action<string, int> BattleHostChanged;
 	public event Action<RealtimeBattleActionDto> BattleActionReceived;
 	public event Action<string, int> BattlePlayerDisconnected;
 	public event Action<string> BattlePlayerReconnected;
+	public event Action<string, string, int, string> BattlePlayerForfeited;
+	public event Action<RealtimeBattleRejoinDto> BattleRejoinReceived;
 	public event Action<RealtimeBattleEndedDto> BattleEnded;
 	public event Action<string> BattleError;
 	public event Action<RealtimeChatMessageEventDto> ChatMessageReceived;
@@ -319,14 +361,26 @@ public partial class RealtimeMatchClient : Node
 		ActiveRoomId = string.Empty;
 		ActiveMatchId = string.Empty;
 		ActiveBattlePhase = string.Empty;
+		ActiveHostPlayerId = string.Empty;
+		ActiveHostTeam = 1;
 		ActiveCustomConfig = null;
 		ActivePlayers = new List<RealtimePlayerDto>();
+		ActiveReadyPlayerIds.Clear();
+		ActivePrepPreviews.Clear();
+		PendingRejoin = null;
 		ActivePendingId = string.Empty;
 		PendingPlayers = new List<RealtimePlayerDto>();
 		HasReceivedBattleGo = false;
 		ServerGoTimeMs = 0;
 		_battleSceneAttached = false;
 		_pendingBattleActions.Clear();
+	}
+
+	public RealtimeBattleRejoinDto ConsumePendingRejoin()
+	{
+		var r = PendingRejoin;
+		PendingRejoin = null;
+		return r;
 	}
 
 	public void SetBattleSceneAttached(bool attached)
@@ -444,6 +498,16 @@ public partial class RealtimeMatchClient : Node
 		SendMessage("custom_start", new { });
 	}
 
+	public void SendBattlePrepSelection(int[] characterIds, string[] itemIds)
+	{
+		if (!IsInOnlinePvpMatch) return;
+		SendMessage("battle_prep_selection", new
+		{
+			characterIds = characterIds ?? Array.Empty<int>(),
+			itemIds = itemIds ?? Array.Empty<string>()
+		});
+	}
+
 	public void SendBattleLoadoutReady(int[] characterIds, string[] itemIds)
 	{
 		SendMessage("battle_loadout_ready", new
@@ -451,6 +515,12 @@ public partial class RealtimeMatchClient : Node
 			characterIds = characterIds ?? Array.Empty<int>(),
 			itemIds = itemIds ?? Array.Empty<string>()
 		});
+	}
+
+	public void SendBattleRejoin()
+	{
+		if (!IsSocketConnected) return;
+		SendMessage("battle_rejoin", new { });
 	}
 
 	public void SendBattleAction(string action, object data = null)
@@ -813,6 +883,9 @@ public partial class RealtimeMatchClient : Node
 				ActivePendingId = string.Empty;
 				PendingPlayers = new List<RealtimePlayerDto>();
 				LastBattleEnded = null;
+				PendingRejoin = null;
+				ActiveReadyPlayerIds.Clear();
+				ActivePrepPreviews.Clear();
 
 				ActiveRoomId = GetString(payload, "roomId");
 				ActiveMatchId = GetString(payload, "matchId");
@@ -820,27 +893,40 @@ public partial class RealtimeMatchClient : Node
 				ActiveTeamMode = ParseTeamMode(GetString(payload, "teamMode"));
 				ActiveMapId = GetString(payload, "mapId", "map_cho_dau_moi");
 				ActiveYourTeam = GetInt(payload, "yourTeam", 1);
+				ActiveHostPlayerId = GetString(payload, "hostPlayerId");
+				ActiveHostTeam = GetInt(payload, "hostTeam", 1);
 				ActivePrepTimeoutSeconds = GetInt(payload, "prepTimeoutSeconds", 35);
 				ActiveBattlePhase = "prep";
 				ActiveCustomConfig = DeserializeProp<Dictionary<string, JsonElement>>(payload, "customConfig");
 				ActivePlayers = DeserializeProp<List<RealtimePlayerDto>>(payload, "players") ?? new List<RealtimePlayerDto>();
-
-				var data = PlayerDataManager.Instance;
-				if (data != null)
+				if (string.IsNullOrEmpty(ActiveHostPlayerId) && ActivePlayers.Count > 0)
 				{
-					data.ActiveServerMatchId = ActiveMatchId;
-					int specCount = ReadCustomInt(ActiveCustomConfig, "spectatorCount", "spectatorSeats", data.CustomSpectatorCount);
-					int matchMins = ReadCustomInt(ActiveCustomConfig, "matchMinutes", null, data.CustomMatchMinutes);
-					int startRed = ReadCustomInt(ActiveCustomConfig, "startingRedRadish", null, data.CustomStartingRedRadish);
-					int startWhite = ReadCustomInt(ActiveCustomConfig, "startingWhiteRadish", null, data.CustomStartingWhiteRadish);
-					bool allowCons = ReadCustomBool(ActiveCustomConfig, "allowConsumables", null, data.CustomAllowConsumables);
-					bool isPriv = ReadCustomBool(ActiveCustomConfig, "isPrivate", "isPrivateRoom", data.CustomIsPrivate);
-
-					data.SetMatchConfiguration(ActivePlayType, ActiveTeamMode, ActiveMapId, data.SelectedBotDifficulty,
-						specCount, matchMins, startRed, startWhite, allowCons, isPriv, syncToServer: false);
+					var h = ActivePlayers.Find(p => p.IsHost) ?? ActivePlayers.Find(p => p.Team == 1) ?? ActivePlayers[0];
+					ActiveHostPlayerId = h?.Id ?? string.Empty;
+					ActiveHostTeam = h?.Team ?? 1;
 				}
 
+				SyncMatchConfigToPlayerData();
+
 				BattleCreated?.Invoke(ActiveRoomId, ActiveMatchId, ActivePlayType, ActiveTeamMode, ActiveMapId, ActiveYourTeam, ActivePrepTimeoutSeconds, ActivePlayers);
+				break;
+			}
+
+			case "battle_prep_selection":
+			{
+				string roomId = GetString(payload, "roomId", ActiveRoomId);
+				string playerId = GetString(payload, "playerId");
+				var charIds = DeserializeProp<List<int>>(payload, "characterIds") ?? new List<int>();
+				var itemIds = DeserializeProp<List<string>>(payload, "itemIds") ?? new List<string>();
+				if (!string.IsNullOrEmpty(playerId))
+				{
+					ActivePrepPreviews[playerId] = new RealtimePrepPreviewDto
+					{
+						CharacterIds = charIds,
+						ItemIds = itemIds
+					};
+				}
+				BattlePrepSelectionReceived?.Invoke(roomId, playerId, charIds, itemIds);
 				break;
 			}
 
@@ -850,6 +936,20 @@ public partial class RealtimeMatchClient : Node
 				string playerId = GetString(payload, "playerId");
 				int readyCount = GetInt(payload, "readyCount", 0);
 				int totalCount = GetInt(payload, "totalCount", 2);
+				if (!string.IsNullOrEmpty(playerId))
+				{
+					ActiveReadyPlayerIds.Add(playerId);
+					var charIds = DeserializeProp<List<int>>(payload, "characterIds");
+					var itemIds = DeserializeProp<List<string>>(payload, "itemIds");
+					if (charIds != null || itemIds != null)
+					{
+						ActivePrepPreviews[playerId] = new RealtimePrepPreviewDto
+						{
+							CharacterIds = charIds ?? new List<int>(),
+							ItemIds = itemIds ?? new List<string>()
+						};
+					}
+				}
 				BattleLoadoutProgress?.Invoke(roomId, playerId, readyCount, totalCount);
 				break;
 			}
@@ -859,6 +959,9 @@ public partial class RealtimeMatchClient : Node
 				ActiveRoomId = GetString(payload, "roomId", ActiveRoomId);
 				ActiveMatchId = GetString(payload, "matchId", ActiveMatchId);
 				ActiveYourTeam = GetInt(payload, "yourTeam", ActiveYourTeam);
+				string hostId = GetString(payload, "hostPlayerId");
+				if (!string.IsNullOrEmpty(hostId)) ActiveHostPlayerId = hostId;
+				ActiveHostTeam = GetInt(payload, "hostTeam", ActiveHostTeam);
 				ActiveBattlePhase = "playing";
 				HasReceivedBattleGo = false;
 				ServerGoTimeMs = 0;
@@ -868,6 +971,12 @@ public partial class RealtimeMatchClient : Node
 				if (players != null && players.Count > 0)
 				{
 					ActivePlayers = players;
+					if (string.IsNullOrEmpty(ActiveHostPlayerId))
+					{
+						var h = players.Find(p => p.IsHost) ?? players.Find(p => p.Team == 1) ?? players[0];
+						ActiveHostPlayerId = h?.Id ?? string.Empty;
+						ActiveHostTeam = h?.Team ?? 1;
+					}
 					var selfPlayer = players.Find(p => !string.IsNullOrEmpty(SelfPlayerId) && p.Id == SelfPlayerId);
 					if (selfPlayer?.Loadout?.ItemIds != null)
 					{
@@ -875,6 +984,26 @@ public partial class RealtimeMatchClient : Node
 					}
 				}
 				BattleStarted?.Invoke(ActiveRoomId, ActiveMatchId, ActivePlayers);
+				break;
+			}
+
+			case "battle_host_changed":
+			{
+				string nextHostId = GetString(payload, "hostPlayerId");
+				int nextHostTeam = GetInt(payload, "hostTeam", ActiveHostTeam);
+				if (!string.IsNullOrEmpty(nextHostId))
+				{
+					ActiveHostPlayerId = nextHostId;
+					ActiveHostTeam = nextHostTeam;
+					if (ActivePlayers != null)
+					{
+						foreach (var p in ActivePlayers)
+						{
+							if (p != null) p.IsHost = string.Equals(p.Id, nextHostId, StringComparison.Ordinal);
+						}
+					}
+					BattleHostChanged?.Invoke(ActiveHostPlayerId, ActiveHostTeam);
+				}
 				break;
 			}
 
@@ -921,6 +1050,14 @@ public partial class RealtimeMatchClient : Node
 				BattlePlayerReconnected?.Invoke(GetString(payload, "playerId"));
 				break;
 
+			case "battle_player_forfeited":
+				BattlePlayerForfeited?.Invoke(
+					GetString(payload, "playerId"),
+					GetString(payload, "displayName", "Người chơi"),
+					GetInt(payload, "team", 1),
+					GetString(payload, "reason", "forfeit"));
+				break;
+
 			case "battle_ended":
 			{
 				var endedDto = DeserializeSelf<RealtimeBattleEndedDto>(payload);
@@ -948,12 +1085,155 @@ public partial class RealtimeMatchClient : Node
 				if (!inBattle)
 				{
 					ClearBattleState();
+					BattleRejoinReceived?.Invoke(new RealtimeBattleRejoinDto { InBattle = false });
 				}
 				else
 				{
+					ActiveRoomId = GetString(payload, "roomId", ActiveRoomId);
+					ActiveMatchId = GetString(payload, "matchId", ActiveMatchId);
 					ActiveBattlePhase = GetString(payload, "phase", ActiveBattlePhase);
+					ActivePlayType = ParsePlayType(GetString(payload, "playType", FormatPlayType(ActivePlayType)));
+					ActiveTeamMode = ParseTeamMode(GetString(payload, "teamMode", FormatTeamMode(ActiveTeamMode)));
+					ActiveMapId = GetString(payload, "mapId", string.IsNullOrEmpty(ActiveMapId) ? "map_cho_dau_moi" : ActiveMapId);
+					ActiveYourTeam = GetInt(payload, "yourTeam", ActiveYourTeam);
+					string hostId = GetString(payload, "hostPlayerId");
+					if (!string.IsNullOrEmpty(hostId)) ActiveHostPlayerId = hostId;
+					ActiveHostTeam = GetInt(payload, "hostTeam", ActiveHostTeam);
+
+					int prepRem = GetInt(payload, "prepRemainingSeconds", 0);
+					if (prepRem > 0) ActivePrepTimeoutSeconds = prepRem;
+
+					bool goSent = GetBool(payload, "goSent", HasReceivedBattleGo);
+					HasReceivedBattleGo = goSent;
+					ServerGoTimeMs = GetLong(payload, "serverGoTime", ServerGoTimeMs);
+
+					var cfg = DeserializeProp<Dictionary<string, JsonElement>>(payload, "customConfig");
+					if (cfg != null) ActiveCustomConfig = cfg;
+
 					var players = DeserializeProp<List<RealtimePlayerDto>>(payload, "players");
 					if (players != null && players.Count > 0) ActivePlayers = players;
+					if (string.IsNullOrEmpty(ActiveHostPlayerId) && ActivePlayers.Count > 0)
+					{
+						var h = ActivePlayers.Find(p => p.IsHost) ?? ActivePlayers.Find(p => p.Team == 1) ?? ActivePlayers[0];
+						ActiveHostPlayerId = h?.Id ?? string.Empty;
+						ActiveHostTeam = h?.Team ?? 1;
+					}
+
+					var readyIds = DeserializeProp<List<string>>(payload, "readyPlayerIds") ?? new List<string>();
+					ActiveReadyPlayerIds.Clear();
+					foreach (string rid in readyIds)
+					{
+						if (!string.IsNullOrEmpty(rid)) ActiveReadyPlayerIds.Add(rid);
+					}
+					ActivePrepPreviews.Clear();
+					foreach (var p in ActivePlayers)
+					{
+						if (p == null || string.IsNullOrEmpty(p.Id)) continue;
+						if (p.PrepPreview != null)
+						{
+							ActivePrepPreviews[p.Id] = p.PrepPreview;
+						}
+						else if (p.Loadout != null)
+						{
+							ActivePrepPreviews[p.Id] = new RealtimePrepPreviewDto
+							{
+								CharacterIds = p.Loadout.CharacterIds ?? new List<int>(),
+								ItemIds = p.Loadout.ItemIds ?? new List<string>()
+							};
+						}
+					}
+
+					SyncMatchConfigToPlayerData();
+
+					// Khôi phục lại đội hình & vật phẩm của chính mình nếu app vừa mở lại giữa trận
+					var data = PlayerDataManager.Instance;
+					if (data != null)
+					{
+						var map = GameCatalog.FindMap(ActiveMapId);
+						if (map != null && !string.IsNullOrEmpty(map.ScenePath))
+						{
+							data.ActiveMatchScenePath = map.ScenePath;
+						}
+						var selfPlayer = ActivePlayers.Find(p => !string.IsNullOrEmpty(SelfPlayerId) && p.Id == SelfPlayerId);
+						if (selfPlayer?.Loadout != null)
+						{
+							if (selfPlayer.Loadout.CharacterIds is { Count: > 0 })
+							{
+								var charIndices = new List<int>();
+								var catalogChars = data.Characters;
+								foreach (int charId in selfPlayer.Loadout.CharacterIds)
+								{
+									for (int idx = 0; idx < catalogChars.Length; idx++)
+									{
+										if (catalogChars[idx].Id == charId)
+										{
+											charIndices.Add(idx);
+											break;
+										}
+									}
+								}
+								if (charIndices.Count > 0) data.ActiveMatchCharacterIndices = charIndices.ToArray();
+							}
+							if (selfPlayer.Loadout.ItemIds != null)
+							{
+								data.ActiveMatchItemIds = selfPlayer.Loadout.ItemIds.ToArray();
+								data.MarkOnlineMatchItemsPreConsumed(selfPlayer.Loadout.ItemIds);
+							}
+						}
+					}
+
+					RealtimeBattleActionDto lastSyncDto = null;
+					if (payload.ValueKind == JsonValueKind.Object && payload.TryGetProperty("lastStateSync", out var syncEl) && syncEl.ValueKind == JsonValueKind.Object)
+					{
+						lastSyncDto = new RealtimeBattleActionDto
+						{
+							RoomId = ActiveRoomId,
+							Action = "state_sync",
+							SenderId = GetString(syncEl, "senderId", ActiveHostPlayerId),
+							SenderTeam = GetInt(syncEl, "senderTeam", ActiveHostTeam),
+							ServerTime = GetLong(syncEl, "serverTime", EstimatedServerNowMs),
+							Data = syncEl.TryGetProperty("data", out var dataEl) ? dataEl.Clone() : default
+						};
+
+						if (lastSyncDto.Data.ValueKind == JsonValueKind.Object)
+						{
+							if (_battleSceneAttached)
+							{
+								BattleActionReceived?.Invoke(lastSyncDto);
+							}
+							else
+							{
+								_pendingBattleActions.Enqueue(lastSyncDto);
+							}
+						}
+					}
+
+					var rejoinDto = new RealtimeBattleRejoinDto
+					{
+						InBattle = true,
+						AutoDetected = GetBool(payload, "autoDetected", false),
+						RoomId = ActiveRoomId,
+						MatchId = ActiveMatchId,
+						Phase = ActiveBattlePhase,
+						PlayType = ActivePlayType,
+						TeamMode = ActiveTeamMode,
+						MapId = ActiveMapId,
+						YourTeam = ActiveYourTeam,
+						HostPlayerId = ActiveHostPlayerId,
+						HostTeam = ActiveHostTeam,
+						PrepRemainingSeconds = prepRem,
+						GoSent = goSent,
+						ServerGoTime = ServerGoTimeMs,
+						ReadyPlayerIds = readyIds,
+						Players = ActivePlayers,
+						LastStateSync = lastSyncDto
+					};
+
+					if (!_battleSceneAttached)
+					{
+						PendingRejoin = rejoinDto;
+					}
+					BattleRejoinReceived?.Invoke(rejoinDto);
 				}
 				break;
 			}
@@ -1016,6 +1296,23 @@ public partial class RealtimeMatchClient : Node
 				MarketListingSold?.Invoke(payload.Clone());
 				break;
 		}
+	}
+
+	private void SyncMatchConfigToPlayerData()
+	{
+		var data = PlayerDataManager.Instance;
+		if (data == null) return;
+
+		data.ActiveServerMatchId = ActiveMatchId;
+		int specCount = ReadCustomInt(ActiveCustomConfig, "spectatorCount", "spectatorSeats", data.CustomSpectatorCount);
+		int matchMins = ReadCustomInt(ActiveCustomConfig, "matchMinutes", null, data.CustomMatchMinutes);
+		int startRed = ReadCustomInt(ActiveCustomConfig, "startingRedRadish", null, data.CustomStartingRedRadish);
+		int startWhite = ReadCustomInt(ActiveCustomConfig, "startingWhiteRadish", null, data.CustomStartingWhiteRadish);
+		bool allowCons = ReadCustomBool(ActiveCustomConfig, "allowConsumables", null, data.CustomAllowConsumables);
+		bool isPriv = ReadCustomBool(ActiveCustomConfig, "isPrivate", "isPrivateRoom", data.CustomIsPrivate);
+
+		data.SetMatchConfiguration(ActivePlayType, ActiveTeamMode, ActiveMapId, data.SelectedBotDifficulty,
+			specCount, matchMins, startRed, startWhite, allowCons, isPriv, syncToServer: false);
 	}
 
 	private static int ReadCustomInt(Dictionary<string, JsonElement> cfg, string key, string legacyKey, int fallback)

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Godot;
 using MarketMobile.Core;
 using MarketMobile.Utils;
@@ -186,7 +187,7 @@ public partial class MatchSummaryScreen : Control
 			_subtitleLabel.AddThemeColorOverride("font_color", win ? ColorWinSubtitle : ColorLoseSubtitle);
 		}
 
-		// 2. Player rows (Winner MVP ở trên, người còn lại ở dưới)
+		// 2. Player rows (Đội thắng ở trên, đội thua ở dưới; hỗ trợ cả 1v1 2 dòng & 2v2 4 dòng)
 		if (_rowsVBox != null)
 		{
 			for (int i = _rowsVBox.GetChildCount() - 1; i >= 0; i--)
@@ -196,15 +197,39 @@ public partial class MatchSummaryScreen : Control
 				child.QueueFree();
 			}
 
+			var allyRows = summary.AllyRows is { Count: > 0 }
+				? summary.AllyRows
+				: new List<MatchSummaryPlayerRow> { summary.SelfRow };
+			var enemyRows = summary.EnemyRows is { Count: > 0 }
+				? summary.EnemyRows
+				: new List<MatchSummaryPlayerRow> { summary.OpponentRow };
+
+			bool isCompact = (allyRows.Count + enemyRows.Count) > 2;
+			_rowsVBox.AddThemeConstantOverride("separation", isCompact ? 8 : 16);
+
 			if (win)
 			{
-				_rowsVBox.AddChild(BuildPlayerRow(summary.SelfRow, _styleRowMvp, isGoldHighlight: true, showSelfStar: true));
-				_rowsVBox.AddChild(BuildPlayerRow(summary.OpponentRow, _styleRowNormal, isGoldHighlight: false, showSelfStar: false));
+				foreach (var row in allyRows)
+				{
+					bool gold = row.IsMvp || (!isCompact && row.IsSelf);
+					_rowsVBox.AddChild(BuildPlayerRow(row, gold ? _styleRowMvp : _styleRowNormal, isGoldHighlight: gold, showSelfStar: row.IsSelf, isCompact: isCompact));
+				}
+				foreach (var row in enemyRows)
+				{
+					_rowsVBox.AddChild(BuildPlayerRow(row, _styleRowNormal, isGoldHighlight: false, showSelfStar: false, isCompact: isCompact));
+				}
 			}
 			else
 			{
-				_rowsVBox.AddChild(BuildPlayerRow(summary.OpponentRow, _styleRowDefeatNormal, isGoldHighlight: false, showSelfStar: false));
-				_rowsVBox.AddChild(BuildPlayerRow(summary.SelfRow, _styleRowDefeatSelf, isGoldHighlight: false, showSelfStar: false));
+				foreach (var row in enemyRows)
+				{
+					bool gold = row.IsMvp && isCompact;
+					_rowsVBox.AddChild(BuildPlayerRow(row, gold ? _styleRowMvp : _styleRowDefeatNormal, isGoldHighlight: gold, showSelfStar: false, isCompact: isCompact));
+				}
+				foreach (var row in allyRows)
+				{
+					_rowsVBox.AddChild(BuildPlayerRow(row, row.IsSelf ? _styleRowDefeatSelf : _styleRowDefeatNormal, isGoldHighlight: false, showSelfStar: row.IsSelf, isCompact: isCompact));
+				}
 			}
 		}
 
@@ -273,11 +298,11 @@ public partial class MatchSummaryScreen : Control
 		}
 	}
 
-	private Control BuildPlayerRow(MatchSummaryPlayerRow row, StyleBoxTexture rowStyle, bool isGoldHighlight, bool showSelfStar)
+	private Control BuildPlayerRow(MatchSummaryPlayerRow row, StyleBoxTexture rowStyle, bool isGoldHighlight, bool showSelfStar, bool isCompact = false)
 	{
 		var panel = new PanelContainer
 		{
-			CustomMinimumSize = new Vector2(0, 142),
+			CustomMinimumSize = new Vector2(0, isCompact ? 94 : 142),
 			SizeFlagsHorizontal = SizeFlags.ExpandFill
 		};
 		if (rowStyle != null) panel.AddThemeStyleboxOverride("panel", rowStyle);
@@ -291,13 +316,13 @@ public partial class MatchSummaryScreen : Control
 		{
 			SizeFlagsHorizontal = SizeFlags.ExpandFill
 		};
-		playerGroup.AddThemeConstantOverride("separation", 16);
+		playerGroup.AddThemeConstantOverride("separation", isCompact ? 12 : 16);
 		hbox.AddChild(playerGroup);
 
 		// Huy hiệu MVP / SVP
 		var badgeWrap = new Control
 		{
-			CustomMinimumSize = new Vector2(82, 96),
+			CustomMinimumSize = isCompact ? new Vector2(56, 66) : new Vector2(82, 96),
 			SizeFlagsVertical = SizeFlags.ShrinkCenter,
 			MouseFilter = MouseFilterEnum.Ignore
 		};
@@ -318,14 +343,16 @@ public partial class MatchSummaryScreen : Control
 		}
 
 		// Avatar frame + ảnh đại diện
+		int avatarSz = isCompact ? 72 : 106;
 		var avatarWrap = new Control
 		{
-			CustomMinimumSize = new Vector2(106, 106),
+			CustomMinimumSize = new Vector2(avatarSz, avatarSz),
 			SizeFlagsVertical = SizeFlags.ShrinkCenter,
 			MouseFilter = MouseFilterEnum.Ignore
 		};
 		playerGroup.AddChild(avatarWrap);
 
+		int avPad = isCompact ? 5 : 8;
 		var avatarImg = new TextureRect
 		{
 			Texture = PlayerAvatarCatalog.GetTexture(row.AvatarStyleIndex),
@@ -334,10 +361,10 @@ public partial class MatchSummaryScreen : Control
 			MouseFilter = MouseFilterEnum.Ignore
 		};
 		avatarImg.SetAnchorsPreset(LayoutPreset.FullRect);
-		avatarImg.OffsetLeft = 8;
-		avatarImg.OffsetTop = 8;
-		avatarImg.OffsetRight = -8;
-		avatarImg.OffsetBottom = -8;
+		avatarImg.OffsetLeft = avPad;
+		avatarImg.OffsetTop = avPad;
+		avatarImg.OffsetRight = -avPad;
+		avatarImg.OffsetBottom = -avPad;
 		avatarWrap.AddChild(avatarImg);
 
 		var frameTex = isGoldHighlight ? _texFrameAvatarGold : _texFrameAvatarSlate;
@@ -356,6 +383,7 @@ public partial class MatchSummaryScreen : Control
 
 		if (showSelfStar && _texBadgeStarGreen != null)
 		{
+			int starSz = isCompact ? 24 : 30;
 			var starIcon = new TextureRect
 			{
 				Texture = _texBadgeStarGreen,
@@ -364,10 +392,10 @@ public partial class MatchSummaryScreen : Control
 				MouseFilter = MouseFilterEnum.Ignore
 			};
 			starIcon.SetAnchorsPreset(LayoutPreset.BottomRight);
-			starIcon.OffsetLeft = -30;
-			starIcon.OffsetTop = -30;
-			starIcon.OffsetRight = 6;
-			starIcon.OffsetBottom = 6;
+			starIcon.OffsetLeft = -starSz;
+			starIcon.OffsetTop = -starSz;
+			starIcon.OffsetRight = 4;
+			starIcon.OffsetBottom = 4;
 			avatarWrap.AddChild(starIcon);
 		}
 
@@ -378,19 +406,20 @@ public partial class MatchSummaryScreen : Control
 			SizeFlagsVertical = SizeFlags.ShrinkCenter,
 			Alignment = BoxContainer.AlignmentMode.Center
 		};
-		nameCol.AddThemeConstantOverride("separation", 6);
+		nameCol.AddThemeConstantOverride("separation", isCompact ? 3 : 6);
 		playerGroup.AddChild(nameCol);
 
+		string displayName = isCompact && row.IsSelf ? $"{row.DisplayName} (Bạn)" : row.DisplayName;
 		var nameLabel = new Label
 		{
-			Text = row.DisplayName,
+			Text = displayName,
 			TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis
 		};
 		nameLabel.AddThemeFontOverride("font", OrcishFont);
-		nameLabel.AddThemeFontSizeOverride("font_size", 32);
+		nameLabel.AddThemeFontSizeOverride("font_size", isCompact ? 24 : 32);
 		nameLabel.AddThemeColorOverride("font_color", Colors.White);
 		nameLabel.AddThemeColorOverride("font_outline_color", isGoldHighlight ? new Color(0.28f, 0.14f, 0.02f, 0.92f) : new Color(0.04f, 0.12f, 0.18f, 0.92f));
-		nameLabel.AddThemeConstantOverride("outline_size", 4);
+		nameLabel.AddThemeConstantOverride("outline_size", isCompact ? 3 : 4);
 		nameCol.AddChild(nameLabel);
 
 		var levelPill = new PanelContainer
@@ -404,10 +433,10 @@ public partial class MatchSummaryScreen : Control
 			CornerRadiusTopRight = 8,
 			CornerRadiusBottomRight = 8,
 			CornerRadiusBottomLeft = 8,
-			ContentMarginLeft = 12,
-			ContentMarginTop = 3,
-			ContentMarginRight = 12,
-			ContentMarginBottom = 3
+			ContentMarginLeft = isCompact ? 9 : 12,
+			ContentMarginTop = isCompact ? 1 : 3,
+			ContentMarginRight = isCompact ? 9 : 12,
+			ContentMarginBottom = isCompact ? 1 : 3
 		});
 		nameCol.AddChild(levelPill);
 
@@ -416,16 +445,16 @@ public partial class MatchSummaryScreen : Control
 			Text = $"Cấp {Mathf.Max(1, row.Level)}"
 		};
 		levelLabel.AddThemeFontOverride("font", OrcishFont);
-		levelLabel.AddThemeFontSizeOverride("font_size", 19);
+		levelLabel.AddThemeFontSizeOverride("font_size", isCompact ? 16 : 19);
 		levelLabel.AddThemeColorOverride("font_color", isGoldHighlight ? new Color(0.24f, 0.12f, 0.02f, 1f) : new Color(0.08f, 0.16f, 0.22f, 1f));
 		levelPill.AddChild(levelLabel);
 
 		// Cột 2: Hạ gục
-		hbox.AddChild(CreateStatCell($"{Mathf.Max(0, row.Kills)}", 160, 36, isGoldHighlight));
+		hbox.AddChild(CreateStatCell($"{Mathf.Max(0, row.Kills)}", 160, isCompact ? 28 : 36, isGoldHighlight));
 		// Cột 3: Sát thương
-		hbox.AddChild(CreateStatCell($"{Mathf.Max(0, row.Damage):N0}", 220, 36, isGoldHighlight));
+		hbox.AddChild(CreateStatCell($"{Mathf.Max(0, row.Damage):N0}", 220, isCompact ? 28 : 36, isGoldHighlight));
 		// Cột 4: Cấp chợ
-		hbox.AddChild(CreateStatCell($"Cấp {Mathf.Clamp(row.MarketLevel, 1, 3)}", 200, 34, isGoldHighlight));
+		hbox.AddChild(CreateStatCell($"Cấp {Mathf.Clamp(row.MarketLevel, 1, 3)}", 200, isCompact ? 26 : 34, isGoldHighlight));
 
 		// Cột 5: Điểm hạng (+/- kèm mũi tên)
 		var rpCol = new HBoxContainer
@@ -443,7 +472,7 @@ public partial class MatchSummaryScreen : Control
 			VerticalAlignment = VerticalAlignment.Center
 		};
 		rpLabel.AddThemeFontOverride("font", OrcishFont);
-		rpLabel.AddThemeFontSizeOverride("font_size", 34);
+		rpLabel.AddThemeFontSizeOverride("font_size", isCompact ? 28 : 34);
 		rpLabel.AddThemeColorOverride("font_color", positiveRp ? ColorPositive : ColorNegative);
 		rpLabel.AddThemeColorOverride("font_outline_color", new Color(0.05f, 0.10f, 0.14f, 0.94f));
 		rpLabel.AddThemeConstantOverride("outline_size", 4);
@@ -455,7 +484,7 @@ public partial class MatchSummaryScreen : Control
 			var arrowRect = new TextureRect
 			{
 				Texture = arrowTex,
-				CustomMinimumSize = new Vector2(26, 32),
+				CustomMinimumSize = isCompact ? new Vector2(22, 26) : new Vector2(26, 32),
 				SizeFlagsVertical = SizeFlags.ShrinkCenter,
 				ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
 				StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
