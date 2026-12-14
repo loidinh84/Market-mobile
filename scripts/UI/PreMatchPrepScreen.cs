@@ -83,6 +83,7 @@ public partial class PreMatchPrepScreen : Control
 	private bool _isOnlinePvp = false;
 	private int _onlineReadyCount = 0;
 	private int _onlineTotalCount = 2;
+	private string _lastSentPrepSignature = string.Empty;
 	private PlayMatchType _playType = PlayMatchType.Normal;
 	private TeamMode _teamMode = TeamMode.Solo1v1;
 	private string _mapId = "map_cho_dau_moi";
@@ -166,8 +167,10 @@ public partial class PreMatchPrepScreen : Control
 			_playType = _realtime.ActivePlayType;
 			_teamMode = _realtime.ActiveTeamMode;
 			_mapId = _realtime.ActiveMapId;
+			_realtime.BattlePrepSelectionReceived += OnRealtimePrepSelectionReceived;
 			_realtime.BattleLoadoutProgress += OnRealtimeLoadoutProgress;
 			_realtime.BattleStarted += OnRealtimeBattleStarted;
+			_realtime.BattleRejoinReceived += OnRealtimeBattleRejoinDuringPrep;
 			_realtime.BattleEnded += OnRealtimeBattleEndedDuringPrep;
 		}
 		else if (_data != null)
@@ -250,8 +253,10 @@ public partial class PreMatchPrepScreen : Control
 	{
 		if (_realtime != null)
 		{
+			_realtime.BattlePrepSelectionReceived -= OnRealtimePrepSelectionReceived;
 			_realtime.BattleLoadoutProgress -= OnRealtimeLoadoutProgress;
 			_realtime.BattleStarted -= OnRealtimeBattleStarted;
+			_realtime.BattleRejoinReceived -= OnRealtimeBattleRejoinDuringPrep;
 			_realtime.BattleEnded -= OnRealtimeBattleEndedDuringPrep;
 		}
 	}
@@ -385,15 +390,21 @@ public partial class PreMatchPrepScreen : Control
 			: PrepDurationSeconds;
 		_remainingSeconds = initialPrepSec;
 		_elapsed = 0f;
-		_selfLocked = false;
+		_selfLocked = _isOnlinePvp && _realtime != null && !string.IsNullOrEmpty(_realtime.SelfPlayerId) && _realtime.ActiveReadyPlayerIds.Contains(_realtime.SelfPlayerId);
 		_othersLocked = false;
 		_teammateStage = 0;
-		_onlineReadyCount = 0;
+		_lastSentPrepSignature = string.Empty;
+		_onlineReadyCount = _isOnlinePvp && _realtime != null ? _realtime.ActiveReadyPlayerIds.Count : 0;
 		_onlineTotalCount = _isOnlinePvp && _realtime != null && _realtime.ActivePlayers.Count > 0
 			? _realtime.ActivePlayers.Count
 			: (_teamMode == TeamMode.Duo2v2 ? 4 : 2);
 		_othersLockAt = _playType == PlayMatchType.Bot ? 2.6f : 4.2f;
 		_isActive = true;
+		if (_selfLocked)
+		{
+			if (_lockInBtn != null) _lockInBtn.Disabled = true;
+			if (_lockBtnLabel != null) _lockBtnLabel.Text = "ĐÃ KHÓA";
+		}
 
 		var map = GameCatalog.FindMap(_mapId);
 		if (_modeHeaderLabel != null)
@@ -946,10 +957,33 @@ public partial class PreMatchPrepScreen : Control
 	{
 		if (_opponentStatusLabel != null)
 		{
-			_opponentStatusLabel.Text = _othersLocked
-				? "Đối thủ đã khóa chọn"
-				: "Đối thủ đang chọn đội hình...";
-			_opponentStatusLabel.AddThemeColorOverride("font_color", _othersLocked
+			bool enemiesReady = _othersLocked;
+			string oppText;
+			if (_isOnlinePvp && _realtime?.ActivePlayers != null)
+			{
+				int myTeam = _realtime.ActiveYourTeam;
+				int enemyTotal = 0;
+				int enemyReady = 0;
+				foreach (var p in _realtime.ActivePlayers)
+				{
+					if (p == null || p.Team == myTeam) continue;
+					enemyTotal++;
+					if (!string.IsNullOrEmpty(p.Id) && _realtime.ActiveReadyPlayerIds.Contains(p.Id))
+					{
+						enemyReady++;
+					}
+				}
+				enemiesReady = enemyTotal > 0 && enemyReady >= enemyTotal;
+				oppText = enemiesReady
+					? "Đối thủ đã khóa chọn"
+					: (enemyReady > 0 ? $"Đối thủ đã khóa ({enemyReady}/{enemyTotal})..." : "Đối thủ đang chọn đội hình...");
+			}
+			else
+			{
+				oppText = _othersLocked ? "Đối thủ đã khóa chọn" : "Đối thủ đang chọn đội hình...";
+			}
+			_opponentStatusLabel.Text = oppText;
+			_opponentStatusLabel.AddThemeColorOverride("font_color", enemiesReady
 				? new Color(0.45f, 0.96f, 0.66f, 1f)
 				: new Color(0.95f, 0.97f, 0.96f, 0.96f));
 		}
@@ -970,6 +1004,21 @@ public partial class PreMatchPrepScreen : Control
 		if (_teammatesHBox == null) return;
 		foreach (Node child in _teammatesHBox.GetChildren()) child.QueueFree();
 
+		RealtimePlayerDto realMate = null;
+		if (_isOnlinePvp && _realtime?.ActivePlayers != null)
+		{
+			int myTeam = _realtime.ActiveYourTeam;
+			string selfId = _realtime.SelfPlayerId ?? string.Empty;
+			foreach (var p in _realtime.ActivePlayers)
+			{
+				if (p != null && p.Team == myTeam && (string.IsNullOrEmpty(selfId) || p.Id != selfId))
+				{
+					realMate = p;
+					break;
+				}
+			}
+		}
+
 		var mateCard = new HBoxContainer
 		{
 			SizeFlagsHorizontal = SizeFlags.ExpandFill,
@@ -978,7 +1027,10 @@ public partial class PreMatchPrepScreen : Control
 		mateCard.AddThemeConstantOverride("separation", 14);
 		_teammatesHBox.AddChild(mateCard);
 
-		if (TexAvatar != null)
+		Texture2D mateAvatarTex = realMate != null
+			? (PlayerAvatarCatalog.GetTexture(realMate.AvatarStyleIndex) ?? TexAvatar)
+			: TexAvatar;
+		if (mateAvatarTex != null)
 		{
 			var avatarFrame = new PanelContainer
 			{
@@ -994,9 +1046,9 @@ public partial class PreMatchPrepScreen : Control
 			avatarFrame.AddChild(avMargin);
 			avMargin.AddChild(new TextureRect
 			{
-				Texture = TexAvatar,
+				Texture = mateAvatarTex,
 				ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-				StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered
+				StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered
 			});
 			mateCard.AddChild(avatarFrame);
 		}
@@ -1009,13 +1061,17 @@ public partial class PreMatchPrepScreen : Control
 		headerRow.AddThemeConstantOverride("separation", 10);
 		infoVBox.AddChild(headerRow);
 
-		string mateName = _playType == PlayMatchType.Bot ? "Bot Đồng Đội" : "Trần Minh Khoa";
+		string mateName = realMate != null && !string.IsNullOrWhiteSpace(realMate.DisplayName)
+			? $"{realMate.DisplayName} (Lv.{Mathf.Max(1, realMate.Level)})"
+			: (_playType == PlayMatchType.Bot ? "Bot Đồng Đội" : "Đang chờ đồng đội...");
 		headerRow.AddChild(MakeOutlinedLabel(mateName, new Color(1f, 0.96f, 0.84f, 1f), 22, expandFill: false, clip: false));
 
 		var spacer = new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill };
 		headerRow.AddChild(spacer);
 
-		bool mateLocked = _teammateStage >= 3;
+		bool mateLocked = realMate != null
+			? _realtime.ActiveReadyPlayerIds.Contains(realMate.Id)
+			: _teammateStage >= 3;
 		Color statusCol = mateLocked ? new Color(0.42f, 0.96f, 0.66f, 1f) : new Color(1f, 0.84f, 0.36f, 1f);
 		headerRow.AddChild(MakeOutlinedLabel(mateLocked ? "Đã khóa" : "Đang chọn...", statusCol, 20, expandFill: false, clip: false));
 
@@ -1024,17 +1080,46 @@ public partial class PreMatchPrepScreen : Control
 		infoVBox.AddChild(previewRow);
 
 		var chars = _data?.Characters ?? PlayerDataManager.CreateDefaultCharacters();
-		int[] mateChars = { 0, Mathf.Min(1, chars.Length - 1), Mathf.Min(2, chars.Length - 1) };
-		int revealedChars = _teammateStage switch { 1 => 1, 2 => 2, >= 3 => 3, _ => 0 };
+		var mateCharIds = new List<int>();
+		var mateItemIds = new List<string>();
+		if (realMate != null)
+		{
+			if (!string.IsNullOrEmpty(realMate.Id) && _realtime.ActivePrepPreviews.TryGetValue(realMate.Id, out var preview) && preview != null)
+			{
+				if (preview.CharacterIds != null) mateCharIds.AddRange(preview.CharacterIds);
+				if (preview.ItemIds != null) mateItemIds.AddRange(preview.ItemIds);
+			}
+			else if (realMate.Loadout != null)
+			{
+				if (realMate.Loadout.CharacterIds != null) mateCharIds.AddRange(realMate.Loadout.CharacterIds);
+				if (realMate.Loadout.ItemIds != null) mateItemIds.AddRange(realMate.Loadout.ItemIds);
+			}
+		}
+		else if (!_isOnlinePvp)
+		{
+			int[] fallbackChars = { 0, Mathf.Min(1, chars.Length - 1), Mathf.Min(2, chars.Length - 1) };
+			int revealedChars = _teammateStage switch { 1 => 1, 2 => 2, >= 3 => 3, _ => 0 };
+			for (int i = 0; i < revealedChars; i++) mateCharIds.Add(chars[fallbackChars[i]].Id);
+
+			string[] fallbackItems = { "item_boost_ccd", "item_tra_da", "item_boost_spawn" };
+			int revealedItems = _teammateStage switch { 2 => 1, >= 3 => UnlockedItemSlots, _ => 0 };
+			for (int i = 0; i < revealedItems; i++) mateItemIds.Add(fallbackItems[i]);
+		}
 
 		for (int i = 0; i < UnlockedCharSlots; i++)
 		{
-			bool filled = i < revealedChars;
+			bool filled = i < mateCharIds.Count;
 			var mini = new PanelContainer { CustomMinimumSize = new Vector2(44, 44) };
 			mini.AddThemeStyleboxOverride("panel", filled ? _styleSlotUnlockedNormal : _styleSlotLocked);
 			if (filled)
 			{
-				var ch = chars[mateChars[i]];
+				CharacterProfile ch = null;
+				int cid = mateCharIds[i];
+				foreach (var candidate in chars)
+				{
+					if (candidate.Id == cid) { ch = candidate; break; }
+				}
+				ch ??= chars[0];
 				var tex = CharacterVisualCatalog.GetPortraitTexture(ch.Id) ?? TexAvatar;
 				var m = new MarginContainer();
 				m.AddThemeConstantOverride("margin_left", 4);
@@ -1055,17 +1140,14 @@ public partial class PreMatchPrepScreen : Control
 
 		previewRow.AddChild(new Control { CustomMinimumSize = new Vector2(8, 0) });
 
-		string[] mateItems = { "item_boost_ccd", "item_tra_da", "item_boost_spawn" };
-		int revealedItems = _teammateStage switch { 2 => 1, >= 3 => UnlockedItemSlots, _ => 0 };
-
 		for (int i = 0; i < UnlockedItemSlots; i++)
 		{
-			bool filled = i < revealedItems;
+			bool filled = i < mateItemIds.Count;
 			var mini = new PanelContainer { CustomMinimumSize = new Vector2(44, 44) };
 			mini.AddThemeStyleboxOverride("panel", filled ? _styleSlotUnlockedNormal : _styleSlotLocked);
 			if (filled)
 			{
-				var meta = GameCatalog.FindConsumable(mateItems[i]);
+				var meta = GameCatalog.FindConsumable(mateItemIds[i]);
 				var tex = meta != null && !string.IsNullOrEmpty(meta.IconPath) ? GD.Load<Texture2D>(meta.IconPath) : null;
 				if (tex != null)
 				{
@@ -1449,6 +1531,68 @@ public partial class PreMatchPrepScreen : Control
 		RebuildWarehouseItems();
 		_justPlacedSlotKind = null;
 		_justPlacedSlotIndex = -1;
+		NotifyOnlinePrepSelection();
+	}
+
+	private void NotifyOnlinePrepSelection()
+	{
+		if (!_isOnlinePvp || !_isActive || _selfLocked || _teamMode != TeamMode.Duo2v2 || _realtime == null) return;
+		var chars = _data?.Characters ?? PlayerDataManager.CreateDefaultCharacters();
+		var charIds = new List<int>();
+		for (int i = 0; i < _charSlots.Length; i++)
+		{
+			int idx = _charSlots[i];
+			if (idx >= 0 && idx < chars.Length) charIds.Add(chars[idx].Id);
+		}
+		var itemIds = new List<string>();
+		for (int i = 0; i < _itemSlots.Length; i++)
+		{
+			if (!string.IsNullOrEmpty(_itemSlots[i])) itemIds.Add(_itemSlots[i]);
+		}
+		string sig = $"{string.Join(",", charIds)}|{string.Join(",", itemIds)}";
+		if (sig == _lastSentPrepSignature) return;
+		_lastSentPrepSignature = sig;
+		_realtime.SendBattlePrepSelection(charIds.ToArray(), itemIds.ToArray());
+	}
+
+	private void OnRealtimePrepSelectionReceived(string roomId, string playerId, List<int> charIds, List<string> itemIds)
+	{
+		if (!_isActive || !_isOnlinePvp) return;
+		RebuildTeammatesPanel();
+	}
+
+	private void OnRealtimeBattleRejoinDuringPrep(RealtimeBattleRejoinDto rejoin)
+	{
+		if (!_isActive || !_isOnlinePvp) return;
+		if (rejoin == null || !rejoin.InBattle)
+		{
+			_isActive = false;
+			GetTree().ChangeSceneToFile("res://scenes/ui/lobby_screen.tscn");
+			return;
+		}
+		if (string.Equals(rejoin.Phase, "prep", System.StringComparison.OrdinalIgnoreCase))
+		{
+			if (rejoin.PrepRemainingSeconds > 0) _remainingSeconds = rejoin.PrepRemainingSeconds;
+			_onlineReadyCount = _realtime.ActiveReadyPlayerIds.Count;
+			RebuildTeammatesPanel();
+			UpdateTeamStatusLabel();
+			return;
+		}
+		// Trận đã chuyển sang pha playing trong lúc người chơi mất mạng -> vào thẳng màn tải hoặc bản đồ trận
+		_realtime.ConsumePendingRejoin();
+		if (rejoin.GoSent)
+		{
+			_isActive = false;
+			var map = GameCatalog.FindMap(_mapId);
+			string scenePath = map != null && !string.IsNullOrEmpty(map.ScenePath)
+				? map.ScenePath
+				: "res://scenes/gameplay/map_01_market_village.tscn";
+			GetTree().ChangeSceneToFile(scenePath);
+		}
+		else
+		{
+			LaunchMatch();
+		}
 	}
 
 	private void OnLockInPressed()

@@ -1,15 +1,20 @@
+using System.Collections.Generic;
+
 namespace MarketMobile.Core;
 
 public sealed class MatchSummaryPlayerRow
 {
+	public string PlayerId { get; set; } = string.Empty;
 	public string DisplayName { get; set; } = "Thương lái";
 	public int Level { get; set; } = 1;
 	public int AvatarStyleIndex { get; set; } = 0;
+	public int Team { get; set; } = 1;
 	public int Kills { get; set; } = 0;
 	public int Damage { get; set; } = 0;
 	public int MarketLevel { get; set; } = 1;
 	public int RankPointsDelta { get; set; } = 0;
 	public bool IsSelf { get; set; } = false;
+	public bool IsAllyTeam { get; set; } = false;
 	public bool IsMvp { get; set; } = false;
 	public bool IsSvp { get; set; } = false;
 }
@@ -24,6 +29,8 @@ public sealed class MatchSummaryData
 
 	public MatchSummaryPlayerRow SelfRow { get; set; } = new();
 	public MatchSummaryPlayerRow OpponentRow { get; set; } = new();
+	public List<MatchSummaryPlayerRow> AllyRows { get; set; } = new();
+	public List<MatchSummaryPlayerRow> EnemyRows { get; set; } = new();
 
 	public int CoinsDelta { get; set; } = 0;
 	public int RauDelta { get; set; } = 0;

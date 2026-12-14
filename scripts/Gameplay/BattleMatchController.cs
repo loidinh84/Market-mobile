@@ -58,9 +58,10 @@ public partial class BattleMatchController : Node
 	private PlayerDataManager _data;
 	private RealtimeMatchClient _realtime;
 	private bool IsOnlinePvp => _realtime != null && _realtime.IsInOnlinePvpMatch;
-	private bool IsPvpHost => !IsOnlinePvp || _realtime.ActiveYourTeam == 1;
-	private bool IsPvpClient => IsOnlinePvp && _realtime.ActiveYourTeam != 1;
+	private bool IsPvpHost => !IsOnlinePvp || _realtime.IsLocalBattleHost;
+	private bool IsPvpClient => IsOnlinePvp && !_realtime.IsLocalBattleHost;
 	private readonly Dictionary<string, Dictionary<int, CharacterProfile>> _remoteProfilesByPlayer = new();
+	private readonly Dictionary<string, int> _deployedCountByPlayerId = new();
 	private CharacterProfile[] _defaultCharactersCache;
 	private const float PvpFixedStep = 1f / 30f;
 	private const float PvpStateSyncInterval = 0.16f;
@@ -674,6 +675,7 @@ public partial class BattleMatchController : Node
 		_enemyTurretCd = 0f;
 		_enemySpawnTimer = 2.8f;
 		_unitsDeployedCount = 0;
+		_deployedCountByPlayerId.Clear();
 		_enemiesDefeatedCount = 0;
 		_alliesDefeatedCount = 0;
 		_totalGoldEarned = 0;
@@ -1851,6 +1853,10 @@ public partial class BattleMatchController : Node
 				UpdateEconomyModifiers();
 				SpawnBoostFloatingText($"Vườn Củ Cải Lv.{_gardenLevel}", AllyBasePos + new Vector2(90, -210), new Color(0.58f, 1f, 0.56f, 1f));
 				_hud?.ShowEventBanner($"Vườn Củ Cải Lv.{_gardenLevel} · Tăng tốc sinh & sức chứa", new Color(0.68f, 1f, 0.64f, 1f), 2.2f);
+				if (IsOnlinePvp)
+				{
+					_realtime.SendBattleAction("upgrade_stat", new { stat = "garden", level = _gardenLevel });
+				}
 				break;
 
 			case "market":
@@ -1896,7 +1902,7 @@ public partial class BattleMatchController : Node
 				_hud?.ShowEventBanner($"Gia Cố Máu Chợ Lv.{_marketHpLevel} · +500 Máu tối đa & hồi ngay", new Color(0.54f, 1f, 0.72f, 1f), 2.2f);
 				if (IsOnlinePvp)
 				{
-					_realtime.SendBattleAction("upgrade_stat", new { stat = "market_hp", addHp = 500 });
+					_realtime.SendBattleAction("upgrade_stat", new { stat = "market_hp", addHp = 500, level = _marketHpLevel });
 				}
 				break;
 
@@ -1945,6 +1951,10 @@ public partial class BattleMatchController : Node
 				_cashBoothLevel++;
 				SpawnBoostFloatingText($"+15% Tiền lẻ", AllyBasePos + new Vector2(85, -215), new Color(1f, 0.92f, 0.42f, 1f));
 				_hud?.ShowEventBanner($"Quầy Tiền Lẻ Lv.{_cashBoothLevel} · +15% Tiền lẻ hạ địch & tự thu mỗi 4s", new Color(1f, 0.92f, 0.46f, 1f), 2.2f);
+				if (IsOnlinePvp)
+				{
+					_realtime.SendBattleAction("upgrade_stat", new { stat = "cash_booth", level = _cashBoothLevel });
+				}
 				break;
 
 			case "repair":
@@ -2108,7 +2118,7 @@ public partial class BattleMatchController : Node
 		}
 	}
 
-	private void EndMatch(bool victory, string subtitle)
+	private void EndMatch(bool victory, string subtitle, bool skipFinishReport = false)
 	{
 		if (_matchEnded) return;
 		_matchEnded = true;
@@ -2154,15 +2164,18 @@ public partial class BattleMatchController : Node
 				defaultRp,
 				matchId: _realtime.ActiveMatchId,
 				playType: currentPlayType);
-			int? winnerTeam = isDraw
-				? null
-				: (victory ? _realtime.ActiveYourTeam : (_realtime.ActiveYourTeam == 1 ? 2 : 1));
-			if (IsPvpHost)
+			if (!skipFinishReport)
 			{
-				// Gửi ngay ảnh chụp cuối (0 HP) để Đội 2 khớp tức thì rồi báo cáo kết quả chuẩn lên server
-				SendHostStateSync();
+				int? winnerTeam = isDraw
+					? null
+					: (victory ? _realtime.ActiveYourTeam : (_realtime.ActiveYourTeam == 1 ? 2 : 1));
+				if (IsPvpHost)
+				{
+					// Gửi ngay ảnh chụp cuối (0 HP) để các máy Client khớp tức thì rồi báo cáo kết quả chuẩn lên server
+					SendHostStateSync();
+				}
+				_realtime.SendBattleFinishReport(winnerTeam, resultStr, authoritative: IsPvpHost);
 			}
-			_realtime.SendBattleFinishReport(winnerTeam, resultStr, authoritative: IsPvpHost);
 		}
 		else if (_data != null && _data.IsOnlineSession && ApiClient.Instance != null && !string.IsNullOrWhiteSpace(_data.ActiveServerMatchId))
 		{
@@ -2214,34 +2227,216 @@ public partial class BattleMatchController : Node
 
 		PlayMatchType effectivePlayType = playType
 			?? (IsOnlinePvp ? _realtime.ActivePlayType : _data.SelectedPlayType);
+		TeamMode effectiveTeamMode = IsOnlinePvp ? _realtime.ActiveTeamMode : _data.SelectedTeamMode;
+		bool isDuo = effectiveTeamMode == TeamMode.Duo2v2 || (IsOnlinePvp && (_realtime?.ActivePlayers?.Count ?? 0) > 2);
 
 		string selfName = _data.PlayerName;
 		int selfLevel = _data.PlayerLevel;
 		int selfAvatar = _data.AvatarStyleIndex;
-		int selfDmg = Mathf.Max(0, _totalUnitDamageDealt + _totalBaseDefenseDamageDealt);
-
-		string oppName = "Ba Tèo";
-		int oppLevel = Mathf.Max(1, selfLevel - 1);
-		int oppAvatar = 1;
-		if (IsOnlinePvp && _realtime?.ActivePlayers != null)
-		{
-			int myTeam = _realtime.ActiveYourTeam;
-			foreach (var p in _realtime.ActivePlayers)
-			{
-				if (p != null && p.Team != myTeam)
-				{
-					if (!string.IsNullOrWhiteSpace(p.DisplayName)) oppName = p.DisplayName;
-					if (p.Level > 0) oppLevel = p.Level;
-					oppAvatar = PlayerAvatarCatalog.ClampIndex(p.AvatarStyleIndex);
-					break;
-				}
-			}
-		}
+		string selfPlayerId = _realtime?.SelfPlayerId ?? string.Empty;
+		int myTeam = IsOnlinePvp ? _realtime.ActiveYourTeam : 1;
+		int oppTeam = myTeam == 1 ? 2 : 1;
+		int teamAllyDmg = Mathf.Max(0, _totalUnitDamageDealt + _totalBaseDefenseDamageDealt);
 
 		int oppRpDelta = effectivePlayType == PlayMatchType.Ranked
 			? (victory ? -20 : 35)
 			: 0;
-		string modeText = _data.SelectedTeamMode == TeamMode.Solo1v1 ? "1v1" : "2v2";
+		string modeText = isDuo ? "2v2" : "1v1";
+
+		var allyRows = new List<MatchSummaryPlayerRow>();
+		var enemyRows = new List<MatchSummaryPlayerRow>();
+
+		if (IsOnlinePvp && _realtime?.ActivePlayers != null && _realtime.ActivePlayers.Count > 0)
+		{
+			var remoteAllies = new List<RealtimePlayerDto>();
+			var remoteEnemies = new List<RealtimePlayerDto>();
+			foreach (var p in _realtime.ActivePlayers)
+			{
+				if (p == null) continue;
+				bool isMe = !string.IsNullOrEmpty(selfPlayerId) && p.Id == selfPlayerId;
+				if (isMe) continue;
+				if (p.Team == myTeam) remoteAllies.Add(p);
+				else remoteEnemies.Add(p);
+			}
+
+			// Chia tỉ lệ chỉ số hợp lý cho đồng đội 2v2 dựa theo số quân triển khai
+			int mateDeploys = 0;
+			foreach (var mate in remoteAllies)
+			{
+				if (!string.IsNullOrEmpty(mate.Id) && _deployedCountByPlayerId.TryGetValue(mate.Id, out int c))
+					mateDeploys += c;
+			}
+			int totalAllyDeploys = Mathf.Max(1, _unitsDeployedCount + mateDeploys);
+			float selfShare = remoteAllies.Count == 0
+				? 1.0f
+				: (mateDeploys > 0 ? Mathf.Clamp((float)_unitsDeployedCount / totalAllyDeploys, 0.30f, 0.78f) : 0.60f);
+
+			int selfKills = remoteAllies.Count == 0 ? _enemiesDefeatedCount : Mathf.RoundToInt(_enemiesDefeatedCount * selfShare);
+			int selfDmg = remoteAllies.Count == 0 ? teamAllyDmg : Mathf.RoundToInt(teamAllyDmg * selfShare);
+
+			var selfRow = new MatchSummaryPlayerRow
+			{
+				PlayerId = selfPlayerId,
+				DisplayName = selfName,
+				Level = selfLevel,
+				AvatarStyleIndex = selfAvatar,
+				Team = myTeam,
+				Kills = selfKills,
+				Damage = selfDmg,
+				MarketLevel = _marketLevel,
+				RankPointsDelta = rpDelta,
+				IsSelf = true,
+				IsAllyTeam = true
+			};
+			allyRows.Add(selfRow);
+
+			int remAllyKills = Mathf.Max(0, _enemiesDefeatedCount - selfKills);
+			int remAllyDmg = Mathf.Max(0, teamAllyDmg - selfDmg);
+			for (int i = 0; i < remoteAllies.Count; i++)
+			{
+				var mate = remoteAllies[i];
+				int k = i == remoteAllies.Count - 1 ? remAllyKills : remAllyKills / remoteAllies.Count;
+				int d = i == remoteAllies.Count - 1 ? remAllyDmg : remAllyDmg / remoteAllies.Count;
+				allyRows.Add(new MatchSummaryPlayerRow
+				{
+					PlayerId = mate.Id ?? string.Empty,
+					DisplayName = string.IsNullOrWhiteSpace(mate.DisplayName) ? "Đồng đội" : mate.DisplayName,
+					Level = Mathf.Max(1, mate.Level),
+					AvatarStyleIndex = PlayerAvatarCatalog.ClampIndex(mate.AvatarStyleIndex),
+					Team = myTeam,
+					Kills = k,
+					Damage = d,
+					MarketLevel = _marketLevel,
+					RankPointsDelta = rpDelta,
+					IsSelf = false,
+					IsAllyTeam = true
+				});
+			}
+
+			int totalEnemyDeploys = 0;
+			foreach (var e in remoteEnemies)
+			{
+				if (!string.IsNullOrEmpty(e.Id) && _deployedCountByPlayerId.TryGetValue(e.Id, out int c))
+					totalEnemyDeploys += c;
+			}
+			int remainingEnemyKills = _alliesDefeatedCount;
+			int remainingEnemyDmg = _totalEnemyDamageDealt;
+			for (int i = 0; i < remoteEnemies.Count; i++)
+			{
+				var opp = remoteEnemies[i];
+				float share;
+				if (remoteEnemies.Count == 1) share = 1f;
+				else if (totalEnemyDeploys > 0 && !string.IsNullOrEmpty(opp.Id) && _deployedCountByPlayerId.TryGetValue(opp.Id, out int oc))
+					share = Mathf.Clamp((float)oc / totalEnemyDeploys, 0.25f, 0.75f);
+				else share = 1f / remoteEnemies.Count;
+
+				int k = i == remoteEnemies.Count - 1 ? remainingEnemyKills : Mathf.RoundToInt(_alliesDefeatedCount * share);
+				int d = i == remoteEnemies.Count - 1 ? remainingEnemyDmg : Mathf.RoundToInt(_totalEnemyDamageDealt * share);
+				remainingEnemyKills = Mathf.Max(0, remainingEnemyKills - k);
+				remainingEnemyDmg = Mathf.Max(0, remainingEnemyDmg - d);
+
+				enemyRows.Add(new MatchSummaryPlayerRow
+				{
+					PlayerId = opp.Id ?? string.Empty,
+					DisplayName = string.IsNullOrWhiteSpace(opp.DisplayName) ? "Đối thủ" : opp.DisplayName,
+					Level = Mathf.Max(1, opp.Level),
+					AvatarStyleIndex = PlayerAvatarCatalog.ClampIndex(opp.AvatarStyleIndex),
+					Team = oppTeam,
+					Kills = k,
+					Damage = d,
+					MarketLevel = _enemyMarketLevel,
+					RankPointsDelta = oppRpDelta,
+					IsSelf = false,
+					IsAllyTeam = false
+				});
+			}
+		}
+
+		if (allyRows.Count == 0)
+		{
+			allyRows.Add(new MatchSummaryPlayerRow
+			{
+				PlayerId = selfPlayerId,
+				DisplayName = selfName,
+				Level = selfLevel,
+				AvatarStyleIndex = selfAvatar,
+				Team = myTeam,
+				Kills = _enemiesDefeatedCount,
+				Damage = teamAllyDmg,
+				MarketLevel = _marketLevel,
+				RankPointsDelta = rpDelta,
+				IsSelf = true,
+				IsAllyTeam = true
+			});
+			if (isDuo)
+			{
+				allyRows.Add(new MatchSummaryPlayerRow
+				{
+					DisplayName = effectivePlayType == PlayMatchType.Bot ? "Bot Đồng Đội" : "Đồng đội",
+					Level = Mathf.Max(1, selfLevel - 1),
+					AvatarStyleIndex = 2,
+					Team = myTeam,
+					Kills = Mathf.Max(0, _enemiesDefeatedCount / 2),
+					Damage = Mathf.Max(0, teamAllyDmg / 2),
+					MarketLevel = _marketLevel,
+					RankPointsDelta = rpDelta,
+					IsSelf = false,
+					IsAllyTeam = true
+				});
+			}
+		}
+
+		if (enemyRows.Count == 0)
+		{
+			enemyRows.Add(new MatchSummaryPlayerRow
+			{
+				DisplayName = effectivePlayType == PlayMatchType.Bot ? "Bot Tiểu Thương #1" : "Ba Tèo",
+				Level = Mathf.Max(1, selfLevel - 1),
+				AvatarStyleIndex = 1,
+				Team = oppTeam,
+				Kills = _alliesDefeatedCount,
+				Damage = _totalEnemyDamageDealt,
+				MarketLevel = _enemyMarketLevel,
+				RankPointsDelta = oppRpDelta,
+				IsSelf = false,
+				IsAllyTeam = false
+			});
+			if (isDuo)
+			{
+				enemyRows.Add(new MatchSummaryPlayerRow
+				{
+					DisplayName = effectivePlayType == PlayMatchType.Bot ? "Bot Tiểu Thương #2" : "Chị Tư Sạp Rau",
+					Level = Mathf.Max(1, selfLevel - 2),
+					AvatarStyleIndex = 3,
+					Team = oppTeam,
+					Kills = Mathf.Max(0, _alliesDefeatedCount / 2),
+					Damage = Mathf.Max(0, _totalEnemyDamageDealt / 2),
+					MarketLevel = _enemyMarketLevel,
+					RankPointsDelta = oppRpDelta,
+					IsSelf = false,
+					IsAllyTeam = false
+				});
+			}
+		}
+
+		// Chọn MVP ở đội thắng & SVP ở đội thua
+		var winGroup = victory ? allyRows : enemyRows;
+		var loseGroup = victory ? enemyRows : allyRows;
+		MatchSummaryPlayerRow bestWin = null;
+		foreach (var r in winGroup)
+		{
+			if (bestWin == null || r.Damage > bestWin.Damage || (r.Damage == bestWin.Damage && r.IsSelf))
+				bestWin = r;
+		}
+		if (bestWin != null) bestWin.IsMvp = true;
+
+		MatchSummaryPlayerRow bestLose = null;
+		foreach (var r in loseGroup)
+		{
+			if (bestLose == null || r.Damage > bestLose.Damage || (r.Damage == bestLose.Damage && r.IsSelf))
+				bestLose = r;
+		}
+		if (bestLose != null) bestLose.IsSvp = true;
 
 		var summary = new MatchSummaryData
 		{
@@ -2250,32 +2445,10 @@ public partial class BattleMatchController : Node
 			IsOnlinePvp = IsOnlinePvp,
 			TeamModeLabel = modeText,
 			DurationSeconds = Mathf.Max(1, durationSec),
-			SelfRow = new MatchSummaryPlayerRow
-			{
-				DisplayName = selfName,
-				Level = selfLevel,
-				AvatarStyleIndex = selfAvatar,
-				Kills = _enemiesDefeatedCount,
-				Damage = selfDmg,
-				MarketLevel = _marketLevel,
-				RankPointsDelta = rpDelta,
-				IsSelf = true,
-				IsMvp = victory,
-				IsSvp = !victory
-			},
-			OpponentRow = new MatchSummaryPlayerRow
-			{
-				DisplayName = oppName,
-				Level = oppLevel,
-				AvatarStyleIndex = oppAvatar,
-				Kills = _alliesDefeatedCount,
-				Damage = _totalEnemyDamageDealt,
-				MarketLevel = _enemyMarketLevel,
-				RankPointsDelta = oppRpDelta,
-				IsSelf = false,
-				IsMvp = !victory,
-				IsSvp = false
-			},
+			SelfRow = allyRows[0],
+			OpponentRow = enemyRows[0],
+			AllyRows = allyRows,
+			EnemyRows = enemyRows,
 			CoinsDelta = coinsDelta,
 			RauDelta = rauDelta,
 			ExpDelta = expDelta,
@@ -2333,7 +2506,7 @@ public partial class BattleMatchController : Node
 		{
 			_realtime.SendBattleForfeit();
 		}
-		EndMatch(victory: false, "Bạn đã đầu hàng trận đấu.");
+		EndMatch(victory: false, "Bạn đã đầu hàng trận đấu.", skipFinishReport: true);
 	}
 
 	private void ExitToLobby()
@@ -2362,8 +2535,11 @@ public partial class BattleMatchController : Node
 		if (_realtime == null) return;
 		UnbindRealtimeBattleEvents();
 		_realtime.BattleActionReceived += OnRealtimeBattleAction;
+		_realtime.BattleHostChanged += OnRealtimeHostChanged;
 		_realtime.BattlePlayerDisconnected += OnRealtimePlayerDisconnected;
 		_realtime.BattlePlayerReconnected += OnRealtimePlayerReconnected;
+		_realtime.BattlePlayerForfeited += OnRealtimePlayerForfeited;
+		_realtime.BattleRejoinReceived += OnRealtimeBattleRejoin;
 		_realtime.BattleEnded += OnRealtimeBattleEnded;
 	}
 
@@ -2371,8 +2547,11 @@ public partial class BattleMatchController : Node
 	{
 		if (_realtime == null) return;
 		_realtime.BattleActionReceived -= OnRealtimeBattleAction;
+		_realtime.BattleHostChanged -= OnRealtimeHostChanged;
 		_realtime.BattlePlayerDisconnected -= OnRealtimePlayerDisconnected;
 		_realtime.BattlePlayerReconnected -= OnRealtimePlayerReconnected;
+		_realtime.BattlePlayerForfeited -= OnRealtimePlayerForfeited;
+		_realtime.BattleRejoinReceived -= OnRealtimeBattleRejoin;
 		_realtime.BattleEnded -= OnRealtimeBattleEnded;
 	}
 
@@ -2441,32 +2620,46 @@ public partial class BattleMatchController : Node
 		PruneDeadUnits(_allyUnits);
 		PruneDeadUnits(_enemyUnits);
 
-		var packedUnits = new List<int[]>(_allyUnits.Count + _enemyUnits.Count);
-		PackUnitsForHostSync(_allyUnits, teamNumber: 1, packedUnits);
-		PackUnitsForHostSync(_enemyUnits, teamNumber: 2, packedUnits);
+		bool hostIsTeam1 = _realtime.ActiveYourTeam == 1;
+		float mirrorSumX = AllyBasePos.X + EnemyBasePos.X;
 
+		var packedUnits = new List<int[]>(_allyUnits.Count + _enemyUnits.Count);
+		PackUnitsForHostSync(_allyUnits, teamNumber: hostIsTeam1 ? 1 : 2, mirrorToTeam1Space: !hostIsTeam1, mirrorSumX, packedUnits);
+		PackUnitsForHostSync(_enemyUnits, teamNumber: hostIsTeam1 ? 2 : 1, mirrorToTeam1Space: !hostIsTeam1, mirrorSumX, packedUnits);
+
+		// Luôn chuẩn hóa theo hệ tọa độ chuẩn Đội 1 (t1 = Đội 1, t2 = Đội 2) để cả Đồng đội Đội 1 lẫn Đội 2 giải mã chính xác trong 2v2
 		_realtime.SendBattleAction("state_sync", new
 		{
-			t1Hp = _allyHp,
-			t1Max = _allyMaxHp,
-			t2Hp = _enemyHp,
-			t2Max = _enemyMaxHp,
+			t1Hp = hostIsTeam1 ? _allyHp : _enemyHp,
+			t1Max = hostIsTeam1 ? _allyMaxHp : _enemyMaxHp,
+			t2Hp = hostIsTeam1 ? _enemyHp : _allyHp,
+			t2Max = hostIsTeam1 ? _enemyMaxHp : _allyMaxHp,
 			timeRem = _isUnlimitedMatchTime ? -1f : _matchTimeRemaining,
-			flagOwner = _midFlagOwner,
-			flagProg = _midFlagCaptureProgress,
-			t1Lv = _marketLevel,
-			t2Lv = _enemyMarketLevel,
-			t1Ammo = _allyDefenseAmmo,
-			t2Ammo = _enemyDefenseAmmo,
-			t1Br = (int)_allyDefenseBranch,
-			t1Tier = _allyDefenseTier,
-			t2Br = (int)_enemyDefenseBranch,
-			t2Tier = _enemyDefenseTier,
+			flagOwner = hostIsTeam1 ? _midFlagOwner : -_midFlagOwner,
+			flagProg = hostIsTeam1 ? _midFlagCaptureProgress : -_midFlagCaptureProgress,
+			t1Lv = hostIsTeam1 ? _marketLevel : _enemyMarketLevel,
+			t2Lv = hostIsTeam1 ? _enemyMarketLevel : _marketLevel,
+			t1Ammo = hostIsTeam1 ? _allyDefenseAmmo : _enemyDefenseAmmo,
+			t2Ammo = hostIsTeam1 ? _enemyDefenseAmmo : _allyDefenseAmmo,
+			t1Br = hostIsTeam1 ? (int)_allyDefenseBranch : (int)_enemyDefenseBranch,
+			t1Tier = hostIsTeam1 ? _allyDefenseTier : _enemyDefenseTier,
+			t2Br = hostIsTeam1 ? (int)_enemyDefenseBranch : (int)_allyDefenseBranch,
+			t2Tier = hostIsTeam1 ? _enemyDefenseTier : _allyDefenseTier,
+			t1Garden = hostIsTeam1 ? _gardenLevel : -1,
+			t1Craft = hostIsTeam1 ? _craftLevel : _enemyCraftLevel,
+			t1Storage = hostIsTeam1 ? _marketStorageLevel : _enemyMarketStorageLevel,
+			t1HpLv = hostIsTeam1 ? _marketHpLevel : -1,
+			t1Cash = hostIsTeam1 ? _cashBoothLevel : -1,
+			t2Garden = hostIsTeam1 ? -1 : _gardenLevel,
+			t2Craft = hostIsTeam1 ? _enemyCraftLevel : _craftLevel,
+			t2Storage = hostIsTeam1 ? _enemyMarketStorageLevel : _marketStorageLevel,
+			t2HpLv = hostIsTeam1 ? -1 : _marketHpLevel,
+			t2Cash = hostIsTeam1 ? -1 : _cashBoothLevel,
 			u = packedUnits
 		});
 	}
 
-	private void PackUnitsForHostSync(List<BattleUnit> list, int teamNumber, List<int[]> dest)
+	private void PackUnitsForHostSync(List<BattleUnit> list, int teamNumber, bool mirrorToTeam1Space, float mirrorSumX, List<int[]> dest)
 	{
 		for (int i = 0; i < list.Count; i++)
 		{
@@ -2480,12 +2673,14 @@ public partial class BattleMatchController : Node
 				| (u.IsWeakened ? 8 : 0)
 				| (((int)u.CurrentLooterPhase & 7) << 4);
 
+			float canonicalX = mirrorToTeam1Space ? (mirrorSumX - u.GlobalPosition.X) : u.GlobalPosition.X;
+
 			dest.Add(new[]
 			{
 				u.NetUnitId,
 				teamNumber,
 				u.CharacterId,
-				Mathf.RoundToInt(u.GlobalPosition.X),
+				Mathf.RoundToInt(canonicalX),
 				Mathf.RoundToInt(u.GlobalPosition.Y),
 				u.CurrentHp,
 				u.MaxHp,
@@ -2527,34 +2722,58 @@ public partial class BattleMatchController : Node
 	private void ApplyHostStateSync(JsonElement data)
 	{
 		int prevAllyHp = _allyHp;
+		bool myScreenIsTeam1 = _realtime.ActiveYourTeam == 1;
 
-		int t1Max = Mathf.Clamp(ReadJsonInt(data, "t1Max", _enemyMaxHp), 500, 10000);
-		int t1Hp = Mathf.Clamp(ReadJsonInt(data, "t1Hp", _enemyHp), 0, t1Max);
-		int t2Max = Mathf.Clamp(ReadJsonInt(data, "t2Max", _allyMaxHp), 500, 10000);
-		int t2Hp = Mathf.Clamp(ReadJsonInt(data, "t2Hp", _allyHp), 0, t2Max);
+		int t1Max = Mathf.Clamp(ReadJsonInt(data, "t1Max", myScreenIsTeam1 ? _allyMaxHp : _enemyMaxHp), 500, 10000);
+		int t1Hp = Mathf.Clamp(ReadJsonInt(data, "t1Hp", myScreenIsTeam1 ? _allyHp : _enemyHp), 0, t1Max);
+		int t2Max = Mathf.Clamp(ReadJsonInt(data, "t2Max", myScreenIsTeam1 ? _enemyMaxHp : _allyMaxHp), 500, 10000);
+		int t2Hp = Mathf.Clamp(ReadJsonInt(data, "t2Hp", myScreenIsTeam1 ? _enemyHp : _allyHp), 0, t2Max);
 		float rawTimeRem = ReadJsonFloat(data, "timeRem", _isUnlimitedMatchTime ? -1f : _matchTimeRemaining);
 		bool unlimitedFromHost = _isUnlimitedMatchTime || rawTimeRem < 0f;
 		float timeRem = unlimitedFromHost ? 0f : Mathf.Clamp(rawTimeRem, 0f, Mathf.Max(1f, _matchDurationTotal));
 		int hostFlagOwner = ReadJsonInt(data, "flagOwner", 0);
 		float hostFlagProg = Mathf.Clamp(ReadJsonFloat(data, "flagProg", 0f), -1f, 1f);
-		int t1Lv = Mathf.Clamp(ReadJsonInt(data, "t1Lv", _enemyMarketLevel), 1, 3);
-		int t2Lv = Mathf.Clamp(ReadJsonInt(data, "t2Lv", _marketLevel), 1, 3);
+		int t1Lv = Mathf.Clamp(ReadJsonInt(data, "t1Lv", myScreenIsTeam1 ? _marketLevel : _enemyMarketLevel), 1, 3);
+		int t2Lv = Mathf.Clamp(ReadJsonInt(data, "t2Lv", myScreenIsTeam1 ? _enemyMarketLevel : _marketLevel), 1, 3);
 
-		// Với Đội 2: t2 là Chợ Ta, t1 là Chợ Địch, còn Cờ Giữa đảo dấu so với góc nhìn Đội 1
-		_allyMaxHp = t2Max;
-		_allyHp = t2Hp;
-		_enemyMaxHp = t1Max;
-		_enemyHp = t1Hp;
-		_marketLevel = Mathf.Max(_marketLevel, t2Lv);
-		_enemyMarketLevel = Mathf.Max(_enemyMarketLevel, t1Lv);
+		// Đội 1 (Đồng đội của Host trong 2v2): t1 là Chợ Ta, t2 là Chợ Địch, giữ nguyên hướng; Đội 2: đảo gương t2 <-> t1
+		_allyMaxHp = myScreenIsTeam1 ? t1Max : t2Max;
+		_allyHp = myScreenIsTeam1 ? t1Hp : t2Hp;
+		_enemyMaxHp = myScreenIsTeam1 ? t2Max : t1Max;
+		_enemyHp = myScreenIsTeam1 ? t2Hp : t1Hp;
+		_marketLevel = Mathf.Max(_marketLevel, myScreenIsTeam1 ? t1Lv : t2Lv);
+		_enemyMarketLevel = Mathf.Max(_enemyMarketLevel, myScreenIsTeam1 ? t2Lv : t1Lv);
 
-		if (HasJsonProp(data, "t2Ammo")) _allyDefenseAmmo = Mathf.Max(0, ReadJsonInt(data, "t2Ammo", _allyDefenseAmmo));
-		if (HasJsonProp(data, "t1Ammo")) _enemyDefenseAmmo = Mathf.Max(0, ReadJsonInt(data, "t1Ammo", _enemyDefenseAmmo));
+		string allyAmmoKey = myScreenIsTeam1 ? "t1Ammo" : "t2Ammo";
+		string enemyAmmoKey = myScreenIsTeam1 ? "t2Ammo" : "t1Ammo";
+		if (HasJsonProp(data, allyAmmoKey)) _allyDefenseAmmo = Mathf.Max(0, ReadJsonInt(data, allyAmmoKey, _allyDefenseAmmo));
+		if (HasJsonProp(data, enemyAmmoKey)) _enemyDefenseAmmo = Mathf.Max(0, ReadJsonInt(data, enemyAmmoKey, _enemyDefenseAmmo));
 
-		if (HasJsonProp(data, "t1Br") && HasJsonProp(data, "t1Tier"))
+		bool defenderVisualDirty = false;
+		string allyBrKey = myScreenIsTeam1 ? "t1Br" : "t2Br";
+		string allyTierKey = myScreenIsTeam1 ? "t1Tier" : "t2Tier";
+		if (HasJsonProp(data, allyBrKey) && HasJsonProp(data, allyTierKey))
 		{
-			int br = ReadJsonInt(data, "t1Br", (int)_enemyDefenseBranch);
-			int tr = Mathf.Clamp(ReadJsonInt(data, "t1Tier", _enemyDefenseTier), 0, 3);
+			int br = ReadJsonInt(data, allyBrKey, (int)_allyDefenseBranch);
+			int tr = Mathf.Clamp(ReadJsonInt(data, allyTierKey, _allyDefenseTier), 0, 3);
+			if (Enum.IsDefined(typeof(MarketDefenseBranchId), br))
+			{
+				var nextBr = (MarketDefenseBranchId)br;
+				if (nextBr != _allyDefenseBranch || tr != _allyDefenseTier)
+				{
+					_allyDefenseBranch = nextBr;
+					_allyDefenseTier = tr;
+					defenderVisualDirty = true;
+				}
+			}
+		}
+
+		string enemyBrKey = myScreenIsTeam1 ? "t2Br" : "t1Br";
+		string enemyTierKey = myScreenIsTeam1 ? "t2Tier" : "t1Tier";
+		if (HasJsonProp(data, enemyBrKey) && HasJsonProp(data, enemyTierKey))
+		{
+			int br = ReadJsonInt(data, enemyBrKey, (int)_enemyDefenseBranch);
+			int tr = Mathf.Clamp(ReadJsonInt(data, enemyTierKey, _enemyDefenseTier), 0, 3);
 			if (Enum.IsDefined(typeof(MarketDefenseBranchId), br))
 			{
 				var nextBr = (MarketDefenseBranchId)br;
@@ -2562,10 +2781,32 @@ public partial class BattleMatchController : Node
 				{
 					_enemyDefenseBranch = nextBr;
 					_enemyDefenseTier = tr;
-					SyncMarketDefendersVisuals();
+					defenderVisualDirty = true;
 				}
 			}
 		}
+		if (defenderVisualDirty) SyncMarketDefendersVisuals();
+
+		// Đồng bộ cấp nâng cấp dùng chung của đội khi rejoin hoặc chơi 2v2
+		string allyPrefix = myScreenIsTeam1 ? "t1" : "t2";
+		string enemyPrefix = myScreenIsTeam1 ? "t2" : "t1";
+		bool econChanged = false;
+		int syncGarden = ReadJsonInt(data, allyPrefix + "Garden", -1);
+		if (syncGarden > _gardenLevel && syncGarden <= GardenCosts.Length) { _gardenLevel = syncGarden; econChanged = true; }
+		int syncCraft = ReadJsonInt(data, allyPrefix + "Craft", -1);
+		if (syncCraft > _craftLevel && syncCraft <= CraftCosts.Length) { _craftLevel = syncCraft; econChanged = true; }
+		int syncStorage = ReadJsonInt(data, allyPrefix + "Storage", -1);
+		if (syncStorage > _marketStorageLevel && syncStorage <= MarketStorageCosts.Length) { _marketStorageLevel = syncStorage; }
+		int syncHpLv = ReadJsonInt(data, allyPrefix + "HpLv", -1);
+		if (syncHpLv > _marketHpLevel && syncHpLv <= MarketHpCosts.Length) { _marketHpLevel = syncHpLv; }
+		int syncCash = ReadJsonInt(data, allyPrefix + "Cash", -1);
+		if (syncCash > _cashBoothLevel && syncCash <= CashBoothCosts.Length) { _cashBoothLevel = syncCash; }
+
+		int syncEnemyCraft = ReadJsonInt(data, enemyPrefix + "Craft", -1);
+		if (syncEnemyCraft > _enemyCraftLevel && syncEnemyCraft <= CraftCosts.Length) _enemyCraftLevel = syncEnemyCraft;
+		int syncEnemyStorage = ReadJsonInt(data, enemyPrefix + "Storage", -1);
+		if (syncEnemyStorage > _enemyMarketStorageLevel && syncEnemyStorage <= MarketStorageCosts.Length) _enemyMarketStorageLevel = syncEnemyStorage;
+		if (econChanged) UpdateEconomyModifiers();
 
 		if (_allyHp < prevAllyHp)
 		{
@@ -2577,12 +2818,12 @@ public partial class BattleMatchController : Node
 		{
 			_matchTimeRemaining = timeRem;
 		}
-		_midFlagOwner = -hostFlagOwner;
-		_midFlagCaptureProgress = -hostFlagProg;
+		_midFlagOwner = myScreenIsTeam1 ? hostFlagOwner : -hostFlagOwner;
+		_midFlagCaptureProgress = myScreenIsTeam1 ? hostFlagProg : -hostFlagProg;
 		_midFlagVisual?.SetState(_midFlagOwner, _midFlagCaptureProgress);
 		SyncBaseWorldHpBars();
 
-		// Đối chiếu & tự phục hồi toàn bộ danh sách lính theo ảnh chụp chuẩn từ Host (gương tọa độ X qua tâm 2 nhà chợ)
+		// Đối chiếu & tự phục hồi toàn bộ danh sách lính theo ảnh chụp chuẩn từ Host
 		if (data.ValueKind == JsonValueKind.Object && data.TryGetProperty("u", out var unitsEl) && unitsEl.ValueKind == JsonValueKind.Array)
 		{
 			float mirrorSumX = AllyBasePos.X + EnemyBasePos.X;
@@ -2595,7 +2836,7 @@ public partial class BattleMatchController : Node
 				int netId = item[0].GetInt32();
 				int team = item[1].GetInt32();
 				int charId = item[2].GetInt32();
-				float hostX = item[3].GetInt32();
+				float canonicalTeam1X = item[3].GetInt32();
 				float hostY = item[4].GetInt32();
 				int hp = item[5].GetInt32();
 				int maxHp = item[6].GetInt32();
@@ -2607,7 +2848,7 @@ public partial class BattleMatchController : Node
 				aliveNetIds.Add(netId);
 
 				bool isAllyOnMyScreen = team == _realtime.ActiveYourTeam;
-				float targetX = mirrorSumX - hostX;
+				float targetX = myScreenIsTeam1 ? canonicalTeam1X : (mirrorSumX - canonicalTeam1X);
 				float targetY = hostY;
 				bool isAttacking = (flags & 1) != 0;
 				int looterPhase = (flags >> 4) & 7;
@@ -2740,16 +2981,27 @@ public partial class BattleMatchController : Node
 							remoteDef >= 0 ? Mathf.Clamp(remoteDef, 0, 150) : spawned.Defense);
 					}
 
+					if (!string.IsNullOrEmpty(act.SenderId))
+					{
+						_deployedCountByPlayerId[act.SenderId] = _deployedCountByPlayerId.TryGetValue(act.SenderId, out int prev) ? prev + 1 : 1;
+					}
+
 					if (IsPvpHost)
 					{
 						spawned.NetUnitId = ++_nextNetUnitId;
 						spawned.PendingClientSpawnId = clientSpawnId;
-						// Phản hồi ảnh chụp ngay lập tức để Đội 2 khớp netId & không tạo trễ
+						// Phản hồi ảnh chụp ngay lập tức để các máy Client khớp netId & không tạo trễ
 						SendHostStateSync();
 					}
 					else if (netId > 0)
 					{
 						spawned.NetUnitId = netId;
+					}
+					else if (fromAllyTeam && clientSpawnId > 0)
+					{
+						// Trong 2v2: gắn PendingClientSpawnId cho lính dự đoán của đồng đội để không bị nhân đôi khi state_sync về
+						spawned.PendingClientSpawnId = clientSpawnId;
+						spawned.PredictedSpawnTimeSec = _pvpElapsedSec;
 					}
 				}
 				break;
@@ -2758,8 +3010,14 @@ public partial class BattleMatchController : Node
 			case "state_sync":
 			case "base_hp_sync":
 			{
-				// Chỉ Đội 2 áp dụng ảnh chụp chuẩn từ Đội 1 (Host) để giữ 2 máy đồng nhất toàn bộ Lính, Máu Chợ, Đồng hồ và Cờ Giữa
-				if (act.SenderTeam != 1 || IsPvpHost) break;
+				// Mọi Client (cả Đồng đội Đội 1 lẫn Đội 2) áp dụng ảnh chụp chuẩn từ Host duy nhất
+				if (IsPvpHost) break;
+				if (!string.IsNullOrEmpty(_realtime.ActiveHostPlayerId) &&
+					!string.IsNullOrEmpty(act.SenderId) &&
+					!string.Equals(act.SenderId, _realtime.ActiveHostPlayerId, StringComparison.Ordinal))
+				{
+					break;
+				}
 				ApplyHostStateSync(data);
 				break;
 			}
@@ -2770,11 +3028,14 @@ public partial class BattleMatchController : Node
 				if (stat == "market_hp")
 				{
 					int addHp = Mathf.Clamp(ReadJsonInt(data, "addHp", 500), 100, 1000);
+					int lv = Mathf.Clamp(ReadJsonInt(data, "level", _marketHpLevel + 1), 0, MarketHpCosts.Length);
 					if (fromAllyTeam)
 					{
+						_marketHpLevel = Mathf.Max(_marketHpLevel, lv);
 						_allyMaxHp += addHp;
 						_allyHp = Mathf.Min(_allyMaxHp, _allyHp + addHp);
 						SpawnBoostFloatingText($"+{addHp} Máu Chợ", AllyBasePos + new Vector2(85, -215), new Color(0.46f, 1f, 0.68f, 1f));
+						_hud?.ShowEventBanner($"Đồng đội gia cố +{addHp} Máu Chợ!", new Color(0.54f, 1f, 0.72f, 1f), 2.0f);
 					}
 					else
 					{
@@ -2784,11 +3045,21 @@ public partial class BattleMatchController : Node
 						_hud?.ShowEventBanner("Chợ Địch gia cố +500 Máu Chợ!", new Color(1f, 0.78f, 0.66f, 1f), 2.0f);
 					}
 					SyncBaseWorldHpBars();
+					SyncAllHudState();
 				}
 				else if (stat == "market_storage")
 				{
 					int lv = Mathf.Clamp(ReadJsonInt(data, "level", 1), 0, MarketStorageCosts.Length);
-					if (!fromAllyTeam)
+					if (fromAllyTeam)
+					{
+						_marketStorageLevel = Mathf.Max(_marketStorageLevel, lv);
+						var allyCfg = MarketDefenseCatalog.GetConfig(_allyDefenseBranch, _allyDefenseTier);
+						_allyDefenseAmmo = GetEffectiveAmmoCapacity(allyCfg, isAlly: true);
+						_allyDefenseReloadTimer = 0f;
+						_hud?.ShowEventBanner($"Đồng đội Mở Rộng Kho Lv.{_marketStorageLevel}!", new Color(1f, 0.94f, 0.54f, 1f), 2.0f);
+						SyncAllHudState();
+					}
+					else
 					{
 						_enemyMarketStorageLevel = Mathf.Max(_enemyMarketStorageLevel, lv);
 						var enemyCfg = MarketDefenseCatalog.GetConfig(_enemyDefenseBranch, _enemyDefenseTier);
@@ -2799,7 +3070,20 @@ public partial class BattleMatchController : Node
 				else if (stat == "craft")
 				{
 					int lv = Mathf.Clamp(ReadJsonInt(data, "level", 1), 0, CraftCosts.Length);
-					if (!fromAllyTeam)
+					if (fromAllyTeam)
+					{
+						_craftLevel = Mathf.Max(_craftLevel, lv);
+						UpdateEconomyModifiers();
+						int newAllyLv = 1 + _craftLevel;
+						for (int i = 0; i < _allyUnits.Count; i++)
+						{
+							var u = _allyUnits[i];
+							if (IsInstanceValid(u) && !u.IsDead) u.UpgradeLevelInMatch(newAllyLv);
+						}
+						_hud?.ShowEventBanner($"Đồng đội nâng Tay Nghề Quân Lv.{_craftLevel}!", new Color(1f, 0.90f, 0.52f, 1f), 2.0f);
+						SyncAllHudState();
+					}
+					else
 					{
 						_enemyCraftLevel = Mathf.Max(_enemyCraftLevel, lv);
 						int newEnemyLv = 1 + _enemyCraftLevel;
@@ -2810,6 +3094,27 @@ public partial class BattleMatchController : Node
 						}
 					}
 				}
+				else if (stat == "garden")
+				{
+					int lv = Mathf.Clamp(ReadJsonInt(data, "level", 1), 0, GardenCosts.Length);
+					if (fromAllyTeam && lv > _gardenLevel)
+					{
+						_gardenLevel = lv;
+						UpdateEconomyModifiers();
+						_hud?.ShowEventBanner($"Đồng đội nâng Vườn Củ Cải Lv.{_gardenLevel}!", new Color(0.68f, 1f, 0.64f, 1f), 2.0f);
+						SyncAllHudState();
+					}
+				}
+				else if (stat == "cash_booth")
+				{
+					int lv = Mathf.Clamp(ReadJsonInt(data, "level", 1), 0, CashBoothCosts.Length);
+					if (fromAllyTeam && lv > _cashBoothLevel)
+					{
+						_cashBoothLevel = lv;
+						_hud?.ShowEventBanner($"Đồng đội nâng Quầy Tiền Lẻ Lv.{_cashBoothLevel}!", new Color(1f, 0.92f, 0.46f, 1f), 2.0f);
+						SyncAllHudState();
+					}
+				}
 				break;
 			}
 
@@ -2818,8 +3123,10 @@ public partial class BattleMatchController : Node
 				int heal = Mathf.Clamp(ReadJsonInt(data, "heal", QuickRepairHealAmount), 1, 800);
 				if (fromAllyTeam)
 				{
+					_quickRepairCooldown = QuickRepairCooldownSeconds;
 					_allyHp = Mathf.Min(_allyMaxHp, _allyHp + heal);
 					SpawnBoostFloatingText($"+{heal} Máu Chợ", AllyBasePos + new Vector2(85, -215), new Color(0.46f, 1f, 0.68f, 1f));
+					_hud?.ShowEventBanner($"Đồng đội vừa Sửa Chợ Nhanh (+{heal} Máu)!", new Color(0.56f, 1f, 0.72f, 1f), 2.0f);
 				}
 				else
 				{
@@ -2828,6 +3135,7 @@ public partial class BattleMatchController : Node
 					_hud?.ShowEventBanner($"Chợ Địch vừa Sửa Chợ Nhanh (+{heal} Máu)!", new Color(1f, 0.78f, 0.66f, 1f), 2.0f);
 				}
 				SyncBaseWorldHpBars();
+				SyncAllHudState();
 				break;
 			}
 
@@ -2841,7 +3149,25 @@ public partial class BattleMatchController : Node
 					? (MarketDefenseBranchId)branchInt
 					: MarketDefenseBranchId.TomatoBase;
 
-				if (!fromAllyTeam)
+				if (fromAllyTeam)
+				{
+					_allyDefenseBranch = branchId;
+					_allyDefenseTier = Mathf.Max(_allyDefenseTier, tier);
+					_marketLevel = Mathf.Max(_marketLevel, marketLv);
+					if (addHp > 0)
+					{
+						_allyMaxHp += addHp;
+						_allyHp = Mathf.Min(_allyMaxHp, _allyHp + addHp);
+					}
+					var allyCfg = MarketDefenseCatalog.GetConfig(_allyDefenseBranch, _allyDefenseTier);
+					_allyDefenseAmmo = GetEffectiveAmmoCapacity(allyCfg, isAlly: true);
+					_allyDefenseReloadTimer = 0f;
+					SyncMarketDefendersVisuals();
+					SyncBaseWorldHpBars();
+					SyncAllHudState();
+					_hud?.ShowEventBanner($"Đồng đội nâng Chợ · {allyCfg.BranchName} Bậc {_allyDefenseTier}!", new Color(0.64f, 0.96f, 1f, 1f), 2.3f);
+				}
+				else
 				{
 					_enemyDefenseBranch = branchId;
 					_enemyDefenseTier = tier;
@@ -2863,7 +3189,19 @@ public partial class BattleMatchController : Node
 
 			case "defense_burst":
 			{
-				if (!fromAllyTeam)
+				if (fromAllyTeam)
+				{
+					var allyCfg = MarketDefenseCatalog.GetConfig(_allyDefenseBranch, _allyDefenseTier);
+					_allyDefenseAmmo = GetEffectiveAmmoCapacity(allyCfg, isAlly: true);
+					_allyDefenseReloadTimer = 0f;
+					_defenseBurstCooldown = MarketDefenseCatalog.BurstSkillCooldown;
+					_allyBurstRemaining = MarketDefenseCatalog.BurstSkillDuration;
+					_allyBurstVolleyCd = 0f;
+					FireMarketBurstVolley(allyCfg, isAlly: true);
+					_hud?.ShowEventBanner($"Đồng đội Xả Kho: {allyCfg.BurstSkillTitle}!", new Color(1f, 0.90f, 0.44f, 1f), 2.3f);
+					SyncAllHudState();
+				}
+				else
 				{
 					var enemyCfg = MarketDefenseCatalog.GetConfig(_enemyDefenseBranch, _enemyDefenseTier);
 					_enemyDefenseAmmo = GetEffectiveAmmoCapacity(enemyCfg, isAlly: false);
@@ -2890,9 +3228,30 @@ public partial class BattleMatchController : Node
 							if (h > 0) SpawnFloatingText($"+{h}", targetUnits[i].GlobalPosition + new Vector2(0, -110), new Color(0.46f, 1f, 0.68f, 1f));
 						}
 					}
-					if (!fromAllyTeam)
+					if (fromAllyTeam)
+					{
+						_hud?.ShowEventBanner("Đồng đội dùng Trà Đá hồi sức đội hình!", new Color(0.64f, 1f, 0.90f, 1f), 2.0f);
+					}
+					else
 					{
 						_hud?.ShowEventBanner("Đối thủ dùng Trà Đá hồi sức đội hình!", new Color(1f, 0.80f, 0.64f, 1f), 2.0f);
+					}
+				}
+				else if (fromAllyTeam && !string.IsNullOrEmpty(itemId))
+				{
+					if (itemId == "item_boost_ccd") _buffRedBoostTimer = Mathf.Max(_buffRedBoostTimer, 12f);
+					else if (itemId == "item_boost_cct") _buffWhiteBoostTimer = Mathf.Max(_buffWhiteBoostTimer, 12f);
+					else if (itemId == "item_boost_spawn") _buffSpawnCdTimer = Mathf.Max(_buffSpawnCdTimer, 15f);
+					else if (itemId == "item_gio_hang") _buffMoveSpeedTimer = Mathf.Max(_buffMoveSpeedTimer, 15f);
+					else if (itemId == "item_nuoc_mia") _buffDamageTimer = Mathf.Max(_buffDamageTimer, 20f);
+					else if (itemId == "item_giap_noi") _buffShieldTimer = Mathf.Max(_buffShieldTimer, 15f);
+					UpdateEconomyModifiers();
+					SyncAllHudState();
+
+					var meta = GameCatalog.FindConsumable(itemId);
+					if (meta != null)
+					{
+						_hud?.ShowEventBanner($"Đồng đội kích hoạt {meta.Name}!", new Color(0.64f, 1f, 0.82f, 1f), 1.9f);
 					}
 				}
 				else if (!fromAllyTeam && !string.IsNullOrEmpty(itemId))
@@ -2910,6 +3269,61 @@ public partial class BattleMatchController : Node
 				break;
 			}
 		}
+	}
+
+	private void OnRealtimeHostChanged(string hostPlayerId, int hostTeam)
+	{
+		if (!IsOnlinePvp || _matchEnded) return;
+		if (IsPvpHost)
+		{
+			// Đảm bảo bộ đếm netId tiếp nối cao hơn mọi đơn vị đang sống trên sân rồi phát ngay state_sync
+			int maxExisting = _nextNetUnitId;
+			for (int i = 0; i < _allyUnits.Count; i++)
+			{
+				if (IsInstanceValid(_allyUnits[i]) && _allyUnits[i].NetUnitId > maxExisting)
+					maxExisting = _allyUnits[i].NetUnitId;
+			}
+			for (int i = 0; i < _enemyUnits.Count; i++)
+			{
+				if (IsInstanceValid(_enemyUnits[i]) && _enemyUnits[i].NetUnitId > maxExisting)
+					maxExisting = _enemyUnits[i].NetUnitId;
+			}
+			_nextNetUnitId = maxExisting;
+			SendHostStateSync();
+			_hud?.ShowEventBanner("Bạn đã tiếp quản đồng bộ trận đấu!", new Color(0.64f, 0.96f, 1f, 1f), 2.2f);
+		}
+	}
+
+	private void OnRealtimePlayerForfeited(string playerId, string displayName, int team, string reason)
+	{
+		if (!IsOnlinePvp || _matchEnded) return;
+		bool sameTeam = team == _realtime.ActiveYourTeam;
+		string name = string.IsNullOrWhiteSpace(displayName) ? "Người chơi" : displayName;
+		if (sameTeam)
+		{
+			_hud?.ShowEventBanner($"Đồng đội {name} đã rời trận — bạn vẫn có thể tiếp tục chiến đấu!", new Color(1f, 0.80f, 0.42f, 1f), 3.2f);
+		}
+		else
+		{
+			_hud?.ShowEventBanner($"Đối thủ {name} đã rời trận!", new Color(0.56f, 0.96f, 0.72f, 1f), 2.6f);
+		}
+	}
+
+	private void OnRealtimeBattleRejoin(RealtimeBattleRejoinDto rejoin)
+	{
+		if (!IsOnlinePvp || _matchEnded) return;
+		if (rejoin == null || !rejoin.InBattle)
+		{
+			_hud?.ShowEventBanner("Trận đấu đã kết thúc.", new Color(1f, 0.84f, 0.48f, 1f), 2.2f);
+			return;
+		}
+		BuildRemotePlayerProfileLookup();
+		if (rejoin.LastStateSync != null && IsPvpClient && rejoin.LastStateSync.Data.ValueKind == JsonValueKind.Object)
+		{
+			ApplyHostStateSync(rejoin.LastStateSync.Data);
+			SyncAllHudState();
+		}
+		_hud?.ShowEventBanner("Đã kết nối lại trận đấu!", new Color(0.56f, 1f, 0.72f, 1f), 2.2f);
 	}
 
 	private void OnRealtimePlayerDisconnected(string playerId, int graceSeconds)

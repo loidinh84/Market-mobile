@@ -263,7 +263,11 @@ public partial class LobbyScreen : Control
 		{
 			BindRealtimeEvents();
 			_realtime.ConnectIfLoggedIn();
-			if (_realtime.PendingCustomInvite != null)
+			if (_realtime.PendingRejoin != null && _realtime.PendingRejoin.InBattle)
+			{
+				OnRealtimeBattleRejoinReceived(_realtime.ConsumePendingRejoin());
+			}
+			else if (_realtime.PendingCustomInvite != null)
 			{
 				OnRealtimeCustomInviteReceived(_realtime.PendingCustomInvite);
 			}
@@ -998,6 +1002,7 @@ public partial class LobbyScreen : Control
 		_realtime.MatchFoundReceived += OnRealtimeMatchFound;
 		_realtime.MatchCancelled += OnRealtimeMatchCancelled;
 		_realtime.BattleCreated += OnRealtimeBattleCreated;
+		_realtime.BattleRejoinReceived += OnRealtimeBattleRejoinReceived;
 		_realtime.CustomRoomUpdated += OnRealtimeCustomRoomUpdated;
 		_realtime.CustomRoomLeft += OnRealtimeCustomRoomLeft;
 		_realtime.CustomKicked += OnRealtimeCustomKicked;
@@ -1015,6 +1020,7 @@ public partial class LobbyScreen : Control
 		_realtime.MatchFoundReceived -= OnRealtimeMatchFound;
 		_realtime.MatchCancelled -= OnRealtimeMatchCancelled;
 		_realtime.BattleCreated -= OnRealtimeBattleCreated;
+		_realtime.BattleRejoinReceived -= OnRealtimeBattleRejoinReceived;
 		_realtime.CustomRoomUpdated -= OnRealtimeCustomRoomUpdated;
 		_realtime.CustomRoomLeft -= OnRealtimeCustomRoomLeft;
 		_realtime.CustomKicked -= OnRealtimeCustomKicked;
@@ -1075,6 +1081,44 @@ public partial class LobbyScreen : Control
 		if (_customInviteBanner != null) _customInviteBanner.Visible = false;
 		if (!IsInstanceValid(this) || !IsInsideTree()) return;
 		GetTree().ChangeSceneToFile(PreMatchPrepScenePath);
+	}
+
+	private void OnRealtimeBattleRejoinReceived(RealtimeBattleRejoinDto rejoin)
+	{
+		if (rejoin == null || !rejoin.InBattle) return;
+		if (!IsInstanceValid(this) || !IsInsideTree()) return;
+
+		_realtime?.ConsumePendingRejoin();
+		_matchmaking?.StopSearchFromServer();
+		_matchFoundOverlay?.CloseFromServerBattleCreated();
+		if (_customRoomModal != null) _customRoomModal.Visible = false;
+		if (_customInviteBanner != null) _customInviteBanner.Visible = false;
+
+		ShowLobbyToast("Đang quay lại trận đấu đang diễn ra...");
+
+		if (string.Equals(rejoin.Phase, "prep", System.StringComparison.OrdinalIgnoreCase))
+		{
+			GetTree().ChangeSceneToFile(PreMatchPrepScenePath);
+			return;
+		}
+
+		var map = GameCatalog.FindMap(rejoin.MapId);
+		string scenePath = !string.IsNullOrEmpty(map?.ScenePath)
+			? map.ScenePath
+			: "res://scenes/gameplay/map_01_market_village.tscn";
+		if (_data != null)
+		{
+			_data.ActiveMatchScenePath = scenePath;
+		}
+
+		if (rejoin.GoSent)
+		{
+			GetTree().ChangeSceneToFile(scenePath);
+		}
+		else
+		{
+			GetTree().ChangeSceneToFile("res://scenes/ui/match_loading_screen.tscn");
+		}
 	}
 
 	private void OnRealtimeCustomRoomUpdated(RealtimeCustomRoomDto room)
