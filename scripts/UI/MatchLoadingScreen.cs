@@ -108,6 +108,8 @@ public partial class MatchLoadingScreen : Control
 			_battleGoReceived = _realtime.HasReceivedBattleGo;
 			_realtime.BattleLoadProgress += OnRealtimeBattleLoadProgress;
 			_realtime.BattleGoReceived += OnRealtimeBattleGo;
+			_realtime.BattleRejoinReceived += OnRealtimeBattleRejoinDuringLoad;
+			_realtime.BattleEnded += OnRealtimeBattleEndedDuringLoad;
 		}
 		else if (_data != null && _data.IsOnlineSession && _data.SelectedPlayType == PlayMatchType.Bot && ApiClient.Instance != null)
 		{
@@ -126,7 +128,33 @@ public partial class MatchLoadingScreen : Control
 		{
 			_realtime.BattleLoadProgress -= OnRealtimeBattleLoadProgress;
 			_realtime.BattleGoReceived -= OnRealtimeBattleGo;
+			_realtime.BattleRejoinReceived -= OnRealtimeBattleRejoinDuringLoad;
+			_realtime.BattleEnded -= OnRealtimeBattleEndedDuringLoad;
 		}
+	}
+
+	private void OnRealtimeBattleRejoinDuringLoad(RealtimeBattleRejoinDto rejoin)
+	{
+		if (_sceneTransitioned || !_isOnlinePvp) return;
+		if (rejoin == null || !rejoin.InBattle)
+		{
+			_sceneTransitioned = true;
+			GetTree().ChangeSceneToFile("res://scenes/ui/lobby_screen.tscn");
+			return;
+		}
+		if (rejoin.GoSent)
+		{
+			_battleGoReceived = true;
+		}
+	}
+
+	private void OnRealtimeBattleEndedDuringLoad(RealtimeBattleEndedDto ended)
+	{
+		if (_sceneTransitioned || !_isOnlinePvp) return;
+		_sceneTransitioned = true;
+		if (ended != null) _data?.ApplyServerMatchFinished(ended.ToFinishMatchResultDto());
+		_realtime?.ClearBattleState();
+		GetTree().ChangeSceneToFile("res://scenes/ui/lobby_screen.tscn");
 	}
 
 	private void OnRealtimeBattleLoadProgress(string roomId, int loadedCount, int totalCount)
@@ -336,7 +364,7 @@ public partial class MatchLoadingScreen : Control
 			CreatePlayerCard(
 				_blueTeamVBox, isBlueTeam: true, isSelf: true, isCompact: onlineCompact,
 				selfName, selfLevel, selfRank, selfWinRate, selfMatches,
-				selfChars, selfItems, loadSpeed: 1.0f);
+				selfChars, selfItems, loadSpeed: 1.0f, avatarStyleIndex: _data?.AvatarStyleIndex ?? 0);
 
 			foreach (var p in rt.ActivePlayers)
 			{
@@ -358,7 +386,8 @@ public partial class MatchLoadingScreen : Control
 					10,
 					pChars,
 					pItems,
-					loadSpeed: sameTeam ? 1.08f : 1.12f);
+					loadSpeed: sameTeam ? 1.08f : 1.12f,
+					avatarStyleIndex: p.AvatarStyleIndex);
 			}
 			return;
 		}
@@ -367,7 +396,7 @@ public partial class MatchLoadingScreen : Control
 		CreatePlayerCard(
 			_blueTeamVBox, isBlueTeam: true, isSelf: true, isCompact: isDuo,
 			selfName, selfLevel, selfRank, selfWinRate, selfMatches,
-			selfChars, selfItems, loadSpeed: 1.0f);
+			selfChars, selfItems, loadSpeed: 1.0f, avatarStyleIndex: _data?.AvatarStyleIndex ?? 0);
 
 		if (isDuo)
 		{
@@ -407,7 +436,8 @@ public partial class MatchLoadingScreen : Control
 		int totalMatches,
 		int[] charIndices,
 		string[] itemIds,
-		float loadSpeed)
+		float loadSpeed,
+		int avatarStyleIndex = 0)
 	{
 		float cardW = isCompact ? 536f : 648f;
 		float cardH = isCompact ? 418f : 620f;
@@ -445,14 +475,15 @@ public partial class MatchLoadingScreen : Control
 		PlaceRect(avatarClip, holeCx - holeDiam * 0.5f, holeCy - holeDiam * 0.5f, holeDiam, holeDiam);
 		btn.AddChild(avatarClip);
 
-		if (TexAvatar != null)
+		Texture2D cardAvatarTex = PlayerAvatarCatalog.GetTexture(avatarStyleIndex) ?? TexAvatar;
+		if (cardAvatarTex != null)
 		{
 			var avTex = new TextureRect
 			{
 				ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
 				StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
 				MouseFilter = MouseFilterEnum.Ignore,
-				Texture = TexAvatar
+				Texture = cardAvatarTex
 			};
 			avTex.SetAnchorsPreset(LayoutPreset.FullRect);
 			avatarClip.AddChild(avTex);
