@@ -31,6 +31,7 @@ public partial class SettingsModal : Control
 
 	// Popup xác nhận xóa tài khoản 2 bước chuẩn Google Play (căn nửa trên tránh bàn phím Android)
 	private Control _deleteConfirmOverlay;
+	private Label _deleteWarnLabel;
 	private LineEdit _deletePasswordInput;
 	private Button _deleteTogglePwdBtn;
 	private Label _deleteStatusLabel;
@@ -441,15 +442,15 @@ public partial class SettingsModal : Control
 		titleLbl.AddThemeColorOverride("font_color", new Color(1f, 0.45f, 0.42f, 1f));
 		vbox.AddChild(titleLbl);
 
-		var warnLbl = new Label
+		_deleteWarnLabel = new Label
 		{
 			Text = "Toàn bộ thông tin cá nhân, danh sách bạn bè và sạp hàng đang mở sẽ bị xóa vĩnh viễn và không thể khôi phục.\nNhập mật khẩu của bạn để xác nhận:",
 			AutowrapMode = TextServer.AutowrapMode.WordSmart,
 			HorizontalAlignment = HorizontalAlignment.Center
 		};
-		warnLbl.AddThemeFontSizeOverride("font_size", 22);
-		warnLbl.AddThemeColorOverride("font_color", new Color(0.94f, 0.90f, 0.92f, 0.95f));
-		vbox.AddChild(warnLbl);
+		_deleteWarnLabel.AddThemeFontSizeOverride("font_size", 22);
+		_deleteWarnLabel.AddThemeColorOverride("font_color", new Color(0.94f, 0.90f, 0.92f, 0.95f));
+		vbox.AddChild(_deleteWarnLabel);
 
 		var pwdRow = new HBoxContainer();
 		pwdRow.AddThemeConstantOverride("separation", 10);
@@ -569,13 +570,41 @@ public partial class SettingsModal : Control
 	private void OpenDeleteConfirmModal()
 	{
 		if (_deleteConfirmOverlay == null || _isDeletingAccount) return;
+
+		var api = ApiClient.Instance ?? GetNodeOrNull<ApiClient>("/root/ApiClient");
+		bool hasPassword = api?.CurrentUserHasPassword ?? true;
+
+		if (_deleteWarnLabel != null)
+		{
+			_deleteWarnLabel.Text = hasPassword
+				? "Toàn bộ thông tin cá nhân, danh sách bạn bè và sạp hàng đang mở sẽ bị xóa vĩnh viễn và không thể khôi phục.\nNhập mật khẩu của bạn để xác nhận:"
+				: "Toàn bộ thông tin cá nhân, danh sách bạn bè và sạp hàng đang mở sẽ bị xóa vĩnh viễn và không thể khôi phục.\nNhập chữ XOA để xác nhận xóa tài khoản Google:";
+		}
+
 		if (_deletePasswordInput != null)
 		{
 			_deletePasswordInput.Text = string.Empty;
-			_deletePasswordInput.Secret = true;
 			_deletePasswordInput.Editable = true;
+			if (hasPassword)
+			{
+				_deletePasswordInput.PlaceholderText = "Nhập mật khẩu hiện tại...";
+				_deletePasswordInput.Secret = true;
+				_deletePasswordInput.VirtualKeyboardType = LineEdit.VirtualKeyboardTypeEnum.Password;
+			}
+			else
+			{
+				_deletePasswordInput.PlaceholderText = "Nhập XOA để xác nhận...";
+				_deletePasswordInput.Secret = false;
+				_deletePasswordInput.VirtualKeyboardType = LineEdit.VirtualKeyboardTypeEnum.Default;
+			}
 		}
-		if (_deleteTogglePwdBtn != null) _deleteTogglePwdBtn.Text = "Hiện";
+
+		if (_deleteTogglePwdBtn != null)
+		{
+			_deleteTogglePwdBtn.Visible = hasPassword;
+			_deleteTogglePwdBtn.Text = "Hiện";
+		}
+
 		SetDeleteStatus(string.Empty, new Color(1f, 0.45f, 0.42f, 1f));
 		_deleteConfirmOverlay.Visible = true;
 		_deleteConfirmOverlay.MoveToFront();
@@ -590,19 +619,39 @@ public partial class SettingsModal : Control
 	private void OnConfirmDeleteAccountPressed()
 	{
 		if (_isDeletingAccount) return;
-		string password = _deletePasswordInput?.Text ?? string.Empty;
-		if (string.IsNullOrEmpty(password))
-		{
-			SetDeleteStatus("Vui lòng nhập mật khẩu để xác nhận xóa tài khoản!", new Color(1f, 0.45f, 0.42f, 1f));
-			_deletePasswordInput?.GrabFocus();
-			return;
-		}
 
-		DisplayServer.VirtualKeyboardHide();
-		_ = ExecuteDeleteAccountAsync(password);
+		var api = ApiClient.Instance ?? GetNodeOrNull<ApiClient>("/root/ApiClient");
+		bool hasPassword = api?.CurrentUserHasPassword ?? true;
+		string input = _deletePasswordInput?.Text ?? string.Empty;
+
+		if (hasPassword)
+		{
+			if (string.IsNullOrEmpty(input))
+			{
+				SetDeleteStatus("Vui lòng nhập mật khẩu để xác nhận xóa tài khoản!", new Color(1f, 0.45f, 0.42f, 1f));
+				_deletePasswordInput?.GrabFocus();
+				return;
+			}
+
+			DisplayServer.VirtualKeyboardHide();
+			_ = ExecuteDeleteAccountAsync(password: input, confirmText: null);
+		}
+		else
+		{
+			string normalized = input.Trim().ToUpperInvariant();
+			if (normalized != "XOA" && normalized != "XÓA" && normalized != "DELETE")
+			{
+				SetDeleteStatus("Vui lòng nhập chữ XOA để xác nhận xóa tài khoản!", new Color(1f, 0.45f, 0.42f, 1f));
+				_deletePasswordInput?.GrabFocus();
+				return;
+			}
+
+			DisplayServer.VirtualKeyboardHide();
+			_ = ExecuteDeleteAccountAsync(password: null, confirmText: normalized);
+		}
 	}
 
-	private async Task ExecuteDeleteAccountAsync(string password)
+	private async Task ExecuteDeleteAccountAsync(string password, string confirmText)
 	{
 		var api = ApiClient.Instance ?? GetNodeOrNull<ApiClient>("/root/ApiClient");
 		if (api == null)
@@ -623,7 +672,7 @@ public partial class SettingsModal : Control
 
 		try
 		{
-			var res = await api.DeleteAccountAsync(password);
+			var res = await api.DeleteAccountAsync(password, confirmText);
 			if (!IsInstanceValid(this) || !IsInsideTree()) return;
 
 			if (res.Success)

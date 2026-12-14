@@ -26,6 +26,9 @@ public sealed class AuthUserDto
 {
 	public string Id { get; set; }
 	public string Username { get; set; }
+	public string Email { get; set; }
+	public bool? HasPassword { get; set; }
+	public bool? HasGoogleLinked { get; set; }
 	public string Status { get; set; }
 	public string MatchmakingPenaltyUntil { get; set; }
 }
@@ -55,8 +58,23 @@ public sealed class AuthResponseDataDto
 {
 	public string AccessToken { get; set; }
 	public string RefreshToken { get; set; }
+	public bool IsNewUser { get; set; }
 	public AuthUserDto User { get; set; }
 	public PlayerProfileDto Player { get; set; }
+}
+
+public sealed class GoogleOAuthStartResultDto
+{
+	public string AuthUrl { get; set; }
+	public string PollToken { get; set; }
+	public int ExpiresInSeconds { get; set; } = 300;
+}
+
+public sealed class GoogleOAuthPollResultDto
+{
+	public string Status { get; set; }
+	public string Message { get; set; }
+	public AuthResponseDataDto Data { get; set; }
 }
 
 public sealed class DeleteAccountResultDto
@@ -793,6 +811,9 @@ public partial class ApiClient : Node
 	public string CurrentUserId { get; private set; } = string.Empty;
 	public string CurrentUsername { get; private set; } = string.Empty;
 	public string LastUsername { get; private set; } = string.Empty;
+	public bool CurrentUserHasPassword { get; private set; } = true;
+	public bool CurrentUserHasGoogleLinked { get; private set; } = false;
+	public bool IsGoogleAuthEnabled { get; private set; } = false;
 	public BootstrapDataDto LastBootstrap { get; private set; }
 
 	public bool HasSavedSession => !string.IsNullOrWhiteSpace(RefreshToken) || !string.IsNullOrWhiteSpace(AccessToken);
@@ -806,6 +827,8 @@ public partial class ApiClient : Node
 		public string UserId { get; set; } = string.Empty;
 		public string Username { get; set; } = string.Empty;
 		public string LastUsername { get; set; } = string.Empty;
+		public bool HasPassword { get; set; } = true;
+		public bool HasGoogleLinked { get; set; } = false;
 	}
 
 	private sealed class ApiEnvelope<T>
@@ -868,6 +891,8 @@ public partial class ApiClient : Node
 		RefreshToken = string.Empty;
 		CurrentUserId = string.Empty;
 		CurrentUsername = string.Empty;
+		CurrentUserHasPassword = true;
+		CurrentUserHasGoogleLinked = false;
 		SaveSessionToDisk();
 	}
 
@@ -877,6 +902,12 @@ public partial class ApiClient : Node
 		if (res.Success && res.Data != null)
 		{
 			LastBootstrap = res.Data;
+			if (res.Data.Config != null &&
+				res.Data.Config.TryGetValue("google_auth_enabled", out var gEl) &&
+				(gEl.ValueKind == JsonValueKind.True || gEl.ValueKind == JsonValueKind.False))
+			{
+				IsGoogleAuthEnabled = gEl.GetBoolean();
+			}
 		}
 		return res;
 	}
@@ -928,6 +959,40 @@ public partial class ApiClient : Node
 		return res;
 	}
 
+	public async Task<ApiResult<AuthResponseDataDto>> LoginWithGoogleIdTokenAsync(string idToken)
+	{
+		var res = await SendRawAsync<AuthResponseDataDto>(HttpMethod.Post, "/api/auth/google", new { idToken }, withAuth: false);
+		if (res.Success && res.Data != null)
+		{
+			ApplyAuthTokens(res.Data);
+		}
+		return res;
+	}
+
+	public Task<ApiResult<GoogleOAuthStartResultDto>> StartGoogleOAuthAsync()
+	{
+		return SendRawAsync<GoogleOAuthStartResultDto>(HttpMethod.Post, "/api/auth/google/start", new { }, withAuth: false);
+	}
+
+	public async Task<ApiResult<GoogleOAuthPollResultDto>> PollGoogleOAuthAsync(string pollToken)
+	{
+		string encoded = Uri.EscapeDataString((pollToken ?? string.Empty).Trim());
+		var res = await SendRawAsync<GoogleOAuthPollResultDto>(
+			HttpMethod.Get,
+			$"/api/auth/google/poll?token={encoded}",
+			null,
+			withAuth: false,
+			timeoutSeconds: 15);
+		if (res.Success &&
+			res.Data != null &&
+			string.Equals(res.Data.Status, "completed", StringComparison.OrdinalIgnoreCase) &&
+			res.Data.Data != null)
+		{
+			ApplyAuthTokens(res.Data.Data);
+		}
+		return res;
+	}
+
 	public async Task LogoutAsync()
 	{
 		string rt = RefreshToken;
@@ -944,12 +1009,16 @@ public partial class ApiClient : Node
 		}
 	}
 
-	public async Task<ApiResult<DeleteAccountResultDto>> DeleteAccountAsync(string password)
+	public async Task<ApiResult<DeleteAccountResultDto>> DeleteAccountAsync(string password = null, string confirmText = null)
 	{
+		var body = new Dictionary<string, object>();
+		if (!string.IsNullOrEmpty(password)) body["password"] = password;
+		if (!string.IsNullOrWhiteSpace(confirmText)) body["confirmText"] = confirmText.Trim();
+
 		var res = await SendAuthorizedAsync<DeleteAccountResultDto>(
 			HttpMethod.Delete,
 			"/api/auth/account",
-			new { password });
+			body);
 
 		if (res.Success)
 		{
@@ -958,9 +1027,25 @@ public partial class ApiClient : Node
 		return res;
 	}
 
-	public Task<ApiResult<FullProfileDataDto>> GetFullProfileAsync()
+	public async Task<ApiResult<FullProfileDataDto>> GetFullProfileAsync()
 	{
-		return SendAuthorizedAsync<FullProfileDataDto>(HttpMethod.Get, "/api/player/profile", null);
+		var res = await SendAuthorizedAsync<FullProfileDataDto>(HttpMethod.Get, "/api/player/profile", null);
+		if (res.Success && res.Data?.User != null)
+		{
+			bool changed = false;
+			if (res.Data.User.HasPassword.HasValue && CurrentUserHasPassword != res.Data.User.HasPassword.Value)
+			{
+				CurrentUserHasPassword = res.Data.User.HasPassword.Value;
+				changed = true;
+			}
+			if (res.Data.User.HasGoogleLinked.HasValue && CurrentUserHasGoogleLinked != res.Data.User.HasGoogleLinked.Value)
+			{
+				CurrentUserHasGoogleLinked = res.Data.User.HasGoogleLinked.Value;
+				changed = true;
+			}
+			if (changed) SaveSessionToDisk();
+		}
+		return res;
 	}
 
 	public Task<ApiResult<RenameResultDto>> RenamePlayerAsync(string displayName)
@@ -1538,6 +1623,12 @@ public partial class ApiClient : Node
 				CurrentUsername = data.User.Username;
 				LastUsername = data.User.Username;
 			}
+			else if (data.User.HasGoogleLinked == true)
+			{
+				CurrentUsername = string.Empty;
+			}
+			if (data.User.HasPassword.HasValue) CurrentUserHasPassword = data.User.HasPassword.Value;
+			if (data.User.HasGoogleLinked.HasValue) CurrentUserHasGoogleLinked = data.User.HasGoogleLinked.Value;
 		}
 		SaveSessionToDisk();
 	}
@@ -1597,6 +1688,8 @@ public partial class ApiClient : Node
 			CurrentUserId = dto.UserId ?? string.Empty;
 			CurrentUsername = dto.Username ?? string.Empty;
 			LastUsername = !string.IsNullOrWhiteSpace(dto.LastUsername) ? dto.LastUsername : CurrentUsername;
+			CurrentUserHasPassword = dto.HasPassword;
+			CurrentUserHasGoogleLinked = dto.HasGoogleLinked;
 
 			if (migratedUrl)
 			{
@@ -1621,7 +1714,9 @@ public partial class ApiClient : Node
 				RefreshToken = RefreshToken,
 				UserId = CurrentUserId,
 				Username = CurrentUsername,
-				LastUsername = !string.IsNullOrWhiteSpace(LastUsername) ? LastUsername : CurrentUsername
+				LastUsername = !string.IsNullOrWhiteSpace(LastUsername) ? LastUsername : CurrentUsername,
+				HasPassword = CurrentUserHasPassword,
+				HasGoogleLinked = CurrentUserHasGoogleLinked
 			};
 			string json = JsonSerializer.Serialize(dto, JsonOptions);
 			using var file = FileAccess.Open(SessionFilePath, FileAccess.ModeFlags.Write);

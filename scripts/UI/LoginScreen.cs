@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 using Godot;
 using MarketMobile.Core;
@@ -51,6 +52,11 @@ public partial class LoginScreen : Control
 	private bool _isRegisterMode = false;
 	private bool _isBusy = false;
 	private bool _isTestingServer = false;
+	private bool _isGooglePolling = false;
+	private bool _hasBootstrapChecked = false;
+	private string _defaultGoogleButtonText = "Đăng nhập bằng Google";
+	private CancellationTokenSource _googleOAuthCts;
+	private TaskCompletionSource<bool> _googleFocusSignal;
 
 	// Xử lý tự đẩy form tránh bàn phím ảo trên Android màn hình ngang
 	private bool _isMobile = false;
@@ -82,6 +88,10 @@ public partial class LoginScreen : Control
 		_loginButton = GetNode<Button>("CenterContainer/MainVBox/ButtonsRow/ButtonsVBox/Login");
 		_registerButton = GetNode<Button>("CenterContainer/MainVBox/ButtonsRow/ButtonsVBox/Register");
 		_googleButton = GetNode<Button>("CenterContainer/MainVBox/ButtonsRow/ButtonsVBox/LoginWithGoogle");
+		if (!string.IsNullOrWhiteSpace(_googleButton.Text))
+		{
+			_defaultGoogleButtonText = _googleButton.Text;
+		}
 		_togglePasswordButton = GetNodeOrNull<Button>("CenterContainer/MainVBox/PasswordBox/PasswordInput/TogglePasswordButton");
 
 		PrepareInputStyles();
@@ -149,8 +159,22 @@ public partial class LoginScreen : Control
 		OnBackgroundGuiInput(@event);
 	}
 
+	public override void _ExitTree()
+	{
+		CancelGoogleOAuthInternal();
+	}
+
 	public override void _Notification(int what)
 	{
+		if (what == (int)MainLoop.NotificationApplicationFocusIn)
+		{
+			if (_isGooglePolling)
+			{
+				_googleFocusSignal?.TrySetResult(true);
+			}
+			return;
+		}
+
 		if (what == (int)NotificationWMGoBackRequest)
 		{
 			if (_serverModalOverlay != null && _serverModalOverlay.Visible)
@@ -162,6 +186,12 @@ public partial class LoginScreen : Control
 			if (GetViewport()?.GuiGetFocusOwner() is LineEdit)
 			{
 				DismissKeyboard();
+				return;
+			}
+
+			if (_isGooglePolling)
+			{
+				CancelGoogleOAuth("Đã hủy đăng nhập Google.");
 				return;
 			}
 
@@ -941,8 +971,10 @@ public partial class LoginScreen : Control
 		{
 			var data = PlayerDataManager.Instance ?? GetNodeOrNull<PlayerDataManager>("/root/PlayerDataManager");
 			data?.ApplyServerBootstrap(res.Data);
+			_hasBootstrapChecked = true;
 		}
 		SetServerDotColor(res.Success ? ColorDotOnline : ColorDotOffline);
+		UpdateGoogleButtonState();
 	}
 
 	private void SetServerDotColor(Color color)
@@ -1040,9 +1072,179 @@ public partial class LoginScreen : Control
 
 	private void OnGoogleButtonPressed()
 	{
+		if (_isGooglePolling)
+		{
+			CancelGoogleOAuth("Đã hủy đăng nhập Google.");
+			return;
+		}
+
 		if (_isBusy) return;
 		DismissKeyboard();
-		ShowStatus("Đăng nhập Google sẽ mở ở bản cập nhật sau — hãy dùng tài khoản hoặc tạo tài khoản mới!", ColorInfo);
+		_ = SubmitGoogleLoginAsync();
+	}
+
+	private void CancelGoogleOAuthInternal()
+	{
+		_isGooglePolling = false;
+		var cts = _googleOAuthCts;
+		_googleOAuthCts = null;
+		if (cts != null)
+		{
+			try { cts.Cancel(); } catch { }
+			try { cts.Dispose(); } catch { }
+		}
+		_googleFocusSignal?.TrySetResult(false);
+		_googleFocusSignal = null;
+	}
+
+	private void CancelGoogleOAuth(string message)
+	{
+		CancelGoogleOAuthInternal();
+		SetBusy(false, message, ColorInfo);
+	}
+
+	private async Task SubmitGoogleLoginAsync()
+	{
+		ClearAllFieldErrors();
+		var api = GetApiClient();
+		if (api == null)
+		{
+			ShowStatus("Lỗi khởi tạo ApiClient!", ColorError);
+			return;
+		}
+
+		SetBusy(true, "Đang khởi tạo đăng nhập Google...");
+		var startRes = await api.StartGoogleOAuthAsync();
+		if (!IsInstanceValid(this) || !IsInsideTree()) return;
+
+		if (!startRes.Success || string.IsNullOrWhiteSpace(startRes.Data?.AuthUrl) || string.IsNullOrWhiteSpace(startRes.Data?.PollToken))
+		{
+			if (startRes.IsNetworkError)
+			{
+				SetServerDotColor(ColorDotOffline);
+				SetBusy(false, FormatNetworkErrorMessage(startRes.Message), ColorError);
+			}
+			else
+			{
+				SetServerDotColor(ColorDotOnline);
+				SetBusy(
+					false,
+					string.IsNullOrWhiteSpace(startRes.Message)
+						? "Không thể khởi tạo đăng nhập Google lúc này!"
+						: startRes.Message,
+					ColorError);
+			}
+			return;
+		}
+
+		SetServerDotColor(ColorDotOnline);
+
+		Error openErr = OS.ShellOpen(startRes.Data.AuthUrl);
+		if (openErr != Error.Ok)
+		{
+			SetBusy(false, "Không mở được trình duyệt để đăng nhập Google!", ColorError);
+			return;
+		}
+
+		CancelGoogleOAuthInternal();
+		var cts = new CancellationTokenSource();
+		_googleOAuthCts = cts;
+		_isGooglePolling = true;
+		UpdateGoogleButtonState();
+		ShowStatus("Đã mở trình duyệt Google. Hãy chọn tài khoản rồi quay lại game!", ColorInfo);
+
+		int expiresIn = Mathf.Clamp(startRes.Data.ExpiresInSeconds > 0 ? startRes.Data.ExpiresInSeconds : 300, 60, 300);
+		DateTime deadline = DateTime.UtcNow.AddSeconds(expiresIn);
+		string pollToken = startRes.Data.PollToken;
+
+		try
+		{
+			while (!cts.IsCancellationRequested && DateTime.UtcNow < deadline)
+			{
+				var focusSignal = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+				_googleFocusSignal = focusSignal;
+				using (var waitCts = CancellationTokenSource.CreateLinkedTokenSource(cts.Token))
+				{
+					try
+					{
+						Task delayTask = Task.Delay(1800, waitCts.Token);
+						await Task.WhenAny(delayTask, focusSignal.Task);
+						waitCts.Cancel();
+					}
+					catch (OperationCanceledException)
+					{
+						return;
+					}
+					finally
+					{
+						if (_googleFocusSignal == focusSignal)
+						{
+							_googleFocusSignal = null;
+						}
+					}
+				}
+
+				if (cts.IsCancellationRequested || !IsInstanceValid(this) || !IsInsideTree()) return;
+
+				var pollRes = await api.PollGoogleOAuthAsync(pollToken);
+				if (cts.IsCancellationRequested || !IsInstanceValid(this) || !IsInsideTree()) return;
+
+				if (pollRes.Success && pollRes.Data != null)
+				{
+					string status = (pollRes.Data.Status ?? string.Empty).Trim().ToLowerInvariant();
+					if (status == "completed")
+					{
+						CancelGoogleOAuthInternal();
+						SetBusy(true, "Đã xác thực Google! Đang tải hồ sơ...");
+						await FetchProfileAndEnterLobbyAsync(api);
+						return;
+					}
+
+					if (status == "error")
+					{
+						CancelGoogleOAuthInternal();
+						SetBusy(
+							false,
+							string.IsNullOrWhiteSpace(pollRes.Data.Message)
+								? "Đăng nhập Google thất bại!"
+								: pollRes.Data.Message,
+							ColorError);
+						return;
+					}
+
+					if (status == "expired")
+					{
+						CancelGoogleOAuthInternal();
+						SetBusy(false, "Phiên đăng nhập Google đã hết hạn. Vui lòng thử lại!", ColorError);
+						return;
+					}
+
+					continue;
+				}
+
+				if (!pollRes.Success && !pollRes.IsNetworkError)
+				{
+					CancelGoogleOAuthInternal();
+					SetBusy(
+						false,
+						string.IsNullOrWhiteSpace(pollRes.Message)
+							? "Không thể kiểm tra trạng thái đăng nhập Google!"
+							: pollRes.Message,
+						ColorError);
+					return;
+				}
+			}
+
+			if (!cts.IsCancellationRequested && IsInstanceValid(this) && IsInsideTree())
+			{
+				CancelGoogleOAuthInternal();
+				SetBusy(false, "Hết thời gian chờ đăng nhập Google. Vui lòng thử lại!", ColorError);
+			}
+		}
+		catch (OperationCanceledException)
+		{
+			// Người dùng bấm Hủy hoặc thoát màn hình
+		}
 	}
 
 	private async Task SubmitLoginAsync()
@@ -1235,7 +1437,6 @@ public partial class LoginScreen : Control
 			_buttonsVBox?.MoveChild(_loginButton, 1);
 			_registerButton.Text = "Xác nhận tạo tài khoản";
 			_loginButton.Text = "← Đã có tài khoản? Quay lại đăng nhập";
-			_googleButton.Visible = false;
 		}
 		else
 		{
@@ -1243,8 +1444,34 @@ public partial class LoginScreen : Control
 			_buttonsVBox?.MoveChild(_registerButton, 1);
 			_loginButton.Text = "Đăng nhập";
 			_registerButton.Text = "Tạo tài khoản mới";
-			_googleButton.Visible = true;
 		}
+
+		UpdateGoogleButtonState();
+	}
+
+	private void UpdateGoogleButtonState()
+	{
+		if (!IsInstanceValid(_googleButton)) return;
+
+		if (_isRegisterMode)
+		{
+			_googleButton.Visible = false;
+			return;
+		}
+
+		if (_isGooglePolling)
+		{
+			_googleButton.Visible = true;
+			_googleButton.Disabled = false;
+			_googleButton.Text = "Hủy đăng nhập Google";
+			return;
+		}
+
+		bool googleEnabled = GetApiClient()?.IsGoogleAuthEnabled ?? false;
+		bool shouldShow = googleEnabled || OS.IsDebugBuild() || !_hasBootstrapChecked;
+		_googleButton.Visible = shouldShow;
+		_googleButton.Disabled = _isBusy;
+		_googleButton.Text = _defaultGoogleButtonText;
 	}
 
 	private void SetBusy(bool busy, string message = null, Color? color = null)
@@ -1252,12 +1479,12 @@ public partial class LoginScreen : Control
 		_isBusy = busy;
 		if (_loginButton != null) _loginButton.Disabled = busy;
 		if (_registerButton != null) _registerButton.Disabled = busy;
-		if (_googleButton != null) _googleButton.Disabled = busy;
 		if (_accountInput != null) _accountInput.Editable = !busy;
 		if (_passwordInput != null) _passwordInput.Editable = !busy;
 		if (_confirmPasswordInput != null) _confirmPasswordInput.Editable = !busy;
 		if (_displayNameInput != null) _displayNameInput.Editable = !busy;
 
+		UpdateGoogleButtonState();
 		UpdateClearButtonVisibility(_accountInput, _clearAccountBtn);
 		UpdateClearButtonVisibility(_displayNameInput, _clearDisplayNameBtn);
 
