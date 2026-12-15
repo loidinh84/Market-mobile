@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using Godot;
 using MarketMobile.Core;
+using MarketMobile.Utils;
 
 namespace MarketMobile.UI;
 
@@ -61,6 +62,8 @@ public partial class FriendChatDrawer : Control
 
         var emojiBtn = GetNodeOrNull<TextureButton>("ChatDrawer/InputHBox/EmojiBtn");
         if (emojiBtn != null) emojiBtn.Pressed += OnEmojiPressed;
+
+        MobileUiHelper.AttachKeyboardAvoidance(_drawer, _chatInput);
 
         if (RealtimeMatchClient.Instance != null)
         {

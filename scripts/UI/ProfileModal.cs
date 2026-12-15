@@ -208,6 +208,7 @@ public partial class ProfileModal : Control
 		}
 
 		UIButtonHelper.AttachToAllButtons(this);
+		MobileUiHelper.AttachKeyboardAvoidance(_dialogFrame, _nameInput);
 		RefreshView();
 	}
 

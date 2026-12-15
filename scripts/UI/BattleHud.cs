@@ -255,6 +255,29 @@ public partial class BattleHud : CanvasLayer
 	private bool _cachedUnlimitedRed = false;
 	private bool _cachedUnlimitedWhite = false;
 
+	// Bộ nhớ đệm tránh cấp phát chuỗi & ghi lại ThemeColorOverride lặp mỗi khung hình
+	private int _lastAllyHp = int.MinValue;
+	private int _lastAllyMaxHp = int.MinValue;
+	private int _lastAllyLv = int.MinValue;
+	private int _lastEnemyHp = int.MinValue;
+	private int _lastEnemyMaxHp = int.MinValue;
+	private int _lastEnemyLv = int.MinValue;
+	private int _lastTimerSec = int.MinValue;
+	private bool _lastTimerUnlimited = false;
+	private bool _lastSuddenDeath = false;
+	private int _lastMidFlagOwner = int.MinValue;
+	private int _lastMatchCash = int.MinValue;
+	private int _lastRedCount = int.MinValue;
+	private int _lastMaxRed = int.MinValue;
+	private int _lastRedTenths = int.MinValue;
+	private bool _lastRedBoosted = false;
+	private bool _lastUnlimitedRed = false;
+	private int _lastWhiteCount = int.MinValue;
+	private int _lastMaxWhite = int.MinValue;
+	private int _lastWhiteTenths = int.MinValue;
+	private bool _lastWhiteBoosted = false;
+	private bool _lastUnlimitedWhite = false;
+
 	public BattleMinimap Minimap => _minimap;
 
 	public override void _Ready()
@@ -262,6 +285,30 @@ public partial class BattleHud : CanvasLayer
 		Layer = 10;
 		ProcessMode = ProcessModeEnum.Always;
 		BuildHudTree();
+		ApplyDisplaySafeArea();
+		if (GetViewport() != null)
+		{
+			GetViewport().SizeChanged += ApplyDisplaySafeArea;
+		}
+		AudioManager.Instance?.PlayBgm("battle");
+	}
+
+	public override void _ExitTree()
+	{
+		if (GetViewport() != null)
+		{
+			GetViewport().SizeChanged -= ApplyDisplaySafeArea;
+		}
+	}
+
+	private void ApplyDisplaySafeArea()
+	{
+		if (_root == null || !IsInstanceValid(_root)) return;
+		Vector4 safe = MobileUiHelper.GetSafeAreaMargins(this);
+		_root.OffsetLeft = safe.X;
+		_root.OffsetTop = safe.Y;
+		_root.OffsetRight = -safe.Z;
+		_root.OffsetBottom = -safe.W;
 	}
 
 	public override void _Process(double delta)
@@ -789,34 +836,59 @@ public partial class BattleHud : CanvasLayer
 		_cachedUnlimitedRed = unlimitedRed;
 		_cachedUnlimitedWhite = unlimitedWhite;
 
-		if (_redCountLabel != null)
+		if (_redCountLabel != null && (redCount != _lastRedCount || maxRed != _lastMaxRed || unlimitedRed != _lastUnlimitedRed))
 		{
 			_redCountLabel.Text = unlimitedRed ? "∞" : $"{redCount}/{maxRed}";
 		}
-		if (_redTimerLabel != null)
+		int redTenths = unlimitedRed ? -2 : (redCount >= maxRed ? -1 : Mathf.Max(0, Mathf.RoundToInt(redRemainingSec * 10f)));
+		if (_redTimerLabel != null && (redTenths != _lastRedTenths || redBoosted != _lastRedBoosted || unlimitedRed != _lastUnlimitedRed))
 		{
 			_redTimerLabel.Text = unlimitedRed ? "Tối đa" : (redCount >= maxRed ? "Đầy" : $"{redRemainingSec:0.0}s");
-			_redTimerLabel.AddThemeColorOverride("font_color", redBoosted ? new Color(1f, 0.92f, 0.32f, 1f) : new Color(1f, 0.98f, 0.92f, 1f));
+			if (redBoosted != _lastRedBoosted || _lastRedTenths == int.MinValue)
+			{
+				_redTimerLabel.AddThemeColorOverride("font_color", redBoosted ? new Color(1f, 0.92f, 0.32f, 1f) : new Color(1f, 0.98f, 0.92f, 1f));
+			}
 		}
 		UpdateVerticalFill(_redProgressFill, redProgress, new Color(0.92f, 0.28f, 0.24f, redBoosted ? 0.38f : 0.24f));
 
-		if (_whiteCountLabel != null)
+		if (_whiteCountLabel != null && (whiteCount != _lastWhiteCount || maxWhite != _lastMaxWhite || unlimitedWhite != _lastUnlimitedWhite))
 		{
 			_whiteCountLabel.Text = unlimitedWhite ? "∞" : $"{whiteCount}/{maxWhite}";
 		}
-		if (_whiteTimerLabel != null)
+		int whiteTenths = unlimitedWhite ? -2 : (whiteCount >= maxWhite ? -1 : Mathf.Max(0, Mathf.RoundToInt(whiteRemainingSec * 10f)));
+		if (_whiteTimerLabel != null && (whiteTenths != _lastWhiteTenths || whiteBoosted != _lastWhiteBoosted || unlimitedWhite != _lastUnlimitedWhite))
 		{
 			_whiteTimerLabel.Text = unlimitedWhite ? "Tối đa" : (whiteCount >= maxWhite ? "Đầy" : $"{whiteRemainingSec:0.0}s");
-			_whiteTimerLabel.AddThemeColorOverride("font_color", whiteBoosted ? new Color(0.62f, 0.96f, 1f, 1f) : new Color(0.96f, 0.98f, 1f, 1f));
+			if (whiteBoosted != _lastWhiteBoosted || _lastWhiteTenths == int.MinValue)
+			{
+				_whiteTimerLabel.AddThemeColorOverride("font_color", whiteBoosted ? new Color(0.62f, 0.96f, 1f, 1f) : new Color(0.96f, 0.98f, 1f, 1f));
+			}
 		}
 		UpdateVerticalFill(_whiteProgressFill, whiteProgress, new Color(0.46f, 0.84f, 0.98f, whiteBoosted ? 0.38f : 0.22f));
+
+		bool affordabilityDirty = redCount != _lastRedCount || whiteCount != _lastWhiteCount
+			|| unlimitedRed != _lastUnlimitedRed || unlimitedWhite != _lastUnlimitedWhite;
+
+		_lastRedCount = redCount;
+		_lastMaxRed = maxRed;
+		_lastRedTenths = redTenths;
+		_lastRedBoosted = redBoosted;
+		_lastUnlimitedRed = unlimitedRed;
+		_lastWhiteCount = whiteCount;
+		_lastMaxWhite = maxWhite;
+		_lastWhiteTenths = whiteTenths;
+		_lastWhiteBoosted = whiteBoosted;
+		_lastUnlimitedWhite = unlimitedWhite;
 
 		if (_prevRedCount >= 0 && redCount > _prevRedCount) PulseControl(_redCardRoot);
 		if (_prevWhiteCount >= 0 && whiteCount > _prevWhiteCount) PulseControl(_whiteCardRoot);
 		_prevRedCount = redCount;
 		_prevWhiteCount = whiteCount;
 
-		RefreshCharacterAffordability();
+		if (affordabilityDirty)
+		{
+			RefreshCharacterAffordability();
+		}
 	}
 
 	public void UpdateCharacterCooldown(int charId, float remaining, float total)
@@ -896,49 +968,78 @@ public partial class BattleHud : CanvasLayer
 		int enemyHp, int enemyMaxHp, int enemyMarketLv,
 		float remainingSeconds, bool isSuddenDeath, int midFlagOwner)
 	{
-		if (_allyBaseTitleLabel != null) _allyBaseTitleLabel.Text = $"Chợ Ta · Lv{allyMarketLv}";
-		if (_allyHpBar != null)
+		if (_allyBaseTitleLabel != null && allyMarketLv != _lastAllyLv)
 		{
-			_allyHpBar.MaxValue = Mathf.Max(1, allyMaxHp);
-			_allyHpBar.Value = Mathf.Clamp(allyHp, 0, allyMaxHp);
+			_lastAllyLv = allyMarketLv;
+			_allyBaseTitleLabel.Text = $"Chợ Ta · Lv{allyMarketLv}";
 		}
-		_allyHpLow = allyMaxHp > 0 && allyHp > 0 && ((float)allyHp / allyMaxHp) <= 0.30f;
-		if (_allyHpText != null) _allyHpText.Text = $"{Mathf.Max(0, allyHp)}/{allyMaxHp}";
-
-		if (_enemyBaseTitleLabel != null) _enemyBaseTitleLabel.Text = $"Chợ Địch · Lv{enemyMarketLv}";
-		if (_enemyHpBar != null)
+		if (allyHp != _lastAllyHp || allyMaxHp != _lastAllyMaxHp)
 		{
-			_enemyHpBar.MaxValue = Mathf.Max(1, enemyMaxHp);
-			_enemyHpBar.Value = Mathf.Clamp(enemyHp, 0, enemyMaxHp);
+			_lastAllyHp = allyHp;
+			_lastAllyMaxHp = allyMaxHp;
+			if (_allyHpBar != null)
+			{
+				_allyHpBar.MaxValue = Mathf.Max(1, allyMaxHp);
+				_allyHpBar.Value = Mathf.Clamp(allyHp, 0, allyMaxHp);
+			}
+			_allyHpLow = allyMaxHp > 0 && allyHp > 0 && ((float)allyHp / allyMaxHp) <= 0.30f;
+			if (_allyHpText != null) _allyHpText.Text = $"{Mathf.Max(0, allyHp)}/{allyMaxHp}";
 		}
-		if (_enemyHpText != null) _enemyHpText.Text = $"{Mathf.Max(0, enemyHp)}/{enemyMaxHp}";
 
-		if (_timerLabel != null)
+		if (_enemyBaseTitleLabel != null && enemyMarketLv != _lastEnemyLv)
 		{
-			if (remainingSeconds < 0f)
+			_lastEnemyLv = enemyMarketLv;
+			_enemyBaseTitleLabel.Text = $"Chợ Địch · Lv{enemyMarketLv}";
+		}
+		if (enemyHp != _lastEnemyHp || enemyMaxHp != _lastEnemyMaxHp)
+		{
+			_lastEnemyHp = enemyHp;
+			_lastEnemyMaxHp = enemyMaxHp;
+			if (_enemyHpBar != null)
+			{
+				_enemyHpBar.MaxValue = Mathf.Max(1, enemyMaxHp);
+				_enemyHpBar.Value = Mathf.Clamp(enemyHp, 0, enemyMaxHp);
+			}
+			if (_enemyHpText != null) _enemyHpText.Text = $"{Mathf.Max(0, enemyHp)}/{enemyMaxHp}";
+		}
+
+		bool isUnlimitedTime = remainingSeconds < 0f;
+		int totalSec = isUnlimitedTime ? -1 : Mathf.Max(0, Mathf.CeilToInt(remainingSeconds));
+		if (_timerLabel != null && (totalSec != _lastTimerSec || isUnlimitedTime != _lastTimerUnlimited || isSuddenDeath != _lastSuddenDeath))
+		{
+			bool colorDirty = isSuddenDeath != _lastSuddenDeath || isUnlimitedTime != _lastTimerUnlimited || _lastTimerSec == int.MinValue;
+			_lastTimerSec = totalSec;
+			_lastTimerUnlimited = isUnlimitedTime;
+			_lastSuddenDeath = isSuddenDeath;
+
+			if (isUnlimitedTime)
 			{
 				_timerLabel.Text = "∞";
-				_timerLabel.AddThemeColorOverride("font_color", new Color(1f, 0.98f, 0.92f, 1f));
+				if (colorDirty) _timerLabel.AddThemeColorOverride("font_color", new Color(1f, 0.98f, 0.92f, 1f));
 			}
 			else
 			{
-				int totalSec = Mathf.Max(0, Mathf.CeilToInt(remainingSeconds));
 				int mins = totalSec / 60;
 				int secs = totalSec % 60;
 				_timerLabel.Text = $"{mins:00}:{secs:00}";
-				_timerLabel.AddThemeColorOverride("font_color", isSuddenDeath
-					? new Color(1f, 0.88f, 0.24f, 1f)
-					: new Color(1f, 0.98f, 0.92f, 1f));
+				if (colorDirty)
+				{
+					_timerLabel.AddThemeColorOverride("font_color", isSuddenDeath
+						? new Color(1f, 0.88f, 0.24f, 1f)
+						: new Color(1f, 0.98f, 0.92f, 1f));
+				}
 			}
 		}
 
 		if (_phaseTagLabel != null)
 		{
-			_phaseTagLabel.Visible = remainingSeconds >= 0f && isSuddenDeath;
+			bool showTag = !isUnlimitedTime && isSuddenDeath;
+			if (_phaseTagLabel.Visible != showTag) _phaseTagLabel.Visible = showTag;
 		}
 
-		if (_midControlLabel != null)
+		if (_midControlLabel != null && midFlagOwner != _lastMidFlagOwner)
 		{
+			_lastMidFlagOwner = midFlagOwner;
 			(_midControlLabel.Text, Color col) = midFlagOwner switch
 			{
 				> 0 => ("Cờ: Chợ Ta +20%", new Color(0.45f, 0.90f, 1f, 1f)),
@@ -951,8 +1052,9 @@ public partial class BattleHud : CanvasLayer
 
 	public void UpdateMatchGoldAndUpgrades(int matchCash, IReadOnlyList<BattleUpgradeView> upgrades)
 	{
-		if (_cashCountLabel != null)
+		if (_cashCountLabel != null && matchCash != _lastMatchCash)
 		{
+			_lastMatchCash = matchCash;
 			_cashCountLabel.Text = matchCash.ToString("N0");
 		}
 
@@ -1303,6 +1405,8 @@ public partial class BattleHud : CanvasLayer
 		if (_resultModal == null) return;
 		ToggleUpgradeDrawer(false);
 		if (_pauseModal != null) _pauseModal.Visible = false;
+		if (victory) AudioManager.Instance?.PlayVictorySfx();
+		else AudioManager.Instance?.PlayDefeatSfx();
 
 		_resultTween?.Kill();
 		_resultHintPulseTween?.Kill();
@@ -2458,7 +2562,7 @@ public partial class BattleHud : CanvasLayer
 			MouseFilter = Control.MouseFilterEnum.Stop
 		};
 		_defenseBranchModal.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-		_root.AddChild(_defenseBranchModal);
+		AddChild(_defenseBranchModal);
 
 		var backdrop = new ColorRect
 		{
@@ -2653,7 +2757,7 @@ public partial class BattleHud : CanvasLayer
 			MouseFilter = Control.MouseFilterEnum.Stop
 		};
 		_pauseModal.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-		_root.AddChild(_pauseModal);
+		AddChild(_pauseModal);
 
 		var backdrop = new ColorRect
 		{
@@ -2758,7 +2862,7 @@ public partial class BattleHud : CanvasLayer
 			MouseFilter = Control.MouseFilterEnum.Stop
 		};
 		_resultModal.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-		_root.AddChild(_resultModal);
+		AddChild(_resultModal);
 
 		var backdrop = new ColorRect
 		{

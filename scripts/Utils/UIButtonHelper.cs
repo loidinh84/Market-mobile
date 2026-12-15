@@ -1,5 +1,6 @@
 using System;
 using Godot;
+using MarketMobile.Core;
 
 namespace MarketMobile.Utils;
 
@@ -76,6 +77,7 @@ public static class UIButtonHelper
         button.ButtonDown += () =>
         {
             if (button.Disabled) return;
+            AudioManager.Instance?.PlayUiClick();
             UpdatePivot();
             currentTween?.Kill();
             currentTween = target.CreateTween();

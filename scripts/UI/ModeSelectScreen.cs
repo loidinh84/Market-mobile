@@ -356,6 +356,9 @@ public partial class ModeSelectScreen : Control
 		};
 		_whiteInput = GetNodeOrNull<LineEdit>($"{customRoot}/Row4/WhiteGroup/WhiteInput");
 
+		var safeMargin = GetNodeOrNull<Control>("SafeMargin");
+		MarketMobile.Utils.MobileUiHelper.AttachKeyboardAvoidance(safeMargin, _timeInput, _redInput, _whiteInput);
+
 		_confirmBtn = GetNodeOrNull<Button>("SafeMargin/RootVBox/FooterRow/ConfirmBtn");
 
 		_rulesModal = GetNodeOrNull<Control>("RulesModal");

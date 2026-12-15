@@ -20,6 +20,7 @@ config/icon="res://assets/icons/launcher/play_store_512x512.png"
 ApiClient="*res://scripts/Core/ApiClient.cs"
 PlayerDataManager="*res://scripts/Core/PlayerDataManager.cs"
 RealtimeMatchClient="*res://scripts/Core/RealtimeMatchClient.cs"
+AudioManager="*res://scripts/Core/AudioManager.cs"
 
 [display]
 
