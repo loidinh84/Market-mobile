@@ -1195,6 +1195,14 @@ public partial class LoginScreen : Control
 					if (status == "completed")
 					{
 						CancelGoogleOAuthInternal();
+						if (pollRes.Data.Data?.IsNewUser == true)
+						{
+							var data = PlayerDataManager.Instance ?? GetNodeOrNull<PlayerDataManager>("/root/PlayerDataManager");
+							if (data != null)
+							{
+								data.PendingInitialNameSetup = true;
+							}
+						}
 						SetBusy(true, "Đã xác thực Google! Đang tải hồ sơ...");
 						await FetchProfileAndEnterLobbyAsync(api);
 						return;
