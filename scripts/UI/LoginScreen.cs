@@ -1300,7 +1300,6 @@ public partial class LoginScreen : Control
 		string username = _accountInput.Text.Trim();
 		string password = _passwordInput.Text;
 		string confirmPassword = _confirmPasswordInput?.Text ?? string.Empty;
-		string displayName = _displayNameInput?.Text.Trim() ?? string.Empty;
 
 		if (username.Length < 3 || username.Length > 32)
 		{
@@ -1317,11 +1316,6 @@ public partial class LoginScreen : Control
 			MarkFieldError(_confirmPasswordInput, isPasswordField: true, "Mật khẩu nhập lại không khớp!");
 			return;
 		}
-		if (!string.IsNullOrEmpty(displayName) && (displayName.Length < 2 || displayName.Length > 24))
-		{
-			MarkFieldError(_displayNameInput, isPasswordField: false, "Tên hiển thị cần từ 2 đến 24 ký tự!");
-			return;
-		}
 
 		var api = GetApiClient();
 		if (api == null)
@@ -1331,7 +1325,7 @@ public partial class LoginScreen : Control
 		}
 
 		SetBusy(true, "Đang tạo tài khoản mới...");
-		var regRes = await api.RegisterAsync(username, password, string.IsNullOrEmpty(displayName) ? null : displayName);
+		var regRes = await api.RegisterAsync(username, password, null);
 		if (!IsInstanceValid(this) || !IsInsideTree()) return;
 
 		if (!regRes.Success)
@@ -1350,6 +1344,11 @@ public partial class LoginScreen : Control
 		}
 
 		SetServerDotColor(ColorDotOnline);
+		var data = PlayerDataManager.Instance ?? GetNodeOrNull<PlayerDataManager>("/root/PlayerDataManager");
+		if (data != null)
+		{
+			data.PendingInitialNameSetup = true;
+		}
 		await FetchProfileAndEnterLobbyAsync(api);
 	}
 
@@ -1428,7 +1427,8 @@ public partial class LoginScreen : Control
 		}
 
 		if (_confirmPasswordRow != null) _confirmPasswordRow.Visible = _isRegisterMode;
-		if (_displayNameRow != null) _displayNameRow.Visible = _isRegisterMode;
+		// Tên trong game sẽ được đặt qua modal riêng ngay khi vừa tạo tài khoản và vào Sảnh
+		if (_displayNameRow != null) _displayNameRow.Visible = false;
 
 		if (_isRegisterMode)
 		{
