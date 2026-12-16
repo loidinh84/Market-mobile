@@ -15,9 +15,9 @@ dest_files=["res://.godot/imported/box_detail_desc.png-c4970e83331c9e2739f86d151
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

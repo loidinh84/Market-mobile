@@ -15,9 +15,9 @@ dest_files=["res://.godot/imported/tab_normal.png-e38cf23e76809247e1c65a724d2db9
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

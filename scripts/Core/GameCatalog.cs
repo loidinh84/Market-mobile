@@ -520,17 +520,6 @@ public static class GameCatalog
 				"Nở trứng", "Mũ cói", "Hoa cúc", "Thư giãn",
 				"Phao bơi", "Hoan hô", "Đọc sách", "Nơ hồng"
 			)
-		},
-		new()
-		{
-			Id = "pochacco",
-			Name = "Pochacco",
-			CoverPath = "res://assets/sprites/stickers/packs/pochacco/pochacco_01.png",
-			Items = BuildStickerPackItems(
-				"pochacco", "pochacco",
-				"Ngơ ngác", "Dỏng tai", "Mơ màng",
-				"Tức giận", "Tặng tim", "Toát mồ hôi"
-			)
 		}
 	};
 
