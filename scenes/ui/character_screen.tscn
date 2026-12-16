@@ -35,6 +35,9 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/character_ui/bars/bar_stat_fill_defense.png" id="38_bar_def"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/character_ui/buttons_slots/btn_stat_upgrade_up.png" id="39_btn_up"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/character_ui/buttons_slots/btn_upgrade_main.png" id="40_btn_main"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/inventory_ui/panels/box_detail_desc.png" id="41_desc_box"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/battle/btn_pill_red_bamboo.png" id="42_btn_red"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/inventory_ui/tabs_buttons/btn_open_gift.png" id="43_btn_green"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_avatar_active"]
 content_margin_left = 5.0
@@ -70,28 +73,28 @@ corner_radius_bottom_right = 9
 corner_radius_bottom_left = 9
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_tab_active"]
-content_margin_left = 24.0
-content_margin_top = 10.0
-content_margin_right = 24.0
-content_margin_bottom = 8.0
+content_margin_left = 18.0
+content_margin_top = 8.0
+content_margin_right = 18.0
+content_margin_bottom = 6.0
 texture = ExtResource("25_tab_active")
-texture_margin_left = 48.0
-texture_margin_top = 20.0
-texture_margin_right = 48.0
-texture_margin_bottom = 12.0
-expand_margin_bottom = 8.0
+texture_margin_left = 42.0
+texture_margin_top = 16.0
+texture_margin_right = 42.0
+texture_margin_bottom = 10.0
+expand_margin_bottom = 6.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_tab_inactive"]
-content_margin_left = 24.0
-content_margin_top = 12.0
-content_margin_right = 24.0
-content_margin_bottom = 8.0
+content_margin_left = 18.0
+content_margin_top = 10.0
+content_margin_right = 18.0
+content_margin_bottom = 6.0
 texture = ExtResource("26_tab_inactive")
-texture_margin_left = 48.0
-texture_margin_top = 20.0
-texture_margin_right = 48.0
-texture_margin_bottom = 14.0
-expand_margin_bottom = 6.0
+texture_margin_left = 42.0
+texture_margin_top = 16.0
+texture_margin_right = 42.0
+texture_margin_bottom = 12.0
+expand_margin_bottom = 4.0
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_focus"]
 
@@ -107,16 +110,15 @@ texture_margin_right = 54.0
 texture_margin_bottom = 54.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_nameplate"]
-content_margin_left = 42.0
-content_margin_top = 10.0
-content_margin_right = 52.0
+content_margin_left = 44.0
+content_margin_top = 8.0
+content_margin_right = 44.0
 content_margin_bottom = 10.0
 texture = ExtResource("28_nameplate")
 texture_margin_left = 54.0
 texture_margin_top = 18.0
 texture_margin_right = 54.0
 texture_margin_bottom = 18.0
-expand_margin_left = 36.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_role_badge"]
 content_margin_left = 14.0
@@ -170,69 +172,51 @@ texture_margin_top = 8.0
 texture_margin_right = 16.0
 texture_margin_bottom = 8.0
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_detail_box"]
-content_margin_left = 20.0
-content_margin_top = 12.0
-content_margin_right = 20.0
+[sub_resource type="StyleBoxTexture" id="StyleBoxFlat_detail_box"]
+content_margin_left = 28.0
+content_margin_top = 18.0
+content_margin_right = 28.0
+content_margin_bottom = 18.0
+texture = ExtResource("41_desc_box")
+texture_margin_left = 30.0
+texture_margin_top = 28.0
+texture_margin_right = 30.0
+texture_margin_bottom = 28.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxFlat_btn_reset"]
+content_margin_left = 18.0
+content_margin_top = 8.0
+content_margin_right = 18.0
+content_margin_bottom = 14.0
+texture = ExtResource("42_btn_red")
+texture_margin_left = 36.0
+texture_margin_top = 16.0
+texture_margin_right = 36.0
+texture_margin_bottom = 18.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxFlat_btn_reset_pressed"]
+content_margin_left = 18.0
+content_margin_top = 10.0
+content_margin_right = 18.0
 content_margin_bottom = 12.0
-bg_color = Color(0.032, 0.165, 0.215, 0.96)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.86, 0.70, 0.36, 0.82)
-corner_radius_top_left = 14
-corner_radius_top_right = 14
-corner_radius_bottom_right = 14
-corner_radius_bottom_left = 14
+texture = ExtResource("42_btn_red")
+texture_margin_left = 36.0
+texture_margin_top = 16.0
+texture_margin_right = 36.0
+texture_margin_bottom = 18.0
+modulate_color = Color(0.86, 0.86, 0.86, 1)
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_reset"]
-content_margin_left = 14.0
-content_margin_top = 5.0
-content_margin_right = 14.0
-content_margin_bottom = 5.0
-bg_color = Color(0.76, 0.20, 0.18, 1)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.96, 0.78, 0.45, 0.9)
-corner_radius_top_left = 9
-corner_radius_top_right = 9
-corner_radius_bottom_right = 9
-corner_radius_bottom_left = 9
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_reset_pressed"]
-content_margin_left = 14.0
-content_margin_top = 5.0
-content_margin_right = 14.0
-content_margin_bottom = 5.0
-bg_color = Color(0.60, 0.14, 0.14, 1)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.96, 0.78, 0.45, 0.9)
-corner_radius_top_left = 9
-corner_radius_top_right = 9
-corner_radius_bottom_right = 9
-corner_radius_bottom_left = 9
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_reset_hover"]
-content_margin_left = 14.0
-content_margin_top = 5.0
-content_margin_right = 14.0
-content_margin_bottom = 5.0
-bg_color = Color(0.86, 0.26, 0.22, 1)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(1, 0.86, 0.56, 1)
-corner_radius_top_left = 9
-corner_radius_top_right = 9
-corner_radius_bottom_right = 9
-corner_radius_bottom_left = 9
+[sub_resource type="StyleBoxTexture" id="StyleBoxFlat_btn_reset_hover"]
+content_margin_left = 18.0
+content_margin_top = 8.0
+content_margin_right = 18.0
+content_margin_bottom = 14.0
+texture = ExtResource("42_btn_red")
+texture_margin_left = 36.0
+texture_margin_top = 16.0
+texture_margin_right = 36.0
+texture_margin_bottom = 18.0
+modulate_color = Color(1.08, 1.08, 1.08, 1)
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_upgrade_btn"]
 content_margin_left = 34.0
@@ -284,22 +268,21 @@ content_margin_left = 24.0
 content_margin_top = 24.0
 content_margin_right = 24.0
 content_margin_bottom = 24.0
-bg_color = Color(0.025, 0.125, 0.175, 0.76)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.86, 0.70, 0.36, 0.55)
-corner_radius_top_left = 16
-corner_radius_top_right = 16
-corner_radius_bottom_right = 16
-corner_radius_bottom_left = 16
+bg_color = Color(0.02, 0.09, 0.13, 0.92)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+expand_margin_left = 18.0
+expand_margin_top = 14.0
+expand_margin_right = 18.0
+expand_margin_bottom = 16.0
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_price_tag"]
-content_margin_left = 18.0
-content_margin_top = 8.0
-content_margin_right = 18.0
-content_margin_bottom = 8.0
+content_margin_left = 20.0
+content_margin_top = 10.0
+content_margin_right = 20.0
+content_margin_bottom = 10.0
 bg_color = Color(0.035, 0.175, 0.225, 0.96)
 border_width_left = 2
 border_width_top = 2
@@ -315,16 +298,24 @@ corner_radius_bottom_left = 12
 content_margin_left = 24.0
 content_margin_top = 10.0
 content_margin_right = 24.0
-content_margin_bottom = 8.0
-texture = ExtResource("15_confirm_active")
+content_margin_bottom = 12.0
+texture = ExtResource("43_btn_green")
+texture_margin_left = 36.0
+texture_margin_top = 18.0
+texture_margin_right = 36.0
+texture_margin_bottom = 18.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxFlat_btn_buy_pressed"]
 content_margin_left = 24.0
-content_margin_top = 10.0
+content_margin_top = 12.0
 content_margin_right = 24.0
-content_margin_bottom = 8.0
-texture = ExtResource("15_confirm_active")
-modulate_color = Color(0.86, 0.9, 0.86, 1)
+content_margin_bottom = 10.0
+texture = ExtResource("43_btn_green")
+texture_margin_left = 36.0
+texture_margin_top = 18.0
+texture_margin_right = 36.0
+texture_margin_bottom = 18.0
+modulate_color = Color(0.88, 0.88, 0.88, 1)
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_buy_dialog"]
 content_margin_left = 34.0
@@ -641,16 +632,16 @@ theme_override_constants/separation = 0
 
 [node name="TabsHeader" type="MarginContainer" parent="InfoPanel" unique_id=1982736450]
 layout_mode = 2
-theme_override_constants/margin_left = 36
-theme_override_constants/margin_right = 36
+theme_override_constants/margin_left = 104
+theme_override_constants/margin_right = 104
 
 [node name="SubTabsHBox" type="HBoxContainer" parent="InfoPanel/TabsHeader" unique_id=1863266711]
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 14
 alignment = 1
 
 [node name="TabStats" type="Button" parent="InfoPanel/TabsHeader/SubTabsHBox" unique_id=359938239]
-custom_minimum_size = Vector2(288, 82)
+custom_minimum_size = Vector2(226, 66)
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
@@ -662,7 +653,7 @@ theme_override_colors/font_hover_color = Color(1, 0.98, 0.92, 1)
 theme_override_colors/font_outline_color = Color(0.32, 0.15, 0.02, 0.92)
 theme_override_constants/outline_size = 4
 theme_override_fonts/font = ExtResource("17_font")
-theme_override_font_sizes/font_size = 34
+theme_override_font_sizes/font_size = 30
 theme_override_styles/normal = SubResource("StyleBoxTexture_tab_active")
 theme_override_styles/pressed = SubResource("StyleBoxTexture_tab_active")
 theme_override_styles/hover = SubResource("StyleBoxTexture_tab_active")
@@ -670,7 +661,7 @@ theme_override_styles/focus = SubResource("StyleBoxEmpty_focus")
 text = "Thông số"
 
 [node name="TabSkins" type="Button" parent="InfoPanel/TabsHeader/SubTabsHBox" unique_id=1890345671]
-custom_minimum_size = Vector2(288, 82)
+custom_minimum_size = Vector2(226, 66)
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
@@ -682,7 +673,7 @@ theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
 theme_override_colors/font_outline_color = Color(0.03, 0.14, 0.18, 0.9)
 theme_override_constants/outline_size = 3
 theme_override_fonts/font = ExtResource("17_font")
-theme_override_font_sizes/font_size = 32
+theme_override_font_sizes/font_size = 28
 theme_override_styles/normal = SubResource("StyleBoxTexture_tab_inactive")
 theme_override_styles/pressed = SubResource("StyleBoxTexture_tab_inactive")
 theme_override_styles/hover = SubResource("StyleBoxTexture_tab_inactive")
@@ -700,12 +691,13 @@ theme_override_constants/separation = 16
 
 [node name="HeaderRow" type="HBoxContainer" parent="InfoPanel/StatsFrame/BodyVBox" unique_id=1029384756]
 layout_mode = 2
-theme_override_constants/separation = 14
+theme_override_constants/separation = 18
+alignment = 1
 
 [node name="NameBanner" type="PanelContainer" parent="InfoPanel/StatsFrame/BodyVBox/HeaderRow" unique_id=1029384757]
-custom_minimum_size = Vector2(360, 76)
+custom_minimum_size = Vector2(328, 64)
 layout_mode = 2
-size_flags_horizontal = 3
+size_flags_horizontal = 4
 size_flags_vertical = 4
 theme_override_styles/panel = SubResource("StyleBoxTexture_nameplate")
 
@@ -715,23 +707,24 @@ theme_override_colors/font_color = Color(1, 0.97, 0.88, 1)
 theme_override_colors/font_outline_color = Color(0.30, 0.13, 0.02, 0.92)
 theme_override_constants/outline_size = 4
 theme_override_fonts/font = ExtResource("17_font")
-theme_override_font_sizes/font_size = 38
+theme_override_font_sizes/font_size = 32
 text = "Bà Bảy"
+horizontal_alignment = 1
 vertical_alignment = 1
 text_overrun_behavior = 3
 
 [node name="RoleBadge" type="PanelContainer" parent="InfoPanel/StatsFrame/BodyVBox/HeaderRow" unique_id=1029384760]
-custom_minimum_size = Vector2(216, 74)
+custom_minimum_size = Vector2(218, 62)
 layout_mode = 2
 size_flags_vertical = 4
 theme_override_styles/panel = SubResource("StyleBoxTexture_role_badge")
 
 [node name="RoleBadgeHBox" type="HBoxContainer" parent="InfoPanel/StatsFrame/BodyVBox/HeaderRow/RoleBadge" unique_id=1029384761]
 layout_mode = 2
-theme_override_constants/separation = 14
+theme_override_constants/separation = 12
 
 [node name="RoleBadgeIcon" type="TextureRect" parent="InfoPanel/StatsFrame/BodyVBox/HeaderRow/RoleBadge/RoleBadgeHBox" unique_id=1029384762]
-custom_minimum_size = Vector2(38, 38)
+custom_minimum_size = Vector2(34, 34)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
@@ -746,7 +739,7 @@ theme_override_colors/font_color = Color(1, 0.98, 0.92, 1)
 theme_override_colors/font_outline_color = Color(0.02, 0.10, 0.13, 0.85)
 theme_override_constants/outline_size = 2
 theme_override_fonts/font = ExtResource("17_font")
-theme_override_font_sizes/font_size = 24
+theme_override_font_sizes/font_size = 27
 text = "Cận chiến"
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -782,13 +775,13 @@ expand_mode = 1
 stretch_mode = 5
 
 [node name="Label" type="Label" parent="InfoPanel/StatsFrame/BodyVBox/StatsInnerBox/InnerVBox/StatsRowsVBox/StatDamageRow" unique_id=1122334402]
-custom_minimum_size = Vector2(142, 0)
+custom_minimum_size = Vector2(154, 0)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.95, 0.98, 0.96, 1)
 theme_override_colors/font_outline_color = Color(0.02, 0.10, 0.13, 0.8)
 theme_override_constants/outline_size = 2
 theme_override_fonts/font = ExtResource("17_font")
-theme_override_font_sizes/font_size = 25
+theme_override_font_sizes/font_size = 27
 text = "Sát thương"
 vertical_alignment = 1
 
@@ -819,14 +812,14 @@ theme_override_colors/font_color = Color(1, 0.99, 0.94, 1)
 theme_override_colors/font_outline_color = Color(0.04, 0.12, 0.14, 0.92)
 theme_override_constants/outline_size = 3
 theme_override_fonts/font = ExtResource("17_font")
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 27
 text = "15/100"
 horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="BtnUpgradeDamage" type="TextureButton" parent="InfoPanel/StatsFrame/BodyVBox/StatsInnerBox/InnerVBox/StatsRowsVBox/StatDamageRow" unique_id=2147483601]
 modulate = Color(1, 1, 1, 0.82)
-custom_minimum_size = Vector2(46, 46)
+custom_minimum_size = Vector2(54, 54)
 layout_mode = 2
 size_flags_vertical = 4
 disabled = true
@@ -849,13 +842,13 @@ expand_mode = 1
 stretch_mode = 5
 
 [node name="Label" type="Label" parent="InfoPanel/StatsFrame/BodyVBox/StatsInnerBox/InnerVBox/StatsRowsVBox/StatHealthRow" unique_id=1122334406]
-custom_minimum_size = Vector2(142, 0)
+custom_minimum_size = Vector2(154, 0)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.95, 0.98, 0.96, 1)
 theme_override_colors/font_outline_color = Color(0.02, 0.10, 0.13, 0.8)
 theme_override_constants/outline_size = 2
 theme_override_fonts/font = ExtResource("17_font")
-theme_override_font_sizes/font_size = 25
+theme_override_font_sizes/font_size = 27
 text = "Máu"
 vertical_alignment = 1
 
@@ -886,14 +879,14 @@ theme_override_colors/font_color = Color(1, 0.99, 0.94, 1)
 theme_override_colors/font_outline_color = Color(0.04, 0.12, 0.14, 0.92)
 theme_override_constants/outline_size = 3
 theme_override_fonts/font = ExtResource("17_font")
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 27
 text = "250"
 horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="BtnUpgradeHealth" type="TextureButton" parent="InfoPanel/StatsFrame/BodyVBox/StatsInnerBox/InnerVBox/StatsRowsVBox/StatHealthRow" unique_id=2147483602]
 modulate = Color(1, 1, 1, 0.82)
-custom_minimum_size = Vector2(46, 46)
+custom_minimum_size = Vector2(54, 54)
 layout_mode = 2
 size_flags_vertical = 4
 disabled = true
@@ -916,13 +909,13 @@ expand_mode = 1
 stretch_mode = 5
 
 [node name="Label" type="Label" parent="InfoPanel/StatsFrame/BodyVBox/StatsInnerBox/InnerVBox/StatsRowsVBox/StatDefenseRow" unique_id=1122334410]
-custom_minimum_size = Vector2(142, 0)
+custom_minimum_size = Vector2(154, 0)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.95, 0.98, 0.96, 1)
 theme_override_colors/font_outline_color = Color(0.02, 0.10, 0.13, 0.8)
 theme_override_constants/outline_size = 2
 theme_override_fonts/font = ExtResource("17_font")
-theme_override_font_sizes/font_size = 25
+theme_override_font_sizes/font_size = 27
 text = "Chống chịu"
 vertical_alignment = 1
 
@@ -953,14 +946,14 @@ theme_override_colors/font_color = Color(1, 0.99, 0.94, 1)
 theme_override_colors/font_outline_color = Color(0.04, 0.12, 0.14, 0.92)
 theme_override_constants/outline_size = 3
 theme_override_fonts/font = ExtResource("17_font")
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 27
 text = "20%"
 horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="BtnUpgradeDefense" type="TextureButton" parent="InfoPanel/StatsFrame/BodyVBox/StatsInnerBox/InnerVBox/StatsRowsVBox/StatDefenseRow" unique_id=2147483603]
 modulate = Color(1, 1, 1, 0.82)
-custom_minimum_size = Vector2(46, 46)
+custom_minimum_size = Vector2(54, 54)
 layout_mode = 2
 size_flags_vertical = 4
 disabled = true
@@ -986,7 +979,7 @@ theme_override_colors/font_color = Color(0.86, 0.95, 0.94, 0.95)
 theme_override_colors/font_outline_color = Color(0.02, 0.10, 0.13, 0.8)
 theme_override_constants/outline_size = 2
 theme_override_fonts/font = ExtResource("17_font")
-theme_override_font_sizes/font_size = 25
+theme_override_font_sizes/font_size = 27
 text = "Vai trò:"
 vertical_alignment = 1
 
@@ -995,7 +988,7 @@ layout_mode = 2
 theme_override_constants/separation = 10
 
 [node name="Role" type="TextureRect" parent="InfoPanel/StatsFrame/BodyVBox/StatsInnerBox/InnerVBox/RoleSection/RoleRow/RoleValueHBox" unique_id=648682746]
-custom_minimum_size = Vector2(30, 30)
+custom_minimum_size = Vector2(32, 32)
 layout_mode = 2
 size_flags_vertical = 4
 texture = ExtResource("30_icon_melee")
@@ -1008,7 +1001,7 @@ theme_override_colors/font_color = Color(1, 0.98, 0.92, 1)
 theme_override_colors/font_outline_color = Color(0.02, 0.10, 0.13, 0.85)
 theme_override_constants/outline_size = 2
 theme_override_fonts/font = ExtResource("17_font")
-theme_override_font_sizes/font_size = 26
+theme_override_font_sizes/font_size = 28
 text = "Cận chiến"
 vertical_alignment = 1
 
@@ -1030,14 +1023,14 @@ theme_override_constants/separation = 8
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 1, 1, 0.92)
 theme_override_fonts/font = ExtResource("17_font")
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 25
 text = "Sát thương:"
 
 [node name="BonusLabel" type="Label" parent="InfoPanel/StatsFrame/BodyVBox/UpgradeDetailsPanel/DetailsVBox/RowDamage" unique_id=2147483623]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.42, 0.96, 0.56, 1)
 theme_override_fonts/font = ExtResource("17_font")
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 25
 text = "+5"
 
 [node name="Spacer" type="Control" parent="InfoPanel/StatsFrame/BodyVBox/UpgradeDetailsPanel/DetailsVBox/RowDamage" unique_id=2147483624]
@@ -1049,7 +1042,7 @@ layout_mode = 2
 theme_override_constants/separation = 6
 
 [node name="CoinIcon" type="TextureRect" parent="InfoPanel/StatsFrame/BodyVBox/UpgradeDetailsPanel/DetailsVBox/RowDamage/CostHBox" unique_id=2147483626]
-custom_minimum_size = Vector2(24, 24)
+custom_minimum_size = Vector2(28, 28)
 layout_mode = 2
 size_flags_vertical = 4
 texture = ExtResource("6_bhpfa")
@@ -1060,7 +1053,7 @@ stretch_mode = 5
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.86, 0.28, 1)
 theme_override_fonts/font = ExtResource("17_font")
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 25
 text = "500"
 
 [node name="RowHealth" type="HBoxContainer" parent="InfoPanel/StatsFrame/BodyVBox/UpgradeDetailsPanel/DetailsVBox" unique_id=2147483628]
@@ -1072,14 +1065,14 @@ theme_override_constants/separation = 8
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 1, 1, 0.92)
 theme_override_fonts/font = ExtResource("17_font")
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 25
 text = "Máu:"
 
 [node name="BonusLabel" type="Label" parent="InfoPanel/StatsFrame/BodyVBox/UpgradeDetailsPanel/DetailsVBox/RowHealth" unique_id=2147483630]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.42, 0.96, 0.56, 1)
 theme_override_fonts/font = ExtResource("17_font")
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 25
 text = "+10"
 
 [node name="Spacer" type="Control" parent="InfoPanel/StatsFrame/BodyVBox/UpgradeDetailsPanel/DetailsVBox/RowHealth" unique_id=2147483631]
@@ -1091,7 +1084,7 @@ layout_mode = 2
 theme_override_constants/separation = 6
 
 [node name="CoinIcon" type="TextureRect" parent="InfoPanel/StatsFrame/BodyVBox/UpgradeDetailsPanel/DetailsVBox/RowHealth/CostHBox" unique_id=2147483633]
-custom_minimum_size = Vector2(24, 24)
+custom_minimum_size = Vector2(28, 28)
 layout_mode = 2
 size_flags_vertical = 4
 texture = ExtResource("6_bhpfa")
@@ -1102,7 +1095,7 @@ stretch_mode = 5
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.86, 0.28, 1)
 theme_override_fonts/font = ExtResource("17_font")
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 25
 text = "300"
 
 [node name="RowDefense" type="HBoxContainer" parent="InfoPanel/StatsFrame/BodyVBox/UpgradeDetailsPanel/DetailsVBox" unique_id=2147483635]
@@ -1114,14 +1107,14 @@ theme_override_constants/separation = 8
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 1, 1, 0.92)
 theme_override_fonts/font = ExtResource("17_font")
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 25
 text = "Chống chịu:"
 
 [node name="BonusLabel" type="Label" parent="InfoPanel/StatsFrame/BodyVBox/UpgradeDetailsPanel/DetailsVBox/RowDefense" unique_id=2147483637]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.42, 0.96, 0.56, 1)
 theme_override_fonts/font = ExtResource("17_font")
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 25
 text = "+5%"
 
 [node name="Spacer" type="Control" parent="InfoPanel/StatsFrame/BodyVBox/UpgradeDetailsPanel/DetailsVBox/RowDefense" unique_id=2147483638]
@@ -1133,7 +1126,7 @@ layout_mode = 2
 theme_override_constants/separation = 6
 
 [node name="CoinIcon" type="TextureRect" parent="InfoPanel/StatsFrame/BodyVBox/UpgradeDetailsPanel/DetailsVBox/RowDefense/CostHBox" unique_id=2147483640]
-custom_minimum_size = Vector2(24, 24)
+custom_minimum_size = Vector2(28, 28)
 layout_mode = 2
 size_flags_vertical = 4
 texture = ExtResource("6_bhpfa")
@@ -1144,7 +1137,7 @@ stretch_mode = 5
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.86, 0.28, 1)
 theme_override_fonts/font = ExtResource("17_font")
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 25
 text = "800"
 
 [node name="DetailDivider" type="ColorRect" parent="InfoPanel/StatsFrame/BodyVBox/UpgradeDetailsPanel/DetailsVBox" unique_id=2147483642]
@@ -1160,7 +1153,7 @@ theme_override_constants/separation = 10
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_fonts/font = ExtResource("17_font")
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 27
 text = "Tổng:"
 
 [node name="TotalCostHBox" type="HBoxContainer" parent="InfoPanel/StatsFrame/BodyVBox/UpgradeDetailsPanel/DetailsVBox/SummaryRow" unique_id=2147483645]
@@ -1168,7 +1161,7 @@ layout_mode = 2
 theme_override_constants/separation = 6
 
 [node name="CoinIcon" type="TextureRect" parent="InfoPanel/StatsFrame/BodyVBox/UpgradeDetailsPanel/DetailsVBox/SummaryRow/TotalCostHBox" unique_id=2147483646]
-custom_minimum_size = Vector2(24, 24)
+custom_minimum_size = Vector2(30, 30)
 layout_mode = 2
 size_flags_vertical = 4
 texture = ExtResource("6_bhpfa")
@@ -1179,7 +1172,7 @@ stretch_mode = 5
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.86, 0.28, 1)
 theme_override_fonts/font = ExtResource("17_font")
-theme_override_font_sizes/font_size = 24
+theme_override_font_sizes/font_size = 29
 text = "0"
 
 [node name="Spacer" type="Control" parent="InfoPanel/StatsFrame/BodyVBox/UpgradeDetailsPanel/DetailsVBox/SummaryRow" unique_id=-2147483648]
@@ -1187,14 +1180,16 @@ layout_mode = 2
 size_flags_horizontal = 3
 
 [node name="ResetUpgradeBtn" type="Button" parent="InfoPanel/StatsFrame/BodyVBox/UpgradeDetailsPanel/DetailsVBox/SummaryRow" unique_id=2147483611]
-custom_minimum_size = Vector2(96, 34)
+custom_minimum_size = Vector2(168, 56)
 layout_mode = 2
 size_flags_vertical = 4
 focus_mode = 0
 mouse_default_cursor_shape = 2
-theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_color = Color(1, 0.99, 0.94, 1)
+theme_override_colors/font_outline_color = Color(0.32, 0.04, 0.04, 0.95)
+theme_override_constants/outline_size = 3
 theme_override_fonts/font = ExtResource("17_font")
-theme_override_font_sizes/font_size = 19
+theme_override_font_sizes/font_size = 24
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn_reset")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_reset_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_btn_reset_hover")
@@ -1202,7 +1197,7 @@ theme_override_styles/focus = SubResource("StyleBoxEmpty_focus")
 text = "Hoàn tác"
 
 [node name="UpgradeBtn" type="Button" parent="InfoPanel/StatsFrame/BodyVBox" unique_id=1122334417]
-custom_minimum_size = Vector2(308, 86)
+custom_minimum_size = Vector2(318, 88)
 layout_mode = 2
 size_flags_horizontal = 4
 focus_mode = 0
@@ -1214,7 +1209,7 @@ theme_override_colors/font_hover_color = Color(1, 0.99, 0.94, 1)
 theme_override_colors/font_outline_color = Color(0.32, 0.14, 0.02, 0.95)
 theme_override_constants/outline_size = 4
 theme_override_fonts/font = ExtResource("17_font")
-theme_override_font_sizes/font_size = 34
+theme_override_font_sizes/font_size = 36
 theme_override_styles/normal = SubResource("StyleBoxTexture_upgrade_btn")
 theme_override_styles/pressed = SubResource("StyleBoxTexture_upgrade_btn_pressed")
 theme_override_styles/hover = SubResource("StyleBoxTexture_upgrade_btn")
@@ -1365,7 +1360,9 @@ theme_override_constants/separation = 18
 alignment = 1
 
 [node name="PriceBox" type="PanelContainer" parent="InfoPanel/StatsFrame/CharacterLockedOverlay/VBox/ActionHBox" unique_id=1982736498]
+custom_minimum_size = Vector2(0, 66)
 layout_mode = 2
+size_flags_vertical = 4
 theme_override_styles/panel = SubResource("StyleBoxFlat_price_tag")
 
 [node name="PriceHBox" type="HBoxContainer" parent="InfoPanel/StatsFrame/CharacterLockedOverlay/VBox/ActionHBox/PriceBox" unique_id=1982736499]
@@ -1389,11 +1386,14 @@ theme_override_font_sizes/font_size = 28
 text = "2,500 Vàng"
 
 [node name="BuyCharBtn" type="Button" parent="InfoPanel/StatsFrame/CharacterLockedOverlay/VBox/ActionHBox" unique_id=1982736502]
-custom_minimum_size = Vector2(182, 58)
+custom_minimum_size = Vector2(212, 66)
 layout_mode = 2
+size_flags_vertical = 4
 focus_mode = 0
 mouse_default_cursor_shape = 2
-theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_color = Color(1, 0.99, 0.94, 1)
+theme_override_colors/font_outline_color = Color(0.05, 0.24, 0.08, 0.95)
+theme_override_constants/outline_size = 4
 theme_override_fonts/font = ExtResource("17_font")
 theme_override_font_sizes/font_size = 28
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn_buy")

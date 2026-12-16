@@ -828,6 +828,7 @@ public partial class LobbySocialDrawer : Control
 				if (IsPointerPress(@event))
 				{
 					_backdrop.AcceptEvent();
+					if (MobileUiHelper.WasKeyboardDismissedThisFrame) return;
 					CloseDrawer();
 				}
 			};
@@ -860,6 +861,7 @@ public partial class LobbySocialDrawer : Control
 				if (IsPointerPress(@event))
 				{
 					_socialModalBackdrop.AcceptEvent();
+					if (MobileUiHelper.WasKeyboardDismissedThisFrame) return;
 					CloseSocialModal();
 				}
 			};
@@ -998,6 +1000,33 @@ public partial class LobbySocialDrawer : Control
 			_slideTween.TweenProperty(_drawerShell, "offset_right", targetW, 0.26f)
 				.SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
 		}
+	}
+
+	public bool HandleBackRequest()
+	{
+		if (!Visible) return false;
+		if (_reportOverlay != null && _reportOverlay.Visible)
+		{
+			CloseReportModal();
+			return true;
+		}
+		if (_confirmDeleteOverlay != null && _confirmDeleteOverlay.Visible)
+		{
+			CloseDeleteConfirm();
+			return true;
+		}
+		if (_socialModal != null && _socialModal.Visible)
+		{
+			CloseSocialModal();
+			return true;
+		}
+		if (_menuDropdown != null && _menuDropdown.Visible)
+		{
+			CloseMenuDropdown();
+			return true;
+		}
+		CloseDrawer();
+		return true;
 	}
 
 	public void CloseDrawer()
@@ -1392,7 +1421,7 @@ public partial class LobbySocialDrawer : Control
 			MouseFilter = MouseFilterEnum.Ignore
 		};
 		titleLbl.AddThemeFontOverride("font", OrcishFont);
-		titleLbl.AddThemeFontSizeOverride("font_size", 26);
+		titleLbl.AddThemeFontSizeOverride("font_size", 28);
 		titleLbl.AddThemeColorOverride("font_color", titleColor);
 		topRow.AddChild(titleLbl);
 
@@ -1418,7 +1447,7 @@ public partial class LobbySocialDrawer : Control
 		{
 			var timeLbl = new Label { Text = lastTime, MouseFilter = MouseFilterEnum.Ignore };
 			timeLbl.AddThemeFontOverride("font", OrcishFont);
-			timeLbl.AddThemeFontSizeOverride("font_size", 19);
+			timeLbl.AddThemeFontSizeOverride("font_size", 22);
 			timeLbl.AddThemeColorOverride("font_color", subColor);
 			topRow.AddChild(timeLbl);
 		}
@@ -1434,7 +1463,7 @@ public partial class LobbySocialDrawer : Control
 		Color draftColor = active ? new Color(0.76f, 0.22f, 0.18f, 1f) : new Color(1.0f, 0.62f, 0.45f, 1f);
 		var subLbl = new Label { Text = lastMsg, ClipText = true, MouseFilter = MouseFilterEnum.Ignore };
 		subLbl.AddThemeFontOverride("font", OrcishFont);
-		subLbl.AddThemeFontSizeOverride("font_size", 21);
+		subLbl.AddThemeFontSizeOverride("font_size", 24);
 		subLbl.AddThemeColorOverride("font_color", hasDraft ? draftColor : subColor);
 		info.AddChild(subLbl);
 
@@ -1646,7 +1675,7 @@ public partial class LobbySocialDrawer : Control
 				MouseFilter = MouseFilterEnum.Ignore
 			};
 			noticeLbl.AddThemeFontOverride("font", OrcishFont);
-			noticeLbl.AddThemeFontSizeOverride("font_size", 21);
+			noticeLbl.AddThemeFontSizeOverride("font_size", 24);
 			noticeLbl.AddThemeColorOverride("font_color", txtCol);
 			noticePanel.AddChild(noticeLbl);
 			noticeCenter.AddChild(noticePanel);
@@ -1670,7 +1699,7 @@ public partial class LobbySocialDrawer : Control
 				MouseFilter = MouseFilterEnum.Ignore
 			};
 			metaLbl.AddThemeFontOverride("font", OrcishFont);
-			metaLbl.AddThemeFontSizeOverride("font_size", 21);
+			metaLbl.AddThemeFontSizeOverride("font_size", 24);
 			metaLbl.AddThemeColorOverride("font_color", new Color(0.14f, 0.48f, 0.43f, 1f));
 			col.AddChild(metaLbl);
 			col.AddChild(BuildChatMessageBody(msg));
@@ -1692,7 +1721,7 @@ public partial class LobbySocialDrawer : Control
 
 		var otherMetaLbl = new Label { Text = $"{msg.Sender} · {msg.TimeLabel}", MouseFilter = MouseFilterEnum.Ignore };
 		otherMetaLbl.AddThemeFontOverride("font", OrcishFont);
-		otherMetaLbl.AddThemeFontSizeOverride("font_size", 21);
+		otherMetaLbl.AddThemeFontSizeOverride("font_size", 24);
 		otherMetaLbl.AddThemeColorOverride("font_color", new Color(0.45f, 0.32f, 0.22f, 1f));
 		otherMetaRow.AddChild(otherMetaLbl);
 
@@ -1707,7 +1736,7 @@ public partial class LobbySocialDrawer : Control
 				MouseDefaultCursorShape = CursorShape.PointingHand
 			};
 			reportBtn.AddThemeFontOverride("font", OrcishFont);
-			reportBtn.AddThemeFontSizeOverride("font_size", 17);
+			reportBtn.AddThemeFontSizeOverride("font_size", 20);
 			var reportStyle = MakeBox(new Color(0.95f, 0.86f, 0.84f, 0.92f), new Color(0.76f, 0.28f, 0.24f, 0.72f), 1, 8, 8, 2, 2);
 			ApplyButtonStyle(reportBtn, reportStyle, new Color(0.62f, 0.14f, 0.14f, 1f));
 			reportBtn.Pressed += () =>
@@ -1764,7 +1793,7 @@ public partial class LobbySocialDrawer : Control
 			MouseFilter = MouseFilterEnum.Ignore
 		};
 		textLbl.AddThemeFontOverride("font", OrcishFont);
-		textLbl.AddThemeFontSizeOverride("font_size", 26);
+		textLbl.AddThemeFontSizeOverride("font_size", 28);
 		textLbl.AddThemeColorOverride("font_color", msg.IsSelf ? Colors.White : new Color(0.18f, 0.13f, 0.11f, 1f));
 		bubble.AddChild(textLbl);
 		return bubble;
@@ -3569,7 +3598,7 @@ public partial class LobbySocialDrawer : Control
 			HorizontalAlignment = HorizontalAlignment.Center
 		};
 		titleLbl.AddThemeFontOverride("font", OrcishFont);
-		titleLbl.AddThemeFontSizeOverride("font_size", 32);
+		titleLbl.AddThemeFontSizeOverride("font_size", 34);
 		titleLbl.AddThemeColorOverride("font_color", new Color(0.68f, 0.14f, 0.14f, 1f));
 		vbox.AddChild(titleLbl);
 
@@ -3579,7 +3608,7 @@ public partial class LobbySocialDrawer : Control
 			HorizontalAlignment = HorizontalAlignment.Center
 		};
 		_reportTargetLabel.AddThemeFontOverride("font", OrcishFont);
-		_reportTargetLabel.AddThemeFontSizeOverride("font_size", 24);
+		_reportTargetLabel.AddThemeFontSizeOverride("font_size", 26);
 		_reportTargetLabel.AddThemeColorOverride("font_color", new Color(0.22f, 0.15f, 0.11f, 1f));
 		vbox.AddChild(_reportTargetLabel);
 
@@ -3592,7 +3621,7 @@ public partial class LobbySocialDrawer : Control
 			CustomMinimumSize = new Vector2(580, 0)
 		};
 		_reportExcerptLabel.AddThemeFontOverride("font", OrcishFont);
-		_reportExcerptLabel.AddThemeFontSizeOverride("font_size", 22);
+		_reportExcerptLabel.AddThemeFontSizeOverride("font_size", 25);
 		_reportExcerptLabel.AddThemeColorOverride("font_color", new Color(0.30f, 0.22f, 0.16f, 1f));
 		excerptPanel.AddChild(_reportExcerptLabel);
 		vbox.AddChild(excerptPanel);
@@ -3613,13 +3642,13 @@ public partial class LobbySocialDrawer : Control
 			var btn = new Button
 			{
 				Text = r.Label,
-				CustomMinimumSize = new Vector2(0, 52),
+				CustomMinimumSize = new Vector2(0, 56),
 				SizeFlagsHorizontal = SizeFlags.ExpandFill,
 				FocusMode = FocusModeEnum.None,
 				MouseDefaultCursorShape = CursorShape.PointingHand
 			};
 			btn.AddThemeFontOverride("font", OrcishFont);
-			btn.AddThemeFontSizeOverride("font_size", 23);
+			btn.AddThemeFontSizeOverride("font_size", 26);
 			btn.Pressed += () =>
 			{
 				_selectedReportReason = code;
@@ -3635,10 +3664,10 @@ public partial class LobbySocialDrawer : Control
 			Text = string.Empty,
 			HorizontalAlignment = HorizontalAlignment.Center,
 			AutowrapMode = TextServer.AutowrapMode.WordSmart,
-			CustomMinimumSize = new Vector2(580, 26)
+			CustomMinimumSize = new Vector2(580, 28)
 		};
 		_reportStatusLabel.AddThemeFontOverride("font", OrcishFont);
-		_reportStatusLabel.AddThemeFontSizeOverride("font_size", 21);
+		_reportStatusLabel.AddThemeFontSizeOverride("font_size", 24);
 		_reportStatusLabel.AddThemeColorOverride("font_color", new Color(0.68f, 0.16f, 0.16f, 1f));
 		vbox.AddChild(_reportStatusLabel);
 

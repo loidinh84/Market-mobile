@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <!-- Light rays -->
+  <g stroke="#FFE57A" stroke-width="4" stroke-linecap="round">
+    <line x1="32" y1="4" x2="32" y2="11"/>
+    <line x1="11" y1="13" x2="16" y2="18"/>
+    <line x1="53" y1="13" x2="48" y2="18"/>
+    <line x1="6" y1="30" x2="12" y2="30"/>
+    <line x1="58" y1="30" x2="52" y2="30"/>
+  </g>
+  <!-- Bulb glass -->
+  <path d="M32 14 C21.5 14 14 21.6 14 31.2 C14 37.3 17.4 42.3 22 45.4 L23 49.5 C23.3 50.8 24.4 51.6 25.7 51.6 L38.3 51.6 C39.6 51.6 40.7 50.8 41 49.5 L42 45.4 C46.6 42.3 50 37.3 50 31.2 C50 21.6 42.5 14 32 14 Z" fill="#FFCA3A" stroke="#3D1C04" stroke-width="3.6" stroke-linejoin="round"/>
+  <!-- Inner warm glow highlight -->
+  <path d="M23.5 28.5 C23.5 23.2 27.3 19.5 32 19.5 C34.8 19.5 37.1 20.6 38.6 22.4" fill="none" stroke="#FFF6C8" stroke-width="3.5" stroke-linecap="round"/>
+  <!-- Filament -->
+  <path d="M27.5 41 L27.5 33.5 L32 36.8 L36.5 33.5 L36.5 41" fill="none" stroke="#6B3408" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Screw base -->
+  <rect x="24" y="50.5" width="16" height="5.5" rx="2.5" fill="#C98A32" stroke="#3D1C04" stroke-width="3"/>
+  <path d="M26.5 56 L37.5 56 L35.8 60.2 C35.4 61 34.6 61.5 33.7 61.5 L30.3 61.5 C29.4 61.5 28.6 61 28.2 60.2 Z" fill="#8C5315" stroke="#3D1C04" stroke-width="2.8" stroke-linejoin="round"/>
+</svg>

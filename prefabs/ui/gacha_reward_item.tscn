@@ -38,7 +38,7 @@ corner_radius_bottom_left = 8
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_flip_btn"]
 
 [node name="GachaRewardItem" type="PanelContainer"]
-custom_minimum_size = Vector2(150, 206)
+custom_minimum_size = Vector2(174, 236)
 size_flags_horizontal = 3
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxEmpty_flip_btn")
@@ -48,7 +48,7 @@ layout_mode = 2
 mouse_filter = 2
 
 [node name="FrontCard" type="PanelContainer" parent="FrontWrap"]
-custom_minimum_size = Vector2(124, 174)
+custom_minimum_size = Vector2(152, 206)
 layout_mode = 2
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_reward_card")
@@ -56,11 +56,11 @@ theme_override_styles/panel = SubResource("StyleBoxFlat_reward_card")
 [node name="VBox" type="VBoxContainer" parent="FrontWrap/FrontCard"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 4
+theme_override_constants/separation = 6
 alignment = 1
 
 [node name="IconRect" type="TextureRect" parent="FrontWrap/FrontCard/VBox"]
-custom_minimum_size = Vector2(56, 56)
+custom_minimum_size = Vector2(68, 68)
 layout_mode = 2
 size_flags_horizontal = 4
 mouse_filter = 2
@@ -77,14 +77,14 @@ theme_override_styles/panel = SubResource("StyleBoxFlat_amount_pill")
 [node name="AmountLabel" type="Label" parent="FrontWrap/FrontCard/VBox/AmountPill"]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.88, 0.32, 1)
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 21
 text = "+500"
 horizontal_alignment = 1
 
 [node name="NameLabel" type="Label" parent="FrontWrap/FrontCard/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 21
 text = "Vàng Chợ"
 horizontal_alignment = 1
 text_overrun_behavior = 3
@@ -92,7 +92,7 @@ text_overrun_behavior = 3
 [node name="NoteLabel" type="Label" parent="FrontWrap/FrontCard/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.78, 0.74, 0.94, 0.9)
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 18
 text = "Gói lớn"
 horizontal_alignment = 1
 text_overrun_behavior = 3

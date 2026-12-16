@@ -170,7 +170,7 @@ grow_vertical = 2
 mouse_filter = 2
 
 [node name="DialogFrame" type="Control" parent="Center"]
-custom_minimum_size = Vector2(1460, 880)
+custom_minimum_size = Vector2(1660, 960)
 layout_mode = 2
 
 [node name="ModalBg" type="Panel" parent="Center/DialogFrame"]
@@ -188,10 +188,10 @@ layout_mode = 1
 anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
-offset_left = -290.0
+offset_left = -330.0
 offset_top = -14.0
-offset_right = 290.0
-offset_bottom = 94.0
+offset_right = 330.0
+offset_bottom = 98.0
 grow_horizontal = 2
 mouse_filter = 2
 texture = ExtResource("4_title_banner")
@@ -210,7 +210,7 @@ theme_override_colors/font_color = Color(1, 0.96, 0.84, 1)
 theme_override_colors/font_outline_color = Color(0.28, 0.14, 0.04, 0.96)
 theme_override_constants/outline_size = 6
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 40
+theme_override_font_sizes/font_size = 46
 text = "Điểm danh 14 ngày"
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -220,10 +220,10 @@ layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -88.0
-offset_top = 18.0
-offset_right = -14.0
-offset_bottom = 92.0
+offset_left = -96.0
+offset_top = 14.0
+offset_right = -12.0
+offset_bottom = 98.0
 grow_horizontal = 0
 focus_mode = 0
 mouse_default_cursor_shape = 2
@@ -259,7 +259,7 @@ theme_override_colors/font_color = Color(1, 0.88, 0.48, 1)
 theme_override_colors/font_outline_color = Color(0.02, 0.08, 0.1, 0.9)
 theme_override_constants/outline_size = 3
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 24
+theme_override_font_sizes/font_size = 28
 text = "Đã nhận: 0 / 14 ngày"
 vertical_alignment = 1
 
@@ -270,7 +270,7 @@ theme_override_colors/font_color = Color(0.88, 0.97, 0.98, 0.96)
 theme_override_colors/font_outline_color = Color(0.02, 0.08, 0.1, 0.8)
 theme_override_constants/outline_size = 3
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 26
 text = "Đăng nhập mỗi ngày nhận quà tăng dần — Mốc Ngày 7 & Ngày 14 cực giá trị!"
 vertical_alignment = 1
 
@@ -288,16 +288,16 @@ theme_override_constants/v_separation = 12
 columns = 7
 
 [node name="FooterBar" type="PanelContainer" parent="Center/DialogFrame/ContentVBox"]
-custom_minimum_size = Vector2(0, 112)
+custom_minimum_size = Vector2(0, 130)
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_footer_bar")
 
 [node name="FooterHBox" type="HBoxContainer" parent="Center/DialogFrame/ContentVBox/FooterBar"]
 layout_mode = 2
-theme_override_constants/separation = 18
+theme_override_constants/separation = 20
 
 [node name="PreviewIconWrap" type="PanelContainer" parent="Center/DialogFrame/ContentVBox/FooterBar/FooterHBox"]
-custom_minimum_size = Vector2(82, 82)
+custom_minimum_size = Vector2(94, 94)
 layout_mode = 2
 size_flags_vertical = 4
 theme_override_styles/panel = SubResource("StyleBoxFlat_preview_icon")
@@ -313,7 +313,7 @@ stretch_mode = 5
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 4
-theme_override_constants/separation = 3
+theme_override_constants/separation = 4
 
 [node name="SelectedDayLabel" type="Label" parent="Center/DialogFrame/ContentVBox/FooterBar/FooterHBox/PreviewTextVBox"]
 layout_mode = 2
@@ -321,7 +321,7 @@ theme_override_colors/font_color = Color(1, 0.90, 0.52, 1)
 theme_override_colors/font_outline_color = Color(0.02, 0.08, 0.1, 0.9)
 theme_override_constants/outline_size = 3
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 26
+theme_override_font_sizes/font_size = 30
 text = "Ngày 1 · Vàng Khởi Nghiệp"
 
 [node name="SelectedRewardLabel" type="Label" parent="Center/DialogFrame/ContentVBox/FooterBar/FooterHBox/PreviewTextVBox"]
@@ -330,7 +330,7 @@ theme_override_colors/font_color = Color(0.96, 0.99, 1, 1)
 theme_override_colors/font_outline_color = Color(0.02, 0.08, 0.1, 0.85)
 theme_override_constants/outline_size = 3
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 26
 text = "Phần thưởng: +200 Vàng"
 
 [node name="StatusLabel" type="Label" parent="Center/DialogFrame/ContentVBox/FooterBar/FooterHBox/PreviewTextVBox"]
@@ -339,11 +339,11 @@ theme_override_colors/font_color = Color(0.58, 0.96, 0.78, 1)
 theme_override_colors/font_outline_color = Color(0.02, 0.08, 0.1, 0.85)
 theme_override_constants/outline_size = 2
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 19
+theme_override_font_sizes/font_size = 24
 text = "Hôm nay bạn có thể nhận thưởng điểm danh!"
 
 [node name="ClaimBtn" type="Button" parent="Center/DialogFrame/ContentVBox/FooterBar/FooterHBox"]
-custom_minimum_size = Vector2(316, 76)
+custom_minimum_size = Vector2(356, 84)
 layout_mode = 2
 size_flags_vertical = 4
 focus_mode = 0
@@ -353,7 +353,7 @@ theme_override_colors/font_disabled_color = Color(0.86, 0.92, 0.94, 0.88)
 theme_override_colors/font_outline_color = Color(0.08, 0.24, 0.12, 0.95)
 theme_override_constants/outline_size = 4
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 28
+theme_override_font_sizes/font_size = 32
 theme_override_styles/normal = SubResource("StyleBoxTexture_claim_normal")
 theme_override_styles/hover = SubResource("StyleBoxTexture_claim_hover")
 theme_override_styles/pressed = SubResource("StyleBoxTexture_claim_pressed")

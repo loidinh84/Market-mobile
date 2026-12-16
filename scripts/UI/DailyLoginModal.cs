@@ -194,7 +194,7 @@ public partial class DailyLoginModal : Control
 				Name = $"DayCard_{meta.Day:D2}",
 				SizeFlagsHorizontal = SizeFlags.ExpandFill,
 				SizeFlagsVertical = SizeFlags.ExpandFill,
-				CustomMinimumSize = new Vector2(0, 212)
+				CustomMinimumSize = new Vector2(0, 236)
 			};
 
 			var wrapper = new Control
@@ -233,7 +233,7 @@ public partial class DailyLoginModal : Control
 				MouseFilter = MouseFilterEnum.Ignore
 			};
 			dayLabel.AddThemeFontOverride("font", OrcishFont);
-			dayLabel.AddThemeFontSizeOverride("font_size", meta.IsMilestone ? 20 : 19);
+			dayLabel.AddThemeFontSizeOverride("font_size", meta.IsMilestone ? 24 : 23);
 			dayLabel.AddThemeColorOverride("font_color", meta.IsMilestone ? new Color(1f, 0.96f, 0.72f) : new Color(0.95f, 0.98f, 1f));
 			dayLabel.AddThemeColorOverride("font_outline_color", new Color(0.05f, 0.12f, 0.16f, 0.92f));
 			dayLabel.AddThemeConstantOverride("outline_size", 3);
@@ -249,7 +249,7 @@ public partial class DailyLoginModal : Control
 
 			var iconRect = new TextureRect
 			{
-				CustomMinimumSize = meta.IsMilestone ? new Vector2(82, 82) : new Vector2(72, 72),
+				CustomMinimumSize = meta.IsMilestone ? new Vector2(90, 90) : new Vector2(80, 80),
 				ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
 				StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
 				Texture = ResourceLoader.Load<Texture2D>(meta.IconPath),
@@ -267,7 +267,7 @@ public partial class DailyLoginModal : Control
 				MouseFilter = MouseFilterEnum.Ignore
 			};
 			amountLabel.AddThemeFontOverride("font", OrcishFont);
-			amountLabel.AddThemeFontSizeOverride("font_size", meta.IsMilestone ? 19 : 22);
+			amountLabel.AddThemeFontSizeOverride("font_size", meta.IsMilestone ? 24 : 26);
 			amountLabel.AddThemeColorOverride("font_color", new Color(1f, 0.90f, 0.44f));
 			amountLabel.AddThemeColorOverride("font_outline_color", new Color(0.04f, 0.10f, 0.14f, 0.95f));
 			amountLabel.AddThemeConstantOverride("outline_size", 3);
@@ -283,7 +283,7 @@ public partial class DailyLoginModal : Control
 				MouseFilter = MouseFilterEnum.Ignore
 			};
 			nameLabel.AddThemeFontOverride("font", OrcishFont);
-			nameLabel.AddThemeFontSizeOverride("font_size", 15);
+			nameLabel.AddThemeFontSizeOverride("font_size", 21);
 			nameLabel.AddThemeColorOverride("font_color", meta.IsMilestone ? new Color(1f, 0.86f, 0.42f) : new Color(0.84f, 0.96f, 0.98f));
 			nameLabel.AddThemeColorOverride("font_outline_color", new Color(0.02f, 0.08f, 0.10f, 0.85f));
 			nameLabel.AddThemeConstantOverride("outline_size", 2);
@@ -296,10 +296,10 @@ public partial class DailyLoginModal : Control
 				MouseFilter = MouseFilterEnum.Ignore
 			};
 			todayBadge.SetAnchorsPreset(LayoutPreset.TopWide);
-			todayBadge.OffsetLeft = 18f;
-			todayBadge.OffsetTop = -10f;
-			todayBadge.OffsetRight = -18f;
-			todayBadge.OffsetBottom = 18f;
+			todayBadge.OffsetLeft = 10f;
+			todayBadge.OffsetTop = -12f;
+			todayBadge.OffsetRight = -10f;
+			todayBadge.OffsetBottom = 24f;
 			todayBadge.AddThemeStyleboxOverride("panel", CreatePillStyle(
 				new Color(0.86f, 0.22f, 0.14f, 0.98f),
 				new Color(1f, 0.88f, 0.42f, 1f)));
@@ -311,7 +311,7 @@ public partial class DailyLoginModal : Control
 				MouseFilter = MouseFilterEnum.Ignore
 			};
 			todayLbl.AddThemeFontOverride("font", OrcishFont);
-			todayLbl.AddThemeFontSizeOverride("font_size", 14);
+			todayLbl.AddThemeFontSizeOverride("font_size", 19);
 			todayLbl.AddThemeColorOverride("font_color", Colors.White);
 			todayLbl.AddThemeColorOverride("font_outline_color", new Color(0.28f, 0.04f, 0.02f, 0.95f));
 			todayLbl.AddThemeConstantOverride("outline_size", 2);
@@ -332,7 +332,7 @@ public partial class DailyLoginModal : Control
 			veilVBox.AddThemeConstantOverride("separation", 4);
 			var checkIcon = new TextureRect
 			{
-				CustomMinimumSize = new Vector2(54, 54),
+				CustomMinimumSize = new Vector2(62, 62),
 				Texture = TexCheckGreen,
 				ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
 				StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
@@ -345,7 +345,7 @@ public partial class DailyLoginModal : Control
 				MouseFilter = MouseFilterEnum.Ignore
 			};
 			claimedLbl.AddThemeFontOverride("font", OrcishFont);
-			claimedLbl.AddThemeFontSizeOverride("font_size", 18);
+			claimedLbl.AddThemeFontSizeOverride("font_size", 24);
 			claimedLbl.AddThemeColorOverride("font_color", new Color(0.68f, 1f, 0.78f));
 			claimedLbl.AddThemeColorOverride("font_outline_color", new Color(0.02f, 0.14f, 0.08f, 0.95f));
 			claimedLbl.AddThemeConstantOverride("outline_size", 3);
@@ -602,6 +602,7 @@ public partial class DailyLoginModal : Control
 
 		if (success)
 		{
+			MobileUiHelper.HapticMedium();
 			_inspectedDay = claimedDay;
 			RefreshAll($"Nhận thành công quà Ngày {claimedDay}: {rewardSummary}!", new Color(0.54f, 1f, 0.72f));
 			EmitSignal(SignalName.RewardClaimed, claimedDay, rewardSummary);

@@ -45,32 +45,35 @@ public partial class SettingsPanel : Control
 
 	private static readonly Font OrcishFont = GD.Load<Font>("res://assets/fonts/FZ-Orcish.ttf");
 
+	private static BagCategory _rememberedCategory = BagCategory.All;
+
 	private PlayerDataManager _data;
 	private CoinBar _coinBar;
 	private CoinBar _rauBar;
 
 	private Button[] _filterButtons;
-	private Button _goShopBtn;
 	private ScrollContainer _itemsScroll;
-	private HBoxContainer _itemsRow;
+	private Container _itemsRow;
 	private Control _emptyStateBox;
 	private Label _emptyLabel;
 	private Button _emptyShopBtn;
 
-	// Left showcase pedestal
+	// Right inspector showcase
 	private Control _showcaseItemWrap;
 	private TextureRect _detailIcon;
-	private Control _qtyBadge;
-	private Label _qtyBadgeLabel;
+	private Tween _showcaseFloatTween;
 
-	// Right inspector panel
+	// Right inspector info & actions
 	private Control _detailContent;
 	private Control _detailEmptyHint;
 	private Label _detailTitle;
+	private PanelContainer _tagChip;
+	private Label _detailTagLabel;
 	private Label _detailQtyLabel;
 	private Label _detailSummary;
 	private Label _detailDesc;
 	private Button _detailActionBtn;
+	private Button _openAllBtn;
 
 	// Gift Reward Celebration Modal
 	private Control _giftModal;
@@ -122,25 +125,26 @@ public partial class SettingsPanel : Control
 			GetNodeOrNull<Button>("BottomDock/FilterRow/FilterResourcesBtn"),
 			GetNodeOrNull<Button>("BottomDock/FilterRow/FilterGiftBagsBtn")
 		};
-		_goShopBtn = GetNodeOrNull<Button>("BottomDock/FilterRow/GoShopBtn");
 		_itemsScroll = GetNodeOrNull<ScrollContainer>("BottomDock/TrayPanel/TrayContent/Scroll");
-		_itemsRow = GetNodeOrNull<HBoxContainer>("BottomDock/TrayPanel/TrayContent/Scroll/ItemsRow");
+		_itemsRow = GetNodeOrNull<Container>("BottomDock/TrayPanel/TrayContent/Scroll/ItemsRow");
 		_emptyStateBox = GetNodeOrNull<Control>("BottomDock/TrayPanel/TrayContent/EmptyStateBox");
 		_emptyLabel = GetNodeOrNull<Label>("BottomDock/TrayPanel/TrayContent/EmptyStateBox/EmptyLabel");
 		_emptyShopBtn = GetNodeOrNull<Button>("BottomDock/TrayPanel/TrayContent/EmptyStateBox/EmptyShopBtn");
 
-		_showcaseItemWrap = GetNodeOrNull<Control>("UpperStage/ShowcaseArea/ItemShowcaseWrap");
-		_detailIcon = GetNodeOrNull<TextureRect>("UpperStage/ShowcaseArea/ItemShowcaseWrap/IconRect");
-		_qtyBadge = GetNodeOrNull<Control>("UpperStage/ShowcaseArea/QtyBadge");
-		_qtyBadgeLabel = GetNodeOrNull<Label>("UpperStage/ShowcaseArea/QtyBadge/QtyBadgeLabel");
+		_showcaseItemWrap = GetNodeOrNull<Control>("UpperStage/InspectorCard/DetailContent/ShowcaseArea/ItemShowcaseWrap");
+		_detailIcon = GetNodeOrNull<TextureRect>("UpperStage/InspectorCard/DetailContent/ShowcaseArea/ItemShowcaseWrap/IconRect");
 
 		_detailContent = GetNodeOrNull<Control>("UpperStage/InspectorCard/DetailContent");
 		_detailEmptyHint = GetNodeOrNull<Control>("UpperStage/InspectorCard/EmptyHint");
 		_detailTitle = GetNodeOrNull<Label>("UpperStage/InspectorCard/DetailContent/TitleBanner/DetailTitle");
-		_detailQtyLabel = GetNodeOrNull<Label>("UpperStage/InspectorCard/DetailContent/DescBox/DescVBox/DetailQty");
-		_detailSummary = GetNodeOrNull<Label>("UpperStage/InspectorCard/DetailContent/DescBox/DescVBox/DetailSummary");
-		_detailDesc = GetNodeOrNull<Label>("UpperStage/InspectorCard/DetailContent/DescBox/DescVBox/DetailDesc");
-		_detailActionBtn = GetNodeOrNull<Button>("UpperStage/InspectorCard/DetailContent/ActionBtn");
+		_tagChip = GetNodeOrNull<PanelContainer>("UpperStage/InspectorCard/DetailContent/MetaChipsRow/TagChip");
+		_detailTagLabel = GetNodeOrNull<Label>("UpperStage/InspectorCard/DetailContent/MetaChipsRow/TagChip/DetailTag");
+		_detailQtyLabel = GetNodeOrNull<Label>("UpperStage/InspectorCard/DetailContent/MetaChipsRow/QtyChip/DetailQty");
+		_detailSummary = GetNodeOrNull<Label>("UpperStage/InspectorCard/DetailContent/InfoStack/SummaryCallout/SummaryHBox/DetailSummary")
+			?? GetNodeOrNull<Label>("UpperStage/InspectorCard/DetailContent/InfoStack/SummaryCallout/DetailSummary");
+		_detailDesc = GetNodeOrNull<Label>("UpperStage/InspectorCard/DetailContent/InfoStack/DetailDesc");
+		_detailActionBtn = GetNodeOrNull<Button>("UpperStage/InspectorCard/DetailContent/ActionRow/ActionBtn");
+		_openAllBtn = GetNodeOrNull<Button>("UpperStage/InspectorCard/DetailContent/ActionRow/OpenAllBtn");
 
 		_giftModal = GetNodeOrNull<Control>("GiftRewardModal");
 		_giftBackdrop = GetNodeOrNull<Control>("GiftRewardModal/Backdrop");
@@ -168,9 +172,9 @@ public partial class SettingsPanel : Control
 			}
 		}
 
-		if (_goShopBtn != null) _goShopBtn.Pressed += () => EmitSignal(SignalName.GoToShopRequested, 1);
 		if (_emptyShopBtn != null) _emptyShopBtn.Pressed += OnEmptyActionPressed;
 		if (_detailActionBtn != null) _detailActionBtn.Pressed += OnDetailActionPressed;
+		if (_openAllBtn != null) _openAllBtn.Pressed += OnOpenAllGiftPressed;
 
 		if (_data != null)
 		{
@@ -179,20 +183,25 @@ public partial class SettingsPanel : Control
 			_data.InventoryChanged += OnInventoryDataChanged;
 			_data.CurrenciesChanged += OnCurrenciesDataChanged;
 			_data.GachaStateChanged += OnGachaStateChanged;
+			_data.RedDotSettingChanged += OnRedDotSettingChanged;
 		}
 
 		UIButtonHelper.AttachToAllButtons(this);
-		SwitchCategory(BagCategory.All);
+		MobileUiHelper.AttachElasticOverscroll(_itemsScroll);
+		StartShowcaseFloatAnimation();
+		SwitchCategory(_rememberedCategory);
 	}
 
 	public override void _ExitTree()
 	{
 		_giftAnimTween?.Kill();
+		_showcaseFloatTween?.Kill();
 		if (_data != null)
 		{
 			_data.InventoryChanged -= OnInventoryDataChanged;
 			_data.CurrenciesChanged -= OnCurrenciesDataChanged;
 			_data.GachaStateChanged -= OnGachaStateChanged;
+			_data.RedDotSettingChanged -= OnRedDotSettingChanged;
 		}
 	}
 
@@ -290,6 +299,7 @@ public partial class SettingsPanel : Control
 	private void SwitchCategory(BagCategory category)
 	{
 		_currentCategory = category;
+		_rememberedCategory = category;
 		for (int i = 0; i < _filterButtons.Length; i++)
 		{
 			var btn = _filterButtons[i];
@@ -318,19 +328,20 @@ public partial class SettingsPanel : Control
 				btn.AddThemeStyleboxOverride("focus", _styleFilterFocusEmpty);
 			}
 
-			btn.CustomMinimumSize = new Vector2(btn.CustomMinimumSize.X, active ? 60f : 54f);
+			btn.CustomMinimumSize = new Vector2(btn.CustomMinimumSize.X, active ? 74f : 68f);
 			btn.AddThemeColorOverride("font_color", textColor);
 			btn.AddThemeColorOverride("font_hover_color", ColorTabActiveText);
 			btn.AddThemeColorOverride("font_pressed_color", ColorTabActiveText);
 			btn.AddThemeColorOverride("font_focus_color", textColor);
 			btn.AddThemeColorOverride("font_outline_color", outlineColor);
 			btn.AddThemeConstantOverride("outline_size", active ? 4 : 3);
-			btn.AddThemeFontSizeOverride("font_size", active ? 25 : 24);
+			btn.AddThemeFontSizeOverride("font_size", active ? 30 : 28);
 		}
 
 		if (_itemsScroll != null)
 		{
 			_itemsScroll.ScrollHorizontal = 0;
+			_itemsScroll.ScrollVertical = 0;
 		}
 
 		RebuildGrid();
@@ -495,6 +506,7 @@ public partial class SettingsPanel : Control
 
 		_visibleEntries.Clear();
 		_visibleEntries.AddRange(CollectEntries());
+		UpdateGiftBagTabBreadcrumb();
 
 		bool hasItems = _visibleEntries.Count > 0;
 		if (_itemsScroll != null) _itemsScroll.Visible = hasItems;
@@ -552,17 +564,23 @@ public partial class SettingsPanel : Control
 	{
 		var btn = new Button
 		{
-			CustomMinimumSize = new Vector2(146, 206),
+			CustomMinimumSize = new Vector2(172, 206),
+			SizeFlagsHorizontal = SizeFlags.ShrinkCenter,
 			SizeFlagsVertical = SizeFlags.ShrinkCenter,
 			FocusMode = FocusModeEnum.None,
 			Flat = true,
+			MouseFilter = MouseFilterEnum.Pass,
 			MouseDefaultCursorShape = CursorShape.PointingHand
 		};
 		btn.AddThemeStyleboxOverride("normal", _styleFilterFocusEmpty);
 		btn.AddThemeStyleboxOverride("hover", _styleFilterFocusEmpty);
 		btn.AddThemeStyleboxOverride("pressed", _styleFilterFocusEmpty);
 		btn.AddThemeStyleboxOverride("focus", _styleFilterFocusEmpty);
-		btn.Pressed += () => SelectEntry(entry.Id);
+		btn.Pressed += () =>
+		{
+			if (MobileUiHelper.WasScrollDraggedRecently) return;
+			SelectEntry(entry.Id);
+		};
 
 		var vbox = new VBoxContainer
 		{
@@ -575,7 +593,7 @@ public partial class SettingsPanel : Control
 
 		var slotFrame = new PanelContainer
 		{
-			CustomMinimumSize = new Vector2(138, 138),
+			CustomMinimumSize = new Vector2(142, 142),
 			SizeFlagsHorizontal = SizeFlags.ShrinkCenter,
 			MouseFilter = MouseFilterEnum.Ignore
 		};
@@ -619,7 +637,7 @@ public partial class SettingsPanel : Control
 		qtyLabel.OffsetTop = -34;
 		qtyLabel.OffsetBottom = -8;
 		qtyLabel.AddThemeFontOverride("font", OrcishFont);
-		qtyLabel.AddThemeFontSizeOverride("font_size", 20);
+		qtyLabel.AddThemeFontSizeOverride("font_size", 24);
 		qtyLabel.AddThemeColorOverride("font_color", new Color(1f, 0.99f, 0.95f, 1f));
 		qtyLabel.AddThemeColorOverride("font_outline_color", new Color(0.03f, 0.12f, 0.16f, 0.96f));
 		qtyLabel.AddThemeConstantOverride("outline_size", 4);
@@ -628,7 +646,7 @@ public partial class SettingsPanel : Control
 		var nameLabel = new Label
 		{
 			Text = entry.Name,
-			CustomMinimumSize = new Vector2(146, 56),
+			CustomMinimumSize = new Vector2(168, 56),
 			HorizontalAlignment = HorizontalAlignment.Center,
 			VerticalAlignment = VerticalAlignment.Top,
 			AutowrapMode = TextServer.AutowrapMode.WordSmart,
@@ -636,7 +654,7 @@ public partial class SettingsPanel : Control
 			MouseFilter = MouseFilterEnum.Ignore
 		};
 		nameLabel.AddThemeFontOverride("font", OrcishFont);
-		nameLabel.AddThemeFontSizeOverride("font_size", 19);
+		nameLabel.AddThemeFontSizeOverride("font_size", 23);
 		nameLabel.AddThemeColorOverride("font_color", isSelected ? new Color(1f, 0.96f, 0.78f, 1f) : new Color(0.92f, 0.98f, 0.96f, 0.95f));
 		nameLabel.AddThemeColorOverride("font_outline_color", new Color(0.02f, 0.12f, 0.16f, 0.92f));
 		nameLabel.AddThemeConstantOverride("outline_size", 3);
@@ -652,13 +670,41 @@ public partial class SettingsPanel : Control
 		RebuildGrid();
 	}
 
+	private void OnRedDotSettingChanged(bool enabled)
+	{
+		UpdateGiftBagTabBreadcrumb();
+	}
+
+	private void UpdateGiftBagTabBreadcrumb()
+	{
+		if (_filterButtons == null || _filterButtons.Length <= (int)BagCategory.GiftBags || _data == null) return;
+		var giftTabBtn = _filterButtons[(int)BagCategory.GiftBags];
+		if (giftTabBtn == null) return;
+		int totalBags = 0;
+		foreach (var bag in GameCatalog.GiftBags)
+		{
+			totalBags += Mathf.Max(0, _data.GetItemQuantity(bag.Id));
+		}
+		MobileUiHelper.SetControlRedDot(giftTabBtn, totalBags > 0, totalBags, null, new Vector2(4f, -4f));
+	}
+
+	private void StartShowcaseFloatAnimation()
+	{
+		if (_detailIcon == null) return;
+		_showcaseFloatTween?.Kill();
+		_detailIcon.Position = Vector2.Zero;
+		_showcaseFloatTween = CreateTween().SetLoops();
+		_showcaseFloatTween.SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
+		_showcaseFloatTween.TweenProperty(_detailIcon, "position:y", -7f, 1.45f);
+		_showcaseFloatTween.TweenProperty(_detailIcon, "position:y", 4f, 1.45f);
+	}
+
 	private void UpdateInspector()
 	{
 		bool hasSelection = _selectedEntry != null;
 		if (_detailContent != null) _detailContent.Visible = hasSelection;
 		if (_detailEmptyHint != null) _detailEmptyHint.Visible = !hasSelection;
 		if (_showcaseItemWrap != null) _showcaseItemWrap.Visible = hasSelection;
-		if (_qtyBadge != null) _qtyBadge.Visible = hasSelection;
 		if (!hasSelection) return;
 
 		if (_detailIcon != null)
@@ -666,20 +712,21 @@ public partial class SettingsPanel : Control
 			_detailIcon.Texture = LoadIcon(_selectedEntry.IconPath);
 			_detailIcon.Modulate = _selectedEntry.IconTint;
 		}
-		if (_qtyBadgeLabel != null)
-		{
-			_qtyBadgeLabel.Text = _selectedEntry.BadgeText ?? $"x{_selectedEntry.Quantity}";
-		}
 		if (_detailTitle != null)
 		{
 			_detailTitle.Text = _selectedEntry.Name;
 		}
+		if (_detailTagLabel != null)
+		{
+			_detailTagLabel.Text = string.IsNullOrWhiteSpace(_selectedEntry.Tag) ? "Vật phẩm" : _selectedEntry.Tag;
+			_detailTagLabel.AddThemeColorOverride("font_color", _selectedEntry.AccentColor.Lerp(Colors.White, 0.25f));
+		}
 		if (_detailQtyLabel != null)
 		{
 			_detailQtyLabel.Text = (_selectedEntry.Id == "res_coins" || _selectedEntry.Id == "res_rau")
-				? $"Hiện có: {_selectedEntry.Quantity:N0}"
-				: $"Số lượng sở hữu: x{_selectedEntry.Quantity}";
-			_detailQtyLabel.AddThemeColorOverride("font_color", new Color(0.96f, 0.99f, 0.97f, 1f));
+				? $"Đang có: {_selectedEntry.Quantity:N0}"
+				: $"Sở hữu: x{_selectedEntry.Quantity}";
+			_detailQtyLabel.AddThemeColorOverride("font_color", new Color(1f, 0.93f, 0.64f, 1f));
 		}
 		if (_detailSummary != null)
 		{
@@ -690,13 +737,14 @@ public partial class SettingsPanel : Control
 			_detailDesc.Text = _selectedEntry.Description;
 		}
 
+		bool isGiftBag = _selectedEntry.Category == BagCategory.GiftBags;
 		if (_detailActionBtn != null)
 		{
 			_detailActionBtn.Visible = true;
-			_detailActionBtn.Disabled = false;
-			if (_selectedEntry.Category == BagCategory.GiftBags)
+			_detailActionBtn.Disabled = _isOpeningGift;
+			if (isGiftBag)
 			{
-				_detailActionBtn.Text = "Mở Túi Quà";
+				_detailActionBtn.Text = _selectedEntry.Quantity >= 2 ? "Mở 1 túi" : "Mở Túi Quà";
 			}
 			else if (_selectedEntry.Id == "res_gacha_ticket")
 			{
@@ -709,6 +757,179 @@ public partial class SettingsPanel : Control
 			else
 			{
 				_detailActionBtn.Text = "Mua thêm ở Cửa hàng";
+			}
+		}
+
+		if (_openAllBtn != null)
+		{
+			bool showBatch = isGiftBag && _selectedEntry.Quantity >= 2;
+			_openAllBtn.Visible = showBatch;
+			_openAllBtn.Disabled = _isOpeningGift;
+			if (showBatch)
+			{
+				int batchCount = Mathf.Min(_selectedEntry.Quantity, 10);
+				_openAllBtn.Text = batchCount == _selectedEntry.Quantity
+					? $"Mở tất cả (x{batchCount})"
+					: $"Mở nhanh x{batchCount}";
+			}
+		}
+	}
+
+	private void OnOpenAllGiftPressed()
+	{
+		if (_selectedEntry == null || _selectedEntry.Category != BagCategory.GiftBags || _isOpeningGift || _data == null) return;
+		int count = Mathf.Clamp(_selectedEntry.Quantity, 1, 10);
+		if (count <= 1)
+		{
+			OnDetailActionPressed();
+			return;
+		}
+
+		string giftId = _selectedEntry.Id;
+		string bagName = _selectedEntry.Name;
+		string iconPath = _selectedEntry.IconPath;
+		Color iconTint = _selectedEntry.IconTint;
+
+		if (_data.IsOnlineSession && ApiClient.Instance != null)
+		{
+			_ = OpenGiftBatchOnlineAsync(giftId, bagName, iconPath, iconTint, count);
+			return;
+		}
+
+		var combined = new List<PlayerDataManager.GiftRewardEntry>();
+		int opened = 0;
+		for (int i = 0; i < count; i++)
+		{
+			if (!_data.TryOpenGiftBag(giftId, out var batchRewards, out _)) break;
+			opened++;
+			MergeGiftRewards(combined, batchRewards);
+		}
+		if (opened > 0)
+		{
+			MobileUiHelper.HapticMedium();
+			RebuildGrid();
+			PlayGiftRewardAnimation($"{bagName} (x{opened})", iconPath, iconTint, combined);
+			TriggerCurrencyFlyForRewards(combined);
+		}
+	}
+
+	private async Task OpenGiftBatchOnlineAsync(string giftId, string bagName, string iconPath, Color iconTint, int count)
+	{
+		var api = ApiClient.Instance;
+		if (api == null || _data == null) return;
+
+		_isOpeningGift = true;
+		if (_detailActionBtn != null) _detailActionBtn.Disabled = true;
+		if (_openAllBtn != null)
+		{
+			_openAllBtn.Disabled = true;
+			_openAllBtn.Text = $"Đang mở 0/{count}...";
+		}
+
+		var combined = new List<PlayerDataManager.GiftRewardEntry>();
+		int opened = 0;
+		try
+		{
+			for (int i = 0; i < count; i++)
+			{
+				var res = await api.OpenGiftAsync(giftId);
+				if (!IsInstanceValid(this) || !IsInsideTree()) return;
+				if (!res.Success || res.Data == null) break;
+
+				_data.ApplyServerOpenGift(res.Data, out var stepRewards, out _);
+				MergeGiftRewards(combined, stepRewards);
+				opened++;
+				if (IsInstanceValid(_openAllBtn)) _openAllBtn.Text = $"Đang mở {opened}/{count}...";
+			}
+
+			if (opened > 0)
+			{
+				MobileUiHelper.HapticMedium();
+				RebuildGrid();
+				PlayGiftRewardAnimation($"{bagName} (x{opened})", iconPath, iconTint, combined);
+				TriggerCurrencyFlyForRewards(combined);
+			}
+		}
+		finally
+		{
+			_isOpeningGift = false;
+			if (IsInstanceValid(this) && IsInsideTree())
+			{
+				UpdateInspector();
+			}
+		}
+	}
+
+	private static void MergeGiftRewards(List<PlayerDataManager.GiftRewardEntry> target, List<PlayerDataManager.GiftRewardEntry> incoming)
+	{
+		if (incoming == null) return;
+		foreach (var item in incoming)
+		{
+			if (item == null) continue;
+			int existingIdx = target.FindIndex(x => x.Name == item.Name && x.IconPath == item.IconPath);
+			if (existingIdx >= 0)
+			{
+				var existing = target[existingIdx];
+				int curVal = ParseLeadingInt(existing.AmountText);
+				int addVal = ParseLeadingInt(item.AmountText);
+				if (curVal > 0 && addVal > 0)
+				{
+					string prefix = existing.AmountText.StartsWith("x") ? "x" : "+";
+					string suffix = existing.AmountText.Contains("Vàng") ? " Vàng"
+						: (existing.AmountText.Contains("Rau") ? " Rau"
+						: (existing.AmountText.Contains("Vé") ? " Vé" : ""));
+					target[existingIdx] = new PlayerDataManager.GiftRewardEntry
+					{
+						Name = existing.Name,
+						AmountText = $"{prefix}{(curVal + addVal):N0}{suffix}",
+						IconPath = existing.IconPath,
+						IconTint = existing.IconTint,
+						AccentColor = existing.AccentColor
+					};
+					continue;
+				}
+			}
+			target.Add(new PlayerDataManager.GiftRewardEntry
+			{
+				Name = item.Name,
+				AmountText = item.AmountText,
+				IconPath = item.IconPath,
+				IconTint = item.IconTint,
+				AccentColor = item.AccentColor
+			});
+		}
+	}
+
+	private static int ParseLeadingInt(string text)
+	{
+		if (string.IsNullOrWhiteSpace(text)) return 0;
+		var sb = new System.Text.StringBuilder();
+		foreach (char ch in text)
+		{
+			if (char.IsDigit(ch)) sb.Append(ch);
+			else if (sb.Length > 0 && ch != ',' && ch != '.') break;
+		}
+		return int.TryParse(sb.ToString(), out int val) ? val : 0;
+	}
+
+	private void TriggerCurrencyFlyForRewards(List<PlayerDataManager.GiftRewardEntry> rewards)
+	{
+		if (rewards == null || !IsInsideTree()) return;
+		Vector2 origin = GetViewportRect().Size * 0.5f;
+		bool flewGold = false;
+		bool flewRau = false;
+		foreach (var r in rewards)
+		{
+			if (r == null) continue;
+			if (!flewGold && _coinBar != null && ((r.IconPath?.Contains("coin") ?? false) || (r.Name?.Contains("Vàng") ?? false)))
+			{
+				flewGold = true;
+				MobileUiHelper.PlayCurrencyFlyEffect(this, "res://assets/sprites/icons/coin.png", origin, _coinBar.GetIconGlobalCenter(), 7, () => _coinBar?.PlayReceivePulse());
+			}
+			if (!flewRau && _rauBar != null && ((r.IconPath?.Contains("rau") ?? false) || (r.Name?.Contains("Rau") ?? false)))
+			{
+				flewRau = true;
+				MobileUiHelper.PlayCurrencyFlyEffect(this, "res://assets/sprites/icons/rau.png", origin, _rauBar.GetIconGlobalCenter(), 6, () => _rauBar?.PlayReceivePulse());
 			}
 		}
 	}
@@ -733,8 +954,10 @@ public partial class SettingsPanel : Control
 
 			if (_data != null && _data.TryOpenGiftBag(openedGiftId, out var rewards, out _))
 			{
+				MobileUiHelper.HapticMedium();
 				RebuildGrid();
 				PlayGiftRewardAnimation(openedBagName, openedIconPath, openedIconTint, rewards);
+				TriggerCurrencyFlyForRewards(rewards);
 			}
 		}
 		else if (_selectedEntry.Id == "res_gacha_ticket")
@@ -766,9 +989,11 @@ public partial class SettingsPanel : Control
 
 			if (res.Success && res.Data != null)
 			{
+				MobileUiHelper.HapticMedium();
 				_data.ApplyServerOpenGift(res.Data, out var rewards, out _);
 				RebuildGrid();
 				PlayGiftRewardAnimation(bagName, iconPath, iconTint, rewards);
+				TriggerCurrencyFlyForRewards(rewards);
 			}
 			else if (_detailQtyLabel != null)
 			{
@@ -992,11 +1217,25 @@ public partial class SettingsPanel : Control
 			MouseFilter = MouseFilterEnum.Ignore
 		};
 		nameLabel.AddThemeFontOverride("font", OrcishFont);
-		nameLabel.AddThemeFontSizeOverride("font_size", 22);
+		nameLabel.AddThemeFontSizeOverride("font_size", 25);
 		nameLabel.AddThemeColorOverride("font_color", Colors.White);
 		vbox.AddChild(nameLabel);
 
 		return panel;
+	}
+
+	public bool HandleBackRequest()
+	{
+		if (!Visible) return false;
+		if (_giftModal != null && _giftModal.Visible)
+		{
+			if (_canDismissGiftModal)
+			{
+				CloseGiftRewardModal();
+			}
+			return true;
+		}
+		return false;
 	}
 
 	private void OnGiftBackdropInput(InputEvent @event)

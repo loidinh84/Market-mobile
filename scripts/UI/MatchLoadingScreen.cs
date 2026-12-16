@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Godot;
 using MarketMobile.Core;
 using MarketMobile.Gameplay;
+using MarketMobile.Utils;
 
 namespace MarketMobile.UI;
 
@@ -76,6 +77,9 @@ public partial class MatchLoadingScreen : Control
 
 	private readonly List<LoadingPlayerCard> _playerCards = new();
 	private readonly Godot.Collections.Array _threadedProgressArray = new();
+	private Label _loadingTipLabel;
+	private int _loadingTipStartIdx = 0;
+	private int _loadingTipShownIdx = -1;
 
 	public override void _Ready()
 	{
@@ -118,8 +122,57 @@ public partial class MatchLoadingScreen : Control
 
 		SetupMapBackground(map);
 		BuildVersusCards();
+		SetupRotatingTipBanner();
 		PlayIntroAnimation();
 		BeginThreadedMapLoad();
+	}
+
+	private void SetupRotatingTipBanner()
+	{
+		var tipPanel = new PanelContainer
+		{
+			Name = "LoadingTipBanner",
+			MouseFilter = MouseFilterEnum.Ignore
+		};
+		tipPanel.SetAnchorsPreset(LayoutPreset.CenterBottom);
+		tipPanel.OffsetLeft = -520f;
+		tipPanel.OffsetRight = 520f;
+		tipPanel.OffsetTop = -84f;
+		tipPanel.OffsetBottom = -24f;
+		tipPanel.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+		{
+			BgColor = new Color(0.03f, 0.14f, 0.19f, 0.88f),
+			BorderWidthLeft = 2,
+			BorderWidthTop = 2,
+			BorderWidthRight = 2,
+			BorderWidthBottom = 2,
+			BorderColor = new Color(0.95f, 0.80f, 0.36f, 0.80f),
+			CornerRadiusTopLeft = 16,
+			CornerRadiusTopRight = 16,
+			CornerRadiusBottomRight = 16,
+			CornerRadiusBottomLeft = 16,
+			ContentMarginLeft = 24,
+			ContentMarginTop = 8,
+			ContentMarginRight = 24,
+			ContentMarginBottom = 8
+		});
+
+		_loadingTipLabel = new Label
+		{
+			HorizontalAlignment = HorizontalAlignment.Center,
+			VerticalAlignment = VerticalAlignment.Center,
+			AutowrapMode = TextServer.AutowrapMode.WordSmart,
+			MouseFilter = MouseFilterEnum.Ignore
+		};
+		if (OrcishFont != null) _loadingTipLabel.AddThemeFontOverride("font", OrcishFont);
+		_loadingTipLabel.AddThemeFontSizeOverride("font_size", 24);
+		_loadingTipLabel.AddThemeColorOverride("font_color", new Color(1f, 0.95f, 0.78f, 0.98f));
+		tipPanel.AddChild(_loadingTipLabel);
+		AddChild(tipPanel);
+
+		_loadingTipStartIdx = (int)(Time.GetTicksMsec() % (ulong)MobileUiHelper.GameplayTips.Length);
+		_loadingTipShownIdx = _loadingTipStartIdx;
+		_loadingTipLabel.Text = MobileUiHelper.GetGameplayTip(_loadingTipShownIdx);
 	}
 
 	public override void _ExitTree()
@@ -174,6 +227,16 @@ public partial class MatchLoadingScreen : Control
 
 		float dt = (float)delta;
 		_elapsed += dt;
+
+		if (_loadingTipLabel != null && MobileUiHelper.GameplayTips.Length > 0)
+		{
+			int nextTip = (_loadingTipStartIdx + (int)(_elapsed / 3.2f)) % MobileUiHelper.GameplayTips.Length;
+			if (nextTip != _loadingTipShownIdx)
+			{
+				_loadingTipShownIdx = nextTip;
+				_loadingTipLabel.Text = MobileUiHelper.GetGameplayTip(nextTip);
+			}
+		}
 
 		bool realLoaded = false;
 		if (_threadedRequested)

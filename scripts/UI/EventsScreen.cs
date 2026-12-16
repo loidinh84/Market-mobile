@@ -193,6 +193,7 @@ public partial class EventsScreen : Control
 		{
 			_data.CurrenciesChanged += OnSharedCurrenciesChanged;
 			_data.GachaStateChanged += OnGachaStateChanged;
+			_data.RedDotSettingChanged += OnRedDotSettingChanged;
 			SyncAllBalancesAndPity(animate: false);
 
 			if (_data.IsOnlineSession)
@@ -229,6 +230,7 @@ public partial class EventsScreen : Control
 		{
 			_data.CurrenciesChanged -= OnSharedCurrenciesChanged;
 			_data.GachaStateChanged -= OnGachaStateChanged;
+			_data.RedDotSettingChanged -= OnRedDotSettingChanged;
 		}
 	}
 
@@ -263,6 +265,46 @@ public partial class EventsScreen : Control
 		{
 			node.Reparent(modalHost, keepGlobalTransform: false);
 		}
+	}
+
+	/// <summary>
+	/// Xử lý nút Back trên Android khi đang ở tab Sự kiện (đóng modal con hoặc quay lại danh sách poster).
+	/// </summary>
+	public bool HandleBackRequest()
+	{
+		if (!Visible) return false;
+		if (_rulesModal != null && _rulesModal.Visible)
+		{
+			CloseRulesModal();
+			return true;
+		}
+		if (_dropRateModal != null && _dropRateModal.Visible)
+		{
+			CloseDropRateModal();
+			return true;
+		}
+		if (_buyTicketModal != null && _buyTicketModal.Visible)
+		{
+			CloseBuyTicketModal();
+			return true;
+		}
+		if (_rewardModal != null && _rewardModal.Visible)
+		{
+			CloseRewardModal();
+			return true;
+		}
+		if (_isRolling) return true;
+		if (_isInHallRewardMode)
+		{
+			CloseHallRewardView();
+			return true;
+		}
+		if (_gachaDetailView != null && _gachaDetailView.Visible)
+		{
+			ShowPosterList(animate: true);
+			return true;
+		}
+		return false;
 	}
 
 	/// <summary>
@@ -366,6 +408,8 @@ public partial class EventsScreen : Control
 		_rauBar = GetNodeOrNull<CoinBar>("CurrenciesHBox/RauBar");
 
 		_posterListView = GetNodeOrNull<Control>("ContentArea/PosterListView");
+		var postersScroll = GetNodeOrNull<ScrollContainer>("ContentArea/PosterListView/PostersScroll");
+		MobileUiHelper.AttachElasticOverscroll(postersScroll);
 		_gachaDetailView = GetNodeOrNull<Control>("ContentArea/GachaDetailView");
 		_posterHitBtn = GetNodeOrNull<Button>("ContentArea/PosterListView/PostersScroll/PostersMargin/PostersVBox/DefaultPosterCard/Body/HitBtn")
 			?? GetNodeOrNull<Button>("ContentArea/PosterListView/PostersScroll/PostersVBox/DefaultPosterCard/HitBtn");
@@ -519,8 +563,8 @@ public partial class EventsScreen : Control
 		if (_hallRoll10Btn != null) _hallRoll10Btn.Pressed += () => OnHallRollAgainPressed(10);
 
 		if (_buyTicketCloseBtn != null) _buyTicketCloseBtn.Pressed += CloseBuyTicketModal;
-		if (_buyTicketMinusBtn != null) _buyTicketMinusBtn.Pressed += () => ChangeTicketQty(-1);
-		if (_buyTicketPlusBtn != null) _buyTicketPlusBtn.Pressed += () => ChangeTicketQty(1);
+		MobileUiHelper.AttachHoldRepeat(_buyTicketMinusBtn, () => ChangeTicketQty(-1));
+		MobileUiHelper.AttachHoldRepeat(_buyTicketPlusBtn, () => ChangeTicketQty(1));
 		if (_buyTicketPreset10Btn != null) _buyTicketPreset10Btn.Pressed += () => ChangeTicketQty(10);
 		if (_buyTicketPreset50Btn != null) _buyTicketPreset50Btn.Pressed += () => ChangeTicketQty(50);
 		if (_maxByGoldBtn != null) _maxByGoldBtn.Pressed += () => SetMaxTicketQtyByCurrency(CurrencyType.Gold);
@@ -553,10 +597,16 @@ public partial class EventsScreen : Control
 		RefreshBuyTicketUI();
 	}
 
+	private void OnRedDotSettingChanged(bool enabled)
+	{
+		UpdateEventBreadcrumbBadges();
+	}
+
 	private void OnGachaStateChanged(int tickets, int pityCount)
 	{
 		_ticketBar?.SetCoins(tickets, animate: true);
 		UpdateMilestonesUI();
+		UpdateEventBreadcrumbBadges();
 	}
 
 	private void SyncAllBalancesAndPity(bool animate)
@@ -567,6 +617,48 @@ public partial class EventsScreen : Control
 		_rauBar?.SetCoins(_data.Rau, animate);
 		UpdateMilestonesUI();
 		RefreshBuyTicketUI();
+		UpdateEventBreadcrumbBadges();
+	}
+
+	private void UpdateEventBreadcrumbBadges()
+	{
+		if (_data == null) return;
+		int claimableMilestones = 0;
+		foreach (int target in PlayerDataManager.GachaMilestoneTargets)
+		{
+			if (_data.GachaMilestoneProgress >= target && !_data.IsGachaMilestoneClaimed(target))
+			{
+				claimableMilestones++;
+			}
+		}
+
+		// Chỉ dẫn trực tiếp ngay nút "Tham gia ngay" của sự kiện Hội chợ xuân 2026
+		if (_posterJoinBtn != null)
+		{
+			if (claimableMilestones > 0)
+			{
+				MobileUiHelper.SetControlRedDot(_posterJoinBtn, true, 0, $"Nhận {claimableMilestones} mốc!", new Vector2(12f, -10f));
+			}
+			else if (_data.GachaTickets > 0)
+			{
+				string ticketLabel = _data.GachaTickets > 999 ? "999+ vé" : $"{_data.GachaTickets} vé";
+				MobileUiHelper.SetControlRedDot(_posterJoinBtn, true, 0, ticketLabel, new Vector2(12f, -10f));
+			}
+			else
+			{
+				MobileUiHelper.SetControlRedDot(_posterJoinBtn, false);
+			}
+		}
+
+		// Chỉ dẫn trong màn Rương May Mắn
+		if (_roll1Btn != null)
+		{
+			MobileUiHelper.SetControlRedDot(_roll1Btn, _data.GachaTickets >= 1 && _data.GachaTickets < 10, 0, null, new Vector2(6f, -6f));
+		}
+		if (_roll10Btn != null)
+		{
+			MobileUiHelper.SetControlRedDot(_roll10Btn, _data.GachaTickets >= 10, 0, null, new Vector2(6f, -6f));
+		}
 	}
 
 	private void UpdateMilestonesUI()
@@ -871,6 +963,7 @@ public partial class EventsScreen : Control
 				_redeemedGiftcodes.Add(code);
 				_data?.AddCurrency(CurrencyType.Gold, 2000);
 				if (_giftcodeInput != null) _giftcodeInput.Text = string.Empty;
+				MobileUiHelper.HapticMedium();
 				ShowToast("Nhận quà thành công: +2,000 Vàng!");
 				break;
 			case "TANTHU2026":
@@ -881,6 +974,7 @@ public partial class EventsScreen : Control
 					_data.AddCurrency(CurrencyType.Rau, 50);
 				}
 				if (_giftcodeInput != null) _giftcodeInput.Text = string.Empty;
+				MobileUiHelper.HapticMedium();
 				ShowToast("Nhận quà thành công: +1,000 Vàng & +50 Rau!");
 				break;
 			default:
@@ -906,6 +1000,7 @@ public partial class EventsScreen : Control
 				_redeemedGiftcodes.Add(code);
 				_data.ApplyServerGiftcodeRedeemed(res.Data);
 				if (_giftcodeInput != null) _giftcodeInput.Text = string.Empty;
+				MobileUiHelper.HapticMedium();
 				ShowToast(string.IsNullOrWhiteSpace(res.Data.Message)
 					? "Nhận quà Giftcode thành công!"
 					: res.Data.Message);
@@ -2021,22 +2116,48 @@ public partial class EventsScreen : Control
 	{
 		if (_data == null || _isGachaApiBusy) return;
 
+		int qty = System.Math.Clamp(_buyTicketQty, 1, 100);
+		if (currency == CurrencyType.Rau)
+		{
+			int rauCost = qty * _data.EffectiveTicketPriceRau;
+			if (_data.Rau >= rauCost)
+			{
+				var rauTex = GD.Load<Texture2D>("res://assets/sprites/icons/rau.png");
+				MobileUiHelper.ShowConfirmDialog(
+					this,
+					"Xác nhận đổi Vé",
+					$"Dùng {rauCost:N0} Rau Sạch để đổi lấy {qty} Vé Rương May Mắn?",
+					"Đổi ngay",
+					() => ExecuteBuyTicketsConfirmed(currency, qty),
+					cancelText: "Hủy",
+					icon: rauTex);
+				return;
+			}
+		}
+
+		ExecuteBuyTicketsConfirmed(currency, qty);
+	}
+
+	private void ExecuteBuyTicketsConfirmed(CurrencyType currency, int qty)
+	{
+		if (_data == null || _isGachaApiBusy) return;
+
 		if (_data.IsOnlineSession && ApiClient.Instance != null)
 		{
-			int qty = System.Math.Clamp(_buyTicketQty, 1, 100);
 			_ = BuyGachaTicketsOnlineAsync(currency, qty);
 			return;
 		}
 
-		if (_data.TryBuyGachaTickets(_buyTicketQty, currency))
+		if (_data.TryBuyGachaTickets(qty, currency))
 		{
+			MobileUiHelper.HapticMedium();
 			CloseBuyTicketModal();
-			ShowToast($"Đã đổi thành công +{_buyTicketQty} Vé Rương May Mắn!");
+			ShowToast($"Đã đổi thành công +{qty} Vé Rương May Mắn!");
 		}
 		else
 		{
 			string unit = currency == CurrencyType.Rau ? "Rau" : "Vàng";
-			ShowToast($"Không đủ {unit} để đổi {_buyTicketQty} Vé!");
+			ShowToast($"Không đủ {unit} để đổi {qty} Vé!");
 		}
 	}
 
@@ -2054,6 +2175,7 @@ public partial class EventsScreen : Control
 
 			if (res.Success && res.Data != null)
 			{
+				MobileUiHelper.HapticMedium();
 				_data.ApplyServerBuyGachaTickets(res.Data, currency);
 				CloseBuyTicketModal();
 				ShowToast($"Đã đổi thành công +{quantity} Vé Rương May Mắn!");
@@ -2109,13 +2231,38 @@ public partial class EventsScreen : Control
 
 		if (_rewardDialog != null)
 		{
-			float singleWidth = allowMysteryFlip ? 680f : 440f;
-			_rewardDialog.CustomMinimumSize = rewards.Count == 1 ? new Vector2(singleWidth, 420) : new Vector2(880, 620);
+			float singleWidth = allowMysteryFlip ? 700f : 480f;
+			_rewardDialog.CustomMinimumSize = rewards.Count == 1 ? new Vector2(singleWidth, 450) : new Vector2(980, 660);
 		}
 
 		PopulateRewardCardsIntoGrid(_rewardsGrid, rewards, allowMysteryFlip, isHallLayout: false);
 		UpdateRewardOkButtonText();
 		AnimateModalOpen(_rewardModal, _rewardDialog, ref _rewardTween);
+		TriggerCurrencyFlyForGachaRewards(rewards);
+	}
+
+	private void TriggerCurrencyFlyForGachaRewards(List<GachaRewardResult> rewards)
+	{
+		if (rewards == null || !IsInsideTree()) return;
+		Vector2 origin = GetViewportRect().Size * 0.5f;
+		bool flewGold = false;
+		bool flewRau = false;
+		foreach (var r in rewards)
+		{
+			if (r == null) continue;
+			if (!flewGold && _coinBar != null && _coinBar.IsVisibleInTree()
+				&& ((r.IconPath?.Contains("coin") ?? false) || (r.Name?.Contains("Vàng") ?? false)))
+			{
+				flewGold = true;
+				MobileUiHelper.PlayCurrencyFlyEffect(this, "res://assets/sprites/icons/coin.png", origin, _coinBar.GetIconGlobalCenter(), 7, () => _coinBar?.PlayReceivePulse());
+			}
+			if (!flewRau && _rauBar != null && _rauBar.IsVisibleInTree()
+				&& ((r.IconPath?.Contains("rau") ?? false) || (r.Name?.Contains("Rau") ?? false)))
+			{
+				flewRau = true;
+				MobileUiHelper.PlayCurrencyFlyEffect(this, "res://assets/sprites/icons/rau.png", origin, _rauBar.GetIconGlobalCenter(), 6, () => _rauBar?.PlayReceivePulse());
+			}
+		}
 	}
 
 	private void PopulateRewardCardsIntoGrid(GridContainer targetGrid, List<GachaRewardResult> rewards, bool allowMysteryFlip, bool isHallLayout)
@@ -2129,11 +2276,11 @@ public partial class EventsScreen : Control
 		targetGrid.Columns = rewards.Count == 1 ? 1 : (rewards.Count <= 5 ? rewards.Count : 5);
 
 		Vector2 itemMinSize = isHallLayout
-			? (rewards.Count == 1 ? new Vector2(216f, 296f) : new Vector2(174f, 238f))
-			: new Vector2(150f, 206f);
+			? (rewards.Count == 1 ? new Vector2(226f, 308f) : new Vector2(182f, 246f))
+			: new Vector2(174f, 236f);
 		Vector2 frontMinSize = isHallLayout
-			? (rewards.Count == 1 ? new Vector2(182f, 252f) : new Vector2(146f, 204f))
-			: new Vector2(124f, 174f);
+			? (rewards.Count == 1 ? new Vector2(194f, 264f) : new Vector2(158f, 214f))
+			: new Vector2(152f, 206f);
 
 		for (int i = 0; i < rewards.Count; i++)
 		{
@@ -2472,6 +2619,7 @@ public partial class EventsScreen : Control
 			if (isLeftClick || isTouch)
 			{
 				backdrop.AcceptEvent();
+				if (MobileUiHelper.WasKeyboardDismissedThisFrame) return;
 				onDismiss?.Invoke();
 			}
 		};

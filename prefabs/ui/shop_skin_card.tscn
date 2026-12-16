@@ -11,15 +11,11 @@
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_root"]
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_tag"]
-content_margin_left = 18.0
-content_margin_top = 5.0
-content_margin_right = 18.0
-content_margin_bottom = 7.0
+content_margin_left = 26.0
+content_margin_top = 12.0
+content_margin_right = 26.0
+content_margin_bottom = 14.0
 texture = ExtResource("5_tag_bg")
-texture_margin_left = 34.0
-texture_margin_top = 14.0
-texture_margin_right = 34.0
-texture_margin_bottom = 14.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_icon_frame"]
 content_margin_left = 14.0
@@ -29,10 +25,11 @@ content_margin_bottom = 14.0
 texture = ExtResource("6_icon_frame")
 
 [node name="ShopSkinCard" type="PanelContainer" unique_id=2009524835]
-custom_minimum_size = Vector2(296, 336)
-offset_right = 296.0
-offset_bottom = 336.0
+custom_minimum_size = Vector2(304, 354)
+offset_right = 304.0
+offset_bottom = 354.0
 size_flags_horizontal = 3
+mouse_filter = 1
 mouse_default_cursor_shape = 2
 theme_override_styles/panel = SubResource("StyleBoxEmpty_root")
 
@@ -55,13 +52,13 @@ expand_mode = 1
 layout_mode = 1
 anchors_preset = 10
 anchor_right = 1.0
-offset_top = -12.0
-offset_bottom = 38.0
+offset_top = -16.0
+offset_bottom = 44.0
 grow_horizontal = 2
 mouse_filter = 2
 
 [node name="TagBadge" type="PanelContainer" parent="CardRoot/TagCenter" unique_id=228473273]
-custom_minimum_size = Vector2(168, 48)
+custom_minimum_size = Vector2(208, 62)
 layout_mode = 2
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxTexture_tag")
@@ -72,7 +69,7 @@ theme_override_colors/font_color = Color(1, 0.98, 0.92, 1)
 theme_override_colors/font_outline_color = Color(0.03, 0.14, 0.18, 0.92)
 theme_override_constants/outline_size = 3
 theme_override_fonts/font = ExtResource("7_font")
-theme_override_font_sizes/font_size = 20
+theme_override_font_sizes/font_size = 22
 text = "Phụ kiện"
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -99,7 +96,7 @@ anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_left = 20.0
-offset_top = 42.0
+offset_top = 48.0
 offset_right = -20.0
 offset_bottom = -20.0
 grow_horizontal = 2
@@ -132,7 +129,7 @@ theme_override_colors/font_color = Color(1, 0.99, 0.94, 1)
 theme_override_colors/font_outline_color = Color(0.03, 0.14, 0.18, 0.9)
 theme_override_constants/outline_size = 3
 theme_override_fonts/font = ExtResource("7_font")
-theme_override_font_sizes/font_size = 25
+theme_override_font_sizes/font_size = 28
 text = "Nón Hoa Hồng"
 horizontal_alignment = 1
 text_overrun_behavior = 3
@@ -141,7 +138,7 @@ text_overrun_behavior = 3
 layout_mode = 2
 theme_override_colors/font_color = Color(0.84, 0.96, 0.94, 0.92)
 theme_override_fonts/font = ExtResource("7_font")
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 24
 text = "Màu hồng quyến rũ."
 horizontal_alignment = 1
 text_overrun_behavior = 3

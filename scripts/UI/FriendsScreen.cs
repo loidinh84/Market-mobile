@@ -66,6 +66,7 @@ public partial class FriendsScreen : Control
 
     public override void _Ready()
     {
+        MobileUiHelper.ConfigureMobileBackNavigation(this);
         _friendItemScene ??= GD.Load<PackedScene>("res://prefabs/ui/friend_item.tscn");
         _findFriendItemScene ??= GD.Load<PackedScene>("res://prefabs/ui/find_friend_item.tscn");
         _friendRequestItemScene ??= GD.Load<PackedScene>("res://prefabs/ui/friend_request_item.tscn");
@@ -88,13 +89,19 @@ public partial class FriendsScreen : Control
 
         _friendsVBox = GetNodeOrNull<VBoxContainer>("RightContent/FriendsListPanel/FriendsScroll/ContentMargin/FriendsVBox");
         _emptyLabel = GetNodeOrNull<Label>("RightContent/FriendsListPanel/EmptyLabel");
+        var friendsScroll = GetNodeOrNull<ScrollContainer>("RightContent/FriendsListPanel/FriendsScroll");
+        MobileUiHelper.AttachElasticOverscroll(friendsScroll, 104f, LoadServerFriendsOverviewAsync);
 
         _searchInput = GetNodeOrNull<LineEdit>("RightContent/FindFriendPanel/SearchHBox/SearchInput");
         _resultVBox = GetNodeOrNull<VBoxContainer>("RightContent/FindFriendPanel/ResultScroll/ContentMargin/ResultVBox");
         _findEmptyLabel = GetNodeOrNull<Label>("RightContent/FindFriendPanel/FindEmptyLabel");
+        var resultScroll = GetNodeOrNull<ScrollContainer>("RightContent/FindFriendPanel/ResultScroll");
+        MobileUiHelper.AttachElasticOverscroll(resultScroll);
 
         _requestsVBox = GetNodeOrNull<VBoxContainer>("RightContent/RequestsPanel/RequestsScroll/ContentMargin/RequestsVBox");
         _requestsEmptyLabel = GetNodeOrNull<Label>("RightContent/RequestsPanel/RequestsEmptyLabel");
+        var requestsScroll = GetNodeOrNull<ScrollContainer>("RightContent/RequestsPanel/RequestsScroll");
+        MobileUiHelper.AttachElasticOverscroll(requestsScroll, 104f, LoadServerFriendsOverviewAsync);
 
         _confirmDeleteOverlay = GetNodeOrNull<Control>("ConfirmDeleteOverlay");
         _confirmDeleteLabel = GetNodeOrNull<Label>("ConfirmDeleteOverlay/DialogPanel/VBox/MessageLabel");
@@ -117,7 +124,42 @@ public partial class FriendsScreen : Control
         var searchBtn = GetNodeOrNull<Button>("RightContent/FindFriendPanel/SearchHBox/SearchBtn");
         if (searchBtn != null) searchBtn.Pressed += RefreshSearch;
         if (_searchInput != null) _searchInput.TextSubmitted += (_) => RefreshSearch();
-        MobileUiHelper.AttachKeyboardAvoidance(GetNodeOrNull<Control>("RightContent"), _searchInput);
+        var rightContent = GetNodeOrNull<Control>("RightContent");
+        MobileUiHelper.AttachKeyboardAvoidance(rightContent, _searchInput);
+
+        var headerHBox = GetNodeOrNull<Control>("HeaderHBox");
+        var leftTabsArea = GetNodeOrNull<Control>("LeftTabsArea");
+        var vertDivider = GetNodeOrNull<Control>("VerticalDivider");
+        void ApplyFriendsSafeArea()
+        {
+            if (!IsInsideTree()) return;
+            Vector4 safe = MobileUiHelper.GetSafeAreaMargins(this);
+            float headerExtra = MobileUiHelper.ComputeExtraInset(safe.X, builtInMargin: 48f, extraGap: 6f, maxExtra: 72f);
+            float tabExtra = MobileUiHelper.ComputeExtraInset(safe.X, builtInMargin: 28f, extraGap: 6f, maxExtra: 72f);
+            float rightExtra = MobileUiHelper.ComputeExtraInset(safe.Z, builtInMargin: 60f, extraGap: 6f, maxExtra: 72f);
+            if (IsInstanceValid(headerHBox))
+            {
+                headerHBox.OffsetLeft = 48f + headerExtra;
+                headerHBox.OffsetRight = 620f + headerExtra;
+            }
+            if (IsInstanceValid(leftTabsArea))
+            {
+                leftTabsArea.OffsetLeft = tabExtra;
+                leftTabsArea.OffsetRight = 410f + tabExtra;
+            }
+            if (IsInstanceValid(vertDivider))
+            {
+                vertDivider.OffsetLeft = 410f + tabExtra;
+                vertDivider.OffsetRight = 414f + tabExtra;
+            }
+            if (IsInstanceValid(rightContent))
+            {
+                rightContent.OffsetLeft = 414f + tabExtra;
+                rightContent.OffsetRight = -(75f + rightExtra);
+            }
+        }
+        ApplyFriendsSafeArea();
+        MobileUiHelper.WatchSafeArea(this, ApplyFriendsSafeArea);
 
         var cancelDelBtn = GetNodeOrNull<Button>("ConfirmDeleteOverlay/DialogPanel/VBox/ButtonsHBox/CancelBtn");
         var confirmDelBtn = GetNodeOrNull<Button>("ConfirmDeleteOverlay/DialogPanel/VBox/ButtonsHBox/ConfirmBtn");
@@ -323,9 +365,20 @@ public partial class FriendsScreen : Control
         var api = ApiClient.Instance;
         if (api == null) return;
 
+        if (_friends.Count == 0 && _friendsVBox != null)
+        {
+            ClearChildren(_friendsVBox);
+            if (_emptyLabel != null) _emptyLabel.Visible = false;
+            _friendsVBox.AddChild(MobileUiHelper.CreateShimmerSkeletonList(4, new Vector2(0, 88), columns: 1, separation: 12));
+        }
+
         var res = await api.GetFriendsOverviewAsync();
         if (!IsInstanceValid(this) || !IsInsideTree()) return;
-        if (!res.Success || res.Data == null) return;
+        if (!res.Success || res.Data == null)
+        {
+            RebuildFriendsList();
+            return;
+        }
 
         _friends.Clear();
         _friendRequests.Clear();
@@ -553,6 +606,24 @@ public partial class FriendsScreen : Control
         {
             _isFriendApiBusy = false;
         }
+    }
+
+    public override void _Notification(int what)
+    {
+        if (what != (int)NotificationWMGoBackRequest || !IsInsideTree()) return;
+        if (!MobileUiHelper.TryConsumeBackRequest()) return;
+
+        if (_confirmDeleteOverlay != null && _confirmDeleteOverlay.Visible)
+        {
+            CloseDeleteDialog();
+            return;
+        }
+        if (_chatDrawer != null && _chatDrawer.Visible)
+        {
+            _chatDrawer.Close();
+            return;
+        }
+        GetTree().ChangeSceneToFile("res://scenes/ui/lobby_screen.tscn");
     }
 
     private void CloseDeleteDialog()

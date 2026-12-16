@@ -19,11 +19,47 @@ public partial class CoinBar : PanelContainer
     private Label _coinNumber;
     private Button _addCoinBtn;
     private Tween _coinTween;
+    private Tween _pulseTween;
     private int _displayedCoins;
     private int _targetCoins;
     private bool _hasExplicitValue = false;
 
     public int Coins => _targetCoins;
+
+    public Vector2 GetIconGlobalCenter()
+    {
+        if (_iconRect != null && IsInstanceValid(_iconRect))
+        {
+            var r = _iconRect.GetGlobalRect();
+            return r.Position + r.Size * 0.5f;
+        }
+        var selfRect = GetGlobalRect();
+        return selfRect.Position + new Vector2(36f, selfRect.Size.Y * 0.5f);
+    }
+
+    /// <summary>
+    /// Nhảy nhẹ icon + sáng nhẹ thanh tiền tệ khi có đồng vàng / rau bay tới.
+    /// </summary>
+    public void PlayReceivePulse()
+    {
+        if (!IsInsideTree()) return;
+        _pulseTween?.Kill();
+        _pulseTween = CreateTween().SetParallel(true);
+
+        if (_iconRect != null && IsInstanceValid(_iconRect))
+        {
+            _iconRect.PivotOffset = _iconRect.Size * 0.5f;
+            _iconRect.Scale = new Vector2(1.26f, 1.26f);
+            _pulseTween.TweenProperty(_iconRect, "scale", Vector2.One, 0.28f)
+                .SetTrans(Tween.TransitionType.Back)
+                .SetEase(Tween.EaseType.Out);
+        }
+
+        Modulate = new Color(1.16f, 1.14f, 1.04f, 1f);
+        _pulseTween.TweenProperty(this, "modulate", Colors.White, 0.30f)
+            .SetTrans(Tween.TransitionType.Quad)
+            .SetEase(Tween.EaseType.Out);
+    }
 
     public override void _Ready()
     {
@@ -94,16 +130,25 @@ public partial class CoinBar : PanelContainer
         {
             _displayedCoins = val;
             UpdateCoinLabel(val);
-        }), previousCoins, clamped, 0.35f)
+        }), previousCoins, clamped, 0.42f)
             .SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
 
-        // Hiệu ứng nháy màu nhẹ để người chơi nhận biết số dư vừa thay đổi
-        Color flashColor = clamped < previousCoins
-            ? new Color(1f, 0.65f, 0.45f, 1f)
-            : new Color(0.55f, 1f, 0.65f, 1f);
+        // Hiệu ứng nháy màu + nhún icon để người chơi nhận biết số dư vừa thay đổi rõ ràng
+        bool gained = clamped > previousCoins;
+        Color flashColor = gained
+            ? new Color(0.58f, 1f, 0.68f, 1f)
+            : new Color(1f, 0.68f, 0.48f, 1f);
         _coinNumber.Modulate = flashColor;
-        _coinTween.TweenProperty(_coinNumber, "modulate", Colors.White, 0.38f)
+        _coinTween.TweenProperty(_coinNumber, "modulate", Colors.White, 0.42f)
             .SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+
+        if (gained && _iconRect != null && IsInstanceValid(_iconRect))
+        {
+            _iconRect.PivotOffset = _iconRect.Size * 0.5f;
+            _iconRect.Scale = new Vector2(1.22f, 1.22f);
+            _coinTween.TweenProperty(_iconRect, "scale", Vector2.One, 0.34f)
+                .SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+        }
     }
 
     private void UpdateCoinLabel(int value)

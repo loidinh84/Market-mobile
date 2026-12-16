@@ -69,11 +69,8 @@ public partial class ShopScreen : Control
 	private Button[] _tabButtons;
 	private Control _marketToolbar;
 	private Button _postTradeBtn;
+	private ScrollContainer _cardsScroll;
 	private GridContainer _cardsGrid;
-	private TextureButton _prevPageBtn;
-	private TextureButton _nextPageBtn;
-	private int _currentPage = 0;
-	private int _totalPages = 1;
 
 	private StyleBox _styleTabActive;
 	private StyleBox _styleTabInactive;
@@ -169,7 +166,12 @@ public partial class ShopScreen : Control
 	private bool _isLoadingServerMarket = false;
 	private bool _isMarketActionBusy = false;
 
+	private static int _rememberedTabIndex = 0;
+
 	private readonly Dictionary<Control, Vector2> _modalBaseScales = new();
+	private StyleBoxFlat _iconBadgeGoldStyle;
+	private StyleBoxFlat _iconBadgeRauStyle;
+	private StyleBoxFlat _iconBadgeOwnedStyle;
 	private ShopTab _currentTab = ShopTab.Characters;
 	private ShopEntry _pendingEntry;
 	private int _pendingQuantity = 1;
@@ -227,6 +229,30 @@ public partial class ShopScreen : Control
 	}
 
 	/// <summary>
+	/// Xử lý nút Back trên Android khi đang ở tab Cửa hàng (ưu tiên đóng modal con đang mở).
+	/// </summary>
+	public bool HandleBackRequest()
+	{
+		if (!Visible) return false;
+		if (_postModal != null && _postModal.Visible)
+		{
+			ClosePostTradeModal();
+			return true;
+		}
+		if (_failModal != null && _failModal.Visible)
+		{
+			CloseFailModal();
+			return true;
+		}
+		if (_buyModal != null && _buyModal.Visible)
+		{
+			CloseBuyModal();
+			return true;
+		}
+		return false;
+	}
+
+	/// <summary>
 	/// Ẩn nhanh modal/toast khi rời tab Cửa hàng.
 	/// </summary>
 	public void OnDeactivatedInShell()
@@ -262,7 +288,8 @@ public partial class ShopScreen : Control
 		_goldIconTexture = GD.Load<Texture2D>("res://assets/sprites/icons/coin.png");
 		_rauIconTexture = GD.Load<Texture2D>("res://assets/sprites/icons/rau.png");
 		_shopCoinIconTex = GD.Load<Texture2D>("res://assets/sprites/ui/shop_ui/icons/icon_coin_small.png") ?? _goldIconTexture;
-		_shopCabbageIconTex = GD.Load<Texture2D>("res://assets/sprites/ui/shop_ui/icons/icon_cabbage_small.png") ?? _rauIconTexture;
+		// Đồng bộ hoàn toàn icon Rau với thanh Rau tích lũy ở góc trên (rau.png)
+		_shopCabbageIconTex = _rauIconTexture;
 		_shopCheckIconTex = GD.Load<Texture2D>("res://assets/sprites/ui/shop_ui/icons/icon_check_owned.png");
 		_lockIconTexture = GD.Load<Texture2D>("res://assets/sprites/ui/shop_ui/icons/icon_lock_shop.png");
 
@@ -288,11 +315,33 @@ public partial class ShopScreen : Control
 			_data.SelectedCharacterChanged += OnSelectedCharacterChanged;
 		}
 
-		int initialTab = _data != null ? _data.ConsumePendingShopTabIndex(0) : 0;
+		int initialTab = _data != null ? _data.ConsumePendingShopTabIndex(_rememberedTabIndex) : _rememberedTabIndex;
 		if (initialTab < 0 || initialTab >= _tabButtons.Length) initialTab = 0;
 
 		UIButtonHelper.AttachToAllButtons(this);
+		MobileUiHelper.AttachElasticOverscroll(_cardsScroll, 104f, OnShopPullRefreshAsync);
 		SwitchTab((ShopTab)initialTab, animate: false);
+	}
+
+	private async Task OnShopPullRefreshAsync()
+	{
+		if (_data == null || !_data.IsOnlineSession || ApiClient.Instance == null)
+		{
+			RebuildGrid(animate: false);
+			return;
+		}
+		if (_currentTab == ShopTab.Market)
+		{
+			await LoadServerMarketListingsAsync();
+		}
+		else
+		{
+			await RefreshProfileFromServerAsync();
+			if (IsInstanceValid(this) && IsInsideTree())
+			{
+				RebuildGrid(animate: false);
+			}
+		}
 	}
 
 	public override void _ExitTree()
@@ -330,12 +379,18 @@ public partial class ShopScreen : Control
 		_pillGoldStyle = CreateTextureStyle(
 			"res://assets/sprites/ui/shop_ui/ribbons_buttons/btn_price_gold.png",
 			texMarginLeft: 26, texMarginTop: 18, texMarginRight: 26, texMarginBottom: 18);
+		_pillGoldStyle.ModulateColor = new Color(0.95f, 0.87f, 0.78f, 1f);
 		_pillCabbageStyle = CreateTextureStyle(
 			"res://assets/sprites/ui/shop_ui/ribbons_buttons/btn_price_cabbage.png",
 			texMarginLeft: 26, texMarginTop: 18, texMarginRight: 26, texMarginBottom: 18);
+		_pillCabbageStyle.ModulateColor = new Color(0.84f, 0.90f, 0.84f, 1f);
 		_pillOwnedStyle = CreateTextureStyle(
 			"res://assets/sprites/ui/shop_ui/ribbons_buttons/badge_owned_bg.png",
 			texMarginLeft: 26, texMarginTop: 18, texMarginRight: 26, texMarginBottom: 18);
+
+		_iconBadgeGoldStyle = CreateIconBadgeStyle(new Color(0.22f, 0.10f, 0.02f, 0.94f), new Color(1f, 0.94f, 0.66f, 0.92f));
+		_iconBadgeRauStyle = CreateIconBadgeStyle(new Color(0.03f, 0.18f, 0.11f, 0.94f), new Color(0.80f, 1f, 0.82f, 0.90f));
+		_iconBadgeOwnedStyle = CreateIconBadgeStyle(new Color(0.03f, 0.16f, 0.21f, 0.90f), new Color(0.95f, 0.88f, 0.62f, 0.86f));
 
 		_pillCancelRedStyle = new StyleBoxFlat
 		{
@@ -372,6 +427,24 @@ public partial class ShopScreen : Control
 		TextureMarginTop = texMarginTop,
 		TextureMarginRight = texMarginRight,
 		TextureMarginBottom = texMarginBottom
+	};
+
+	private static StyleBoxFlat CreateIconBadgeStyle(Color bg, Color border) => new()
+	{
+		BgColor = bg,
+		BorderColor = border,
+		BorderWidthLeft = 2,
+		BorderWidthTop = 2,
+		BorderWidthRight = 2,
+		BorderWidthBottom = 2,
+		CornerRadiusTopLeft = 24,
+		CornerRadiusTopRight = 24,
+		CornerRadiusBottomRight = 24,
+		CornerRadiusBottomLeft = 24,
+		ContentMarginLeft = 4,
+		ContentMarginTop = 4,
+		ContentMarginRight = 4,
+		ContentMarginBottom = 4
 	};
 
 	private static StyleBoxFlat CreatePillStyle(Color bg, Color border) => new()
@@ -416,9 +489,8 @@ public partial class ShopScreen : Control
 
 		_marketToolbar = GetNodeOrNull<Control>("ShopPanel/MainVBox/BodyMargin/BodyArea/MarketToolbarMargin");
 		_postTradeBtn = GetNodeOrNull<Button>("ShopPanel/MainVBox/TabsHeader/TabsMargin/SubTabsHBox/PostTradeBtn");
-		_prevPageBtn = GetNodeOrNull<TextureButton>("ShopPanel/MainVBox/BodyMargin/BodyArea/CarouselRow/PrevPageBtn");
-		_nextPageBtn = GetNodeOrNull<TextureButton>("ShopPanel/MainVBox/BodyMargin/BodyArea/CarouselRow/NextPageBtn");
-		_cardsGrid = GetNodeOrNull<GridContainer>("ShopPanel/MainVBox/BodyMargin/BodyArea/CarouselRow/CardsHost/CardsGrid");
+		_cardsScroll = GetNodeOrNull<ScrollContainer>("ShopPanel/MainVBox/BodyMargin/BodyArea/CardsScroll");
+		_cardsGrid = GetNodeOrNull<GridContainer>("ShopPanel/MainVBox/BodyMargin/BodyArea/CardsScroll/CardsHost/CardsGrid");
 
 		_toastBanner = GetNodeOrNull<Control>("ToastBanner");
 		_toastLabel = GetNodeOrNull<Label>("ToastBanner/ToastLabel");
@@ -571,14 +643,12 @@ public partial class ShopScreen : Control
 		}
 
 		if (_postTradeBtn != null) _postTradeBtn.Pressed += OpenPostTradeModal;
-		if (_prevPageBtn != null) _prevPageBtn.Pressed += () => ChangePage(-1);
-		if (_nextPageBtn != null) _nextPageBtn.Pressed += () => ChangePage(1);
 
 		if (_buyCloseBtn != null) _buyCloseBtn.Pressed += CloseBuyModal;
 		if (_buyCancelBtn != null) _buyCancelBtn.Pressed += CloseBuyModal;
 		if (_buyConfirmBtn != null) _buyConfirmBtn.Pressed += ConfirmPendingPurchase;
-		if (_buyQtyMinusBtn != null) _buyQtyMinusBtn.Pressed += () => ChangePendingQuantity(-1);
-		if (_buyQtyPlusBtn != null) _buyQtyPlusBtn.Pressed += () => ChangePendingQuantity(1);
+		MobileUiHelper.AttachHoldRepeat(_buyQtyMinusBtn, () => ChangePendingQuantity(-1));
+		MobileUiHelper.AttachHoldRepeat(_buyQtyPlusBtn, () => ChangePendingQuantity(1));
 		ConfigureModalOutsideClick(_buyModal, _buyBackdrop, _buyDialogBox, CloseBuyModal);
 
 		if (_failCloseBtn != null) _failCloseBtn.Pressed += CloseFailModal;
@@ -590,11 +660,11 @@ public partial class ShopScreen : Control
 		if (_postCancelBtn != null) _postCancelBtn.Pressed += ClosePostTradeModal;
 		if (_postPublishBtn != null) _postPublishBtn.Pressed += PublishPlayerTrade;
 		if (_offerItemOption != null) _offerItemOption.ItemSelected += (_) => ResetPostOfferQty();
-		if (_offerMinusBtn != null) _offerMinusBtn.Pressed += () => AdjustPostOfferQty(-1);
-		if (_offerPlusBtn != null) _offerPlusBtn.Pressed += () => AdjustPostOfferQty(1);
+		MobileUiHelper.AttachHoldRepeat(_offerMinusBtn, () => AdjustPostOfferQty(-1));
+		MobileUiHelper.AttachHoldRepeat(_offerPlusBtn, () => AdjustPostOfferQty(1));
 		if (_wantOption != null) _wantOption.ItemSelected += (_) => ResetPostWantAmount();
-		if (_wantMinusBtn != null) _wantMinusBtn.Pressed += () => AdjustPostWantAmount(-1);
-		if (_wantPlusBtn != null) _wantPlusBtn.Pressed += () => AdjustPostWantAmount(1);
+		MobileUiHelper.AttachHoldRepeat(_wantMinusBtn, () => AdjustPostWantAmount(-1));
+		MobileUiHelper.AttachHoldRepeat(_wantPlusBtn, () => AdjustPostWantAmount(1));
 		ConfigureModalOutsideClick(_postModal, _postBackdrop, _postDialogBox, ClosePostTradeModal);
 	}
 
@@ -623,7 +693,7 @@ public partial class ShopScreen : Control
 	private void SwitchTab(ShopTab tab, bool animate = true)
 	{
 		_currentTab = tab;
-		_currentPage = 0;
+		_rememberedTabIndex = (int)tab;
 
 		for (int i = 0; i < _tabButtons.Length; i++)
 		{
@@ -668,6 +738,11 @@ public partial class ShopScreen : Control
 		{
 			_marketToolbar.Visible = isMarket;
 		}
+		if (_cardsScroll != null)
+		{
+			_cardsScroll.OffsetTop = isMarket ? 42f : 0f;
+			_cardsScroll.ScrollVertical = 0;
+		}
 		if (_postTradeBtn != null)
 		{
 			_postTradeBtn.Visible = isMarket;
@@ -679,36 +754,6 @@ public partial class ShopScreen : Control
 		}
 
 		RebuildGrid(animate);
-	}
-
-	private static int GetPageSizeForTab(ShopTab tab) => tab == ShopTab.Characters ? 4 : 8;
-
-	private void ChangePage(int delta)
-	{
-		int target = Mathf.Clamp(_currentPage + delta, 0, Mathf.Max(0, _totalPages - 1));
-		if (target == _currentPage) return;
-		_currentPage = target;
-		RebuildGrid(animate: true);
-	}
-
-	private void UpdatePaginationButtons()
-	{
-		bool canPrev = _currentPage > 0;
-		bool canNext = _currentPage < _totalPages - 1;
-
-		if (_prevPageBtn != null)
-		{
-			_prevPageBtn.Disabled = !canPrev;
-			_prevPageBtn.MouseDefaultCursorShape = canPrev ? CursorShape.PointingHand : CursorShape.Arrow;
-			_prevPageBtn.Modulate = canPrev ? Colors.White : new Color(1f, 1f, 1f, 0.28f);
-		}
-
-		if (_nextPageBtn != null)
-		{
-			_nextPageBtn.Disabled = !canNext;
-			_nextPageBtn.MouseDefaultCursorShape = canNext ? CursorShape.PointingHand : CursorShape.Arrow;
-			_nextPageBtn.Modulate = canNext ? Colors.White : new Color(1f, 1f, 1f, 0.28f);
-		}
 	}
 
 	private List<ShopEntry> BuildCatalogForTab(ShopTab tab)
@@ -883,8 +928,8 @@ public partial class ShopScreen : Control
 		if (_cardsGrid == null) return;
 
 		_cardsGrid.Columns = 4;
-		_cardsGrid.AddThemeConstantOverride("h_separation", 26);
-		_cardsGrid.AddThemeConstantOverride("v_separation", 22);
+		_cardsGrid.AddThemeConstantOverride("h_separation", 24);
+		_cardsGrid.AddThemeConstantOverride("v_separation", 26);
 	}
 
 	private void RebuildGrid(bool animate)
@@ -895,35 +940,33 @@ public partial class ShopScreen : Control
 		ClearChildrenImmediate(_cardsGrid);
 
 		var entries = BuildCatalogForTab(_currentTab);
-		int pageSize = GetPageSizeForTab(_currentTab);
-		_totalPages = Mathf.Max(1, (entries.Count + pageSize - 1) / pageSize);
-		_currentPage = Mathf.Clamp(_currentPage, 0, _totalPages - 1);
-		UpdatePaginationButtons();
 
 		if (entries.Count == 0 && _currentTab == ShopTab.Market && _data != null && _data.IsOnlineSession)
 		{
 			_cardsGrid.Columns = 1;
-			var emptyLabel = new Label
+			if (_isLoadingServerMarket)
 			{
-				Text = _isLoadingServerMarket
-					? "Đang tải các sạp hàng trên Chợ phiên..."
-					: "Chưa có sạp hàng nào đang mở — bấm 'Đăng trao đổi' phía trên để mở sạp đầu tiên!",
-				HorizontalAlignment = HorizontalAlignment.Center,
-				AutowrapMode = TextServer.AutowrapMode.WordSmart,
-				CustomMinimumSize = new Vector2(820, 120),
-				SizeFlagsHorizontal = SizeFlags.ExpandFill
-			};
-			emptyLabel.AddThemeFontSizeOverride("font_size", 28);
-			emptyLabel.AddThemeColorOverride("font_color", new Color(0.95f, 0.90f, 0.78f, 0.92f));
-			_cardsGrid.AddChild(emptyLabel);
+				var shimmer = MobileUiHelper.CreateShimmerSkeletonList(4, new Vector2(290, 320), columns: 4, separation: 24);
+				_cardsGrid.AddChild(shimmer);
+			}
+			else
+			{
+				var emptyLabel = new Label
+				{
+					Text = "Chưa có sạp hàng nào đang mở — bấm 'Đăng trao đổi' phía trên để mở sạp đầu tiên!\n(Hoặc kéo xuống để làm mới)",
+					HorizontalAlignment = HorizontalAlignment.Center,
+					AutowrapMode = TextServer.AutowrapMode.WordSmart,
+					CustomMinimumSize = new Vector2(820, 120),
+					SizeFlagsHorizontal = SizeFlags.ExpandFill
+				};
+				emptyLabel.AddThemeFontSizeOverride("font_size", 28);
+				emptyLabel.AddThemeColorOverride("font_color", new Color(0.95f, 0.90f, 0.78f, 0.92f));
+				_cardsGrid.AddChild(emptyLabel);
+			}
 		}
 		else
 		{
-			int startIdx = _currentPage * pageSize;
-			int endIdx = Mathf.Min(entries.Count, startIdx + pageSize);
-			int visibleCount = Math.Max(0, endIdx - startIdx);
-
-			for (int i = startIdx; i < endIdx; i++)
+			for (int i = 0; i < entries.Count; i++)
 			{
 				var entry = entries[i];
 				Control card = entry.Kind switch
@@ -936,10 +979,10 @@ public partial class ShopScreen : Control
 				_cardsGrid.AddChild(card);
 			}
 
-			// Khi trang cuối có ít hơn 4 thẻ, thêm ô giữ chỗ trong suốt để thẻ không bị kéo giãn bề ngang
-			if (visibleCount > 0 && visibleCount < 4)
+			// Khi tổng thẻ ít hơn 4, thêm ô giữ chỗ trong suốt để thẻ không bị kéo giãn bề ngang
+			if (entries.Count > 0 && entries.Count < 4)
 			{
-				for (int pad = visibleCount; pad < 4; pad++)
+				for (int pad = entries.Count; pad < 4; pad++)
 				{
 					var spacer = new Control
 					{
@@ -1021,9 +1064,9 @@ public partial class ShopScreen : Control
 			else
 			{
 				bool hasDual = entry.AltPrice > 0;
-				float pillWidth = hasDual ? 124f : 196f;
-				int fontSize = hasDual ? 21 : 24;
-				int iconSize = hasDual ? 22 : 28;
+				float pillWidth = hasDual ? 132f : 206f;
+				int fontSize = hasDual ? 24 : 27;
+				int iconSize = hasDual ? 26 : 30;
 
 				actionsRow.AddChild(InstantiateActionButton(
 					$"{entry.Price:N0}",
@@ -1050,17 +1093,8 @@ public partial class ShopScreen : Control
 			}
 		}
 
-		// Bấm vào card (ngoài nút mua) → mở preview bên character_screen.tscn
-		card.GuiInput += (InputEvent @event) =>
-		{
-			bool isLeftClick = @event is InputEventMouseButton mb && mb.Pressed && mb.ButtonIndex == MouseButton.Left;
-			bool isTouch = @event is InputEventScreenTouch st && st.Pressed;
-			if (isLeftClick || isTouch)
-			{
-				card.AcceptEvent();
-				NavigateToCharacterPreview(entry.CharacterId);
-			}
-		};
+		// Bấm vào card (ngoài nút mua) → mở preview bên character_screen.tscn (phân biệt chạm vs vuốt lướt dọc)
+		AttachScrollSafeTap(card, () => NavigateToCharacterPreview(entry.CharacterId));
 
 		return card;
 	}
@@ -1350,12 +1384,12 @@ public partial class ShopScreen : Control
 		ActionPillVariant variant,
 		bool disabled,
 		Action onPressed,
-		float minWidth = 196f,
-		int fontSize = 24,
-		int iconSize = 28)
+		float minWidth = 206f,
+		int fontSize = 27,
+		int iconSize = 30)
 	{
 		var pill = _priceButtonScene.Instantiate<PanelContainer>();
-		pill.CustomMinimumSize = new Vector2(minWidth, 52f);
+		pill.CustomMinimumSize = new Vector2(minWidth, 58f);
 		pill.MouseDefaultCursorShape = disabled ? CursorShape.Arrow : CursorShape.PointingHand;
 
 		StyleBox targetStyle = variant switch
@@ -1372,16 +1406,29 @@ public partial class ShopScreen : Control
 
 		Color outlineColor = variant switch
 		{
-			ActionPillVariant.Cabbage => new Color(0.04f, 0.24f, 0.08f, 0.94f),
-			ActionPillVariant.Owned => new Color(0.03f, 0.14f, 0.16f, 0.94f),
-			ActionPillVariant.CancelRed => new Color(0.32f, 0.04f, 0.04f, 0.94f),
-			_ => new Color(0.28f, 0.12f, 0.02f, 0.94f)
+			ActionPillVariant.Cabbage => new Color(0.02f, 0.18f, 0.05f, 0.98f),
+			ActionPillVariant.Owned => new Color(0.02f, 0.12f, 0.16f, 0.98f),
+			ActionPillVariant.CancelRed => new Color(0.28f, 0.02f, 0.02f, 0.98f),
+			_ => new Color(0.22f, 0.08f, 0.01f, 0.98f)
 		};
+
+		if (pill.FindChild("IconBadge", true, false) is PanelContainer iconBadge)
+		{
+			iconBadge.Visible = currencyIcon != null;
+			var badgeStyle = variant switch
+			{
+				ActionPillVariant.Cabbage => _iconBadgeRauStyle,
+				ActionPillVariant.Owned => _iconBadgeOwnedStyle,
+				_ => _iconBadgeGoldStyle
+			};
+			if (badgeStyle != null) iconBadge.AddThemeStyleboxOverride("panel", badgeStyle);
+		}
 
 		if (pill.FindChild("CurrencyIcon", true, false) is TextureRect iconRect)
 		{
 			iconRect.Visible = currencyIcon != null;
-			iconRect.CustomMinimumSize = new Vector2(iconSize, iconSize);
+			int innerIcon = Mathf.Max(22, iconSize - 2);
+			iconRect.CustomMinimumSize = new Vector2(innerIcon, innerIcon);
 			if (currencyIcon != null) iconRect.Texture = currencyIcon;
 		}
 
@@ -1389,7 +1436,11 @@ public partial class ShopScreen : Control
 		{
 			priceLabel.Text = text;
 			priceLabel.AddThemeFontSizeOverride("font_size", fontSize);
+			priceLabel.AddThemeColorOverride("font_color", new Color(1f, 0.99f, 0.96f, 1f));
 			priceLabel.AddThemeColorOverride("font_outline_color", outlineColor);
+			priceLabel.AddThemeConstantOverride("outline_size", 5);
+			priceLabel.AddThemeColorOverride("font_shadow_color", new Color(0f, 0f, 0f, 0.62f));
+			priceLabel.AddThemeConstantOverride("shadow_offset_y", 2);
 		}
 
 		if (pill.FindChild("HitBtn", true, false) is Button hitBtn)
@@ -1408,14 +1459,58 @@ public partial class ShopScreen : Control
 
 	private void AttachCardClick(Control card, ShopEntry entry, bool disabled)
 	{
+		if (disabled)
+		{
+			card.MouseFilter = MouseFilterEnum.Pass;
+			return;
+		}
+		AttachScrollSafeTap(card, () => OnEntryClicked(entry));
+	}
+
+	private void AttachScrollSafeTap(Control card, Action onTap)
+	{
+		card.MouseFilter = MouseFilterEnum.Pass;
+		bool tracking = false;
+		Vector2 downPos = Vector2.Zero;
+		int downScrollY = 0;
+
 		card.GuiInput += (InputEvent @event) =>
 		{
-			bool isLeftClick = @event is InputEventMouseButton mb && mb.Pressed && mb.ButtonIndex == MouseButton.Left;
-			bool isTouch = @event is InputEventScreenTouch st && st.Pressed;
-			if ((isLeftClick || isTouch) && !disabled)
+			if (@event is InputEventMouseButton mb && mb.ButtonIndex == MouseButton.Left)
 			{
-				card.AcceptEvent();
-				OnEntryClicked(entry);
+				if (mb.Pressed)
+				{
+					tracking = true;
+					downPos = mb.GlobalPosition;
+					downScrollY = _cardsScroll?.ScrollVertical ?? 0;
+				}
+				else if (tracking)
+				{
+					tracking = false;
+					int curScrollY = _cardsScroll?.ScrollVertical ?? 0;
+					if (mb.GlobalPosition.DistanceTo(downPos) < 18f && Math.Abs(curScrollY - downScrollY) < 12)
+					{
+						onTap?.Invoke();
+					}
+				}
+			}
+			else if (@event is InputEventScreenTouch st)
+			{
+				if (st.Pressed)
+				{
+					tracking = true;
+					downPos = st.Position;
+					downScrollY = _cardsScroll?.ScrollVertical ?? 0;
+				}
+				else if (tracking)
+				{
+					tracking = false;
+					int curScrollY = _cardsScroll?.ScrollVertical ?? 0;
+					if (st.Position.DistanceTo(downPos) < 22f && Math.Abs(curScrollY - downScrollY) < 14)
+					{
+						onTap?.Invoke();
+					}
+				}
 			}
 		};
 	}
@@ -1730,6 +1825,7 @@ public partial class ShopScreen : Control
 
 		if (success)
 		{
+			MobileUiHelper.HapticMedium();
 			RebuildGrid(animate: false);
 			ShowToast(successToast);
 		}
@@ -1773,6 +1869,7 @@ public partial class ShopScreen : Control
 				CloseBuyModal();
 				if (res.Success && res.Data != null)
 				{
+					MobileUiHelper.HapticMedium();
 					_data.ApplyServerCharacterUnlock(res.Data, activeCurrency, autoSelect: true);
 					RebuildGrid(animate: false);
 					ShowToast($"Đã mở khóa và chọn nhân vật {entry.Name}!");
@@ -1800,6 +1897,7 @@ public partial class ShopScreen : Control
 				CloseBuyModal();
 				if (res.Success && res.Data != null)
 				{
+					MobileUiHelper.HapticMedium();
 					_data.ApplyServerSkinUnlock(res.Data, activeCurrency, autoEquip: true);
 					RebuildGrid(animate: false);
 					ShowToast($"Đã mở khóa và trang bị {entry.Name}!");
@@ -1828,6 +1926,7 @@ public partial class ShopScreen : Control
 				CloseBuyModal();
 				if (res.Success && res.Data != null)
 				{
+					MobileUiHelper.HapticMedium();
 					_data.ApplyServerItemBought(res.Data, activeCurrency);
 					RebuildGrid(animate: false);
 					ShowToast($"Đã mua {entry.Name} x{qty} (Đang có: x{_data.GetItemQuantity(entry.Id)})");
@@ -1852,6 +1951,7 @@ public partial class ShopScreen : Control
 				CloseBuyModal();
 				if (res.Success && res.Data != null)
 				{
+					MobileUiHelper.HapticMedium();
 					_data.ApplyServerMarketListingBought(res.Data);
 					_serverMarketListings.RemoveAll(x => x.Id == listing.Id);
 					RebuildGrid(animate: false);
@@ -2107,13 +2207,36 @@ public partial class ShopScreen : Control
 			return;
 		}
 
+		string giveSummary = FormatTradeAsset(TradeAssetType.Item, giveItemId, _postOfferQty);
+		string wantSummary = FormatTradeAsset(wantTarget.Type, wantTarget.ItemId, _postWantAmount);
+		var giveIcon = LoadIcon(GetTradeAssetIconPath(TradeAssetType.Item, giveItemId));
+
+		MobileUiHelper.ShowConfirmDialog(
+			this,
+			"Xác nhận đăng sạp",
+			$"Bạn muốn đưa {giveSummary} lên Chợ phiên để đổi lấy {wantSummary}?",
+			"Đăng sạp",
+			() => ExecutePublishPlayerTrade(giveItemId, _postOfferQty, wantTarget.Type, wantTarget.ItemId, _postWantAmount),
+			cancelText: "Xem lại",
+			icon: giveIcon);
+	}
+
+	private void ExecutePublishPlayerTrade(
+		string giveItemId,
+		int offerQty,
+		TradeAssetType wantType,
+		string wantItemId,
+		int wantAmount)
+	{
+		if (_isMarketActionBusy || _data == null) return;
+
 		if (_data.IsOnlineSession && ApiClient.Instance != null)
 		{
-			_ = PublishServerMarketListingAsync(giveItemId, _postOfferQty, wantTarget.Type, wantTarget.ItemId, _postWantAmount);
+			_ = PublishServerMarketListingAsync(giveItemId, offerQty, wantType, wantItemId, wantAmount);
 			return;
 		}
 
-		if (_data.TryPostPlayerMarketListing(giveItemId, _postOfferQty, wantTarget.Type, wantTarget.ItemId, _postWantAmount))
+		if (_data.TryPostPlayerMarketListing(giveItemId, offerQty, wantType, wantItemId, wantAmount))
 		{
 			ClosePostTradeModal();
 			RebuildGrid(animate: false);

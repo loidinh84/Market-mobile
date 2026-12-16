@@ -620,7 +620,7 @@ theme_override_colors/font_color = Color(1, 0.98, 0.92, 1)
 theme_override_colors/font_outline_color = Color(0.32, 0.04, 0.04, 0.92)
 theme_override_constants/outline_size = 4
 theme_override_fonts/font = ExtResource("31_font_orcish")
-theme_override_font_sizes/font_size = 38
+theme_override_font_sizes/font_size = 40
 text = "Nhập Giftcode"
 vertical_alignment = 1
 
@@ -643,14 +643,15 @@ size_flags_vertical = 4
 theme_override_colors/font_color = Color(1, 0.98, 0.92, 1)
 theme_override_colors/font_placeholder_color = Color(0.56, 0.78, 0.80, 0.72)
 theme_override_fonts/font = ExtResource("31_font_orcish")
-theme_override_font_sizes/font_size = 28
+theme_override_font_sizes/font_size = 30
 theme_override_styles/normal = SubResource("StyleBoxTexture_giftcode_input")
 theme_override_styles/focus = SubResource("StyleBoxTexture_giftcode_input")
 placeholder_text = "Nhập mã Giftcode..."
 max_length = 32
+clear_button_enabled = true
 
 [node name="RedeemBtn" type="Button" parent="ContentArea/PosterListView/PostersScroll/PostersMargin/PostersVBox/GiftcodeBar/RightTealZone" unique_id=755523207]
-custom_minimum_size = Vector2(236, 90)
+custom_minimum_size = Vector2(246, 92)
 layout_mode = 2
 size_flags_vertical = 4
 focus_mode = 0
@@ -662,7 +663,7 @@ theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
 theme_override_colors/font_outline_color = Color(0.36, 0.14, 0.02, 0.95)
 theme_override_constants/outline_size = 4
 theme_override_fonts/font = ExtResource("31_font_orcish")
-theme_override_font_sizes/font_size = 32
+theme_override_font_sizes/font_size = 34
 theme_override_styles/normal = SubResource("StyleBoxTexture_giftcode_btn")
 theme_override_styles/pressed = SubResource("StyleBoxTexture_giftcode_btn_pressed")
 theme_override_styles/hover = SubResource("StyleBoxTexture_giftcode_btn")
@@ -712,24 +713,24 @@ theme_override_font_sizes/font_size = 50
 text = "Rương May Mắn"
 
 [node name="RatesBtn" type="Button" parent="ContentArea/GachaDetailView/TopBar/TitleBlock/TitleHBox" unique_id=1982340111]
-custom_minimum_size = Vector2(115, 42)
+custom_minimum_size = Vector2(138, 50)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_default_cursor_shape = 2
 theme_override_colors/font_color = Color(1, 0.92, 0.55, 1)
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 26
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn_subtle")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_subtle")
 theme_override_styles/hover = SubResource("StyleBoxFlat_btn_subtle")
 text = "Tỷ lệ"
 
 [node name="RulesBtn" type="Button" parent="ContentArea/GachaDetailView/TopBar/TitleBlock/TitleHBox" unique_id=1037957135]
-custom_minimum_size = Vector2(115, 42)
+custom_minimum_size = Vector2(138, 50)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_default_cursor_shape = 2
 theme_override_colors/font_color = Color(0.92, 0.88, 1, 1)
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 26
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn_subtle")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_subtle")
 theme_override_styles/hover = SubResource("StyleBoxFlat_btn_subtle")
@@ -740,7 +741,7 @@ layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.95, 0.84, 0.96)
 theme_override_colors/font_outline_color = Color(0.16, 0.06, 0.02, 0.92)
 theme_override_constants/outline_size = 5
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 26
 text = "Thời gian: 26/11/2026 - 31/12/2026"
 
 [node name="BodySplit" type="HBoxContainer" parent="ContentArea/GachaDetailView" unique_id=1653207537]
@@ -776,18 +777,18 @@ layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.86, 0.42, 1)
 theme_override_colors/font_outline_color = Color(0.16, 0.06, 0.02, 0.94)
 theme_override_constants/outline_size = 5
-theme_override_font_sizes/font_size = 25
+theme_override_font_sizes/font_size = 28
 text = "Còn 1 vé nữa sẽ nhận 150 Vàng"
 horizontal_alignment = 1
 
 [node name="ResetMilestonesBtn" type="Button" parent="ContentArea/GachaDetailView/BodySplit/StageCol/MilestoneArea/MilestoneHeaderHBox" unique_id=1982340201]
-custom_minimum_size = Vector2(138, 38)
+custom_minimum_size = Vector2(150, 44)
 layout_mode = 2
 mouse_default_cursor_shape = 2
 theme_override_colors/font_color = Color(0.95, 0.92, 1, 1)
 theme_override_constants/h_separation = 6
-theme_override_constants/icon_max_width = 20
-theme_override_font_sizes/font_size = 22
+theme_override_constants/icon_max_width = 22
+theme_override_font_sizes/font_size = 24
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn_subtle")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_subtle")
 theme_override_styles/hover = SubResource("StyleBoxFlat_btn_subtle")
@@ -866,7 +867,7 @@ offset_bottom = 64.0
 theme_override_colors/font_color = Color(1, 0.9, 0.42, 1)
 theme_override_colors/font_outline_color = Color(0.08, 0.04, 0.16, 1)
 theme_override_constants/outline_size = 5
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 22
 text = "+150"
 horizontal_alignment = 1
 
@@ -891,7 +892,7 @@ theme_override_styles/panel = SubResource("StyleBoxFlat_dot_locked")
 [node name="StepLabel" type="Label" parent="ContentArea/GachaDetailView/BodySplit/StageCol/MilestoneArea/MilestoneTrack/MilestonesHBox/Milestone1Btn/VBox" unique_id=1982340216]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.95, 0.92, 1, 1)
-theme_override_font_sizes/font_size = 19
+theme_override_font_sizes/font_size = 23
 text = "1 lượt"
 horizontal_alignment = 1
 
@@ -943,7 +944,7 @@ offset_bottom = 64.0
 theme_override_colors/font_color = Color(0.65, 0.95, 1, 1)
 theme_override_colors/font_outline_color = Color(0.08, 0.04, 0.16, 1)
 theme_override_constants/outline_size = 5
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 22
 text = "x1"
 horizontal_alignment = 1
 
@@ -968,7 +969,7 @@ theme_override_styles/panel = SubResource("StyleBoxFlat_dot_locked")
 [node name="StepLabel" type="Label" parent="ContentArea/GachaDetailView/BodySplit/StageCol/MilestoneArea/MilestoneTrack/MilestonesHBox/Milestone5Btn/VBox" unique_id=1982340226]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.95, 0.92, 1, 1)
-theme_override_font_sizes/font_size = 19
+theme_override_font_sizes/font_size = 23
 text = "5 lượt"
 horizontal_alignment = 1
 
@@ -1019,7 +1020,7 @@ offset_bottom = 64.0
 theme_override_colors/font_color = Color(0.55, 0.96, 0.65, 1)
 theme_override_colors/font_outline_color = Color(0.08, 0.04, 0.16, 1)
 theme_override_constants/outline_size = 5
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 22
 text = "+50"
 horizontal_alignment = 1
 
@@ -1044,7 +1045,7 @@ theme_override_styles/panel = SubResource("StyleBoxFlat_dot_locked")
 [node name="StepLabel" type="Label" parent="ContentArea/GachaDetailView/BodySplit/StageCol/MilestoneArea/MilestoneTrack/MilestonesHBox/Milestone10Btn/VBox" unique_id=1982340236]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.95, 0.92, 1, 1)
-theme_override_font_sizes/font_size = 19
+theme_override_font_sizes/font_size = 23
 text = "10 lượt"
 horizontal_alignment = 1
 
@@ -1095,7 +1096,7 @@ offset_bottom = 64.0
 theme_override_colors/font_color = Color(1, 0.72, 0.88, 1)
 theme_override_colors/font_outline_color = Color(0.08, 0.04, 0.16, 1)
 theme_override_constants/outline_size = 5
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 22
 text = "+2 Vé"
 horizontal_alignment = 1
 
@@ -1120,7 +1121,7 @@ theme_override_styles/panel = SubResource("StyleBoxFlat_dot_locked")
 [node name="StepLabel" type="Label" parent="ContentArea/GachaDetailView/BodySplit/StageCol/MilestoneArea/MilestoneTrack/MilestonesHBox/Milestone15Btn/VBox" unique_id=1982340246]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.95, 0.92, 1, 1)
-theme_override_font_sizes/font_size = 19
+theme_override_font_sizes/font_size = 23
 text = "15 lượt"
 horizontal_alignment = 1
 
@@ -1171,7 +1172,7 @@ offset_bottom = 64.0
 theme_override_colors/font_color = Color(1, 0.85, 0.2, 1)
 theme_override_colors/font_outline_color = Color(0.08, 0.04, 0.16, 1)
 theme_override_constants/outline_size = 5
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 22
 text = "1.2K"
 horizontal_alignment = 1
 
@@ -1196,7 +1197,7 @@ theme_override_styles/panel = SubResource("StyleBoxFlat_dot_locked")
 [node name="StepLabel" type="Label" parent="ContentArea/GachaDetailView/BodySplit/StageCol/MilestoneArea/MilestoneTrack/MilestonesHBox/Milestone30Btn/VBox" unique_id=1982340256]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.95, 0.92, 1, 1)
-theme_override_font_sizes/font_size = 19
+theme_override_font_sizes/font_size = 23
 text = "30 lượt"
 horizontal_alignment = 1
 
@@ -1691,7 +1692,7 @@ text = "65%"
 [node name="PityHint" type="Label" parent="DropRateModal/Center/DialogBox/DialogVBox" unique_id=1982340312]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.86, 0.82, 0.98, 0.9)
-theme_override_font_sizes/font_size = 20
+theme_override_font_sizes/font_size = 24
 text = "Bảo hiểm: mỗi 50 lượt chắc chắn nhận Nhân vật hoặc Trang phục hiếm."
 horizontal_alignment = 1
 autowrap_mode = 2
@@ -1725,7 +1726,7 @@ theme_override_styles/panel = SubResource("StyleBoxFlat_toast")
 [node name="ToastLabel" type="Label" parent="ToastBanner" unique_id=452346790]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_font_sizes/font_size = 24
+theme_override_font_sizes/font_size = 28
 text = "Thông báo"
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -1901,13 +1902,13 @@ theme_override_constants/separation = 18
 alignment = 1
 
 [node name="MaxByGoldBtn" type="Button" parent="BuyTicketModal/Center/DialogBox/DialogVBox/MaxByCurrencyRow" unique_id=1771003587]
-custom_minimum_size = Vector2(260, 44)
+custom_minimum_size = Vector2(280, 52)
 layout_mode = 2
 mouse_default_cursor_shape = 2
 theme_override_colors/font_color = Color(1, 0.92, 0.55, 1)
 theme_override_constants/h_separation = 8
-theme_override_constants/icon_max_width = 22
-theme_override_font_sizes/font_size = 21
+theme_override_constants/icon_max_width = 24
+theme_override_font_sizes/font_size = 25
 theme_override_styles/normal = SubResource("StyleBoxFlat_qty_btn")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_qty_btn")
 theme_override_styles/hover = SubResource("StyleBoxFlat_qty_btn")
@@ -1916,13 +1917,13 @@ icon = ExtResource("8_coin")
 expand_icon = true
 
 [node name="MaxByRauBtn" type="Button" parent="BuyTicketModal/Center/DialogBox/DialogVBox/MaxByCurrencyRow" unique_id=1771003588]
-custom_minimum_size = Vector2(260, 44)
+custom_minimum_size = Vector2(280, 52)
 layout_mode = 2
 mouse_default_cursor_shape = 2
 theme_override_colors/font_color = Color(0.58, 0.98, 0.72, 1)
 theme_override_constants/h_separation = 8
-theme_override_constants/icon_max_width = 22
-theme_override_font_sizes/font_size = 21
+theme_override_constants/icon_max_width = 24
+theme_override_font_sizes/font_size = 25
 theme_override_styles/normal = SubResource("StyleBoxFlat_qty_btn")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_qty_btn")
 theme_override_styles/hover = SubResource("StyleBoxFlat_qty_btn")
@@ -1933,7 +1934,7 @@ expand_icon = true
 [node name="BalanceHintLabel" type="Label" parent="BuyTicketModal/Center/DialogBox/DialogVBox" unique_id=28597654]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.86, 0.82, 0.98, 0.92)
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 25
 text = "Hiện có: 123,456 Vàng · 123,456 Rau"
 horizontal_alignment = 1
 
@@ -2041,7 +2042,7 @@ theme_override_styles/panel = SubResource("StyleBoxFlat_modal_inset")
 [node name="RulesText" type="Label" parent="RulesModal/Center/DialogBox/DialogVBox/BodyBox" unique_id=775560614]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.95, 0.93, 1, 1)
-theme_override_font_sizes/font_size = 24
+theme_override_font_sizes/font_size = 26
 text = "• Mỗi lượt mở rương tiêu hao 1 Vé Rương May Mắn.
 • Có thể đổi Vé trực tiếp bằng 100 Vàng hoặc 10 Rau khi bấm dấu +.
 • Bảo hiểm 50 lượt: nếu 49 lượt liên tiếp chưa trúng Nhân vật hoặc Trang phục hiếm, lượt thứ 50 chắc chắn nổ quà hiếm và đặt lại bộ đếm.
@@ -2136,18 +2137,18 @@ theme_override_constants/separation = 18
 alignment = 1
 
 [node name="OkBtn" type="Button" parent="RewardResultModal/Center/DialogBox/DialogVBox/ActionsHBox" unique_id=756234787]
-custom_minimum_size = Vector2(210, 62)
+custom_minimum_size = Vector2(226, 66)
 layout_mode = 2
 mouse_default_cursor_shape = 2
 theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_font_sizes/font_size = 26
+theme_override_font_sizes/font_size = 29
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn_rau")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_rau")
 theme_override_styles/hover = SubResource("StyleBoxFlat_btn_rau")
 text = "Nhận Quà"
 
 [node name="Roll1Btn" type="Button" parent="RewardResultModal/Center/DialogBox/DialogVBox/ActionsHBox" unique_id=1982340502]
-custom_minimum_size = Vector2(180, 62)
+custom_minimum_size = Vector2(194, 66)
 layout_mode = 2
 mouse_default_cursor_shape = 2
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn_roll1")
@@ -2168,11 +2169,11 @@ alignment = 1
 [node name="Label" type="Label" parent="RewardResultModal/Center/DialogBox/DialogVBox/ActionsHBox/Roll1Btn/HBox" unique_id=1982340504]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_font_sizes/font_size = 26
+theme_override_font_sizes/font_size = 29
 text = "Mở 1"
 
 [node name="TicketIcon" type="TextureRect" parent="RewardResultModal/Center/DialogBox/DialogVBox/ActionsHBox/Roll1Btn/HBox" unique_id=1982340505]
-custom_minimum_size = Vector2(36, 28)
+custom_minimum_size = Vector2(38, 30)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
@@ -2183,11 +2184,11 @@ stretch_mode = 5
 [node name="CostLabel" type="Label" parent="RewardResultModal/Center/DialogBox/DialogVBox/ActionsHBox/Roll1Btn/HBox" unique_id=1982340506]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.92, 0.5, 1)
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 26
 text = "1"
 
 [node name="Roll10Btn" type="Button" parent="RewardResultModal/Center/DialogBox/DialogVBox/ActionsHBox" unique_id=1982340511]
-custom_minimum_size = Vector2(205, 62)
+custom_minimum_size = Vector2(218, 66)
 layout_mode = 2
 mouse_default_cursor_shape = 2
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn_roll10")
@@ -2208,11 +2209,11 @@ alignment = 1
 [node name="Label" type="Label" parent="RewardResultModal/Center/DialogBox/DialogVBox/ActionsHBox/Roll10Btn/HBox" unique_id=1982340513]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_font_sizes/font_size = 26
+theme_override_font_sizes/font_size = 29
 text = "Mở 10"
 
 [node name="TicketIcon" type="TextureRect" parent="RewardResultModal/Center/DialogBox/DialogVBox/ActionsHBox/Roll10Btn/HBox" unique_id=1982340514]
-custom_minimum_size = Vector2(36, 28)
+custom_minimum_size = Vector2(38, 30)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
@@ -2223,5 +2224,5 @@ stretch_mode = 5
 [node name="CostLabel" type="Label" parent="RewardResultModal/Center/DialogBox/DialogVBox/ActionsHBox/Roll10Btn/HBox" unique_id=1982340515]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.96, 0.72, 1)
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 26
 text = "10"

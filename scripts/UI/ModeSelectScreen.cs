@@ -356,8 +356,22 @@ public partial class ModeSelectScreen : Control
 		};
 		_whiteInput = GetNodeOrNull<LineEdit>($"{customRoot}/Row4/WhiteGroup/WhiteInput");
 
-		var safeMargin = GetNodeOrNull<Control>("SafeMargin");
+		var safeMargin = GetNodeOrNull<MarginContainer>("SafeMargin");
 		MarketMobile.Utils.MobileUiHelper.AttachKeyboardAvoidance(safeMargin, _timeInput, _redInput, _whiteInput);
+		if (safeMargin != null)
+		{
+			void ApplyModeSafeArea()
+			{
+				if (!IsInstanceValid(safeMargin) || !IsInsideTree()) return;
+				Vector4 safe = MarketMobile.Utils.MobileUiHelper.GetSafeAreaMargins(this);
+				int extraLeft = Mathf.RoundToInt(MarketMobile.Utils.MobileUiHelper.ComputeExtraInset(safe.X, builtInMargin: 44f, extraGap: 6f, maxExtra: 80f));
+				int extraRight = Mathf.RoundToInt(MarketMobile.Utils.MobileUiHelper.ComputeExtraInset(safe.Z, builtInMargin: 44f, extraGap: 6f, maxExtra: 80f));
+				safeMargin.AddThemeConstantOverride("margin_left", 44 + extraLeft);
+				safeMargin.AddThemeConstantOverride("margin_right", 44 + extraRight);
+			}
+			ApplyModeSafeArea();
+			MarketMobile.Utils.MobileUiHelper.WatchSafeArea(this, ApplyModeSafeArea);
+		}
 
 		_confirmBtn = GetNodeOrNull<Button>("SafeMargin/RootVBox/FooterRow/ConfirmBtn");
 
@@ -413,6 +427,7 @@ public partial class ModeSelectScreen : Control
 		if (_seasonRewardModal != null) _seasonRewardModal.Visible = false;
 		if (_rankInfoCard != null) _rankInfoCard.Visible = false;
 
+		MobileUiHelper.ConfigureMobileBackNavigation(this);
 		UIButtonHelper.AttachToAllButtons(this, pressedScale: 0.968f);
 
 		if (GetTree().CurrentScene == this)
@@ -2512,6 +2527,36 @@ public partial class ModeSelectScreen : Control
 
 		EmitSignal(SignalName.SelectionConfirmed);
 		CloseScreen();
+	}
+
+	public bool HandleBackRequest()
+	{
+		if (!Visible) return false;
+		if (_seasonRewardModal != null && _seasonRewardModal.Visible)
+		{
+			CloseSeasonRewardModal();
+			return true;
+		}
+		if (_inviteModal != null && _inviteModal.Visible)
+		{
+			CloseInviteModal();
+			return true;
+		}
+		if (_rulesModal != null && _rulesModal.Visible)
+		{
+			CloseRulesModal();
+			return true;
+		}
+		OnBackPressed();
+		return true;
+	}
+
+	public override void _Notification(int what)
+	{
+		if (what == (int)NotificationWMGoBackRequest && Visible && MobileUiHelper.TryConsumeBackRequest())
+		{
+			HandleBackRequest();
+		}
 	}
 
 	private void OnBackPressed()

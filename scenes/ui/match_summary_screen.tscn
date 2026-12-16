@@ -13,7 +13,7 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/victory_lose/summary/controls/btn_home_green.png" id="13_btn_home"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/victory_lose/summary/icons/icon_home_white.png" id="15_icon_home"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/victory_lose/summary/icons/icon_coin_stack.png" id="17_coin_stack"]
-[ext_resource type="Texture2D" path="res://assets/sprites/ui/victory_lose/summary/icons/icon_cabbage.png" id="18_cabbage"]
+[ext_resource type="Texture2D" uid="uid://py6k86kkpec5" path="res://assets/sprites/icons/rau.png" id="18_cabbage"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/victory_lose/summary/icons/icon_rank_diamond.png" id="19_rank_diamond"]
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_transparent"]
