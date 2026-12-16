@@ -104,6 +104,9 @@ public partial class PlayerDataManager : Node
     [Signal]
     public delegate void DailyLoginChangedEventHandler(int claimedDays, bool canClaimToday);
 
+    [Signal]
+    public delegate void RedDotSettingChangedEventHandler(bool enabled);
+
     private const string SaveFilePath = "user://save_data.json";
     private const string DefaultPlayerName = "Nguyễn Văn A";
     private const string DefaultPlayerId = "123467";
@@ -165,6 +168,15 @@ public partial class PlayerDataManager : Node
     /// </summary>
     public bool PendingInitialNameSetup { get; set; } = false;
     public bool NeedsInitialNameSetup { get; private set; } = false;
+    public bool ShowRedDotReminders { get; private set; } = true;
+
+    public void SetShowRedDotReminders(bool enabled)
+    {
+        if (ShowRedDotReminders == enabled) return;
+        ShowRedDotReminders = enabled;
+        SaveToDisk();
+        EmitSignal(SignalName.RedDotSettingChanged, enabled);
+    }
 
     /// <summary>
     /// Trạng thái chuỗi điểm danh 14 ngày (theo múi giờ Việt Nam UTC+7).
@@ -302,6 +314,7 @@ public partial class PlayerDataManager : Node
         public int CustomStartingWhiteRadish { get; set; } = 0;
         public bool CustomAllowConsumables { get; set; } = true;
         public bool CustomIsPrivate { get; set; } = false;
+        public bool ShowRedDotReminders { get; set; } = true;
         public Dictionary<string, int> Items { get; set; } = new();
         public List<string> RecentItems { get; set; } = new();
         public List<string> UnlockedExtraSkins { get; set; } = new();
@@ -327,6 +340,7 @@ public partial class PlayerDataManager : Node
 
     public override void _Ready()
     {
+        MarketMobile.Utils.MobileUiHelper.InstallGlobalMobileUx(this);
         CallDeferred(MethodName.HookRealtimeBattleEnded);
     }
 
@@ -3017,6 +3031,7 @@ public partial class PlayerDataManager : Node
                 CustomStartingWhiteRadish = CustomStartingWhiteRadish,
                 CustomAllowConsumables = CustomAllowConsumables,
                 CustomIsPrivate = CustomIsPrivate,
+                ShowRedDotReminders = ShowRedDotReminders,
                 Items = new Dictionary<string, int>(_itemQuantities),
                 RecentItems = new List<string>(_recentItemIds),
                 UnlockedExtraSkins = new List<string>(_unlockedExtraSkins),
@@ -3133,6 +3148,7 @@ public partial class PlayerDataManager : Node
             CustomStartingWhiteRadish = dto.CustomStartingWhiteRadish < 0 ? -1 : Mathf.Clamp(dto.CustomStartingWhiteRadish, 0, 999);
             CustomAllowConsumables = dto.CustomAllowConsumables;
             CustomIsPrivate = dto.CustomIsPrivate;
+            ShowRedDotReminders = dto.ShowRedDotReminders;
 
             _itemQuantities.Clear();
             if (dto.Items != null)

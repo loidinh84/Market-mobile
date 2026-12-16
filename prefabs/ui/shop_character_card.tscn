@@ -24,10 +24,11 @@ content_margin_bottom = 18.0
 texture = ExtResource("5_ribbon")
 
 [node name="ShopCharacterCard" type="PanelContainer" unique_id=1887090191]
-custom_minimum_size = Vector2(296, 586)
-offset_right = 296.0
+custom_minimum_size = Vector2(304, 586)
+offset_right = 304.0
 offset_bottom = 586.0
 size_flags_horizontal = 3
+mouse_filter = 1
 mouse_default_cursor_shape = 2
 theme_override_styles/panel = SubResource("StyleBoxEmpty_root")
 
@@ -106,11 +107,15 @@ theme_override_styles/panel = SubResource("StyleBoxTexture_ribbon")
 
 [node name="NameLabel" type="Label" parent="CardRoot/NameRibbon" unique_id=100957485]
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.98, 0.92, 1)
-theme_override_colors/font_outline_color = Color(0.32, 0.14, 0.02, 0.95)
-theme_override_constants/outline_size = 4
+theme_override_colors/font_color = Color(1, 0.99, 0.95, 1)
+theme_override_colors/font_shadow_color = Color(0.14, 0.05, 0.01, 0.65)
+theme_override_colors/font_outline_color = Color(0.26, 0.09, 0.01, 0.98)
+theme_override_constants/shadow_offset_x = 0
+theme_override_constants/shadow_offset_y = 2
+theme_override_constants/outline_size = 5
+theme_override_constants/shadow_outline_size = 2
 theme_override_fonts/font = ExtResource("6_font")
-theme_override_font_sizes/font_size = 28
+theme_override_font_sizes/font_size = 30
 text = "Bà Bảy"
 horizontal_alignment = 1
 vertical_alignment = 1

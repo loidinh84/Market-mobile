@@ -53,10 +53,10 @@ border_width_top = 2
 border_width_right = 2
 border_width_bottom = 2
 border_color = Color(0.96, 0.80, 0.44, 1)
-corner_radius_top_left = 22
-corner_radius_top_right = 22
-corner_radius_bottom_right = 22
-corner_radius_bottom_left = 22
+corner_radius_top_left = 28
+corner_radius_top_right = 28
+corner_radius_bottom_right = 28
+corner_radius_bottom_left = 28
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_exp_bg"]
 bg_color = Color(0.24, 0.04, 0.06, 0.88)
@@ -376,15 +376,15 @@ horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="CloseBtn" type="Button" parent="Center/DialogFrame"]
-custom_minimum_size = Vector2(70, 70)
+custom_minimum_size = Vector2(82, 82)
 layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -124.0
-offset_top = 68.0
-offset_right = -54.0
-offset_bottom = 138.0
+offset_left = -132.0
+offset_top = 62.0
+offset_right = -50.0
+offset_bottom = 144.0
 grow_horizontal = 0
 focus_mode = 0
 mouse_default_cursor_shape = 2
@@ -461,17 +461,17 @@ expand_mode = 1
 stretch_mode = 6
 
 [node name="EditPenBtn" type="Button" parent="Center/DialogFrame/Body/ScrollColumn/ScrollContent/AvatarCenter/AvatarFrame"]
-custom_minimum_size = Vector2(44, 44)
+custom_minimum_size = Vector2(56, 56)
 layout_mode = 1
 anchors_preset = 3
 anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -28.0
-offset_top = -28.0
-offset_right = 16.0
-offset_bottom = 16.0
+offset_left = -36.0
+offset_top = -36.0
+offset_right = 20.0
+offset_bottom = 20.0
 grow_horizontal = 0
 grow_vertical = 0
 focus_mode = 0
@@ -523,7 +523,7 @@ theme_override_colors/font_color = Color(1, 0.88, 0.46, 1)
 theme_override_colors/font_outline_color = Color(0.24, 0.04, 0.05, 0.85)
 theme_override_constants/outline_size = 3
 theme_override_fonts/font = ExtResource("6_font")
-theme_override_font_sizes/font_size = 26
+theme_override_font_sizes/font_size = 29
 text = "Cấp 12"
 
 [node name="ExpValueLabel" type="Label" parent="Center/DialogFrame/Body/ScrollColumn/ScrollContent/ExpSection/ExpHeader"]
@@ -532,12 +532,12 @@ theme_override_colors/font_color = Color(1, 0.95, 0.84, 0.95)
 theme_override_colors/font_outline_color = Color(0.24, 0.04, 0.05, 0.8)
 theme_override_constants/outline_size = 2
 theme_override_fonts/font = ExtResource("6_font")
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 25
 text = "1,450 / 2,000"
 horizontal_alignment = 2
 
 [node name="ExpBar" type="ProgressBar" parent="Center/DialogFrame/Body/ScrollColumn/ScrollContent/ExpSection"]
-custom_minimum_size = Vector2(0, 18)
+custom_minimum_size = Vector2(0, 22)
 layout_mode = 2
 theme_override_styles/background = SubResource("StyleBoxFlat_exp_bg")
 theme_override_styles/fill = SubResource("StyleBoxFlat_exp_fill")
@@ -584,7 +584,7 @@ theme_override_colors/font_color = Color(0.98, 0.90, 0.72, 0.95)
 theme_override_colors/font_outline_color = Color(0.18, 0.03, 0.04, 0.85)
 theme_override_constants/outline_size = 2
 theme_override_fonts/font = ExtResource("6_font")
-theme_override_font_sizes/font_size = 19
+theme_override_font_sizes/font_size = 23
 text = "Mùa này"
 horizontal_alignment = 1
 
@@ -603,7 +603,7 @@ theme_override_colors/font_color = Color(0.45, 0.96, 0.72, 1)
 theme_override_colors/font_outline_color = Color(0.18, 0.03, 0.04, 0.92)
 theme_override_constants/outline_size = 3
 theme_override_fonts/font = ExtResource("6_font")
-theme_override_font_sizes/font_size = 24
+theme_override_font_sizes/font_size = 27
 text = "Ngọc Bích"
 horizontal_alignment = 1
 text_overrun_behavior = 3
@@ -614,7 +614,7 @@ theme_override_colors/font_color = Color(1, 0.92, 0.68, 0.95)
 theme_override_colors/font_outline_color = Color(0.18, 0.03, 0.04, 0.82)
 theme_override_constants/outline_size = 2
 theme_override_fonts/font = ExtResource("6_font")
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 22
 text = "1,850 điểm"
 horizontal_alignment = 1
 
@@ -652,7 +652,7 @@ theme_override_colors/font_color = Color(1, 0.88, 0.46, 1)
 theme_override_colors/font_outline_color = Color(0.18, 0.03, 0.04, 0.85)
 theme_override_constants/outline_size = 2
 theme_override_fonts/font = ExtResource("6_font")
-theme_override_font_sizes/font_size = 19
+theme_override_font_sizes/font_size = 23
 text = "Cao nhất"
 horizontal_alignment = 1
 
@@ -671,7 +671,7 @@ theme_override_colors/font_color = Color(1, 0.64, 0.32, 1)
 theme_override_colors/font_outline_color = Color(0.18, 0.03, 0.04, 0.92)
 theme_override_constants/outline_size = 3
 theme_override_fonts/font = ExtResource("6_font")
-theme_override_font_sizes/font_size = 24
+theme_override_font_sizes/font_size = 27
 text = "Thách Đấu"
 horizontal_alignment = 1
 text_overrun_behavior = 3
@@ -682,7 +682,7 @@ theme_override_colors/font_color = Color(1, 0.92, 0.68, 0.95)
 theme_override_colors/font_outline_color = Color(0.18, 0.03, 0.04, 0.82)
 theme_override_constants/outline_size = 2
 theme_override_fonts/font = ExtResource("6_font")
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 22
 text = "Kỷ lục mùa"
 horizontal_alignment = 1
 
@@ -723,7 +723,7 @@ theme_override_constants/separation = 8
 
 [node name="Icon" type="TextureRect" parent="Center/DialogFrame/Body/InfoColumn/RenameCard/RenameVBox/HeaderRow/RenameCostBadge/HBox"]
 modulate = Color(1, 0.88, 0.45, 1)
-custom_minimum_size = Vector2(24, 24)
+custom_minimum_size = Vector2(28, 28)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
@@ -735,7 +735,7 @@ stretch_mode = 5
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.90, 0.50, 1)
 theme_override_fonts/font = ExtResource("6_font")
-theme_override_font_sizes/font_size = 23
+theme_override_font_sizes/font_size = 26
 text = "Thẻ Đổi Tên: x1"
 vertical_alignment = 1
 
@@ -749,20 +749,21 @@ layout_mode = 2
 theme_override_constants/separation = 14
 
 [node name="NameInput" type="LineEdit" parent="Center/DialogFrame/Body/InfoColumn/RenameCard/RenameVBox/InputRow"]
-custom_minimum_size = Vector2(0, 62)
+custom_minimum_size = Vector2(0, 70)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(1, 0.98, 0.94, 1)
 theme_override_colors/font_placeholder_color = Color(0.7, 0.82, 0.84, 0.55)
 theme_override_fonts/font = ExtResource("6_font")
-theme_override_font_sizes/font_size = 30
+theme_override_font_sizes/font_size = 32
 theme_override_styles/normal = SubResource("StyleBoxFlat_name_input")
 theme_override_styles/focus = SubResource("StyleBoxFlat_name_input")
 placeholder_text = "Nhập tên tiểu thương..."
 max_length = 18
+clear_button_enabled = true
 
 [node name="SaveNameBtn" type="Button" parent="Center/DialogFrame/Body/InfoColumn/RenameCard/RenameVBox/InputRow"]
-custom_minimum_size = Vector2(192, 62)
+custom_minimum_size = Vector2(208, 70)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
@@ -770,7 +771,7 @@ theme_override_colors/font_color = Color(1, 0.98, 0.92, 1)
 theme_override_colors/font_outline_color = Color(0.28, 0.14, 0.03, 0.9)
 theme_override_constants/outline_size = 3
 theme_override_fonts/font = ExtResource("6_font")
-theme_override_font_sizes/font_size = 29
+theme_override_font_sizes/font_size = 31
 theme_override_styles/normal = SubResource("StyleBoxFlat_save_btn")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_save_btn")
 theme_override_styles/hover = SubResource("StyleBoxFlat_save_btn")
@@ -791,18 +792,18 @@ theme_override_constants/separation = 14
 layout_mode = 2
 theme_override_colors/font_color = Color(0.85, 0.95, 0.94, 0.95)
 theme_override_fonts/font = ExtResource("6_font")
-theme_override_font_sizes/font_size = 26
+theme_override_font_sizes/font_size = 29
 text = "ID tài khoản: 123467"
 vertical_alignment = 1
 
 [node name="CopyIdBtn" type="Button" parent="Center/DialogFrame/Body/InfoColumn/RenameCard/RenameVBox/IdRow"]
-custom_minimum_size = Vector2(178, 46)
+custom_minimum_size = Vector2(204, 58)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
 theme_override_colors/font_color = Color(0.98, 0.92, 0.72, 1)
 theme_override_fonts/font = ExtResource("6_font")
-theme_override_font_sizes/font_size = 23
+theme_override_font_sizes/font_size = 26
 theme_override_styles/normal = SubResource("StyleBoxFlat_copy_btn")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_copy_btn")
 theme_override_styles/hover = SubResource("StyleBoxFlat_copy_btn")
@@ -814,7 +815,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.54, 0.96, 0.72, 1)
 theme_override_fonts/font = ExtResource("6_font")
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 25
 horizontal_alignment = 2
 vertical_alignment = 1
 text_overrun_behavior = 3
@@ -868,7 +869,7 @@ theme_override_constants/separation = 3
 layout_mode = 2
 theme_override_colors/font_color = Color(0.77, 0.90, 0.91, 0.9)
 theme_override_fonts/font = ExtResource("6_font")
-theme_override_font_sizes/font_size = 24
+theme_override_font_sizes/font_size = 26
 text = "Số trận chiến đấu"
 text_overrun_behavior = 3
 
@@ -909,7 +910,7 @@ theme_override_constants/separation = 3
 layout_mode = 2
 theme_override_colors/font_color = Color(0.77, 0.90, 0.91, 0.9)
 theme_override_fonts/font = ExtResource("6_font")
-theme_override_font_sizes/font_size = 24
+theme_override_font_sizes/font_size = 26
 text = "Tỉ lệ thắng"
 text_overrun_behavior = 3
 
@@ -950,7 +951,7 @@ theme_override_constants/separation = 3
 layout_mode = 2
 theme_override_colors/font_color = Color(0.77, 0.90, 0.91, 0.9)
 theme_override_fonts/font = ExtResource("6_font")
-theme_override_font_sizes/font_size = 24
+theme_override_font_sizes/font_size = 26
 text = "Tướng sở hữu"
 text_overrun_behavior = 3
 
@@ -991,7 +992,7 @@ theme_override_constants/separation = 3
 layout_mode = 2
 theme_override_colors/font_color = Color(0.77, 0.90, 0.91, 0.9)
 theme_override_fonts/font = ExtResource("6_font")
-theme_override_font_sizes/font_size = 24
+theme_override_font_sizes/font_size = 26
 text = "Trang phục sở hữu"
 text_overrun_behavior = 3
 
@@ -1032,7 +1033,7 @@ grow_vertical = 2
 mouse_filter = 2
 
 [node name="PickerFrame" type="Control" parent="AvatarPickerModal/Center"]
-custom_minimum_size = Vector2(1290, 824)
+custom_minimum_size = Vector2(1440, 896)
 layout_mode = 2
 
 [node name="ModalBg" type="PanelContainer" parent="AvatarPickerModal/Center/PickerFrame"]
@@ -1091,15 +1092,15 @@ horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="CloseBtn" type="Button" parent="AvatarPickerModal/Center/PickerFrame"]
-custom_minimum_size = Vector2(64, 64)
+custom_minimum_size = Vector2(76, 76)
 layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -78.0
-offset_top = 38.0
-offset_right = -14.0
-offset_bottom = 102.0
+offset_left = -88.0
+offset_top = 34.0
+offset_right = -12.0
+offset_bottom = 110.0
 grow_horizontal = 0
 focus_mode = 0
 mouse_default_cursor_shape = 2
@@ -1176,7 +1177,7 @@ theme_override_styles/panel = SubResource("StyleBoxTexture_av_selected_pill")
 layout_mode = 2
 theme_override_colors/font_color = Color(0.24, 0.12, 0.03, 1)
 theme_override_fonts/font = ExtResource("6_font")
-theme_override_font_sizes/font_size = 24
+theme_override_font_sizes/font_size = 27
 text = "Đang chọn"
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -1187,7 +1188,7 @@ theme_override_colors/font_color = Color(1, 0.99, 0.94, 1)
 theme_override_colors/font_outline_color = Color(0.02, 0.14, 0.18, 0.92)
 theme_override_constants/outline_size = 4
 theme_override_fonts/font = ExtResource("6_font")
-theme_override_font_sizes/font_size = 34
+theme_override_font_sizes/font_size = 38
 text = "Mèo Ngầu"
 horizontal_alignment = 1
 autowrap_mode = 3
@@ -1246,7 +1247,7 @@ theme_override_colors/font_pressed_color = Color(0.92, 0.96, 0.98, 1)
 theme_override_colors/font_outline_color = Color(0.08, 0.2, 0.28, 0.95)
 theme_override_constants/outline_size = 4
 theme_override_fonts/font = ExtResource("6_font")
-theme_override_font_sizes/font_size = 32
+theme_override_font_sizes/font_size = 35
 theme_override_styles/normal = SubResource("StyleBoxTexture_av_cancel_normal")
 theme_override_styles/pressed = SubResource("StyleBoxTexture_av_cancel_pressed")
 theme_override_styles/hover = SubResource("StyleBoxTexture_av_cancel_hover")
@@ -1264,7 +1265,7 @@ theme_override_colors/font_pressed_color = Color(0.92, 0.98, 0.92, 1)
 theme_override_colors/font_outline_color = Color(0.05, 0.28, 0.08, 0.95)
 theme_override_constants/outline_size = 4
 theme_override_fonts/font = ExtResource("6_font")
-theme_override_font_sizes/font_size = 32
+theme_override_font_sizes/font_size = 35
 theme_override_styles/normal = SubResource("StyleBoxTexture_av_confirm_normal")
 theme_override_styles/pressed = SubResource("StyleBoxTexture_av_confirm_pressed")
 theme_override_styles/hover = SubResource("StyleBoxTexture_av_confirm_hover")

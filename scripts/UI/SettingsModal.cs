@@ -23,6 +23,8 @@ public partial class SettingsModal : Control
 	private Label _volumeValueLabel;
 	private Button _soundSwitchBtn;
 	private Panel _knob;
+	private Button _redDotSwitchBtn;
+	private Panel _redDotKnob;
 	private Button _langBtn;
 	private Label _langBtnLabel;
 	private Button _logoutBtn;
@@ -42,14 +44,16 @@ public partial class SettingsModal : Control
 	private static readonly Font OrcishFont = GD.Load<Font>("res://assets/fonts/FZ-Orcish.ttf");
 
 	private bool _isMuted = false;
+	private bool _showRedDot = true;
 	private int _langIndex = 0; // 0 = Tiếng Việt, 1 = English
 	private Tween _knobTween;
+	private Tween _redDotKnobTween;
 	private Tween _modalTween;
 
-	private static readonly StyleBoxFlat StyleSwitchOn = CreateSwitchStyle(new Color(0.24f, 0.72f, 0.34f, 1f));
-	private static readonly StyleBoxFlat StyleSwitchOff = CreateSwitchStyle(new Color(0.58f, 0.56f, 0.62f, 1f));
+	private static readonly StyleBoxFlat StyleSwitchOn = CreateSwitchStyle(new Color(0.20f, 0.68f, 0.36f, 1f));
+	private static readonly StyleBoxFlat StyleSwitchOff = CreateSwitchStyle(new Color(0.32f, 0.38f, 0.42f, 1f));
 
-	private const float KnobOnX = 54f;
+	private const float KnobOnX = 66f;
 	private const float KnobOffX = 6f;
 
 	public override void _Ready()
@@ -63,6 +67,8 @@ public partial class SettingsModal : Control
 		_volumeValueLabel = GetNodeOrNull<Label>("Center/DialogFrame/BodyRoot/MainVBox/RowVolume/VolumeValueLabel");
 		_soundSwitchBtn = GetNodeOrNull<Button>("Center/DialogFrame/BodyRoot/MainVBox/RowSound/SoundSwitchBtn");
 		_knob = GetNodeOrNull<Panel>("Center/DialogFrame/BodyRoot/MainVBox/RowSound/SoundSwitchBtn/Knob");
+		_redDotSwitchBtn = GetNodeOrNull<Button>("Center/DialogFrame/BodyRoot/MainVBox/RowRedDot/RedDotSwitchBtn");
+		_redDotKnob = GetNodeOrNull<Panel>("Center/DialogFrame/BodyRoot/MainVBox/RowRedDot/RedDotSwitchBtn/Knob");
 		_langBtn = GetNodeOrNull<Button>("Center/DialogFrame/BodyRoot/MainVBox/RowLanguage/LangBtn");
 		_langBtnLabel = GetNodeOrNull<Label>("Center/DialogFrame/BodyRoot/MainVBox/RowLanguage/LangBtn/BtnLabel");
 		_logoutBtn = GetNodeOrNull<Button>("Center/DialogFrame/BodyRoot/MainVBox/LogoutRow/LogoutBtn")
@@ -96,6 +102,11 @@ public partial class SettingsModal : Control
 			_soundSwitchBtn.Pressed += OnSoundSwitchPressed;
 		}
 
+		if (_redDotSwitchBtn != null)
+		{
+			_redDotSwitchBtn.Pressed += OnRedDotSwitchPressed;
+		}
+
 		if (_langBtn != null)
 		{
 			_langBtn.Pressed += OnLanguagePressed;
@@ -107,18 +118,21 @@ public partial class SettingsModal : Control
 		}
 
 		SyncFromAudioServer();
+		SyncRedDotSwitch(animate: false);
 		UIButtonHelper.AttachToAllButtons(this);
 	}
 
 	public override void _ExitTree()
 	{
 		_knobTween?.Kill();
+		_redDotKnobTween?.Kill();
 		_modalTween?.Kill();
 	}
 
 	public void OpenModal()
 	{
 		SyncFromAudioServer();
+		SyncRedDotSwitch(animate: false);
 		RefreshDeleteAccountVisibility();
 		CloseDeleteConfirmModal();
 		Visible = true;
@@ -296,6 +310,49 @@ public partial class SettingsModal : Control
 		}
 	}
 
+	private void SyncRedDotSwitch(bool animate)
+	{
+		var data = PlayerDataManager.Instance ?? GetNodeOrNull<PlayerDataManager>("/root/PlayerDataManager");
+		_showRedDot = data?.ShowRedDotReminders ?? true;
+		UpdateRedDotSwitchVisual(animate);
+	}
+
+	private void OnRedDotSwitchPressed()
+	{
+		_showRedDot = !_showRedDot;
+		var data = PlayerDataManager.Instance ?? GetNodeOrNull<PlayerDataManager>("/root/PlayerDataManager");
+		data?.SetShowRedDotReminders(_showRedDot);
+		UpdateRedDotSwitchVisual(animate: true);
+	}
+
+	private void UpdateRedDotSwitchVisual(bool animate)
+	{
+		var style = _showRedDot ? StyleSwitchOn : StyleSwitchOff;
+		if (_redDotSwitchBtn != null)
+		{
+			_redDotSwitchBtn.AddThemeStyleboxOverride("normal", style);
+			_redDotSwitchBtn.AddThemeStyleboxOverride("hover", style);
+			_redDotSwitchBtn.AddThemeStyleboxOverride("pressed", style);
+		}
+
+		if (_redDotKnob != null)
+		{
+			float targetX = _showRedDot ? KnobOnX : KnobOffX;
+			if (animate)
+			{
+				_redDotKnobTween?.Kill();
+				_redDotKnobTween = CreateTween();
+				_redDotKnobTween.TweenProperty(_redDotKnob, "position:x", targetX, 0.16f)
+					.SetTrans(Tween.TransitionType.Quad)
+					.SetEase(Tween.EaseType.Out);
+			}
+			else
+			{
+				_redDotKnob.Position = new Vector2(targetX, _redDotKnob.Position.Y);
+			}
+		}
+	}
+
 	private void OnLanguagePressed()
 	{
 		_langIndex = (_langIndex + 1) % 2;
@@ -306,16 +363,23 @@ public partial class SettingsModal : Control
 		GD.Print($"[SettingsModal] Ngôn ngữ: {_langBtnLabel?.Text}");
 	}
 
+	public bool HandleBackRequest()
+	{
+		if (!Visible) return false;
+		if (_deleteConfirmOverlay != null && _deleteConfirmOverlay.Visible)
+		{
+			if (!_isDeletingAccount) CloseDeleteConfirmModal();
+			return true;
+		}
+		CloseModal();
+		return true;
+	}
+
 	public override void _Notification(int what)
 	{
-		if (what == (int)NotificationWMGoBackRequest && Visible)
+		if (what == (int)NotificationWMGoBackRequest && Visible && MobileUiHelper.TryConsumeBackRequest())
 		{
-			if (_deleteConfirmOverlay != null && _deleteConfirmOverlay.Visible)
-			{
-				if (!_isDeletingAccount) CloseDeleteConfirmModal();
-				return;
-			}
-			CloseModal();
+			HandleBackRequest();
 		}
 	}
 
@@ -345,20 +409,49 @@ public partial class SettingsModal : Control
 			{
 				Name = "DeleteAccountBtn",
 				Text = "Xóa tài khoản",
-				CustomMinimumSize = new Vector2(260, 58),
+				CustomMinimumSize = new Vector2(326, 82),
 				FocusMode = FocusModeEnum.None,
 				MouseDefaultCursorShape = CursorShape.PointingHand
 			};
 			if (OrcishFont != null) _deleteAccountBtn.AddThemeFontOverride("font", OrcishFont);
 			_deleteAccountBtn.AddThemeFontSizeOverride("font_size", 28);
-			_deleteAccountBtn.AddThemeColorOverride("font_color", new Color(1f, 0.92f, 0.92f, 1f));
+			_deleteAccountBtn.AddThemeColorOverride("font_color", new Color(1f, 0.94f, 0.92f, 1f));
 			_deleteAccountBtn.AddThemeColorOverride("font_hover_color", Colors.White);
 			_deleteAccountBtn.AddThemeColorOverride("font_pressed_color", Colors.White);
 			_deleteAccountBtn.AddThemeColorOverride("font_outline_color", new Color(0.28f, 0.04f, 0.06f, 0.9f));
 			_deleteAccountBtn.AddThemeConstantOverride("outline_size", 3);
 
-			var delNormal = CreateActionBtnStyle(new Color(0.54f, 0.14f, 0.18f, 1f), new Color(0.36f, 0.07f, 0.10f, 1f));
-			var delHover = CreateActionBtnStyle(new Color(0.66f, 0.18f, 0.22f, 1f), new Color(0.36f, 0.07f, 0.10f, 1f));
+			var delTex = GD.Load<Texture2D>("res://assets/sprites/ui/battle/btn_pill_red_bamboo.png");
+			StyleBox delNormal = delTex != null
+				? new StyleBoxTexture
+				{
+					Texture = delTex,
+					TextureMarginLeft = 40,
+					TextureMarginTop = 18,
+					TextureMarginRight = 40,
+					TextureMarginBottom = 20,
+					ContentMarginLeft = 24,
+					ContentMarginRight = 24,
+					ContentMarginTop = 14,
+					ContentMarginBottom = 20,
+					ModulateColor = new Color(0.80f, 0.66f, 0.70f, 1f)
+				}
+				: CreateActionBtnStyle(new Color(0.54f, 0.14f, 0.18f, 1f), new Color(0.36f, 0.07f, 0.10f, 1f));
+			StyleBox delHover = delTex != null
+				? new StyleBoxTexture
+				{
+					Texture = delTex,
+					TextureMarginLeft = 40,
+					TextureMarginTop = 18,
+					TextureMarginRight = 40,
+					TextureMarginBottom = 20,
+					ContentMarginLeft = 24,
+					ContentMarginRight = 24,
+					ContentMarginTop = 14,
+					ContentMarginBottom = 20,
+					ModulateColor = new Color(0.92f, 0.76f, 0.80f, 1f)
+				}
+				: CreateActionBtnStyle(new Color(0.66f, 0.18f, 0.22f, 1f), new Color(0.36f, 0.07f, 0.10f, 1f));
 			_deleteAccountBtn.AddThemeStyleboxOverride("normal", delNormal);
 			_deleteAccountBtn.AddThemeStyleboxOverride("hover", delHover);
 			_deleteAccountBtn.AddThemeStyleboxOverride("pressed", delNormal);
@@ -381,7 +474,7 @@ public partial class SettingsModal : Control
 					MouseDefaultCursorShape = CursorShape.PointingHand
 				};
 				if (OrcishFont != null) _privacyPolicyBtn.AddThemeFontOverride("font", OrcishFont);
-				_privacyPolicyBtn.AddThemeFontSizeOverride("font_size", 22);
+				_privacyPolicyBtn.AddThemeFontSizeOverride("font_size", 27);
 				_privacyPolicyBtn.AddThemeColorOverride("font_color", new Color(0.95f, 0.89f, 0.72f, 0.92f));
 				_privacyPolicyBtn.AddThemeColorOverride("font_hover_color", new Color(1f, 0.96f, 0.82f, 1f));
 				_privacyPolicyBtn.AddThemeColorOverride("font_pressed_color", new Color(1f, 0.86f, 0.48f, 1f));
@@ -413,6 +506,7 @@ public partial class SettingsModal : Control
 			bool isTap = (@event is InputEventMouseButton mb && mb.Pressed && mb.ButtonIndex == MouseButton.Left)
 				|| (@event is InputEventScreenTouch st && st.Pressed);
 			if (!isTap || _isDeletingAccount) return;
+			if (MobileUiHelper.WasKeyboardDismissedThisFrame) return;
 			if (GetViewport()?.GuiGetFocusOwner() is LineEdit focused)
 			{
 				focused.ReleaseFocus();
@@ -466,7 +560,7 @@ public partial class SettingsModal : Control
 			HorizontalAlignment = HorizontalAlignment.Center
 		};
 		if (OrcishFont != null) titleLbl.AddThemeFontOverride("font", OrcishFont);
-		titleLbl.AddThemeFontSizeOverride("font_size", 34);
+		titleLbl.AddThemeFontSizeOverride("font_size", 38);
 		titleLbl.AddThemeColorOverride("font_color", new Color(1f, 0.45f, 0.42f, 1f));
 		vbox.AddChild(titleLbl);
 
@@ -476,23 +570,24 @@ public partial class SettingsModal : Control
 			AutowrapMode = TextServer.AutowrapMode.WordSmart,
 			HorizontalAlignment = HorizontalAlignment.Center
 		};
-		_deleteWarnLabel.AddThemeFontSizeOverride("font_size", 22);
+		_deleteWarnLabel.AddThemeFontSizeOverride("font_size", 26);
 		_deleteWarnLabel.AddThemeColorOverride("font_color", new Color(0.94f, 0.90f, 0.92f, 0.95f));
 		vbox.AddChild(_deleteWarnLabel);
 
 		var pwdRow = new HBoxContainer();
-		pwdRow.AddThemeConstantOverride("separation", 10);
+		pwdRow.AddThemeConstantOverride("separation", 12);
 
 		_deletePasswordInput = new LineEdit
 		{
 			PlaceholderText = "Nhập mật khẩu hiện tại...",
 			Secret = true,
 			MaxLength = 64,
-			CustomMinimumSize = new Vector2(0, 58),
+			ClearButtonEnabled = true,
+			CustomMinimumSize = new Vector2(0, 68),
 			SizeFlagsHorizontal = SizeFlags.ExpandFill,
 			VirtualKeyboardType = LineEdit.VirtualKeyboardTypeEnum.Password
 		};
-		_deletePasswordInput.AddThemeFontSizeOverride("font_size", 26);
+		_deletePasswordInput.AddThemeFontSizeOverride("font_size", 30);
 		_deletePasswordInput.AddThemeColorOverride("font_color", new Color(0.13f, 0.13f, 0.13f, 1f));
 		var inputStyle = new StyleBoxFlat
 		{
@@ -514,11 +609,11 @@ public partial class SettingsModal : Control
 		_deleteTogglePwdBtn = new Button
 		{
 			Text = "Hiện",
-			CustomMinimumSize = new Vector2(88, 58),
+			CustomMinimumSize = new Vector2(104, 68),
 			FocusMode = FocusModeEnum.None,
 			MouseDefaultCursorShape = CursorShape.PointingHand
 		};
-		_deleteTogglePwdBtn.AddThemeFontSizeOverride("font_size", 22);
+		_deleteTogglePwdBtn.AddThemeFontSizeOverride("font_size", 26);
 		_deleteTogglePwdBtn.AddThemeStyleboxOverride("normal", CreateActionBtnStyle(new Color(0.28f, 0.25f, 0.34f, 1f), new Color(0.45f, 0.40f, 0.54f, 1f)));
 		_deleteTogglePwdBtn.AddThemeStyleboxOverride("hover", CreateActionBtnStyle(new Color(0.36f, 0.32f, 0.44f, 1f), new Color(0.45f, 0.40f, 0.54f, 1f)));
 		_deleteTogglePwdBtn.AddThemeStyleboxOverride("pressed", CreateActionBtnStyle(new Color(0.24f, 0.21f, 0.30f, 1f), new Color(0.45f, 0.40f, 0.54f, 1f)));
@@ -538,7 +633,7 @@ public partial class SettingsModal : Control
 			HorizontalAlignment = HorizontalAlignment.Center,
 			AutowrapMode = TextServer.AutowrapMode.WordSmart
 		};
-		_deleteStatusLabel.AddThemeFontSizeOverride("font_size", 22);
+		_deleteStatusLabel.AddThemeFontSizeOverride("font_size", 26);
 		_deleteStatusLabel.AddThemeColorOverride("font_color", new Color(1f, 0.45f, 0.42f, 1f));
 		vbox.AddChild(_deleteStatusLabel);
 
@@ -548,12 +643,12 @@ public partial class SettingsModal : Control
 		_deleteCancelBtn = new Button
 		{
 			Text = "Hủy bỏ",
-			CustomMinimumSize = new Vector2(220, 56),
+			CustomMinimumSize = new Vector2(240, 68),
 			FocusMode = FocusModeEnum.None,
 			MouseDefaultCursorShape = CursorShape.PointingHand
 		};
 		if (OrcishFont != null) _deleteCancelBtn.AddThemeFontOverride("font", OrcishFont);
-		_deleteCancelBtn.AddThemeFontSizeOverride("font_size", 26);
+		_deleteCancelBtn.AddThemeFontSizeOverride("font_size", 30);
 		_deleteCancelBtn.AddThemeStyleboxOverride("normal", CreateActionBtnStyle(new Color(0.32f, 0.34f, 0.42f, 1f), new Color(0.20f, 0.22f, 0.28f, 1f)));
 		_deleteCancelBtn.AddThemeStyleboxOverride("hover", CreateActionBtnStyle(new Color(0.40f, 0.42f, 0.52f, 1f), new Color(0.20f, 0.22f, 0.28f, 1f)));
 		_deleteCancelBtn.AddThemeStyleboxOverride("pressed", CreateActionBtnStyle(new Color(0.28f, 0.30f, 0.38f, 1f), new Color(0.20f, 0.22f, 0.28f, 1f)));
@@ -567,12 +662,12 @@ public partial class SettingsModal : Control
 		_deleteConfirmBtn = new Button
 		{
 			Text = "Xác nhận xóa",
-			CustomMinimumSize = new Vector2(260, 56),
+			CustomMinimumSize = new Vector2(280, 68),
 			FocusMode = FocusModeEnum.None,
 			MouseDefaultCursorShape = CursorShape.PointingHand
 		};
 		if (OrcishFont != null) _deleteConfirmBtn.AddThemeFontOverride("font", OrcishFont);
-		_deleteConfirmBtn.AddThemeFontSizeOverride("font_size", 26);
+		_deleteConfirmBtn.AddThemeFontSizeOverride("font_size", 30);
 		_deleteConfirmBtn.AddThemeStyleboxOverride("normal", CreateActionBtnStyle(new Color(0.84f, 0.20f, 0.22f, 1f), new Color(0.50f, 0.08f, 0.10f, 1f)));
 		_deleteConfirmBtn.AddThemeStyleboxOverride("hover", CreateActionBtnStyle(new Color(0.94f, 0.26f, 0.28f, 1f), new Color(0.50f, 0.08f, 0.10f, 1f)));
 		_deleteConfirmBtn.AddThemeStyleboxOverride("pressed", CreateActionBtnStyle(new Color(0.72f, 0.16f, 0.18f, 1f), new Color(0.50f, 0.08f, 0.10f, 1f)));
@@ -769,10 +864,10 @@ public partial class SettingsModal : Control
 		BorderWidthTop = 2,
 		BorderWidthRight = 2,
 		BorderWidthBottom = 2,
-		BorderColor = new Color(0.18f, 0.14f, 0.18f, 0.85f),
-		CornerRadiusTopLeft = 25,
-		CornerRadiusTopRight = 25,
-		CornerRadiusBottomRight = 25,
-		CornerRadiusBottomLeft = 25
+		BorderColor = new Color(0.95f, 0.82f, 0.44f, 0.92f),
+		CornerRadiusTopLeft = 31,
+		CornerRadiusTopRight = 31,
+		CornerRadiusBottomRight = 31,
+		CornerRadiusBottomLeft = 31
 	};
 }

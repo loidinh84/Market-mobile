@@ -16,9 +16,9 @@ texture = ExtResource("5_socket_bg")
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_btn"]
 
 [node name="CoinBar" type="PanelContainer"]
-custom_minimum_size = Vector2(326, 66)
-offset_right = 326.0
-offset_bottom = 66.0
+custom_minimum_size = Vector2(356, 78)
+offset_right = 356.0
+offset_bottom = 78.0
 size_flags_vertical = 4
 theme_override_styles/panel = SubResource("StyleBoxTexture_currency")
 script = ExtResource("1_script")
@@ -28,7 +28,7 @@ layout_mode = 2
 theme_override_constants/separation = 10
 
 [node name="CoinIcon" type="TextureRect" parent="HBox"]
-custom_minimum_size = Vector2(42, 42)
+custom_minimum_size = Vector2(52, 52)
 layout_mode = 2
 size_flags_horizontal = 4
 size_flags_vertical = 4
@@ -43,14 +43,14 @@ theme_override_colors/font_color = Color(1, 0.98, 0.92, 1)
 theme_override_colors/font_outline_color = Color(0.02, 0.1, 0.12, 0.75)
 theme_override_constants/outline_size = 2
 theme_override_fonts/font = ExtResource("3_font")
-theme_override_font_sizes/font_size = 31
+theme_override_font_sizes/font_size = 36
 text = "123,456"
 horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="AddCoinBtn" type="Button" parent="HBox"]
 visible = false
-custom_minimum_size = Vector2(36, 36)
+custom_minimum_size = Vector2(40, 40)
 layout_mode = 2
 size_flags_vertical = 4
 focus_mode = 0

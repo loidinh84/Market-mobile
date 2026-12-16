@@ -184,6 +184,30 @@ public partial class PreMatchPrepScreen : Control
 		InitializePrep();
 		SwitchLeftTab(0);
 		UIButtonHelper.AttachBounceEffect(_lockInBtn, 0.96f);
+
+		var topHud = GetNodeOrNull<Control>("TopHud");
+		var contentRoot = GetNodeOrNull<Control>("ContentRoot");
+		void ApplyPrepSafeArea()
+		{
+			if (!IsInsideTree()) return;
+			Vector4 safe = MarketMobile.Utils.MobileUiHelper.GetSafeAreaMargins(this);
+			float hudLeft = MarketMobile.Utils.MobileUiHelper.ComputeExtraInset(safe.X, builtInMargin: 18f, extraGap: 6f, maxExtra: 76f);
+			float hudRight = MarketMobile.Utils.MobileUiHelper.ComputeExtraInset(safe.Z, builtInMargin: 18f, extraGap: 6f, maxExtra: 76f);
+			if (IsInstanceValid(topHud))
+			{
+				topHud.OffsetLeft = hudLeft;
+				topHud.OffsetRight = -hudRight;
+			}
+			float contentLeft = MarketMobile.Utils.MobileUiHelper.ComputeExtraInset(safe.X, builtInMargin: 36f, extraGap: 6f, maxExtra: 76f);
+			float contentRight = MarketMobile.Utils.MobileUiHelper.ComputeExtraInset(safe.Z, builtInMargin: 36f, extraGap: 6f, maxExtra: 76f);
+			if (IsInstanceValid(contentRoot))
+			{
+				contentRoot.OffsetLeft = 36f + contentLeft;
+				contentRoot.OffsetRight = -(36f + contentRight);
+			}
+		}
+		ApplyPrepSafeArea();
+		MarketMobile.Utils.MobileUiHelper.WatchSafeArea(this, ApplyPrepSafeArea);
 	}
 
 	private void InitStyles()

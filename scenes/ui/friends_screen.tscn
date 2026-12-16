@@ -448,6 +448,7 @@ theme_override_font_sizes/font_size = 34
 theme_override_styles/normal = SubResource("StyleBoxFlat_search_input")
 theme_override_styles/focus = SubResource("StyleBoxFlat_search_input")
 placeholder_text = "Nhập tên hoặc ID người chơi..."
+clear_button_enabled = true
 
 [node name="SearchBtn" type="Button" parent="RightContent/FindFriendPanel/SearchHBox"]
 custom_minimum_size = Vector2(180, 64)

@@ -99,9 +99,12 @@ public partial class LobbyScreen : Control
 	private Tween _tabContentTween;
 
 	private int _currentTabIndex = 0;
+	private ulong _lastBackPressMs = 0;
 
 	public override void _Ready()
 	{
+		MobileUiHelper.ConfigureMobileBackNavigation(this);
+		MobileUiHelper.SetKeepScreenOn(false);
 		AudioManager.Instance?.PlayBgm("lobby");
 		// Setup Left Sidebar Tabs (để LeftSidebar quản lý animation tab, LobbyScreen lắng nghe sự kiện chuyển tab)
 		_leftSidebar = GetNodeOrNull<LeftSidebar>("LeftSidebar");
@@ -204,9 +207,11 @@ public partial class LobbyScreen : Control
 			_settingsPanel.GoToEventsRequested += OnInventoryGoToEvents;
 		}
 
-		// Responsive character layout
+		// Responsive character layout + DisplaySafeArea (né camera đục lỗ / tai thỏ cả 2 hướng xoay ngang)
 		GetViewport().SizeChanged += UpdateLobbyLayout;
+		Resized += UpdateLobbyLayout;
 		UpdateLobbyLayout();
+		MarketMobile.Utils.MobileUiHelper.WatchSafeArea(this, UpdateLobbyLayout);
 
 		// Đồng bộ kinh tế & nhân vật dùng chung qua Autoload PlayerDataManager
 		_coinBar = GetNodeOrNull<CoinBar>("TopBar/TopHBox/CurrenciesHBox/CoinBar");
@@ -220,6 +225,7 @@ public partial class LobbyScreen : Control
 			_data.MatchConfigChanged += SyncModeCardVisual;
 			_data.ProfileChanged += OnProfileChanged;
 			_data.DailyLoginChanged += OnDailyLoginChanged;
+			_data.RedDotSettingChanged += OnRedDotSettingChanged;
 			SyncModeCardVisual();
 			SyncProfileAvatarVisual(_data.AvatarStyleIndex);
 			SyncDailyChestBadge();
@@ -309,10 +315,90 @@ public partial class LobbyScreen : Control
 		}
 	}
 
+	public override void _Notification(int what)
+	{
+		if (what != (int)NotificationWMGoBackRequest || !IsInsideTree()) return;
+		if (!MobileUiHelper.TryConsumeBackRequest()) return;
+
+		if (IsInstanceValid(_firstTimeNameModal) && _firstTimeNameModal.Visible)
+		{
+			return;
+		}
+		if (IsInstanceValid(_matchFoundOverlay) && _matchFoundOverlay.Visible)
+		{
+			return;
+		}
+		if (IsInstanceValid(_customRoomModal) && _customRoomModal.Visible)
+		{
+			_customRoomModal.Visible = false;
+			return;
+		}
+		if (IsInstanceValid(_settingsModal) && _settingsModal.Visible)
+		{
+			_settingsModal.HandleBackRequest();
+			return;
+		}
+		if (IsInstanceValid(_profileModal) && _profileModal.Visible)
+		{
+			_profileModal.HandleBackRequest();
+			return;
+		}
+		if (IsInstanceValid(_dailyLoginModal) && _dailyLoginModal.Visible)
+		{
+			_dailyLoginModal.CloseModal();
+			return;
+		}
+		if (IsInstanceValid(_socialDrawer) && _socialDrawer.Visible)
+		{
+			_socialDrawer.HandleBackRequest();
+			return;
+		}
+		if (IsInstanceValid(_modeSelectScreen) && _modeSelectScreen.Visible)
+		{
+			_modeSelectScreen.HandleBackRequest();
+			return;
+		}
+
+		if (_currentTabIndex != 0)
+		{
+			bool subHandled = _currentTabIndex switch
+			{
+				1 => IsInstanceValid(_characterScreen) && _characterScreen.HandleBackRequest(),
+				2 => IsInstanceValid(_eventsScreen) && _eventsScreen.HandleBackRequest(),
+				3 => IsInstanceValid(_shopScreen) && _shopScreen.HandleBackRequest(),
+				4 => IsInstanceValid(_settingsPanel) && _settingsPanel.HandleBackRequest(),
+				_ => false
+			};
+			if (subHandled)
+			{
+				MobileUiHelper.HapticLight();
+				return;
+			}
+
+			_leftSidebar?.SetActiveTabVisual(0);
+			OnTabSelected(0);
+			MobileUiHelper.HapticLight();
+			return;
+		}
+
+		ulong now = Time.GetTicksMsec();
+		if (_lastBackPressMs > 0 && now >= _lastBackPressMs && now - _lastBackPressMs <= 2200)
+		{
+			GetTree().Quit();
+		}
+		else
+		{
+			_lastBackPressMs = now;
+			MobileUiHelper.HapticLight();
+			ShowLobbyToast("Bấm Back lần nữa để thoát game");
+		}
+	}
+
 	public override void _ExitTree()
 	{
 		UnbindRealtimeEvents();
 		_lobbyToastTween?.Kill();
+		_searchTipTween?.Kill();
 		_tabContentTween?.Kill();
 		_dailyChestWiggleTween?.Kill();
 		if (_leftSidebar != null)
@@ -336,11 +422,13 @@ public partial class LobbyScreen : Control
 			_data.MatchConfigChanged -= SyncModeCardVisual;
 			_data.ProfileChanged -= OnProfileChanged;
 			_data.DailyLoginChanged -= OnDailyLoginChanged;
+			_data.RedDotSettingChanged -= OnRedDotSettingChanged;
 		}
 		if (GetViewport() != null)
 		{
 			GetViewport().SizeChanged -= UpdateLobbyLayout;
 		}
+		Resized -= UpdateLobbyLayout;
 	}
 
 	private void OnSharedCurrenciesChanged(int coins, int rau)
@@ -363,11 +451,53 @@ public partial class LobbyScreen : Control
 
 	private void UpdateLobbyLayout()
 	{
-		var vpSize = GetViewportRect().Size;
-		float stageLeft = SidebarTab.ActiveWidth;
-		float stageRight = Mathf.Max(stageLeft + 240f, vpSize.X - 416f);
+		if (!IsInsideTree()) return;
+		Vector4 safe = MarketMobile.Utils.MobileUiHelper.GetSafeAreaMargins(this);
+		// Khớp đúng phần bù thực tế (đã trừ lề sẵn có của LeftSidebar & cụm nút mép phải) để không bị giãn cách thô
+		float leftInset = MarketMobile.Utils.MobileUiHelper.ComputeExtraInset(safe.X, builtInMargin: 36f, extraGap: 6f, maxExtra: 64f);
+		float rightInset = MarketMobile.Utils.MobileUiHelper.ComputeExtraInset(safe.Z, builtInMargin: 24f, extraGap: 6f, maxExtra: 64f);
+
+		if (_embeddedHost != null)
+		{
+			_embeddedHost.OffsetLeft = leftInset;
+			_embeddedHost.OffsetRight = -rightInset;
+		}
+		if (_settingsPanel != null)
+		{
+			_settingsPanel.OffsetLeft = leftInset;
+			_settingsPanel.OffsetRight = -rightInset;
+		}
+		if (_topBar is MarginContainer topMargin)
+		{
+			topMargin.AddThemeConstantOverride("margin_left", 368 + Mathf.RoundToInt(leftInset));
+			topMargin.AddThemeConstantOverride("margin_right", 268 + Mathf.RoundToInt(rightInset));
+		}
+		if (_nameBanner != null)
+		{
+			_nameBanner.OffsetLeft = -252f - rightInset;
+			_nameBanner.OffsetRight = -16f - rightInset;
+		}
+		if (_dailyChestBox != null)
+		{
+			_dailyChestBox.OffsetLeft = -204f - rightInset;
+			_dailyChestBox.OffsetRight = -28f - rightInset;
+		}
+		if (_rightColumn != null)
+		{
+			_rightColumn.OffsetLeft = -456f - rightInset;
+			_rightColumn.OffsetRight = -rightInset;
+		}
+		if (_chatBox != null)
+		{
+			_chatBox.OffsetLeft = 384f + leftInset;
+			_chatBox.OffsetRight = 1064f + leftInset;
+		}
+
+		var hostSize = (Size.X > 10f && Size.Y > 10f) ? Size : GetViewportRect().Size;
+		float stageLeft = SidebarTab.ActiveWidth + leftInset;
+		float stageRight = Mathf.Max(stageLeft + 240f, hostSize.X - 456f - rightInset);
 		float opticalCenterX = (stageLeft + stageRight) * 0.5f;
-		float opticalCenterY = vpSize.Y * 0.452f;
+		float opticalCenterY = hostSize.Y * 0.408f;
 
 		if (_characterDisplay != null)
 		{
@@ -375,7 +505,7 @@ public partial class LobbyScreen : Control
 		}
 		if (_heroStageAnchor != null)
 		{
-			_heroStageAnchor.Position = new Vector2(opticalCenterX, opticalCenterY + 282f);
+			_heroStageAnchor.Position = new Vector2(opticalCenterX, opticalCenterY + 286f);
 		}
 	}
 
@@ -532,14 +662,14 @@ public partial class LobbyScreen : Control
 				ClipText = true
 			};
 			_startSubLabel.SetAnchorsPreset(LayoutPreset.BottomWide);
-			_startSubLabel.OffsetLeft = 56f;
+			_startSubLabel.OffsetLeft = 60f;
 			_startSubLabel.OffsetRight = -20f;
-			_startSubLabel.OffsetTop = -62f;
-			_startSubLabel.OffsetBottom = -24f;
+			_startSubLabel.OffsetTop = -64f;
+			_startSubLabel.OffsetBottom = -22f;
 
 			var font = _startBtnLabel.GetThemeFont("font");
 			if (font != null) _startSubLabel.AddThemeFontOverride("font", font);
-			_startSubLabel.AddThemeFontSizeOverride("font_size", 20);
+			_startSubLabel.AddThemeFontSizeOverride("font_size", 25);
 			_startSubLabel.AddThemeColorOverride("font_color", new Color(1f, 0.96f, 0.84f, 0.98f));
 			_startSubLabel.AddThemeColorOverride("font_outline_color", new Color(0f, 0f, 0f, 0.6f));
 			_startSubLabel.AddThemeConstantOverride("outline_size", 4);
@@ -591,9 +721,25 @@ public partial class LobbyScreen : Control
 		_matchmaking.StartSearch(playType, teamMode, mapId);
 	}
 
+	private PanelContainer _searchTipBanner;
+	private Label _searchTipLabel;
+	private Tween _searchTipTween;
+	private int _searchTipStartIdx = 0;
+	private int _lastShownTipIdx = -1;
+
 	private void OnMatchmakingStateChanged(bool isSearching)
 	{
 		UpdateStartButtonVisual(isSearching, _matchmaking != null ? _matchmaking.ElapsedSeconds : 0);
+		if (isSearching)
+		{
+			_searchTipStartIdx = (int)(Time.GetTicksMsec() % (ulong)MobileUiHelper.GameplayTips.Length);
+			_lastShownTipIdx = -1;
+			UpdateSearchTipBanner(true, 0);
+		}
+		else
+		{
+			UpdateSearchTipBanner(false, 0);
+		}
 	}
 
 	private void OnMatchmakingTick(int elapsedSeconds)
@@ -601,11 +747,80 @@ public partial class LobbyScreen : Control
 		if (_matchmaking != null && _matchmaking.IsSearching)
 		{
 			UpdateStartButtonVisual(true, elapsedSeconds);
+			UpdateSearchTipBanner(true, elapsedSeconds);
+		}
+	}
+
+	private void UpdateSearchTipBanner(bool show, int elapsedSeconds)
+	{
+		if (!show)
+		{
+			if (IsInstanceValid(_searchTipBanner)) _searchTipBanner.Visible = false;
+			return;
+		}
+
+		if (!IsInstanceValid(_searchTipBanner))
+		{
+			var host = _modalOverlayHost ?? (Control)this;
+			_searchTipBanner = new PanelContainer
+			{
+				Name = "SearchGameplayTipBanner",
+				MouseFilter = MouseFilterEnum.Ignore,
+				Visible = false
+			};
+			_searchTipBanner.SetAnchorsPreset(LayoutPreset.CenterBottom);
+			_searchTipBanner.OffsetLeft = -460f;
+			_searchTipBanner.OffsetRight = 320f;
+			_searchTipBanner.OffsetTop = -92f;
+			_searchTipBanner.OffsetBottom = -26f;
+			_searchTipBanner.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+			{
+				BgColor = new Color(0.03f, 0.16f, 0.21f, 0.92f),
+				BorderWidthLeft = 2,
+				BorderWidthTop = 2,
+				BorderWidthRight = 2,
+				BorderWidthBottom = 2,
+				BorderColor = new Color(0.95f, 0.80f, 0.36f, 0.82f),
+				CornerRadiusTopLeft = 18,
+				CornerRadiusTopRight = 18,
+				CornerRadiusBottomRight = 18,
+				CornerRadiusBottomLeft = 18,
+				ContentMarginLeft = 22,
+				ContentMarginTop = 8,
+				ContentMarginRight = 22,
+				ContentMarginBottom = 8
+			});
+
+			_searchTipLabel = new Label
+			{
+				HorizontalAlignment = HorizontalAlignment.Center,
+				VerticalAlignment = VerticalAlignment.Center,
+				AutowrapMode = TextServer.AutowrapMode.WordSmart,
+				MouseFilter = MouseFilterEnum.Ignore
+			};
+			if (LobbyOrcishFont != null) _searchTipLabel.AddThemeFontOverride("font", LobbyOrcishFont);
+			_searchTipLabel.AddThemeFontSizeOverride("font_size", 23);
+			_searchTipLabel.AddThemeColorOverride("font_color", new Color(1f, 0.95f, 0.78f, 0.98f));
+			_searchTipBanner.AddChild(_searchTipLabel);
+			host.AddChild(_searchTipBanner);
+		}
+
+		int nextIdx = (_searchTipStartIdx + (elapsedSeconds / 4)) % MobileUiHelper.GameplayTips.Length;
+		_searchTipBanner.Visible = true;
+		if (nextIdx != _lastShownTipIdx && IsInstanceValid(_searchTipLabel))
+		{
+			_lastShownTipIdx = nextIdx;
+			_searchTipLabel.Text = MobileUiHelper.GetGameplayTip(nextIdx);
+			_searchTipTween?.Kill();
+			_searchTipBanner.Modulate = new Color(1, 1, 1, 0.35f);
+			_searchTipTween = CreateTween();
+			_searchTipTween.TweenProperty(_searchTipBanner, "modulate:a", 1f, 0.26f);
 		}
 	}
 
 	private void OnMatchFound(int playTypeInt, int teamModeInt, string mapId)
 	{
+		MobileUiHelper.HapticHeavy();
 		var playType = (PlayMatchType)playTypeInt;
 		var teamMode = (TeamMode)teamModeInt;
 		var map = GameCatalog.FindMap(mapId);
@@ -1001,12 +1216,18 @@ public partial class LobbyScreen : Control
 		SyncDailyChestBadge();
 	}
 
+	private void OnRedDotSettingChanged(bool enabled)
+	{
+		SyncDailyChestBadge();
+	}
+
 	private void SyncDailyChestBadge()
 	{
 		bool canClaim = _data != null && _data.CanClaimDailyLoginToday;
+		bool showRedDot = canClaim && (_data?.ShowRedDotReminders ?? true);
 		if (_dailyChestRedDot != null)
 		{
-			_dailyChestRedDot.Visible = canClaim;
+			_dailyChestRedDot.Visible = showRedDot;
 		}
 
 		_dailyChestWiggleTween?.Kill();
@@ -1047,6 +1268,16 @@ public partial class LobbyScreen : Control
 	{
 		SyncDailyChestBadge();
 		ShowLobbyToast($"Đã nhận quà Ngày {day}: {rewardSummary}!");
+
+		Vector2 origin = GetViewportRect().Size * 0.5f;
+		if (_coinBar != null && !string.IsNullOrEmpty(rewardSummary) && rewardSummary.Contains("Vàng"))
+		{
+			MobileUiHelper.PlayCurrencyFlyEffect(this, "res://assets/sprites/icons/coin.png", origin, _coinBar.GetIconGlobalCenter(), 8, () => _coinBar?.PlayReceivePulse());
+		}
+		if (_rauBar != null && !string.IsNullOrEmpty(rewardSummary) && rewardSummary.Contains("Rau"))
+		{
+			MobileUiHelper.PlayCurrencyFlyEffect(this, "res://assets/sprites/icons/rau.png", origin, _rauBar.GetIconGlobalCenter(), 6, () => _rauBar?.PlayReceivePulse());
+		}
 	}
 
 	private async void OpenFirstTimeNameModalDeferred()
@@ -1360,10 +1591,10 @@ public partial class LobbyScreen : Control
 				Visible = false
 			};
 			_lobbyToastPanel.SetAnchorsPreset(LayoutPreset.CenterTop);
-			_lobbyToastPanel.OffsetLeft = -340f;
-			_lobbyToastPanel.OffsetRight = 340f;
+			_lobbyToastPanel.OffsetLeft = -390f;
+			_lobbyToastPanel.OffsetRight = 390f;
 			_lobbyToastPanel.OffsetTop = 26f;
-			_lobbyToastPanel.OffsetBottom = 86f;
+			_lobbyToastPanel.OffsetBottom = 96f;
 			_lobbyToastPanel.AddThemeStyleboxOverride("panel", new StyleBoxFlat
 			{
 				BgColor = new Color(0.12f, 0.08f, 0.22f, 0.94f),
@@ -1390,7 +1621,7 @@ public partial class LobbyScreen : Control
 				MouseFilter = MouseFilterEnum.Ignore
 			};
 			if (LobbyOrcishFont != null) _lobbyToastLabel.AddThemeFontOverride("font", LobbyOrcishFont);
-			_lobbyToastLabel.AddThemeFontSizeOverride("font_size", 24);
+			_lobbyToastLabel.AddThemeFontSizeOverride("font_size", 28);
 			_lobbyToastLabel.AddThemeColorOverride("font_color", new Color(1f, 0.95f, 0.82f, 1f));
 			_lobbyToastPanel.AddChild(_lobbyToastLabel);
 			host.AddChild(_lobbyToastPanel);
@@ -1504,15 +1735,26 @@ public partial class LobbyScreen : Control
 		};
 		_customRoomModal.SetAnchorsPreset(LayoutPreset.FullRect);
 
-		var backdrop = new ColorRect { Color = new Color(0.03f, 0.04f, 0.09f, 0.72f) };
+		var backdrop = new ColorRect { Color = new Color(0.03f, 0.04f, 0.09f, 0.72f), MouseFilter = MouseFilterEnum.Stop };
 		backdrop.SetAnchorsPreset(LayoutPreset.FullRect);
+		backdrop.GuiInput += @event =>
+		{
+			bool tap = (@event is InputEventMouseButton mb && mb.Pressed && mb.ButtonIndex == MouseButton.Left)
+				|| (@event is InputEventScreenTouch st && st.Pressed);
+			if (tap)
+			{
+				backdrop.AcceptEvent();
+				if (MobileUiHelper.WasKeyboardDismissedThisFrame) return;
+				_customRoomModal.Visible = false;
+			}
+		};
 		_customRoomModal.AddChild(backdrop);
 
-		var center = new CenterContainer();
+		var center = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore };
 		center.SetAnchorsPreset(LayoutPreset.FullRect);
 		_customRoomModal.AddChild(center);
 
-		var card = new PanelContainer { CustomMinimumSize = new Vector2(820, 520) };
+		var card = new PanelContainer { CustomMinimumSize = new Vector2(860, 540), MouseFilter = MouseFilterEnum.Stop };
 		card.AddThemeStyleboxOverride("panel", new StyleBoxFlat
 		{
 			BgColor = new Color(0.14f, 0.11f, 0.22f, 0.98f),
@@ -1578,15 +1820,16 @@ public partial class LobbyScreen : Control
 		{
 			PlaceholderText = "Nhập mã phòng 6 ký tự (VD: A7K9P2)",
 			SizeFlagsHorizontal = SizeFlags.ExpandFill,
-			CustomMinimumSize = new Vector2(0, 56),
-			MaxLength = 8
+			CustomMinimumSize = new Vector2(0, 62),
+			MaxLength = 8,
+			ClearButtonEnabled = true
 		};
 		if (LobbyOrcishFont != null) _customJoinCodeInput.AddThemeFontOverride("font", LobbyOrcishFont);
-		_customJoinCodeInput.AddThemeFontSizeOverride("font_size", 26);
+		_customJoinCodeInput.AddThemeFontSizeOverride("font_size", 28);
 		joinRow.AddChild(_customJoinCodeInput);
 		MarketMobile.Utils.MobileUiHelper.AttachKeyboardAvoidance(card, _customJoinCodeInput);
 
-		var joinByCodeBtn = MakeRealtimeButton("Vào Phòng", new Color(0.22f, 0.50f, 0.84f, 1f), new Vector2(180, 56));
+		var joinByCodeBtn = MakeRealtimeButton("Vào Phòng", new Color(0.22f, 0.50f, 0.84f, 1f), new Vector2(188, 62));
 		joinByCodeBtn.Pressed += () =>
 		{
 			string code = _customJoinCodeInput?.Text?.Trim();
@@ -1605,14 +1848,32 @@ public partial class LobbyScreen : Control
 		_customRoomLobbyBox = lobbyVBox;
 		rootVBox.AddChild(lobbyVBox);
 
+		var roomCodeRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+		roomCodeRow.AddThemeConstantOverride("separation", 14);
+		lobbyVBox.AddChild(roomCodeRow);
+
 		_customRoomCodeLabel = new Label
 		{
-			HorizontalAlignment = HorizontalAlignment.Center
+			HorizontalAlignment = HorizontalAlignment.Center,
+			VerticalAlignment = VerticalAlignment.Center
 		};
 		if (LobbyOrcishFont != null) _customRoomCodeLabel.AddThemeFontOverride("font", LobbyOrcishFont);
 		_customRoomCodeLabel.AddThemeFontSizeOverride("font_size", 30);
 		_customRoomCodeLabel.AddThemeColorOverride("font_color", new Color(0.48f, 0.98f, 0.76f, 1f));
-		lobbyVBox.AddChild(_customRoomCodeLabel);
+		roomCodeRow.AddChild(_customRoomCodeLabel);
+
+		var copyRoomCodeBtn = MakeRealtimeButton("Sao chép mã", new Color(0.18f, 0.54f, 0.62f, 1f), new Vector2(178, 50));
+		copyRoomCodeBtn.Pressed += () =>
+		{
+			string code = _realtime?.ActiveCustomRoom?.RoomCode;
+			if (!string.IsNullOrWhiteSpace(code))
+			{
+				DisplayServer.ClipboardSet(code);
+				MobileUiHelper.HapticMedium();
+				ShowLobbyToast($"Đã sao chép mã phòng: {code}");
+			}
+		};
+		roomCodeRow.AddChild(copyRoomCodeBtn);
 
 		var teamsRow = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
 		teamsRow.AddThemeConstantOverride("separation", 18);
@@ -1713,15 +1974,15 @@ public partial class LobbyScreen : Control
 					ClipText = true
 				};
 				if (LobbyOrcishFont != null) rowLbl.AddThemeFontOverride("font", LobbyOrcishFont);
-				rowLbl.AddThemeFontSizeOverride("font_size", 22);
+				rowLbl.AddThemeFontSizeOverride("font_size", 26);
 				rowLbl.AddThemeColorOverride("font_color", Colors.White);
 				memberRow.AddChild(rowLbl);
 
 				if (isHost && !m.IsHost && !string.IsNullOrEmpty(m.Id) && m.Id != selfId)
 				{
 					string targetId = m.Id;
-					var kickBtn = MakeRealtimeButton("Mời ra", new Color(0.66f, 0.20f, 0.22f, 1f), new Vector2(92, 34));
-					kickBtn.AddThemeFontSizeOverride("font_size", 18);
+					var kickBtn = MakeRealtimeButton("Mời ra", new Color(0.66f, 0.20f, 0.22f, 1f), new Vector2(108, 44));
+					kickBtn.AddThemeFontSizeOverride("font_size", 22);
 					kickBtn.Pressed += () => _realtime?.SendCustomKick(targetId);
 					memberRow.AddChild(kickBtn);
 				}
@@ -1799,7 +2060,7 @@ public partial class LobbyScreen : Control
 			MouseDefaultCursorShape = CursorShape.PointingHand
 		};
 		if (LobbyOrcishFont != null) btn.AddThemeFontOverride("font", LobbyOrcishFont);
-		btn.AddThemeFontSizeOverride("font_size", 24);
+		btn.AddThemeFontSizeOverride("font_size", 28);
 		btn.AddThemeColorOverride("font_color", Colors.White);
 
 		var style = new StyleBoxFlat

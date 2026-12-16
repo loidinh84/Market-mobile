@@ -101,10 +101,27 @@ public partial class ProfileModal : Control
 
 	// Match History Modal
 	private static readonly Font ProfileOrcishFont = GD.Load<Font>("res://assets/fonts/FZ-Orcish.ttf");
+	private static readonly Texture2D TexHistModalFrame = GD.Load<Texture2D>("res://assets/sprites/ui/avarta_modal_profile/modal_ui/panel_modal_avatar_frame.png");
+	private static readonly Texture2D TexHistTitleBanner = GD.Load<Texture2D>("res://assets/sprites/ui/avarta_modal_profile/modal_ui/banner_modal_title.png");
+	private static readonly Texture2D TexHistCloseX = GD.Load<Texture2D>("res://assets/sprites/ui/battle/btn_close_gold_bamboo.png");
+	private static readonly Texture2D TexHistGridTray = GD.Load<Texture2D>("res://assets/sprites/ui/avarta_modal_profile/modal_ui/panel_grid_tray.png");
+	private static readonly Texture2D TexHistBtnGreen = GD.Load<Texture2D>("res://assets/sprites/ui/inventory_ui/tabs_buttons/btn_open_gift.png");
+	private static readonly Texture2D TexHistBtnRed = GD.Load<Texture2D>("res://assets/sprites/ui/battle/btn_pill_red_bamboo.png");
+	private static readonly Texture2D TexHistPillBronze = GD.Load<Texture2D>("res://assets/sprites/ui/inventory_ui/tabs_buttons/banner_detail_title.png");
+	private static readonly Texture2D TexHistRowWin = GD.Load<Texture2D>("res://assets/sprites/ui/victory_lose/summary/panels/row_player_normal.png");
+	private static readonly Texture2D TexHistRowLose = GD.Load<Texture2D>("res://assets/sprites/ui/victory_lose/summary/panels/row_player_defeat_normal.png");
+	private static readonly Texture2D TexHistIconWin = GD.Load<Texture2D>("res://assets/sprites/ui/victory_lose/summary/icons/icon_trophy_gold.png");
+	private static readonly Texture2D TexHistIconLose = GD.Load<Texture2D>("res://assets/sprites/ui/victory_lose/summary/icons/icon_defeat_shield.png");
+	private static readonly Texture2D TexHistIconDraw = GD.Load<Texture2D>("res://assets/sprites/ui/victory_lose/summary/icons/icon_rank_diamond.png");
+	private static readonly Texture2D TexHistAvatarGold = GD.Load<Texture2D>("res://assets/sprites/ui/victory_lose/summary/controls/frame_avatar_gold.png");
+	private static readonly Texture2D TexHistAvatarSlate = GD.Load<Texture2D>("res://assets/sprites/ui/victory_lose/summary/controls/frame_avatar_slate.png");
 	private Button _matchHistoryBtn;
 	private Control _historyModal;
+	private Control _historyDim;
+	private Control _historyFrame;
 	private VBoxContainer _historyListVBox;
 	private Label _historyStatusLabel;
+	private Tween _historyTween;
 	private bool _isLoadingHistory = false;
 
 	private PlayerDataManager _data;
@@ -209,6 +226,7 @@ public partial class ProfileModal : Control
 
 		UIButtonHelper.AttachToAllButtons(this);
 		MobileUiHelper.AttachKeyboardAvoidance(_dialogFrame, _nameInput);
+		MobileUiHelper.AttachElasticOverscroll(_avatarScroll);
 		RefreshView();
 	}
 
@@ -216,6 +234,7 @@ public partial class ProfileModal : Control
 	{
 		_modalTween?.Kill();
 		_avatarPickerTween?.Kill();
+		_historyTween?.Kill();
 		if (_data != null)
 		{
 			_data.ProfileChanged -= OnProfileDataChanged;
@@ -263,11 +282,30 @@ public partial class ProfileModal : Control
 		}
 	}
 
+	public bool HandleBackRequest()
+	{
+		if (!Visible) return false;
+		if (_historyModal != null && _historyModal.Visible)
+		{
+			CloseMatchHistoryModal();
+			return true;
+		}
+		if (_avatarPickerModal != null && _avatarPickerModal.Visible)
+		{
+			_avatarPickerTween?.Kill();
+			_avatarPickerModal.Visible = false;
+			return true;
+		}
+		CloseModal();
+		return true;
+	}
+
 	public void CloseModal()
 	{
 		if (!Visible) return;
 
 		_avatarPickerTween?.Kill();
+		_historyTween?.Kill();
 		if (_avatarPickerModal != null) _avatarPickerModal.Visible = false;
 		if (_historyModal != null) _historyModal.Visible = false;
 
@@ -721,6 +759,7 @@ public partial class ProfileModal : Control
 	{
 		string id = _data?.PlayerId ?? "123467";
 		DisplayServer.ClipboardSet(id);
+		MobileUiHelper.HapticMedium();
 
 		if (_copyIdBtn == null) return;
 		_copyIdBtn.Text = "Đã chép!";
@@ -745,10 +784,46 @@ public partial class ProfileModal : Control
 
 	private void OnBackdropInput(InputEvent @event)
 	{
-		if (@event is InputEventMouseButton mouseBtn && mouseBtn.Pressed && mouseBtn.ButtonIndex == MouseButton.Left)
+		bool isTap = (@event is InputEventMouseButton mouseBtn && mouseBtn.Pressed && mouseBtn.ButtonIndex == MouseButton.Left)
+			|| (@event is InputEventScreenTouch touch && touch.Pressed);
+		if (isTap)
 		{
+			if (MobileUiHelper.WasKeyboardDismissedThisFrame) return;
 			CloseModal();
 		}
+	}
+
+	private static StyleBox MakeTextureBox(Texture2D tex, float texMarginX, float texMarginY, float padLeft, float padTop, float padRight, float padBottom, Color? modulate = null)
+	{
+		if (tex == null)
+		{
+			return new StyleBoxFlat
+			{
+				BgColor = new Color(0.06f, 0.22f, 0.27f, 0.96f),
+				BorderWidthLeft = 2, BorderWidthTop = 2, BorderWidthRight = 2, BorderWidthBottom = 2,
+				BorderColor = new Color(0.95f, 0.80f, 0.45f, 0.90f),
+				CornerRadiusTopLeft = 14, CornerRadiusTopRight = 14, CornerRadiusBottomRight = 14, CornerRadiusBottomLeft = 14,
+				ContentMarginLeft = padLeft, ContentMarginTop = padTop, ContentMarginRight = padRight, ContentMarginBottom = padBottom
+			};
+		}
+
+		var style = new StyleBoxTexture
+		{
+			Texture = tex,
+			TextureMarginLeft = texMarginX,
+			TextureMarginRight = texMarginX,
+			TextureMarginTop = texMarginY,
+			TextureMarginBottom = texMarginY,
+			ContentMarginLeft = padLeft,
+			ContentMarginTop = padTop,
+			ContentMarginRight = padRight,
+			ContentMarginBottom = padBottom
+		};
+		if (modulate.HasValue)
+		{
+			style.ModulateColor = modulate.Value;
+		}
+		return style;
 	}
 
 	private void BuildMatchHistoryUi()
@@ -761,26 +836,23 @@ public partial class ProfileModal : Control
 			{
 				Name = "MatchHistoryBtn",
 				Text = "Xem lịch sử đấu",
-				CustomMinimumSize = new Vector2(230, 48),
+				CustomMinimumSize = new Vector2(304, 68),
 				FocusMode = FocusModeEnum.None,
 				MouseDefaultCursorShape = CursorShape.PointingHand
 			};
 			if (ProfileOrcishFont != null) _matchHistoryBtn.AddThemeFontOverride("font", ProfileOrcishFont);
-			_matchHistoryBtn.AddThemeFontSizeOverride("font_size", 24);
-			_matchHistoryBtn.AddThemeColorOverride("font_color", new Color(1f, 0.96f, 0.84f, 1f));
-			var btnStyle = new StyleBoxFlat
-			{
-				BgColor = new Color(0.11f, 0.42f, 0.48f, 0.96f),
-				BorderWidthLeft = 2, BorderWidthTop = 2, BorderWidthRight = 2, BorderWidthBottom = 2,
-				BorderColor = new Color(0.95f, 0.80f, 0.45f, 0.90f),
-				CornerRadiusTopLeft = 12, CornerRadiusTopRight = 12, CornerRadiusBottomRight = 12, CornerRadiusBottomLeft = 12,
-				ContentMarginLeft = 16, ContentMarginRight = 16, ContentMarginTop = 6, ContentMarginBottom = 6
-			};
-			_matchHistoryBtn.AddThemeStyleboxOverride("normal", btnStyle);
-			_matchHistoryBtn.AddThemeStyleboxOverride("hover", btnStyle);
-			_matchHistoryBtn.AddThemeStyleboxOverride("pressed", btnStyle);
+			_matchHistoryBtn.AddThemeFontSizeOverride("font_size", 28);
+			_matchHistoryBtn.AddThemeColorOverride("font_color", new Color(1f, 0.98f, 0.90f, 1f));
+			_matchHistoryBtn.AddThemeColorOverride("font_outline_color", new Color(0.06f, 0.22f, 0.10f, 0.96f));
+			_matchHistoryBtn.AddThemeConstantOverride("outline_size", 4);
+			var btnNormal = MakeTextureBox(TexHistBtnGreen, 36, 18, 22, 10, 22, 12);
+			var btnPressed = MakeTextureBox(TexHistBtnGreen, 36, 18, 22, 10, 22, 12, new Color(0.90f, 0.90f, 0.90f, 1f));
+			_matchHistoryBtn.AddThemeStyleboxOverride("normal", btnNormal);
+			_matchHistoryBtn.AddThemeStyleboxOverride("hover", btnNormal);
+			_matchHistoryBtn.AddThemeStyleboxOverride("pressed", btnPressed);
 			_matchHistoryBtn.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
 			_matchHistoryBtn.Pressed += OpenMatchHistoryModal;
+			UIButtonHelper.AttachBounceEffect(_matchHistoryBtn);
 			btnRow.AddChild(_matchHistoryBtn);
 			statsVBox.AddChild(btnRow);
 		}
@@ -805,66 +877,108 @@ public partial class ProfileModal : Control
 			if (tap)
 			{
 				dim.AcceptEvent();
-				_historyModal.Visible = false;
+				CloseMatchHistoryModal();
 			}
 		};
+		_historyDim = dim;
 		_historyModal.AddChild(dim);
 
 		var center = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore };
 		center.SetAnchorsPreset(LayoutPreset.FullRect);
 		_historyModal.AddChild(center);
 
-		var card = new PanelContainer
+		var frame = new Control
 		{
-			CustomMinimumSize = new Vector2(1060, 720),
+			Name = "HistoryFrame",
+			CustomMinimumSize = new Vector2(1380, 860),
 			MouseFilter = MouseFilterEnum.Stop
 		};
-		card.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+		_historyFrame = frame;
+		center.AddChild(frame);
+
+		var modalBg = new Panel
 		{
-			BgColor = new Color(0.05f, 0.16f, 0.21f, 0.98f),
-			BorderWidthLeft = 3, BorderWidthTop = 3, BorderWidthRight = 3, BorderWidthBottom = 3,
-			BorderColor = new Color(0.95f, 0.80f, 0.45f, 0.92f),
-			CornerRadiusTopLeft = 20, CornerRadiusTopRight = 20, CornerRadiusBottomRight = 20, CornerRadiusBottomLeft = 20,
-			ContentMarginLeft = 26, ContentMarginRight = 26, ContentMarginTop = 22, ContentMarginBottom = 22
-		});
-		center.AddChild(card);
+			Name = "ModalBg",
+			MouseFilter = MouseFilterEnum.Stop
+		};
+		modalBg.SetAnchorsPreset(LayoutPreset.FullRect);
+		modalBg.OffsetTop = 28f;
+		modalBg.AddThemeStyleboxOverride("panel", MakeTextureBox(TexHistModalFrame, 68, 68, 0, 0, 0, 0));
+		frame.AddChild(modalBg);
 
-		var rootVBox = new VBoxContainer();
-		rootVBox.AddThemeConstantOverride("separation", 14);
-		card.AddChild(rootVBox);
+		var titleBanner = new TextureRect
+		{
+			Name = "TitleBanner",
+			Texture = TexHistTitleBanner,
+			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+			StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+			MouseFilter = MouseFilterEnum.Ignore
+		};
+		titleBanner.SetAnchorsPreset(LayoutPreset.CenterTop);
+		titleBanner.OffsetLeft = -310f;
+		titleBanner.OffsetTop = -14f;
+		titleBanner.OffsetRight = 310f;
+		titleBanner.OffsetBottom = 98f;
+		frame.AddChild(titleBanner);
 
-		var header = new HBoxContainer();
 		var titleLbl = new Label
 		{
-			Text = "LỊCH SỬ TRẬN ĐẤU GẦN ĐÂY",
-			SizeFlagsHorizontal = SizeFlags.ExpandFill
+			Text = "Lịch sử trận đấu",
+			HorizontalAlignment = HorizontalAlignment.Center,
+			VerticalAlignment = VerticalAlignment.Center,
+			MouseFilter = MouseFilterEnum.Ignore
 		};
+		titleLbl.SetAnchorsPreset(LayoutPreset.FullRect);
+		titleLbl.OffsetBottom = -6f;
 		if (ProfileOrcishFont != null) titleLbl.AddThemeFontOverride("font", ProfileOrcishFont);
-		titleLbl.AddThemeFontSizeOverride("font_size", 34);
-		titleLbl.AddThemeColorOverride("font_color", new Color(1f, 0.90f, 0.50f, 1f));
-		header.AddChild(titleLbl);
+		titleLbl.AddThemeFontSizeOverride("font_size", 44);
+		titleLbl.AddThemeColorOverride("font_color", new Color(1f, 0.96f, 0.84f, 1f));
+		titleLbl.AddThemeColorOverride("font_outline_color", new Color(0.28f, 0.14f, 0.04f, 0.96f));
+		titleLbl.AddThemeConstantOverride("outline_size", 6);
+		titleBanner.AddChild(titleLbl);
 
 		var closeHistBtn = new Button
 		{
-			Text = "Đóng",
-			CustomMinimumSize = new Vector2(118, 46),
+			Name = "CloseHistBtn",
+			CustomMinimumSize = new Vector2(84, 84),
 			FocusMode = FocusModeEnum.None,
 			MouseDefaultCursorShape = CursorShape.PointingHand
 		};
-		if (ProfileOrcishFont != null) closeHistBtn.AddThemeFontOverride("font", ProfileOrcishFont);
-		closeHistBtn.AddThemeFontSizeOverride("font_size", 24);
-		closeHistBtn.AddThemeColorOverride("font_color", Colors.White);
-		var closeStyle = new StyleBoxFlat
+		closeHistBtn.SetAnchorsPreset(LayoutPreset.TopRight);
+		closeHistBtn.OffsetLeft = -82f;
+		closeHistBtn.OffsetTop = 2f;
+		closeHistBtn.OffsetRight = 2f;
+		closeHistBtn.OffsetBottom = 86f;
+		var closeNormal = MakeTextureBox(TexHistCloseX, 0, 0, 0, 0, 0, 0);
+		var closePressed = MakeTextureBox(TexHistCloseX, 0, 0, 0, 0, 0, 0, new Color(0.88f, 0.88f, 0.88f, 1f));
+		closeHistBtn.AddThemeStyleboxOverride("normal", closeNormal);
+		closeHistBtn.AddThemeStyleboxOverride("hover", closeNormal);
+		closeHistBtn.AddThemeStyleboxOverride("pressed", closePressed);
+		closeHistBtn.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+		closeHistBtn.Pressed += CloseMatchHistoryModal;
+		UIButtonHelper.AttachBounceEffect(closeHistBtn);
+		frame.AddChild(closeHistBtn);
+
+		var bodyVBox = new VBoxContainer();
+		bodyVBox.SetAnchorsPreset(LayoutPreset.FullRect);
+		bodyVBox.OffsetLeft = 64f;
+		bodyVBox.OffsetTop = 114f;
+		bodyVBox.OffsetRight = -64f;
+		bodyVBox.OffsetBottom = -56f;
+		bodyVBox.AddThemeConstantOverride("separation", 12);
+		frame.AddChild(bodyVBox);
+
+		var trayPanel = new PanelContainer
 		{
-			BgColor = new Color(0.62f, 0.20f, 0.22f, 1f),
-			CornerRadiusTopLeft = 10, CornerRadiusTopRight = 10, CornerRadiusBottomRight = 10, CornerRadiusBottomLeft = 10
+			SizeFlagsHorizontal = SizeFlags.ExpandFill,
+			SizeFlagsVertical = SizeFlags.ExpandFill
 		};
-		closeHistBtn.AddThemeStyleboxOverride("normal", closeStyle);
-		closeHistBtn.AddThemeStyleboxOverride("hover", closeStyle);
-		closeHistBtn.AddThemeStyleboxOverride("pressed", closeStyle);
-		closeHistBtn.Pressed += () => _historyModal.Visible = false;
-		header.AddChild(closeHistBtn);
-		rootVBox.AddChild(header);
+		trayPanel.AddThemeStyleboxOverride("panel", MakeTextureBox(TexHistGridTray, 28, 28, 22, 18, 22, 18));
+		bodyVBox.AddChild(trayPanel);
+
+		var trayVBox = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill };
+		trayVBox.AddThemeConstantOverride("separation", 10);
+		trayPanel.AddChild(trayVBox);
 
 		_historyStatusLabel = new Label
 		{
@@ -872,9 +986,11 @@ public partial class ProfileModal : Control
 			HorizontalAlignment = HorizontalAlignment.Center
 		};
 		if (ProfileOrcishFont != null) _historyStatusLabel.AddThemeFontOverride("font", ProfileOrcishFont);
-		_historyStatusLabel.AddThemeFontSizeOverride("font_size", 24);
-		_historyStatusLabel.AddThemeColorOverride("font_color", new Color(0.84f, 0.90f, 0.92f, 0.92f));
-		rootVBox.AddChild(_historyStatusLabel);
+		_historyStatusLabel.AddThemeFontSizeOverride("font_size", 28);
+		_historyStatusLabel.AddThemeColorOverride("font_color", new Color(0.92f, 0.96f, 0.94f, 0.94f));
+		_historyStatusLabel.AddThemeColorOverride("font_outline_color", new Color(0.02f, 0.10f, 0.14f, 0.92f));
+		_historyStatusLabel.AddThemeConstantOverride("outline_size", 3);
+		trayVBox.AddChild(_historyStatusLabel);
 
 		var scroll = new ScrollContainer
 		{
@@ -882,11 +998,12 @@ public partial class ProfileModal : Control
 			SizeFlagsVertical = SizeFlags.ExpandFill,
 			HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled
 		};
-		rootVBox.AddChild(scroll);
+		trayVBox.AddChild(scroll);
 
 		_historyListVBox = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-		_historyListVBox.AddThemeConstantOverride("separation", 10);
+		_historyListVBox.AddThemeConstantOverride("separation", 12);
 		scroll.AddChild(_historyListVBox);
+		MobileUiHelper.AttachElasticOverscroll(scroll, 104f, LoadMatchHistoryAsync);
 
 		AddChild(_historyModal);
 	}
@@ -896,7 +1013,56 @@ public partial class ProfileModal : Control
 		if (_historyModal == null) return;
 		_historyModal.Visible = true;
 		_historyModal.MoveToFront();
+
+		if (_historyFrame != null)
+		{
+			_historyFrame.PivotOffset = _historyFrame.Size / 2f;
+			_historyFrame.Scale = new Vector2(0.90f, 0.90f);
+			_historyFrame.Modulate = new Color(1, 1, 1, 0);
+		}
+		if (_historyDim != null)
+		{
+			_historyDim.Modulate = new Color(1, 1, 1, 0);
+		}
+
+		_historyTween?.Kill();
+		_historyTween = CreateTween().SetParallel(true);
+		if (_historyDim != null)
+		{
+			_historyTween.TweenProperty(_historyDim, "modulate:a", 1f, 0.16f)
+				.SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+		}
+		if (_historyFrame != null)
+		{
+			_historyTween.TweenProperty(_historyFrame, "scale", Vector2.One, 0.22f)
+				.SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+			_historyTween.TweenProperty(_historyFrame, "modulate:a", 1f, 0.16f)
+				.SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+		}
+
 		_ = LoadMatchHistoryAsync();
+	}
+
+	private void CloseMatchHistoryModal()
+	{
+		if (_historyModal == null || !_historyModal.Visible) return;
+
+		_historyTween?.Kill();
+		_historyTween = CreateTween().SetParallel(true);
+		if (_historyDim != null)
+		{
+			_historyTween.TweenProperty(_historyDim, "modulate:a", 0f, 0.14f);
+		}
+		if (_historyFrame != null)
+		{
+			_historyTween.TweenProperty(_historyFrame, "scale", new Vector2(0.92f, 0.92f), 0.14f)
+				.SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
+			_historyTween.TweenProperty(_historyFrame, "modulate:a", 0f, 0.14f);
+		}
+		_historyTween.Chain().TweenCallback(Callable.From(() =>
+		{
+			if (IsInstanceValid(_historyModal)) _historyModal.Visible = false;
+		}));
 	}
 
 	private async Task LoadMatchHistoryAsync()
@@ -906,31 +1072,53 @@ public partial class ProfileModal : Control
 
 		if (_data == null || !_data.IsOnlineSession || ApiClient.Instance == null)
 		{
-			if (_historyStatusLabel != null) _historyStatusLabel.Text = "Cần đăng nhập trực tuyến để xem lịch sử đấu.";
+			if (_historyStatusLabel != null)
+			{
+				_historyStatusLabel.Visible = true;
+				_historyStatusLabel.Text = "Cần đăng nhập trực tuyến để xem lịch sử đấu.";
+			}
 			return;
 		}
 
 		_isLoadingHistory = true;
-		if (_historyStatusLabel != null) _historyStatusLabel.Text = "Đang tải lịch sử trận đấu...";
+		if (_historyStatusLabel != null)
+		{
+			_historyStatusLabel.Text = string.Empty;
+			_historyStatusLabel.Visible = false;
+		}
+		var shimmer = MobileUiHelper.CreateShimmerSkeletonList(4, new Vector2(0, 96), columns: 1, separation: 12);
+		_historyListVBox.AddChild(shimmer);
 		try
 		{
 			var res = await ApiClient.Instance.GetMatchHistoryAsync(page: 1, limit: 20);
 			if (!IsInstanceValid(this) || !IsInsideTree()) return;
+			foreach (Node child in _historyListVBox.GetChildren()) child.QueueFree();
 
 			if (!res.Success || res.Data?.Items == null)
 			{
 				if (_historyStatusLabel != null)
+				{
+					_historyStatusLabel.Visible = true;
 					_historyStatusLabel.Text = string.IsNullOrWhiteSpace(res.Message) ? "Không tải được lịch sử trận đấu." : res.Message;
+				}
 				return;
 			}
 
 			if (res.Data.Items.Count == 0)
 			{
-				if (_historyStatusLabel != null) _historyStatusLabel.Text = "Bạn chưa có trận đấu nào được ghi nhận.";
+				if (_historyStatusLabel != null)
+				{
+					_historyStatusLabel.Visible = true;
+					_historyStatusLabel.Text = "Bạn chưa có trận đấu nào được ghi nhận.";
+				}
 				return;
 			}
 
-			if (_historyStatusLabel != null) _historyStatusLabel.Text = string.Empty;
+			if (_historyStatusLabel != null)
+			{
+				_historyStatusLabel.Text = string.Empty;
+				_historyStatusLabel.Visible = false;
+			}
 			foreach (var item in res.Data.Items)
 			{
 				_historyListVBox.AddChild(BuildHistoryRow(item));
@@ -945,39 +1133,48 @@ public partial class ProfileModal : Control
 	private static Control BuildHistoryRow(MatchHistoryItemDto item)
 	{
 		string resKey = (item.Result ?? "in_progress").ToLowerInvariant();
-		(string badgeText, Color badgeBg, Color borderCol) = resKey switch
+		bool isWin = resKey == "win";
+		bool isLose = resKey == "lose" || resKey == "left";
+
+		string badgeText = resKey switch
 		{
-			"win" => ("THẮNG", new Color(0.14f, 0.56f, 0.34f, 1f), new Color(0.36f, 0.88f, 0.56f, 0.85f)),
-			"lose" => ("THUA", new Color(0.68f, 0.20f, 0.22f, 1f), new Color(0.92f, 0.42f, 0.42f, 0.85f)),
-			"draw" => ("HÒA", new Color(0.64f, 0.48f, 0.14f, 1f), new Color(0.96f, 0.82f, 0.38f, 0.85f)),
-			"left" => ("RỜI TRẬN", new Color(0.42f, 0.36f, 0.40f, 1f), new Color(0.70f, 0.64f, 0.68f, 0.75f)),
-			_ => ("ĐANG ĐẤU", new Color(0.24f, 0.42f, 0.62f, 1f), new Color(0.56f, 0.78f, 0.96f, 0.75f))
+			"win" => "THẮNG",
+			"lose" => "THUA",
+			"draw" => "HÒA",
+			"left" => "RỜI TRẬN",
+			_ => "ĐANG ĐẤU"
 		};
 
+		Texture2D rowTex = isLose ? TexHistRowLose : TexHistRowWin;
+		Color? rowTint = isWin ? new Color(0.95f, 1.06f, 0.98f, 1f) : (Color?)null;
+
 		var panel = new PanelContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-		panel.AddThemeStyleboxOverride("panel", new StyleBoxFlat
-		{
-			BgColor = new Color(0.08f, 0.24f, 0.30f, 0.92f),
-			BorderWidthLeft = 2, BorderWidthTop = 2, BorderWidthRight = 2, BorderWidthBottom = 2,
-			BorderColor = borderCol,
-			CornerRadiusTopLeft = 14, CornerRadiusTopRight = 14, CornerRadiusBottomRight = 14, CornerRadiusBottomLeft = 14,
-			ContentMarginLeft = 16, ContentMarginRight = 16, ContentMarginTop = 10, ContentMarginBottom = 10
-		});
+		panel.AddThemeStyleboxOverride("panel", MakeTextureBox(rowTex, 24, 18, 22, 14, 24, 14, rowTint));
 
 		var row = new HBoxContainer();
-		row.AddThemeConstantOverride("separation", 14);
+		row.AddThemeConstantOverride("separation", 16);
 		panel.AddChild(row);
+
+		var resultIcon = new TextureRect
+		{
+			Texture = isWin ? TexHistIconWin : (isLose ? TexHistIconLose : TexHistIconDraw),
+			CustomMinimumSize = new Vector2(46, 46),
+			SizeFlagsVertical = SizeFlags.ShrinkCenter,
+			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+			StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+			MouseFilter = MouseFilterEnum.Ignore
+		};
+		row.AddChild(resultIcon);
 
 		var resultPill = new PanelContainer
 		{
-			CustomMinimumSize = new Vector2(124, 48),
+			CustomMinimumSize = new Vector2(146, 54),
 			SizeFlagsVertical = SizeFlags.ShrinkCenter
 		};
-		resultPill.AddThemeStyleboxOverride("panel", new StyleBoxFlat
-		{
-			BgColor = badgeBg,
-			CornerRadiusTopLeft = 10, CornerRadiusTopRight = 10, CornerRadiusBottomRight = 10, CornerRadiusBottomLeft = 10
-		});
+		Texture2D pillTex = isWin ? TexHistBtnGreen : (isLose ? TexHistBtnRed : TexHistPillBronze);
+		float pillPadBottom = isLose ? 12f : 8f;
+		resultPill.AddThemeStyleboxOverride("panel", MakeTextureBox(pillTex, 26, 14, 12, 6, 12, pillPadBottom));
+
 		var badgeLbl = new Label
 		{
 			Text = badgeText,
@@ -985,27 +1182,50 @@ public partial class ProfileModal : Control
 			VerticalAlignment = VerticalAlignment.Center
 		};
 		if (ProfileOrcishFont != null) badgeLbl.AddThemeFontOverride("font", ProfileOrcishFont);
-		badgeLbl.AddThemeFontSizeOverride("font_size", 22);
-		badgeLbl.AddThemeColorOverride("font_color", Colors.White);
+		badgeLbl.AddThemeFontSizeOverride("font_size", 24);
+		badgeLbl.AddThemeColorOverride("font_color", new Color(1f, 0.98f, 0.92f, 1f));
+		badgeLbl.AddThemeColorOverride("font_outline_color", new Color(0.14f, 0.05f, 0.02f, 0.94f));
+		badgeLbl.AddThemeConstantOverride("outline_size", 3);
 		resultPill.AddChild(badgeLbl);
 		row.AddChild(resultPill);
 
 		var opp = item.Opponents != null && item.Opponents.Count > 0 ? item.Opponents[0] : null;
 		if (opp != null)
 		{
+			var avWrap = new Control
+			{
+				CustomMinimumSize = new Vector2(72, 72),
+				SizeFlagsVertical = SizeFlags.ShrinkCenter,
+				MouseFilter = MouseFilterEnum.Ignore
+			};
 			var avTex = new TextureRect
 			{
 				Texture = PlayerAvatarCatalog.GetTexture(opp.AvatarStyleIndex),
-				CustomMinimumSize = new Vector2(54, 54),
-				SizeFlagsVertical = SizeFlags.ShrinkCenter,
 				ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-				StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered
+				StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
+				MouseFilter = MouseFilterEnum.Ignore
 			};
-			row.AddChild(avTex);
+			avTex.SetAnchorsPreset(LayoutPreset.FullRect);
+			avTex.OffsetLeft = 7f;
+			avTex.OffsetTop = 7f;
+			avTex.OffsetRight = -7f;
+			avTex.OffsetBottom = -7f;
+			avWrap.AddChild(avTex);
+
+			var avFrame = new TextureRect
+			{
+				Texture = isWin ? TexHistAvatarGold : TexHistAvatarSlate,
+				ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+				StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+				MouseFilter = MouseFilterEnum.Ignore
+			};
+			avFrame.SetAnchorsPreset(LayoutPreset.FullRect);
+			avWrap.AddChild(avFrame);
+			row.AddChild(avWrap);
 		}
 
-		var infoVBox = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-		infoVBox.AddThemeConstantOverride("separation", 3);
+		var infoVBox = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+		infoVBox.AddThemeConstantOverride("separation", 4);
 		row.AddChild(infoVBox);
 
 		string modeLabel = item.PlayType switch
@@ -1019,10 +1239,16 @@ public partial class ProfileModal : Control
 			? (item.Opponents.Count > 1 ? $"vs {opp.DisplayName} +{item.Opponents.Count - 1}" : $"vs {opp.DisplayName}")
 			: (item.PlayType == "Bot" ? "vs Máy (AI)" : "Trận đấu");
 
-		var topLbl = new Label { Text = $"{modeLabel} · {item.TeamMode} · {item.MapName}  ({oppText})" };
+		var topLbl = new Label
+		{
+			Text = $"{modeLabel} · {item.TeamMode} · {item.MapName}  ({oppText})",
+			TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis
+		};
 		if (ProfileOrcishFont != null) topLbl.AddThemeFontOverride("font", ProfileOrcishFont);
-		topLbl.AddThemeFontSizeOverride("font_size", 23);
-		topLbl.AddThemeColorOverride("font_color", Colors.White);
+		topLbl.AddThemeFontSizeOverride("font_size", 28);
+		topLbl.AddThemeColorOverride("font_color", new Color(1f, 0.99f, 0.95f, 1f));
+		topLbl.AddThemeColorOverride("font_outline_color", new Color(0.03f, 0.08f, 0.10f, 0.92f));
+		topLbl.AddThemeConstantOverride("outline_size", 3);
 		infoVBox.AddChild(topLbl);
 
 		string timeText = DateTimeOffset.TryParse(item.StartedAt, out var dt)
@@ -1033,8 +1259,10 @@ public partial class ProfileModal : Control
 			: string.Empty;
 		var subLbl = new Label { Text = string.IsNullOrEmpty(durText) ? timeText : $"{timeText} · Thời lượng {durText}" };
 		if (ProfileOrcishFont != null) subLbl.AddThemeFontOverride("font", ProfileOrcishFont);
-		subLbl.AddThemeFontSizeOverride("font_size", 19);
-		subLbl.AddThemeColorOverride("font_color", new Color(0.76f, 0.88f, 0.90f, 0.86f));
+		subLbl.AddThemeFontSizeOverride("font_size", 24);
+		subLbl.AddThemeColorOverride("font_color", new Color(0.84f, 0.94f, 0.94f, 0.92f));
+		subLbl.AddThemeColorOverride("font_outline_color", new Color(0.03f, 0.08f, 0.10f, 0.85f));
+		subLbl.AddThemeConstantOverride("outline_size", 2);
 		infoVBox.AddChild(subLbl);
 
 		var rewardParts = new List<string>(3);
@@ -1049,8 +1277,10 @@ public partial class ProfileModal : Control
 			VerticalAlignment = VerticalAlignment.Center
 		};
 		if (ProfileOrcishFont != null) rewardLbl.AddThemeFontOverride("font", ProfileOrcishFont);
-		rewardLbl.AddThemeFontSizeOverride("font_size", 21);
-		rewardLbl.AddThemeColorOverride("font_color", new Color(1f, 0.88f, 0.44f, 1f));
+		rewardLbl.AddThemeFontSizeOverride("font_size", 26);
+		rewardLbl.AddThemeColorOverride("font_color", new Color(1f, 0.90f, 0.48f, 1f));
+		rewardLbl.AddThemeColorOverride("font_outline_color", new Color(0.16f, 0.07f, 0.02f, 0.94f));
+		rewardLbl.AddThemeConstantOverride("outline_size", 3);
 		row.AddChild(rewardLbl);
 
 		return panel;

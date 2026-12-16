@@ -812,6 +812,9 @@ public sealed class BootstrapDataDto
 public partial class ApiClient : Node
 {
 	public static ApiClient Instance { get; private set; }
+	public static event Action<string> NetworkErrorOccurred;
+	public static event Action NetworkRecovered;
+	private bool _isCurrentlyOffline = false;
 
 	public const string ProductionBaseUrl = "https://clash-of-turf.onrender.com";
 	public const string LocalBaseUrl = "http://127.0.0.1:3000";
@@ -1560,6 +1563,7 @@ public partial class ApiClient : Node
 		{
 			using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(Math.Max(5, timeoutSeconds)));
 			using HttpResponseMessage response = await _http.SendAsync(request, cts.Token);
+			NotifyNetworkReachable();
 			int statusCode = (int)response.StatusCode;
 			string rawText = await response.Content.ReadAsStringAsync(cts.Token);
 
@@ -1597,39 +1601,89 @@ public partial class ApiClient : Node
 		}
 		catch (TaskCanceledException)
 		{
+			string msg = AllowCustomServerConfig
+				? $"Hết thời gian kết nối tới máy chủ ({effectiveBase})."
+				: "Máy chủ phản hồi chậm hoặc đang khởi động, vui lòng thử lại sau giây lát!";
+			NotifyNetworkOffline(msg);
 			return new ApiResult<T>
 			{
 				Success = false,
 				StatusCode = 0,
 				IsNetworkError = true,
-				Message = AllowCustomServerConfig
-					? $"Hết thời gian kết nối tới máy chủ ({effectiveBase})."
-					: "Máy chủ phản hồi chậm hoặc đang khởi động, vui lòng thử lại sau giây lát!"
+				Message = msg
 			};
 		}
 		catch (HttpRequestException ex)
 		{
 			GD.PushWarning($"[ApiClient] Lỗi mạng tới {url}: {ex.Message}");
+			string msg = AllowCustomServerConfig
+				? $"Không kết nối được tới máy chủ ({effectiveBase}). Kiểm tra kết nối mạng hoặc đổi địa chỉ máy chủ."
+				: "Không kết nối được tới máy chủ. Vui lòng kiểm tra kết nối Internet và thử lại!";
+			NotifyNetworkOffline(msg);
 			return new ApiResult<T>
 			{
 				Success = false,
 				StatusCode = 0,
 				IsNetworkError = true,
-				Message = AllowCustomServerConfig
-					? $"Không kết nối được tới máy chủ ({effectiveBase}). Kiểm tra kết nối mạng hoặc đổi địa chỉ máy chủ."
-					: "Không kết nối được tới máy chủ. Vui lòng kiểm tra kết nối Internet và thử lại!"
+				Message = msg
 			};
 		}
 		catch (Exception ex)
 		{
 			GD.PushWarning($"[ApiClient] Lỗi không mong muốn khi gọi {url}: {ex.Message}");
+			string msg = "Lỗi kết nối máy chủ, vui lòng thử lại!";
+			NotifyNetworkOffline(msg);
 			return new ApiResult<T>
 			{
 				Success = false,
 				StatusCode = 0,
 				IsNetworkError = true,
-				Message = "Lỗi kết nối máy chủ, vui lòng thử lại!"
+				Message = msg
 			};
+		}
+	}
+
+	private void NotifyNetworkOffline(string message)
+	{
+		_isCurrentlyOffline = true;
+		CallDeferred(MethodName.EmitNetworkOfflineDeferred, message ?? string.Empty);
+	}
+
+	private void NotifyNetworkReachable()
+	{
+		if (!_isCurrentlyOffline) return;
+		_isCurrentlyOffline = false;
+		CallDeferred(MethodName.EmitNetworkRecoveredDeferred);
+	}
+
+	private void EmitNetworkOfflineDeferred(string message)
+	{
+		NetworkErrorOccurred?.Invoke(message);
+	}
+
+	private void EmitNetworkRecoveredDeferred()
+	{
+		NetworkRecovered?.Invoke();
+	}
+
+	/// <summary>
+	/// Kiểm tra nhanh kết nối tới máy chủ khi người chơi bấm nút "Thử lại" trên thanh báo mạng.
+	/// </summary>
+	public async Task<bool> CheckConnectivityAsync()
+	{
+		string url = EffectiveBaseUrl + "/health";
+		try
+		{
+			using var request = new HttpRequestMessage(HttpMethod.Get, url);
+			using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+			using var response = await _http.SendAsync(request, cts.Token);
+			NotifyNetworkReachable();
+			return true;
+		}
+		catch
+		{
+			NotifyNetworkOffline("Vẫn chưa kết nối được tới máy chủ. Kiểm tra Wi-Fi/4G rồi thử lại!");
+			return false;
 		}
 	}
 

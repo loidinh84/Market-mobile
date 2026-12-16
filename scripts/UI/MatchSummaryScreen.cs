@@ -67,6 +67,8 @@ public partial class MatchSummaryScreen : Control
 
 	public override void _Ready()
 	{
+		MobileUiHelper.ConfigureMobileBackNavigation(this);
+		MobileUiHelper.SetKeepScreenOn(false);
 		_data = PlayerDataManager.Instance ?? GetNodeOrNull<PlayerDataManager>("/root/PlayerDataManager");
 
 		LoadAssets();
@@ -80,8 +82,33 @@ public partial class MatchSummaryScreen : Control
 
 		UIButtonHelper.AttachToAllButtons(this);
 
+		var actionsRow = GetNodeOrNull<Control>("ActionsRow");
+		if (actionsRow != null)
+		{
+			float baseLeft = actionsRow.OffsetLeft;
+			float baseRight = actionsRow.OffsetRight;
+			void ApplySummarySafeArea()
+			{
+				if (!IsInstanceValid(actionsRow) || !IsInsideTree()) return;
+				Vector4 safe = MarketMobile.Utils.MobileUiHelper.GetSafeAreaMargins(this);
+				float rightExtra = MarketMobile.Utils.MobileUiHelper.ComputeExtraInset(safe.Z, builtInMargin: 24f, extraGap: 6f, maxExtra: 72f);
+				actionsRow.OffsetLeft = baseLeft - rightExtra;
+				actionsRow.OffsetRight = baseRight - rightExtra;
+			}
+			ApplySummarySafeArea();
+			MarketMobile.Utils.MobileUiHelper.WatchSafeArea(this, ApplySummarySafeArea);
+		}
+
 		var summary = _data?.LastMatchSummary ?? BuildFallbackSummary();
 		RenderSummary(summary, animateEntry: true);
+	}
+
+	public override void _Notification(int what)
+	{
+		if (what == (int)NotificationWMGoBackRequest && IsInsideTree() && MobileUiHelper.TryConsumeBackRequest())
+		{
+			OnHomePressed();
+		}
 	}
 
 	public override void _ExitTree()

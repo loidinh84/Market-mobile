@@ -65,6 +65,14 @@ public partial class CharacterScreen : Control
     private StyleBox _styleTabStatsActive;
     private StyleBox _styleTabStatsInactive;
     private int _currentSubTabIndex = 0;
+    private static int _rememberedSubTabIndex = 0;
+
+    // Swipe carousel trên sân khấu nhân vật
+    private bool _stageSwipeTracking = false;
+    private bool _stageSwipeTouch = false;
+    private int _stageSwipeTouchIndex = -1;
+    private Vector2 _stageSwipeStartPos;
+    private Tween _stageSlideTween;
 
     // Responsive layout nodes
     private Node2D _characterDisplay;
@@ -90,6 +98,7 @@ public partial class CharacterScreen : Control
     // Styles for UpgradeBtn
     private StyleBox _defaultBtnStyle;
     private StyleBox _confirmBtnStyle;
+    private StyleBox _cancelModeBtnStyle;
 
     private CharacterProfile[] _characters;
     private PlayerDataManager _data;
@@ -208,6 +217,32 @@ public partial class CharacterScreen : Control
     }
 
     /// <summary>
+    /// Xử lý nút Back trên Android khi đang ở tab Nhân vật (đóng modal con hoặc thoát chế độ nâng cấp).
+    /// </summary>
+    public bool HandleBackRequest()
+    {
+        if (!Visible) return false;
+        if (_failModal != null && _failModal.Visible)
+        {
+            CloseFailModal();
+            return true;
+        }
+        if (_quickBuyModal != null && _quickBuyModal.Visible)
+        {
+            CloseQuickBuyModal();
+            return true;
+        }
+        if (_isUpgradeMode)
+        {
+            _isUpgradeMode = false;
+            SetUpgradeButtonsState(enabled: false);
+            ResetAllCumulativeBonuses();
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>
     /// Đồng bộ lại dữ liệu nhân vật, trang phục và số dư mới nhất mỗi khi chuyển sang tab Nhân vật.
     /// </summary>
     public void OnActivatedInShell()
@@ -266,6 +301,7 @@ public partial class CharacterScreen : Control
                 : _data.EquippedShopSkinId;
             _data.CurrenciesChanged += OnSharedCurrenciesChanged;
             _data.InventoryChanged += OnSharedInventoryChanged;
+            _data.RedDotSettingChanged += OnRedDotSettingChanged;
         }
         else
         {
@@ -313,12 +349,16 @@ public partial class CharacterScreen : Control
             _defaultBtnStyle = _upgradeBtn.GetThemeStylebox("normal");
         }
 
-        var confirmTex = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/btn_confirm_active.png");
+        var confirmTex = GD.Load<Texture2D>("res://assets/sprites/ui/inventory_ui/tabs_buttons/btn_open_gift.png");
         if (confirmTex != null)
         {
             _confirmBtnStyle = new StyleBoxTexture
             {
                 Texture = confirmTex,
+                TextureMarginLeft = 36,
+                TextureMarginTop = 18,
+                TextureMarginRight = 36,
+                TextureMarginBottom = 18,
                 ContentMarginLeft = 34,
                 ContentMarginRight = 34,
                 ContentMarginTop = 10,
@@ -344,6 +384,27 @@ public partial class CharacterScreen : Control
                 ContentMarginTop = 10,
                 ContentMarginBottom = 10
             };
+        }
+
+        var cancelTex = GD.Load<Texture2D>("res://assets/sprites/ui/battle/btn_pill_red_bamboo.png");
+        if (cancelTex != null)
+        {
+            _cancelModeBtnStyle = new StyleBoxTexture
+            {
+                Texture = cancelTex,
+                TextureMarginLeft = 40,
+                TextureMarginTop = 16,
+                TextureMarginRight = 40,
+                TextureMarginBottom = 16,
+                ContentMarginLeft = 34,
+                ContentMarginRight = 34,
+                ContentMarginTop = 10,
+                ContentMarginBottom = 12
+            };
+        }
+        else
+        {
+            _cancelModeBtnStyle = _defaultBtnStyle;
         }
 
         // Wire up signals
@@ -374,6 +435,7 @@ public partial class CharacterScreen : Control
         _infoPanel = GetNodeOrNull<Control>("InfoPanel");
 
         GetViewport().SizeChanged += UpdateResponsiveLayout;
+        Resized += UpdateResponsiveLayout;
         UpdateResponsiveLayout();
 
         // Setup Sub-Tabs ("Thông số" & "Trang phục")
@@ -413,12 +475,101 @@ public partial class CharacterScreen : Control
 
         // Gắn hiệu ứng nhún (bounce) và tắt hover cho toàn bộ các nút bấm
         UIButtonHelper.AttachToAllButtons(this);
+
+        if (_rememberedSubTabIndex != _currentSubTabIndex)
+        {
+            SwitchSubTab(_rememberedSubTabIndex);
+        }
+    }
+
+    public override void _Input(InputEvent @event)
+    {
+        if (!IsVisibleInTree() || _characters == null || _characters.Length <= 1) return;
+        if ((_quickBuyModal != null && _quickBuyModal.Visible) || (_failModal != null && _failModal.Visible))
+        {
+            _stageSwipeTracking = false;
+            return;
+        }
+
+        if (@event is InputEventScreenTouch st)
+        {
+            if (st.Pressed)
+            {
+                if (!_stageSwipeTracking && IsPointInCharacterStageZone(st.Position))
+                {
+                    _stageSwipeTracking = true;
+                    _stageSwipeTouch = true;
+                    _stageSwipeTouchIndex = st.Index;
+                    _stageSwipeStartPos = st.Position;
+                }
+            }
+            else if (_stageSwipeTracking && _stageSwipeTouch && st.Index == _stageSwipeTouchIndex)
+            {
+                FinishStageSwipe(st.Position);
+            }
+            return;
+        }
+
+        if (_stageSwipeTracking && _stageSwipeTouch) return;
+
+        if (@event is InputEventMouseButton mb && mb.ButtonIndex == MouseButton.Left)
+        {
+            if (mb.Pressed)
+            {
+                if (!_stageSwipeTracking && IsPointInCharacterStageZone(mb.Position))
+                {
+                    _stageSwipeTracking = true;
+                    _stageSwipeTouch = false;
+                    _stageSwipeStartPos = mb.Position;
+                }
+            }
+            else if (_stageSwipeTracking && !_stageSwipeTouch)
+            {
+                FinishStageSwipe(mb.Position);
+            }
+        }
+    }
+
+    private bool IsPointInCharacterStageZone(Vector2 vpPos)
+    {
+        Vector2 local = GetGlobalTransformWithCanvas().AffineInverse() * vpPos;
+        float leftBound = 330f;
+        float rightBound = _infoPanel != null ? _infoPanel.Position.X - 16f : Size.X * 0.56f;
+        float topBound = 110f;
+        float bottomBound = _avatarDock != null ? _avatarDock.Position.Y - 12f : Size.Y - 180f;
+        return local.X >= leftBound && local.X <= rightBound && local.Y >= topBound && local.Y <= bottomBound;
+    }
+
+    private void FinishStageSwipe(Vector2 endPos)
+    {
+        Vector2 delta = endPos - _stageSwipeStartPos;
+        _stageSwipeTracking = false;
+        _stageSwipeTouch = false;
+        _stageSwipeTouchIndex = -1;
+
+        if (Mathf.Abs(delta.X) < 68f || Mathf.Abs(delta.X) < Mathf.Abs(delta.Y) * 1.3f) return;
+
+        int dir = delta.X < 0f ? 1 : -1;
+        int nextIdx = (_selectedCharIndex + dir + _characters.Length) % _characters.Length;
+        MobileUiHelper.HapticLight();
+        SelectCharacter(nextIdx, animate: true);
+
+        if (_characterDisplay != null)
+        {
+            float targetX = _characterDisplay.Position.X;
+            _characterDisplay.Position = new Vector2(targetX + dir * 72f, _characterDisplay.Position.Y);
+            _stageSlideTween?.Kill();
+            _stageSlideTween = CreateTween();
+            _stageSlideTween.TweenProperty(_characterDisplay, "position:x", targetX, 0.22f)
+                .SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+        }
     }
 
     private void SwitchSubTab(int index)
     {
         if (_currentSubTabIndex == index) return;
         _currentSubTabIndex = index;
+        _rememberedSubTabIndex = index;
 
         var colorActive = new Color(1f, 0.98f, 0.92f, 1f);
         var colorInactive = new Color(0.92f, 0.97f, 0.96f, 0.95f);
@@ -427,15 +578,15 @@ public partial class CharacterScreen : Control
 
         if (index == 0) // Chuyển sang Tab Thông số
         {
-            ApplySubTabVisual(_tabStats, _styleTabStatsActive, colorActive, outlineActive, 34);
-            ApplySubTabVisual(_tabSkins, _styleTabStatsInactive, colorInactive, outlineInactive, 32);
+            ApplySubTabVisual(_tabStats, _styleTabStatsActive, colorActive, outlineActive, 30);
+            ApplySubTabVisual(_tabSkins, _styleTabStatsInactive, colorInactive, outlineInactive, 28);
 
             AnimateTabContent(_skinsBody, _statsBody);
         }
         else // Chuyển sang Tab Trang phục
         {
-            ApplySubTabVisual(_tabStats, _styleTabStatsInactive, colorInactive, outlineInactive, 32);
-            ApplySubTabVisual(_tabSkins, _styleTabStatsActive, colorActive, outlineActive, 34);
+            ApplySubTabVisual(_tabStats, _styleTabStatsInactive, colorInactive, outlineInactive, 28);
+            ApplySubTabVisual(_tabSkins, _styleTabStatsActive, colorActive, outlineActive, 30);
 
             AnimateTabContent(_statsBody, _skinsBody);
         }
@@ -479,6 +630,8 @@ public partial class CharacterScreen : Control
 
     private void SetupSkinsAndModal()
     {
+        var skinsScroll = GetNodeOrNull<ScrollContainer>("InfoPanel/StatsFrame/SkinsBody/ScrollContainer");
+        MobileUiHelper.AttachElasticOverscroll(skinsScroll);
         var cardsFlow = GetNodeOrNull<HFlowContainer>("InfoPanel/StatsFrame/SkinsBody/ScrollContainer/CardsMargin/CardsFlow");
         _cardOutfit = GetNodeOrNull<PanelContainer>("InfoPanel/StatsFrame/SkinsBody/ScrollContainer/CardsMargin/CardsFlow/CardOutfit");
         _cardHat = GetNodeOrNull<PanelContainer>("InfoPanel/StatsFrame/SkinsBody/ScrollContainer/CardsMargin/CardsFlow/CardHat");
@@ -546,10 +699,10 @@ public partial class CharacterScreen : Control
                     caption.SetAnchorsPreset(LayoutPreset.BottomWide);
                     caption.OffsetLeft = 8;
                     caption.OffsetRight = -8;
-                    caption.OffsetTop = -30;
+                    caption.OffsetTop = -34;
                     caption.OffsetBottom = -6;
                     if (_orcishFont != null) caption.AddThemeFontOverride("font", _orcishFont);
-                    caption.AddThemeFontSizeOverride("font_size", 17);
+                    caption.AddThemeFontSizeOverride("font_size", 21);
                     caption.AddThemeColorOverride("font_color", new Color(1f, 0.97f, 0.88f, 1f));
                     caption.AddThemeColorOverride("font_outline_color", new Color(0.06f, 0.08f, 0.14f, 0.95f));
                     caption.AddThemeConstantOverride("outline_size", 3);
@@ -849,20 +1002,39 @@ public partial class CharacterScreen : Control
         var character = _characters[_selectedCharIndex];
         if (character.IsUnlocked) return;
 
+        string unit = GetCurrencyName(character.Currency);
+        var portraitTex = CharacterVisualCatalog.GetPortraitTexture(character.Id);
+        int capturedIdx = _selectedCharIndex;
+        MobileUiHelper.ShowConfirmDialog(
+            this,
+            "Mở khóa nhân vật",
+            $"Dùng {character.Price:N0} {unit} để mở khóa tiểu thương {character.Name} ({character.Role})?",
+            "Mở khóa",
+            () => ExecuteBuyCurrentCharacter(capturedIdx),
+            cancelText: "Hủy",
+            icon: portraitTex);
+    }
+
+    private void ExecuteBuyCurrentCharacter(int charIndex)
+    {
+        if (_isApiBusy || _characters == null || charIndex < 0 || charIndex >= _characters.Length) return;
+        var character = _characters[charIndex];
+        if (character.IsUnlocked) return;
+
         if (_data != null && _data.IsOnlineSession && ApiClient.Instance != null)
         {
-            _ = BuyCurrentCharacterOnlineAsync(_selectedCharIndex, character);
+            _ = BuyCurrentCharacterOnlineAsync(charIndex, character);
             return;
         }
 
         bool unlocked = _data != null
-            ? _data.TryUnlockCharacter(_selectedCharIndex)
+            ? _data.TryUnlockCharacter(charIndex)
             : TrySpendCurrencyLocal(character.Currency, character.Price);
 
         if (unlocked)
         {
             character.IsUnlocked = true;
-            PlayCharacterUnlockedEffects(_selectedCharIndex, character);
+            PlayCharacterUnlockedEffects(charIndex, character);
         }
         else
         {
@@ -930,6 +1102,7 @@ public partial class CharacterScreen : Control
 
     private void PlayCharacterUnlockedEffects(int charIndex, CharacterProfile character)
     {
+        MobileUiHelper.HapticMedium();
         // Hiệu ứng mở khóa hoành tráng:
         // 1. Ổ khóa lớn bung to và mờ dần
         if (_charBigLockIcon != null)
@@ -1048,7 +1221,7 @@ public partial class CharacterScreen : Control
 
     private void OnSkinCardClicked(SkinItemMeta skin)
     {
-        if (skin == null) return;
+        if (skin == null || MobileUiHelper.WasScrollDraggedRecently) return;
         if (!IsSkinUnlockedLocal(skin.Id))
         {
             OpenQuickBuyModal(skin);
@@ -1246,6 +1419,7 @@ public partial class CharacterScreen : Control
 
     private void PlaySkinUnlockedEffects(string skinId)
     {
+        MobileUiHelper.HapticMedium();
         if (skinId == "hat_pink")
         {
             _isHatUnlocked = true;
@@ -1424,37 +1598,38 @@ public partial class CharacterScreen : Control
         {
             _data.CurrenciesChanged -= OnSharedCurrenciesChanged;
             _data.InventoryChanged -= OnSharedInventoryChanged;
+            _data.RedDotSettingChanged -= OnRedDotSettingChanged;
         }
         if (GetViewport() != null)
         {
             GetViewport().SizeChanged -= UpdateResponsiveLayout;
         }
+        Resized -= UpdateResponsiveLayout;
     }
 
     private void UpdateResponsiveLayout()
     {
-        var viewportSize = GetViewportRect().Size;
-        var center = viewportSize / 2f;
+        // Dùng chính kích thước local của CharacterScreen (tránh lệch khi _embeddedHost bị thu hẹp bởi SafeArea tai thỏ / đục lỗ trên điện thoại)
+        Vector2 hostSize = (Size.X > 10f && Size.Y > 10f) ? Size : GetViewportRect().Size;
 
-        // Trục sân khấu căn giữa khoảng trống giữa LeftSidebar (~280px) và InfoPanel bên phải (~748px từ mép phải)
-        const float sidebarW = 280f;
+        // Trục sân khấu căn giữa khoảng trống giữa LeftSidebar (~300px) và InfoPanel bên phải (~748px từ mép phải)
+        const float sidebarW = 300f;
         const float infoRightMargin = 72f;
         const float infoPanelW = 676f;
-        float rightEdgeOfStage = Mathf.Max(sidebarW + 400f, viewportSize.X - infoRightMargin - infoPanelW);
+        float rightEdgeOfStage = Mathf.Max(sidebarW + 420f, hostSize.X - infoRightMargin - infoPanelW);
         float stageCenterX = (sidebarW + rightEdgeOfStage) * 0.5f;
-        float stageOffsetFromCenter = stageCenterX - center.X;
 
-        // 1. Căn bục Trống Đồng ngay trên thanh dock 5 nhân vật
+        // 1. Căn bục Trống Đồng dùng chung gốc tọa độ trái (AnchorLeft = 0) với CharacterDisplay để khớp tuyệt đối 0px trên mọi tỉ lệ màn hình
         if (_pedestal != null)
         {
             const float pedestalW = 496f;
             const float pedestalH = 170f;
-            _pedestal.AnchorLeft = 0.5f;
-            _pedestal.AnchorRight = 0.5f;
+            _pedestal.AnchorLeft = 0.0f;
+            _pedestal.AnchorRight = 0.0f;
             _pedestal.AnchorTop = 1.0f;
             _pedestal.AnchorBottom = 1.0f;
-            _pedestal.OffsetLeft = stageOffsetFromCenter - pedestalW * 0.5f;
-            _pedestal.OffsetRight = stageOffsetFromCenter + pedestalW * 0.5f;
+            _pedestal.OffsetLeft = stageCenterX - pedestalW * 0.5f;
+            _pedestal.OffsetRight = stageCenterX + pedestalW * 0.5f;
             _pedestal.OffsetBottom = -172f;
             _pedestal.OffsetTop = -172f - pedestalH;
         }
@@ -1462,20 +1637,20 @@ public partial class CharacterScreen : Control
         // 2. Căn nhân vật đứng đúng chính giữa vòng tròn mặt trên bục Trống Đồng
         if (_characterDisplay != null)
         {
-            _characterDisplay.Position = new Vector2(stageCenterX, viewportSize.Y - 518f);
+            _characterDisplay.Position = new Vector2(stageCenterX, hostSize.Y - 518f);
         }
 
-        // 3. Căn thanh dock 5 ô nhân vật ngay dưới bục Trống Đồng
+        // 3. Căn thanh dock 5 ô nhân vật thẳng trục dưới bục Trống Đồng
         if (_avatarDock != null)
         {
             const float dockW = 678f;
             const float dockH = 148f;
-            _avatarDock.AnchorLeft = 0.5f;
-            _avatarDock.AnchorRight = 0.5f;
+            _avatarDock.AnchorLeft = 0.0f;
+            _avatarDock.AnchorRight = 0.0f;
             _avatarDock.AnchorTop = 1.0f;
             _avatarDock.AnchorBottom = 1.0f;
-            _avatarDock.OffsetLeft = stageOffsetFromCenter - dockW * 0.5f;
-            _avatarDock.OffsetRight = stageOffsetFromCenter + dockW * 0.5f;
+            _avatarDock.OffsetLeft = stageCenterX - dockW * 0.5f;
+            _avatarDock.OffsetRight = stageCenterX + dockW * 0.5f;
             _avatarDock.OffsetBottom = -28f;
             _avatarDock.OffsetTop = -28f - dockH;
         }
@@ -1491,7 +1666,7 @@ public partial class CharacterScreen : Control
             _infoPanel.OffsetRight = -infoRightMargin;
             _infoPanel.OffsetLeft = -(infoRightMargin + infoPanelW);
             _infoPanel.OffsetTop = 152f;
-            _infoPanel.OffsetBottom = Mathf.Min(viewportSize.Y - 96f, 886f);
+            _infoPanel.OffsetBottom = Mathf.Min(hostSize.Y - 96f, 886f);
         }
     }
 
@@ -1511,7 +1686,7 @@ public partial class CharacterScreen : Control
         if (_upgradeBtn != null)
         {
             _upgradeBtn.Text = _isUpgradeMode ? "Hủy" : "Nâng cấp";
-            ApplyBtnStyle(_defaultBtnStyle);
+            ApplyBtnStyle(_isUpgradeMode ? (_cancelModeBtnStyle ?? _defaultBtnStyle) : _defaultBtnStyle);
         }
 
         if (!_isUpgradeMode)
@@ -1671,9 +1846,34 @@ public partial class CharacterScreen : Control
             if (_upgradeBtn != null)
             {
                 _upgradeBtn.Text = _isUpgradeMode ? "Hủy" : "Nâng cấp";
-                ApplyBtnStyle(_defaultBtnStyle);
+                ApplyBtnStyle(_isUpgradeMode ? (_cancelModeBtnStyle ?? _defaultBtnStyle) : _defaultBtnStyle);
             }
         }
+
+        UpdateUpgradeBreadcrumbDot();
+    }
+
+    private void OnRedDotSettingChanged(bool enabled)
+    {
+        UpdateUpgradeBreadcrumbDot();
+    }
+
+    private void UpdateUpgradeBreadcrumbDot()
+    {
+        if (_upgradeBtn == null) return;
+        bool showDot = false;
+        if (!_isUpgradeMode && _characters != null && _selectedCharIndex >= 0 && _selectedCharIndex < _characters.Length)
+        {
+            var ch = _characters[_selectedCharIndex];
+            if (ch != null && ch.IsUnlocked)
+            {
+                bool canDmg = _playerCoins >= CostPerDamage && ch.Damage < PlayerDataManager.MaxCombatStatValue;
+                bool canHp = _playerCoins >= CostPerHealth && ch.Health < 400;
+                bool canDef = _playerCoins >= CostPerDefense && ch.Defense < PlayerDataManager.MaxCombatStatValue;
+                showDot = canDmg || canHp || canDef;
+            }
+        }
+        MobileUiHelper.SetControlRedDot(_upgradeBtn, showDot, 0, null, new Vector2(6f, -6f));
     }
 
     private void RefreshLabels()
@@ -1711,6 +1911,33 @@ public partial class CharacterScreen : Control
     }
 
     private void ExecuteConfirmUpgrade()
+    {
+        if (_isApiBusy) return;
+        int totalCost = CalculateTotalCost();
+        if (totalCost <= 0) return;
+
+        if (totalCost >= 1500 && _playerCoins >= totalCost)
+        {
+            var character = _characters[_selectedCharIndex];
+            var parts = new List<string>();
+            if (_bonusDamage > 0) parts.Add($"Sát thương +{_bonusDamage}");
+            if (_bonusHealth > 0) parts.Add($"Máu +{_bonusHealth}");
+            if (_bonusDefense > 0) parts.Add($"Chống chịu +{_bonusDefense}%");
+            MobileUiHelper.ShowConfirmDialog(
+                this,
+                "Xác nhận nâng cấp",
+                $"Nâng cấp {character.Name} ({string.Join(", ", parts)}) với tổng chi phí {totalCost:N0} Vàng?",
+                "Nâng cấp",
+                ExecuteConfirmUpgradeCommitted,
+                cancelText: "Hủy",
+                icon: _goldIconTexture);
+            return;
+        }
+
+        ExecuteConfirmUpgradeCommitted();
+    }
+
+    private void ExecuteConfirmUpgradeCommitted()
     {
         if (_isApiBusy) return;
         int totalCost = CalculateTotalCost();
@@ -1828,6 +2055,7 @@ public partial class CharacterScreen : Control
 
     private void FinishUpgradeUiAfterSuccess()
     {
+        MobileUiHelper.HapticMedium();
         if (_data != null)
         {
             _currentDamage = _characters[_selectedCharIndex].Damage;

@@ -3,6 +3,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Godot;
 using MarketMobile.Core;
+using MarketMobile.Utils;
 
 public partial class LoginScreen : Control
 {
@@ -62,6 +63,7 @@ public partial class LoginScreen : Control
 	private bool _isMobile = false;
 	private bool _hasObservedNativeKeyboardHeight = false;
 	private float _currentKeyboardShift = 0f;
+	private ulong _lastBackPressMs = 0;
 
 	private const float LabelColumnWidth = 260f;
 	private const float InputHeight = 66f;
@@ -145,6 +147,8 @@ public partial class LoginScreen : Control
 		}
 		UpdateClearButtonVisibility(_accountInput, _clearAccountBtn);
 
+		MobileUiHelper.ConfigureMobileBackNavigation(this);
+		MobileUiHelper.SetKeepScreenOn(false);
 		UpdateModeUi();
 		_ = ProbeInitialServerStatusAsync();
 	}
@@ -175,7 +179,7 @@ public partial class LoginScreen : Control
 			return;
 		}
 
-		if (what == (int)NotificationWMGoBackRequest)
+		if (what == (int)NotificationWMGoBackRequest && MobileUiHelper.TryConsumeBackRequest())
 		{
 			if (_serverModalOverlay != null && _serverModalOverlay.Visible)
 			{
@@ -198,6 +202,23 @@ public partial class LoginScreen : Control
 			if (_isRegisterMode && !_isBusy)
 			{
 				SwitchMode(registerMode: false);
+				return;
+			}
+
+			ulong now = Time.GetTicksMsec();
+			if (_lastBackPressMs > 0 && now >= _lastBackPressMs && now - _lastBackPressMs <= 2200)
+			{
+				GetTree().Quit();
+			}
+			else
+			{
+				_lastBackPressMs = now;
+				MobileUiHelper.HapticLight();
+				if (_statusLabel != null)
+				{
+					_statusLabel.Text = "Bấm Back lần nữa để thoát game";
+					_statusLabel.AddThemeColorOverride("font_color", new Color(1f, 0.90f, 0.56f, 1f));
+				}
 			}
 		}
 	}

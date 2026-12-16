@@ -24,12 +24,27 @@ public partial class LeftSidebar : Control
     public bool IsShellHost { get; set; } = false;
 
     private SidebarTab[] _tabs;
+    private Control _yellowBg;
+    private Control _tabsVBox;
     private TextureButton _settingBtn;
     private SettingsModal _localSettingsModal;
+    private PlayerDataManager _data;
     private bool _isSwitchingScene = false;
+
+    private float _baseOffsetRight = 356f;
+    private float _baseYellowRight = 235f;
+    private float _baseTabsRight = 348f;
+    private float _baseSettingLeft = 0f;
+    private float _baseSettingRight = 0f;
 
     public override void _Ready()
     {
+        _yellowBg = GetNodeOrNull<Control>("YellowBg");
+        _tabsVBox = GetNodeOrNull<Control>("TabsVBox");
+        _baseOffsetRight = OffsetRight;
+        if (_yellowBg != null) _baseYellowRight = _yellowBg.OffsetRight;
+        if (_tabsVBox != null) _baseTabsRight = _tabsVBox.OffsetRight;
+
         _tabs = new SidebarTab[]
         {
             GetNodeOrNull<SidebarTab>("TabsVBox/Tab0_Sanh"),
@@ -52,8 +67,114 @@ public partial class LeftSidebar : Control
         _settingBtn = GetNodeOrNull<TextureButton>("SettingBtn");
         if (_settingBtn != null)
         {
+            _baseSettingLeft = _settingBtn.OffsetLeft;
+            _baseSettingRight = _settingBtn.OffsetRight;
             _settingBtn.Pressed += OnSettingBtnPressed;
             UIButtonHelper.AttachBounceEffect(_settingBtn);
+        }
+
+        ApplyDisplaySafeArea();
+        MobileUiHelper.WatchSafeArea(this, ApplyDisplaySafeArea);
+
+        _data = PlayerDataManager.Instance ?? GetNodeOrNull<PlayerDataManager>("/root/PlayerDataManager");
+        if (_data != null)
+        {
+            _data.CurrenciesChanged += OnSmartBadgeCurrenciesChanged;
+            _data.InventoryChanged += RefreshSmartBadges;
+            _data.GachaStateChanged += OnSmartBadgeGachaChanged;
+            _data.SelectedCharacterChanged += OnSmartBadgeCharChanged;
+            _data.DailyLoginChanged += OnSmartBadgeDailyChanged;
+            _data.RedDotSettingChanged += OnSmartBadgeRedDotSettingChanged;
+            RefreshSmartBadges();
+        }
+    }
+
+    private void OnSmartBadgeCurrenciesChanged(int coins, int rau) => RefreshSmartBadges();
+    private void OnSmartBadgeGachaChanged(int tickets, int pity) => RefreshSmartBadges();
+    private void OnSmartBadgeCharChanged(int charIndex) => RefreshSmartBadges();
+    private void OnSmartBadgeDailyChanged(int claimedDays, bool canClaimToday) => RefreshSmartBadges();
+    private void OnSmartBadgeRedDotSettingChanged(bool enabled) => RefreshSmartBadges();
+
+    /// <summary>
+    /// Cập nhật chấm đỏ thông báo thông minh trên các tab (Túi quà chưa mở, Vé/Mốc Rương, Nâng cấp nhân vật).
+    /// </summary>
+    public void RefreshSmartBadges()
+    {
+        if (_tabs == null || _data == null) return;
+
+        if (!_data.ShowRedDotReminders)
+        {
+            for (int i = 0; i < _tabs.Length; i++)
+            {
+                _tabs[i]?.SetNotificationBadge(false, 0);
+            }
+            return;
+        }
+
+        // Tab 1 (Nhân vật): đủ Vàng nâng cấp ít nhất 1 chỉ số của nhân vật đang chọn
+        bool canUpgradeActive = false;
+        var active = _data.ActiveCharacter;
+        if (active != null && active.IsUnlocked)
+        {
+            bool canDmg = _data.Coins >= 500 && active.Damage < PlayerDataManager.MaxCombatStatValue;
+            bool canHp = _data.Coins >= 300 && active.Health < 400;
+            bool canDef = _data.Coins >= 800 && active.Defense < PlayerDataManager.MaxCombatStatValue;
+            canUpgradeActive = canDmg || canHp || canDef;
+        }
+        if (_tabs.Length > 1 && _tabs[1] != null)
+        {
+            _tabs[1].SetNotificationBadge(canUpgradeActive, 0);
+        }
+
+        // Tab 2 (Sự kiện): ưu tiên hiện số Mốc thưởng sẵn sàng nhận; nếu chỉ có Vé Rương thì hiện chấm đỏ tròn gọn (không hiện 99+)
+        int claimableMilestones = 0;
+        foreach (int target in PlayerDataManager.GachaMilestoneTargets)
+        {
+            if (_data.GachaMilestoneProgress >= target && !_data.IsGachaMilestoneClaimed(target))
+            {
+                claimableMilestones++;
+            }
+        }
+        bool hasEventAction = claimableMilestones > 0 || _data.GachaTickets > 0;
+        if (_tabs.Length > 2 && _tabs[2] != null)
+        {
+            _tabs[2].SetNotificationBadge(hasEventAction, claimableMilestones);
+        }
+
+        // Tab 4 (Túi đồ): có Túi quà chưa mở
+        int unopenedGiftBags = 0;
+        foreach (var bag in GameCatalog.GiftBags)
+        {
+            unopenedGiftBags += Mathf.Max(0, _data.GetItemQuantity(bag.Id));
+        }
+        if (_tabs.Length > 4 && _tabs[4] != null)
+        {
+            _tabs[4].SetNotificationBadge(unopenedGiftBags > 0, unopenedGiftBags);
+        }
+    }
+
+    public void ApplyDisplaySafeArea()
+    {
+        if (!IsInsideTree()) return;
+        Vector4 safe = MobileUiHelper.GetSafeAreaMargins(this);
+        // Trừ phần lề trái sẵn có (~36px) bên trong mỗi tab để chỉ bù đúng phần camera đục lỗ, không làm thanh menu bị phình to thô
+        float leftInset = MobileUiHelper.ComputeExtraInset(safe.X, builtInMargin: 36f, extraGap: 6f, maxExtra: 64f);
+
+        OffsetRight = _baseOffsetRight + leftInset;
+        if (_yellowBg != null) _yellowBg.OffsetRight = _baseYellowRight + leftInset;
+        if (_tabsVBox != null) _tabsVBox.OffsetRight = _baseTabsRight + leftInset;
+        if (_settingBtn != null)
+        {
+            _settingBtn.OffsetLeft = _baseSettingLeft + leftInset;
+            _settingBtn.OffsetRight = _baseSettingRight + leftInset;
+        }
+
+        if (_tabs != null)
+        {
+            for (int i = 0; i < _tabs.Length; i++)
+            {
+                _tabs[i]?.SetLeftSafeInset(leftInset);
+            }
         }
     }
 
@@ -62,6 +183,15 @@ public partial class LeftSidebar : Control
         if (_settingBtn != null)
         {
             _settingBtn.Pressed -= OnSettingBtnPressed;
+        }
+        if (_data != null)
+        {
+            _data.CurrenciesChanged -= OnSmartBadgeCurrenciesChanged;
+            _data.InventoryChanged -= RefreshSmartBadges;
+            _data.GachaStateChanged -= OnSmartBadgeGachaChanged;
+            _data.SelectedCharacterChanged -= OnSmartBadgeCharChanged;
+            _data.DailyLoginChanged -= OnSmartBadgeDailyChanged;
+            _data.RedDotSettingChanged -= OnSmartBadgeRedDotSettingChanged;
         }
     }
 

@@ -15,12 +15,28 @@ texture_margin_top = 18.0
 texture_margin_right = 26.0
 texture_margin_bottom = 18.0
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_icon_badge"]
+content_margin_left = 4.0
+content_margin_top = 4.0
+content_margin_right = 4.0
+content_margin_bottom = 4.0
+bg_color = Color(0.16, 0.08, 0.02, 0.90)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(1, 0.93, 0.66, 0.88)
+corner_radius_top_left = 24
+corner_radius_top_right = 24
+corner_radius_bottom_right = 24
+corner_radius_bottom_left = 24
+
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_hit"]
 
 [node name="ShopPriceButton" type="PanelContainer" unique_id=1929524269]
-custom_minimum_size = Vector2(132, 54)
-offset_right = 160.0
-offset_bottom = 54.0
+custom_minimum_size = Vector2(146, 58)
+offset_right = 166.0
+offset_bottom = 58.0
 size_flags_horizontal = 4
 mouse_default_cursor_shape = 2
 theme_override_styles/panel = SubResource("StyleBoxTexture_pill")
@@ -28,20 +44,28 @@ theme_override_styles/panel = SubResource("StyleBoxTexture_pill")
 [node name="InnerMargin" type="MarginContainer" parent="." unique_id=785118126]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/margin_left = 14
+theme_override_constants/margin_left = 12
 theme_override_constants/margin_top = 5
-theme_override_constants/margin_right = 16
+theme_override_constants/margin_right = 14
 theme_override_constants/margin_bottom = 7
 
 [node name="ContentHBox" type="HBoxContainer" parent="InnerMargin" unique_id=530130917]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 7
+theme_override_constants/separation = 8
 alignment = 1
 
-[node name="CurrencyIcon" type="TextureRect" parent="InnerMargin/ContentHBox" unique_id=971254769]
+[node name="IconBadge" type="PanelContainer" parent="InnerMargin/ContentHBox"]
+layout_mode = 2
+size_flags_horizontal = 4
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_icon_badge")
+
+[node name="CurrencyIcon" type="TextureRect" parent="InnerMargin/ContentHBox/IconBadge" unique_id=971254769]
 custom_minimum_size = Vector2(28, 28)
 layout_mode = 2
+size_flags_horizontal = 4
 size_flags_vertical = 4
 mouse_filter = 2
 texture = ExtResource("1_coin")
@@ -50,11 +74,15 @@ stretch_mode = 5
 
 [node name="PriceLabel" type="Label" parent="InnerMargin/ContentHBox" unique_id=306812632]
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.99, 0.94, 1)
-theme_override_colors/font_outline_color = Color(0.24, 0.11, 0.02, 0.92)
-theme_override_constants/outline_size = 3
+theme_override_colors/font_color = Color(1, 0.99, 0.96, 1)
+theme_override_colors/font_shadow_color = Color(0.05, 0.03, 0.01, 0.65)
+theme_override_colors/font_outline_color = Color(0.22, 0.08, 0.01, 0.98)
+theme_override_constants/shadow_offset_x = 0
+theme_override_constants/shadow_offset_y = 2
+theme_override_constants/outline_size = 5
+theme_override_constants/shadow_outline_size = 2
 theme_override_fonts/font = ExtResource("3_font")
-theme_override_font_sizes/font_size = 24
+theme_override_font_sizes/font_size = 27
 text = "2,500"
 horizontal_alignment = 1
 vertical_alignment = 1

@@ -78,6 +78,7 @@ public static class UIButtonHelper
         {
             if (button.Disabled) return;
             AudioManager.Instance?.PlayUiClick();
+            MobileUiHelper.HapticLight();
             UpdatePivot();
             currentTween?.Kill();
             currentTween = target.CreateTween();

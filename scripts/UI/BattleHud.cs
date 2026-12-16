@@ -284,8 +284,11 @@ public partial class BattleHud : CanvasLayer
 	{
 		Layer = 10;
 		ProcessMode = ProcessModeEnum.Always;
+		MobileUiHelper.ConfigureMobileBackNavigation(this);
+		MobileUiHelper.SetKeepScreenOn(true);
 		BuildHudTree();
 		ApplyDisplaySafeArea();
+		MobileUiHelper.WatchSafeArea(this, ApplyDisplaySafeArea);
 		if (GetViewport() != null)
 		{
 			GetViewport().SizeChanged += ApplyDisplaySafeArea;
@@ -295,20 +298,51 @@ public partial class BattleHud : CanvasLayer
 
 	public override void _ExitTree()
 	{
+		MobileUiHelper.SetKeepScreenOn(false);
 		if (GetViewport() != null)
 		{
 			GetViewport().SizeChanged -= ApplyDisplaySafeArea;
 		}
 	}
 
+	public override void _Notification(int what)
+	{
+		if (what != (int)NotificationWMGoBackRequest || !Visible || !IsInsideTree()) return;
+		if (!MobileUiHelper.TryConsumeBackRequest()) return;
+
+		if (_resultModal != null && _resultModal.Visible)
+		{
+			if (_resultCanTapToExit)
+			{
+				OnResultOverlayTapped();
+			}
+			return;
+		}
+		if (_defenseBranchModal != null && _defenseBranchModal.Visible)
+		{
+			HideDefenseBranchPicker();
+			DefenseBranchModalClosed?.Invoke();
+			return;
+		}
+		if (_upgradeDrawerOpen)
+		{
+			ToggleUpgradeDrawer(false);
+			return;
+		}
+		TogglePauseModal(!(_pauseModal != null && _pauseModal.Visible));
+	}
+
 	private void ApplyDisplaySafeArea()
 	{
 		if (_root == null || !IsInstanceValid(_root)) return;
 		Vector4 safe = MobileUiHelper.GetSafeAreaMargins(this);
-		_root.OffsetLeft = safe.X;
-		_root.OffsetTop = safe.Y;
-		_root.OffsetRight = -safe.Z;
-		_root.OffsetBottom = -safe.W;
+		float leftExtra = MobileUiHelper.ComputeExtraInset(safe.X, builtInMargin: 18f, extraGap: 6f, maxExtra: 72f);
+		float rightExtra = MobileUiHelper.ComputeExtraInset(safe.Z, builtInMargin: 16f, extraGap: 6f, maxExtra: 72f);
+		float topExtra = safe.Y > 14f ? MobileUiHelper.ComputeExtraInset(safe.Y, builtInMargin: 10f, extraGap: 4f, maxExtra: 28f) : 0f;
+		_root.OffsetLeft = leftExtra;
+		_root.OffsetTop = topExtra;
+		_root.OffsetRight = -rightExtra;
+		_root.OffsetBottom = 0f;
 	}
 
 	public override void _Process(double delta)
