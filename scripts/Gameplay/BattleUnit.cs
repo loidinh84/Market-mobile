@@ -92,6 +92,11 @@ public partial class BattleUnit : Node2D
 
 	// Trạng thái riêng cho vai trò Cướp Bóc / Đánh Vòng (Tý Chuột — móc bụi cỏ trốn đi rón rén, cướp đúng 1 chuyến!)
 	private float _flankSide = -1f; // -1 = cánh cỏ rộng phía trên, +1 = cánh cỏ rộng phía dưới
+	private Vector2[] _cachedLooterRoute;
+	private Vector2 _cachedLooterHome;
+	private Vector2 _cachedLooterEnemy;
+	private Vector2? _cachedLooterBank;
+	private bool _cachedLooterTopFlank;
 	private int _looterWaypointIdx = 1;
 	private float _bushHideTimer = 0f;
 	private float _stealTimer = 0f;
@@ -843,8 +848,21 @@ public partial class BattleUnit : Node2D
 		float hasteFactor = 1f + (_hasteTimer > 0.01f ? _hastePct : 0f);
 		float dirOut = IsAlly ? 1f : -1f;
 
-		// Xây tuyến mốc đường vòng: nếu map có Ngân Hàng riêng thì Tý Chuột đi thẳng tới đúng cửa Ngân Hàng địch mới cướp!
-		Vector2[] route = BuildLooterRoute(homeBasePos, enemyBasePos, dirOut, _flankSide < 0f, targetBankPos);
+		// Xây tuyến mốc đường vòng (lưu cache để không cấp phát mảng mới mỗi khung hình vật lý!)
+		bool isTopFlank = _flankSide < 0f;
+		if (_cachedLooterRoute == null
+			|| _cachedLooterHome != homeBasePos
+			|| _cachedLooterEnemy != enemyBasePos
+			|| _cachedLooterBank != targetBankPos
+			|| _cachedLooterTopFlank != isTopFlank)
+		{
+			_cachedLooterHome = homeBasePos;
+			_cachedLooterEnemy = enemyBasePos;
+			_cachedLooterBank = targetBankPos;
+			_cachedLooterTopFlank = isTopFlank;
+			_cachedLooterRoute = BuildLooterRoute(homeBasePos, enemyBasePos, dirOut, isTopFlank, targetBankPos);
+		}
+		Vector2[] route = _cachedLooterRoute;
 		int lastIdx = route.Length - 1;
 		float clampMinX = 580f;
 		float clampMaxX = 3260f;
@@ -1344,6 +1362,32 @@ public partial class BattleUnit : Node2D
 	/// </summary>
 	private sealed partial class UnitStatusOverlay : Node2D
 	{
+		private const int FrostSpikes = 8;
+		private readonly Vector2[] _frostPoly = new Vector2[FrostSpikes * 2];
+		private readonly Vector2[] _frostOutline = new Vector2[FrostSpikes * 2 + 1];
+		private readonly Vector2[] _leftShard = new Vector2[5];
+		private readonly Vector2[] _leftShardLine = new Vector2[4];
+		private readonly Vector2[] _midShard = new Vector2[5];
+		private readonly Vector2[] _rightShard = new Vector2[5];
+		private readonly Vector2[] _rightShardLine = new Vector2[4];
+		private readonly Vector2[] _curl = new Vector2[3];
+		private bool _frostGeomInitialized = false;
+
+		private void EnsureFrostGeometry()
+		{
+			if (_frostGeomInitialized) return;
+			_frostGeomInitialized = true;
+			for (int i = 0; i < FrostSpikes * 2; i++)
+			{
+				float a = (Mathf.Tau / (FrostSpikes * 2)) * i + 0.2f;
+				float r = (i % 2 == 0)
+					? (46f + 7f * Mathf.Sin(i * 1.9f))
+					: (24f + 4f * Mathf.Cos(i * 2.3f));
+				_frostPoly[i] = new Vector2(Mathf.Cos(a) * r, Mathf.Sin(a) * r);
+				_frostOutline[i] = _frostPoly[i];
+			}
+			_frostOutline[FrostSpikes * 2] = _frostPoly[0];
+		}
 		private float _freezeProgress;
 		private bool _slowed;
 		private bool _weakened;
@@ -1375,23 +1419,11 @@ public partial class BattleUnit : Node2D
 			// 1. Mảng sương băng tinh thể góc cạnh dưới đế giày trên mặt đường (KHÔNG dùng hình tròn đơn giản)
 			if (_slowed || _freezeProgress > 0.01f)
 			{
+				EnsureFrostGeometry();
 				float frostAlpha = _freezeProgress > 0.01f ? 0.62f : (0.34f + 0.10f * Mathf.Sin(_animTime * 4f));
 				DrawSetTransform(new Vector2(0f, 96f), 0f, new Vector2(1f, 0.42f));
-				const int spikes = 8;
-				var frostPoly = new Vector2[spikes * 2];
-				var frostOutline = new Vector2[spikes * 2 + 1];
-				for (int i = 0; i < spikes * 2; i++)
-				{
-					float a = (Mathf.Tau / (spikes * 2)) * i + 0.2f;
-					float r = (i % 2 == 0)
-						? (46f + 7f * Mathf.Sin(i * 1.9f))
-						: (24f + 4f * Mathf.Cos(i * 2.3f));
-					frostPoly[i] = new Vector2(Mathf.Cos(a) * r, Mathf.Sin(a) * r);
-					frostOutline[i] = frostPoly[i];
-				}
-				frostOutline[spikes * 2] = frostPoly[0];
-				DrawColoredPolygon(frostPoly, new Color(0.56f, 0.92f, 1.0f, frostAlpha * 0.46f));
-				DrawPolyline(frostOutline, new Color(0.84f, 0.99f, 1.0f, frostAlpha), 2.4f);
+				DrawColoredPolygon(_frostPoly, new Color(0.56f, 0.92f, 1.0f, frostAlpha * 0.46f));
+				DrawPolyline(_frostOutline, new Color(0.84f, 0.99f, 1.0f, frostAlpha), 2.4f);
 				DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
 			}
 
@@ -1404,40 +1436,39 @@ public partial class BattleUnit : Node2D
 				Color iceEdge = new Color(0.88f, 0.99f, 1.0f, 0.92f * _freezeProgress);
 
 				// Gai băng trái
-				Vector2[] leftShard =
-				{
-					new(-30f, baseY),
-					new(-36f, baseY - growH * 0.46f),
-					new(-18f, baseY - growH * 0.78f),
-					new(-8f, baseY - growH * 0.30f),
-					new(-4f, baseY)
-				};
-				DrawColoredPolygon(leftShard, iceFill);
-				DrawPolyline(new[] { leftShard[0], leftShard[1], leftShard[2], leftShard[3] }, iceEdge, 2.2f);
+				_leftShard[0] = new Vector2(-30f, baseY);
+				_leftShard[1] = new Vector2(-36f, baseY - growH * 0.46f);
+				_leftShard[2] = new Vector2(-18f, baseY - growH * 0.78f);
+				_leftShard[3] = new Vector2(-8f, baseY - growH * 0.30f);
+				_leftShard[4] = new Vector2(-4f, baseY);
+				_leftShardLine[0] = _leftShard[0];
+				_leftShardLine[1] = _leftShard[1];
+				_leftShardLine[2] = _leftShard[2];
+				_leftShardLine[3] = _leftShard[3];
+				DrawColoredPolygon(_leftShard, iceFill);
+				DrawPolyline(_leftShardLine, iceEdge, 2.2f);
 
 				// Gai băng chính giữa mọc cao trùm qua đầu nhân vật
-				Vector2[] midShard =
-				{
-					new(-18f, baseY + 2f),
-					new(-14f, baseY - growH * 0.76f),
-					new(0f, baseY - growH),
-					new(15f, baseY - growH * 0.72f),
-					new(18f, baseY + 2f)
-				};
-				DrawColoredPolygon(midShard, iceFill);
-				DrawPolyline(new[] { midShard[0], midShard[1], midShard[2], midShard[3], midShard[4] }, iceEdge, 2.5f);
+				_midShard[0] = new Vector2(-18f, baseY + 2f);
+				_midShard[1] = new Vector2(-14f, baseY - growH * 0.76f);
+				_midShard[2] = new Vector2(0f, baseY - growH);
+				_midShard[3] = new Vector2(15f, baseY - growH * 0.72f);
+				_midShard[4] = new Vector2(18f, baseY + 2f);
+				DrawColoredPolygon(_midShard, iceFill);
+				DrawPolyline(_midShard, iceEdge, 2.5f);
 
 				// Gai băng phải
-				Vector2[] rightShard =
-				{
-					new(6f, baseY),
-					new(12f, baseY - growH * 0.38f),
-					new(26f, baseY - growH * 0.70f),
-					new(34f, baseY - growH * 0.34f),
-					new(28f, baseY)
-				};
-				DrawColoredPolygon(rightShard, iceFill);
-				DrawPolyline(new[] { rightShard[1], rightShard[2], rightShard[3], rightShard[4] }, iceEdge, 2.2f);
+				_rightShard[0] = new Vector2(6f, baseY);
+				_rightShard[1] = new Vector2(12f, baseY - growH * 0.38f);
+				_rightShard[2] = new Vector2(26f, baseY - growH * 0.70f);
+				_rightShard[3] = new Vector2(34f, baseY - growH * 0.34f);
+				_rightShard[4] = new Vector2(28f, baseY);
+				_rightShardLine[0] = _rightShard[1];
+				_rightShardLine[1] = _rightShard[2];
+				_rightShardLine[2] = _rightShard[3];
+				_rightShardLine[3] = _rightShard[4];
+				DrawColoredPolygon(_rightShard, iceFill);
+				DrawPolyline(_rightShardLine, iceEdge, 2.2f);
 			}
 
 			// 3. Làn khói mùi tím uốn lượn nhẹ bốc từ chân/thân lên vai khi dính Mắm Tôm
@@ -1449,13 +1480,10 @@ public partial class BattleUnit : Node2D
 					float sx = (i == 0 ? -24f : 24f);
 					float sy = 56f - phase * 104f;
 					float alpha = (1f - phase) * 0.78f;
-					Vector2[] curl =
-					{
-						new(sx - 5f, sy + 10f),
-						new(sx + Mathf.Sin(_animTime * 5f + i) * 7f, sy),
-						new(sx - Mathf.Sin(_animTime * 5f + i) * 6f, sy - 10f)
-					};
-					DrawPolyline(curl, new Color(0.76f, 0.34f, 0.98f, alpha), 3.2f);
+					_curl[0] = new Vector2(sx - 5f, sy + 10f);
+					_curl[1] = new Vector2(sx + Mathf.Sin(_animTime * 5f + i) * 7f, sy);
+					_curl[2] = new Vector2(sx - Mathf.Sin(_animTime * 5f + i) * 6f, sy - 10f);
+					DrawPolyline(_curl, new Color(0.76f, 0.34f, 0.98f, alpha), 3.2f);
 				}
 			}
 		}

@@ -93,6 +93,7 @@ public partial class LobbyScreen : Control
 
 	public override void _Ready()
 	{
+		AudioManager.Instance?.PlayBgm("lobby");
 		// Setup Left Sidebar Tabs (để LeftSidebar quản lý animation tab, LobbyScreen lắng nghe sự kiện chuyển tab)
 		_leftSidebar = GetNodeOrNull<LeftSidebar>("LeftSidebar");
 		_sidebarTabs = new SidebarTab[]
@@ -1469,6 +1470,7 @@ public partial class LobbyScreen : Control
 		if (LobbyOrcishFont != null) _customJoinCodeInput.AddThemeFontOverride("font", LobbyOrcishFont);
 		_customJoinCodeInput.AddThemeFontSizeOverride("font_size", 26);
 		joinRow.AddChild(_customJoinCodeInput);
+		MarketMobile.Utils.MobileUiHelper.AttachKeyboardAvoidance(card, _customJoinCodeInput);
 
 		var joinByCodeBtn = MakeRealtimeButton("Vào Phòng", new Color(0.22f, 0.50f, 0.84f, 1f), new Vector2(180, 56));
 		joinByCodeBtn.Pressed += () =>

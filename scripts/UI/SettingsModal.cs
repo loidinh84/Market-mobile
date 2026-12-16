@@ -188,8 +188,15 @@ public partial class SettingsModal : Control
 
 	private void SyncFromAudioServer()
 	{
-		int busCount = AudioServer.GetBusCount();
-		if (busCount > 0)
+		var audio = AudioManager.Instance ?? GetNodeOrNull<AudioManager>("/root/AudioManager");
+		if (audio != null)
+		{
+			_isMuted = audio.IsMuted;
+			int pct = audio.VolumePercent;
+			if (_volumeSlider != null) _volumeSlider.SetValueNoSignal(pct);
+			if (_volumeValueLabel != null) _volumeValueLabel.Text = $"{pct}%";
+		}
+		else if (AudioServer.GetBusCount() > 0)
 		{
 			_isMuted = AudioServer.IsBusMute(0);
 			float db = AudioServer.GetBusVolumeDb(0);
@@ -209,6 +216,19 @@ public partial class SettingsModal : Control
 		if (_volumeValueLabel != null)
 		{
 			_volumeValueLabel.Text = $"{pct}%";
+		}
+
+		var audio = AudioManager.Instance ?? GetNodeOrNull<AudioManager>("/root/AudioManager");
+		if (audio != null)
+		{
+			bool prevMuted = _isMuted;
+			audio.SetVolumePercent(pct);
+			_isMuted = audio.IsMuted;
+			if (_isMuted != prevMuted)
+			{
+				UpdateSwitchVisual(animate: true);
+			}
+			return;
 		}
 
 		if (AudioServer.GetBusCount() > 0)
@@ -233,7 +253,15 @@ public partial class SettingsModal : Control
 	private void OnSoundSwitchPressed()
 	{
 		_isMuted = !_isMuted;
-		if (AudioServer.GetBusCount() > 0)
+		var audio = AudioManager.Instance ?? GetNodeOrNull<AudioManager>("/root/AudioManager");
+		if (audio != null)
+		{
+			audio.SetMuted(_isMuted);
+			_isMuted = audio.IsMuted;
+			if (_volumeSlider != null) _volumeSlider.SetValueNoSignal(audio.VolumePercent);
+			if (_volumeValueLabel != null) _volumeValueLabel.Text = $"{audio.VolumePercent}%";
+		}
+		else if (AudioServer.GetBusCount() > 0)
 		{
 			AudioServer.SetBusMute(0, _isMuted);
 		}

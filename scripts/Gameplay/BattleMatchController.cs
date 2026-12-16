@@ -4038,6 +4038,8 @@ public partial class BattleMatchController : Node
 		private readonly Petal[] _petals = new Petal[11];
 		private float _elapsed = 0f;
 		private const float Duration = 0.56f;
+		private readonly Vector2[] _petalPts = new Vector2[4];
+		private readonly Vector2[] _petalOutline = new Vector2[5];
 
 		public override void _Ready()
 		{
@@ -4082,17 +4084,19 @@ public partial class BattleMatchController : Node
 				Vector2 fwd = new Vector2(Mathf.Cos(ang), Mathf.Sin(ang));
 				Vector2 side = new Vector2(-fwd.Y, fwd.X);
 				// Cánh hoa 4 đỉnh mềm hình giọt/cánh tự nhiên (không phải hình tròn)
-				var pts = new Vector2[]
-				{
-					pos + fwd * (s * 1.35f),
-					pos + side * (s * 0.68f),
-					pos - fwd * (s * 1.10f),
-					pos - side * (s * 0.68f)
-				};
+				_petalPts[0] = pos + fwd * (s * 1.35f);
+				_petalPts[1] = pos + side * (s * 0.68f);
+				_petalPts[2] = pos - fwd * (s * 1.10f);
+				_petalPts[3] = pos - side * (s * 0.68f);
+				_petalOutline[0] = _petalPts[0];
+				_petalOutline[1] = _petalPts[1];
+				_petalOutline[2] = _petalPts[2];
+				_petalOutline[3] = _petalPts[3];
+				_petalOutline[4] = _petalPts[0];
 				Color col = new Color(p.Fill.R, p.Fill.G, p.Fill.B, alpha);
 				Color outline = new Color(0.16f, 0.10f, 0.12f, alpha * 0.72f);
-				DrawColoredPolygon(pts, col);
-				DrawPolyline(new[] { pts[0], pts[1], pts[2], pts[3], pts[0] }, outline, 1.4f, true);
+				DrawColoredPolygon(_petalPts, col);
+				DrawPolyline(_petalOutline, outline, 1.4f, true);
 			}
 		}
 	}
@@ -4133,6 +4137,8 @@ public partial class BattleMatchController : Node
 		};
 
 		private readonly LeafParticle[] _particles = new LeafParticle[15];
+		private readonly Vector2[] _leafPts = new Vector2[4];
+		private readonly Vector2[] _leafOutline = new Vector2[5];
 		private float _elapsed = 0f;
 		private const float Duration = 0.66f;
 
@@ -4188,17 +4194,19 @@ public partial class BattleMatchController : Node
 
 				Vector2 fwd = new Vector2(Mathf.Cos(ang), Mathf.Sin(ang));
 				Vector2 side = new Vector2(-fwd.Y, fwd.X);
-				var pts = new Vector2[]
-				{
-					pos + fwd * (s * 1.45f),
-					pos + side * (s * 0.64f),
-					pos - fwd * (s * 1.15f),
-					pos - side * (s * 0.64f)
-				};
+				_leafPts[0] = pos + fwd * (s * 1.45f);
+				_leafPts[1] = pos + side * (s * 0.64f);
+				_leafPts[2] = pos - fwd * (s * 1.15f);
+				_leafPts[3] = pos - side * (s * 0.64f);
+				_leafOutline[0] = _leafPts[0];
+				_leafOutline[1] = _leafPts[1];
+				_leafOutline[2] = _leafPts[2];
+				_leafOutline[3] = _leafPts[3];
+				_leafOutline[4] = _leafPts[0];
 				Color col = new Color(p.Fill.R, p.Fill.G, p.Fill.B, alpha);
 				Color outline = new Color(0.12f, 0.24f, 0.08f, alpha * 0.82f);
-				DrawColoredPolygon(pts, col);
-				DrawPolyline(new[] { pts[0], pts[1], pts[2], pts[3], pts[0] }, outline, 1.5f, true);
+				DrawColoredPolygon(_leafPts, col);
+				DrawPolyline(_leafOutline, outline, 1.5f, true);
 			}
 		}
 	}
@@ -4919,8 +4927,8 @@ public partial class BattleMatchController : Node
 				{
 					Name = "PoleLantern",
 					Texture = TexFlagPoleLantern,
-					Hframes = FrameCount,
-					Vframes = 1,
+					Hframes = 4,
+					Vframes = 2,
 					Centered = false,
 					Offset = PedestalPivotOffset
 				};
@@ -4933,8 +4941,8 @@ public partial class BattleMatchController : Node
 				{
 					Name = "ClothTintable",
 					Texture = TexFlagClothTintable,
-					Hframes = FrameCount,
-					Vframes = 1,
+					Hframes = 4,
+					Vframes = 2,
 					Centered = false,
 					Offset = PedestalPivotOffset,
 					Modulate = _targetClothColor

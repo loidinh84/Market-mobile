@@ -331,9 +331,14 @@ public partial class PreMatchPrepScreen : Control
 			_mapBgFallback.Modulate = map.BannerTint;
 		}
 
-		if (_mapBgViewport == null || map == null || string.IsNullOrEmpty(map.ScenePath))
+		// Trên Android/mobile bỏ qua SubViewport map thật để tránh giật khung hình & tốn RAM; dùng ảnh nền banner nhẹ
+		if (MarketMobile.Utils.MobileUiHelper.IsMobilePlatform
+			|| _mapBgViewport == null
+			|| map == null
+			|| string.IsNullOrEmpty(map.ScenePath))
 		{
 			if (_mapBgViewportContainer != null) _mapBgViewportContainer.Visible = false;
+			if (_mapBgFallback != null) _mapBgFallback.Visible = true;
 			return;
 		}
 

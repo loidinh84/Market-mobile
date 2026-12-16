@@ -162,6 +162,7 @@ public partial class EventsScreen : Control
 	private bool _isGachaApiBusy = false;
 	private bool _isInHallRewardMode = false;
 	private bool _cutsceneFinalized = true;
+	private bool _gachaAssetsLoaded = false;
 	private int _lastTransitionFrame = -1;
 	private int _lastChestFrame = -1;
 	private int _lastBeamWhiteFrame = -1;
@@ -181,11 +182,12 @@ public partial class EventsScreen : Control
 		_data = PlayerDataManager.Instance ?? GetNodeOrNull<PlayerDataManager>("/root/PlayerDataManager");
 		_posterCardScene ??= GD.Load<PackedScene>("res://prefabs/ui/event_poster_card.tscn");
 		_rewardItemScene ??= GD.Load<PackedScene>("res://prefabs/ui/gacha_reward_item.tscn");
-		LoadChestAnimationFrames();
 
 		InitializeMilestoneStyles();
 		BindNodes();
 		BindSignals();
+		MobileUiHelper.AttachKeyboardAvoidance(_posterListView, _giftcodeInput);
+		MobileUiHelper.AttachKeyboardAvoidance(_buyTicketDialog, _buyTicketQtyInput);
 
 		if (_data != null)
 		{
@@ -402,16 +404,6 @@ public partial class EventsScreen : Control
 			_beamRarityAtlas = (AtlasTexture)origRarityAtlas.Duplicate();
 			_beamRarityRect.Texture = _beamRarityAtlas;
 		}
-		var transSheet = GD.Load<Texture2D>("res://assets/sprites/icons/animation_chest/bg_transition_sheet_4x6.jpg");
-		if (transSheet != null)
-		{
-			_bgTransitionAtlas = new AtlasTexture
-			{
-				Atlas = transSheet,
-				Region = new Rect2(0, 0, BgTransCellW, BgTransCellH)
-			};
-		}
-		PrewarmCourtyardTexturesInVram(transSheet);
 
 		_hallRewardLayer = GetNodeOrNull<Control>("GachaHallRewardLayer");
 		_hallVignette = GetNodeOrNull<Control>("GachaHallRewardLayer/HallVignette");
@@ -932,8 +924,27 @@ public partial class EventsScreen : Control
 		}
 	}
 
+	private void EnsureGachaAssetsLoaded()
+	{
+		if (_gachaAssetsLoaded) return;
+		_gachaAssetsLoaded = true;
+
+		LoadChestAnimationFrames();
+		var transSheet = GD.Load<Texture2D>("res://assets/sprites/icons/animation_chest/bg_transition_sheet_4x6.jpg");
+		if (transSheet != null)
+		{
+			_bgTransitionAtlas = new AtlasTexture
+			{
+				Atlas = transSheet,
+				Region = new Rect2(0, 0, BgTransCellW, BgTransCellH)
+			};
+		}
+		PrewarmCourtyardTexturesInVram(transSheet);
+	}
+
 	private void ShowGachaDetail(bool animate)
 	{
+		EnsureGachaAssetsLoaded();
 		_isInHallRewardMode = false;
 		RestoreActiveSidebarImmediate();
 		ResetCourtyardToIdleImmediate();
