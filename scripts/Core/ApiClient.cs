@@ -82,6 +82,26 @@ public sealed class DeleteAccountResultDto
 	public bool Deleted { get; set; }
 }
 
+public sealed class DeviceTokenRegistrationDto
+{
+	public bool Registered { get; set; }
+	public string Platform { get; set; }
+	public bool PushEnabled { get; set; }
+	public bool FcmConfigured { get; set; }
+}
+
+public sealed class DeviceTokenRemovalDto
+{
+	public bool Removed { get; set; }
+	public int Count { get; set; }
+}
+
+public sealed class NotificationSettingsResultDto
+{
+	public bool PushEnabled { get; set; }
+	public int UpdatedDevices { get; set; }
+}
+
 public sealed class PlayerCharacterStateDto
 {
 	public int CharacterId { get; set; }
@@ -1458,6 +1478,58 @@ public partial class ApiClient : Node
 			customConfig = customConfig ?? new Dictionary<string, object>()
 		};
 		return SendAuthorizedAsync<MatchPreferencesDto>(HttpMethod.Put, "/api/player/match-preferences", body);
+	}
+
+	public Task<ApiResult<DeviceTokenRegistrationDto>> RegisterDeviceTokenAsync(
+		string token,
+		bool pushEnabled = true,
+		string platform = "android")
+	{
+		var body = new
+		{
+			token = token?.Trim() ?? string.Empty,
+			platform = string.IsNullOrWhiteSpace(platform) ? "android" : platform.Trim().ToLowerInvariant(),
+			pushEnabled
+		};
+		return SendAuthorizedAsync<DeviceTokenRegistrationDto>(
+			HttpMethod.Post,
+			"/api/player/device-token",
+			body,
+			timeoutSeconds: 10);
+	}
+
+	public Task<ApiResult<DeviceTokenRemovalDto>> UnregisterDeviceTokenAsync(string token)
+	{
+		var body = new
+		{
+			token = token?.Trim() ?? string.Empty
+		};
+		return SendAuthorizedAsync<DeviceTokenRemovalDto>(
+			HttpMethod.Delete,
+			"/api/player/device-token",
+			body,
+			timeoutSeconds: 6);
+	}
+
+	public Task<ApiResult<NotificationSettingsResultDto>> UpdateNotificationSettingsAsync(
+		bool pushEnabled,
+		string token = null,
+		string platform = "android")
+	{
+		var body = new Dictionary<string, object>
+		{
+			["pushEnabled"] = pushEnabled,
+			["platform"] = string.IsNullOrWhiteSpace(platform) ? "android" : platform.Trim().ToLowerInvariant()
+		};
+		if (!string.IsNullOrWhiteSpace(token))
+		{
+			body["token"] = token.Trim();
+		}
+		return SendAuthorizedAsync<NotificationSettingsResultDto>(
+			HttpMethod.Patch,
+			"/api/player/notification-settings",
+			body,
+			timeoutSeconds: 10);
 	}
 
 	public async Task<bool> TryRefreshTokenAsync()
