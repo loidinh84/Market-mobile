@@ -23,6 +23,7 @@ public partial class BattleMatchController : Node
 	private static readonly Texture2D TexFlagClothTintable = GD.Load<Texture2D>("res://assets/sprites/map/props/flag_cloth_tintable_8f.png");
 	private static readonly Texture2D TexArrowUpBoost = GD.Load<Texture2D>("res://assets/sprites/icons/battle/icon_arrow_up_boost.png");
 	private static readonly Texture2D TexFlowerBouquet = GD.Load<Texture2D>("res://assets/sprites/vfx/vfx_proj_flower_bouquet.png");
+	private static readonly Texture2D TexIcePopsicle = GD.Load<Texture2D>("res://assets/sprites/vfx/vfx_proj_ice_popsicle.png");
 	private static readonly Font OrcishFont = GD.Load<Font>("res://assets/fonts/FZ-Orcish.ttf");
 
 	// Tọa độ chuẩn (mặc định dùng cho map_01_market_village; các map khác như map_1 có thể chỉnh trực tiếp qua Inspector)
@@ -875,7 +876,7 @@ public partial class BattleMatchController : Node
 
 		var defaults = PlayerDataManager.CreateDefaultCharacters();
 		int roll = GD.RandRange(0, 99);
-		int chosenIdx = roll < 44 ? 0 : (roll < 64 ? 1 : (roll < 78 ? 2 : (roll < 88 ? 3 : (defaults.Length > 4 ? 4 : 3))));
+		int chosenIdx = roll < 38 ? 0 : (roll < 56 ? 1 : (roll < 70 ? 2 : (roll < 80 ? 3 : (roll < 90 ? (defaults.Length > 4 ? 4 : 3) : (defaults.Length > 5 ? 5 : 3)))));
 		// Giới hạn công bằng tối đa 1 Tý Chuột hoạt động cùng lúc cho cả phe địch
 		if (chosenIdx == 4 && HasActiveLooterOnField(_enemyUnits))
 		{
@@ -993,6 +994,7 @@ public partial class BattleMatchController : Node
 						: enemy.TakeDamage(dmg, enemyTakenMult);
 					_totalUnitDamageDealt += dealt;
 					if (unit.IsRanged) SpawnUnitRangedProjectile(unit, enemy.GlobalPosition + new Vector2(0, -24), new Color(1f, 0.86f, 0.36f, 1f));
+					if (unit.IsCryoController && !enemy.IsDead) ApplyCryoControllerOnHit(enemy);
 					SpawnFloatingText($"-{dealt}", enemy.GlobalPosition + new Vector2(0, -126), new Color(1f, 0.90f, 0.42f, 1f));
 					if (enemy.IsDead)
 					{
@@ -1067,6 +1069,7 @@ public partial class BattleMatchController : Node
 					_totalEnemyDamageDealt += Mathf.Max(0, dealt);
 					if (ally.IsDead) _alliesDefeatedCount++;
 					if (unit.IsRanged) SpawnUnitRangedProjectile(unit, ally.GlobalPosition + new Vector2(0, -24), new Color(1f, 0.44f, 0.40f, 1f));
+					if (unit.IsCryoController && !ally.IsDead) ApplyCryoControllerOnHit(ally);
 					SpawnFloatingText($"-{dealt}", ally.GlobalPosition + new Vector2(0, -126), new Color(1f, 0.48f, 0.44f, 1f));
 				},
 				dmg =>
@@ -3958,7 +3961,166 @@ public partial class BattleMatchController : Node
 			return;
 		}
 
+		// Ông Chín Bán Kem (Id == 5 / Khống chế) ném que kem lạnh bay xoáy + bung mảnh băng khi trúng!
+		if (attacker != null && attacker.IsCryoController && TexIcePopsicle != null)
+		{
+			SpawnIcePopsicleThrow(from, to, dir);
+			return;
+		}
+
 		SpawnProjectileVisual(from, to, fallbackColor);
+	}
+
+	private void ApplyCryoControllerOnHit(BattleUnit target)
+	{
+		if (target == null || !IsInstanceValid(target) || target.IsDead) return;
+		target.ApplySlow(CryoUnitConfig.SlowPercent, CryoUnitConfig.SlowDurationSeconds);
+		bool froze = target.AddChillStackAndMaybeFreeze(
+			CryoUnitConfig.FreezeStacksRequired,
+			CryoUnitConfig.FreezeDurationSeconds,
+			CryoUnitConfig.FreezeImmunitySeconds);
+		if (froze)
+		{
+			SpawnFloatingText("Đóng băng!", target.GlobalPosition + new Vector2(0, -148), new Color(0.62f, 0.96f, 1f, 1f));
+		}
+	}
+
+	private void SpawnIcePopsicleThrow(Vector2 from, Vector2 to, float dir)
+	{
+		Node parent = (Node)_entitiesHost ?? GetParent();
+		if (parent == null) return;
+
+		var proj = new Node2D
+		{
+			Position = from,
+			ZIndex = 17
+		};
+		var sp = new Sprite2D
+		{
+			Texture = TexIcePopsicle,
+			Centered = true,
+			Scale = new Vector2(0.30f * dir, 0.30f)
+		};
+		proj.AddChild(sp);
+		parent.AddChild(proj);
+
+		float dist = from.DistanceTo(to);
+		float travelSec = Mathf.Clamp(dist / 940f, 0.20f, 0.34f);
+		float arcHeight = Mathf.Clamp(dist * 0.20f, 38f, 68f);
+		float spinRad = dir * Mathf.Tau * 1.65f;
+
+		var tw = proj.CreateTween();
+		tw.TweenMethod(Callable.From<float>(t =>
+		{
+			if (!IsInstanceValid(proj)) return;
+			Vector2 pos = from.Lerp(to, t);
+			pos.Y -= Mathf.Sin(t * Mathf.Pi) * arcHeight;
+			proj.Position = pos;
+			proj.Rotation = spinRad * t;
+		}), 0f, 1f, travelSec).SetTrans(Tween.TransitionType.Linear);
+
+		tw.TweenCallback(Callable.From(() =>
+		{
+			if (IsInstanceValid(proj)) proj.QueueFree();
+			SpawnIceShardBurst(to);
+		}));
+	}
+
+	private void SpawnIceShardBurst(Vector2 worldPos)
+	{
+		Node parent = (Node)_entitiesHost ?? GetParent();
+		if (parent == null) return;
+		var burst = new IceShardBurstVfx
+		{
+			Position = worldPos,
+			ZIndex = 18
+		};
+		parent.AddChild(burst);
+	}
+
+	private sealed partial class IceShardBurstVfx : Node2D
+	{
+		private struct Shard
+		{
+			public Vector2 Vel;
+			public float Angle;
+			public float Spin;
+			public float Size;
+			public Color Fill;
+		}
+
+		private static readonly Color[] Palette =
+		{
+			new(0.46f, 0.90f, 1.00f, 1f), // Xanh băng sáng
+			new(0.84f, 0.97f, 1.00f, 1f), // Tuyết trắng
+			new(0.22f, 0.72f, 0.96f, 1f), // Xanh dương lạnh
+			new(0.96f, 0.48f, 0.46f, 1f)  // Vụn kem dâu điểm nhấn
+		};
+
+		private readonly Shard[] _shards = new Shard[10];
+		private float _elapsed = 0f;
+		private const float Duration = 0.48f;
+		private readonly Vector2[] _shardPts = new Vector2[4];
+		private readonly Vector2[] _shardOutline = new Vector2[5];
+
+		public override void _Ready()
+		{
+			for (int i = 0; i < _shards.Length; i++)
+			{
+				float a = (Mathf.Tau * i / _shards.Length) + (float)GD.RandRange(-0.26, 0.26);
+				float spd = (float)GD.RandRange(64.0, 140.0);
+				_shards[i] = new Shard
+				{
+					Vel = new Vector2(Mathf.Cos(a) * spd, Mathf.Sin(a) * spd - 36f),
+					Angle = (float)GD.RandRange(0.0, Mathf.Tau),
+					Spin = (float)GD.RandRange(-10.0, 10.0),
+					Size = (float)GD.RandRange(4.8, 8.2),
+					Fill = i < 8 ? Palette[i % 3] : Palette[3]
+				};
+			}
+		}
+
+		public override void _Process(double delta)
+		{
+			_elapsed += (float)delta;
+			if (_elapsed >= Duration)
+			{
+				QueueFree();
+				return;
+			}
+			QueueRedraw();
+		}
+
+		public override void _Draw()
+		{
+			float t = Mathf.Clamp(_elapsed / Duration, 0f, 1f);
+			float alpha = t < 0.60f ? 1f : Mathf.Clamp(1f - (t - 0.60f) / 0.40f, 0f, 1f);
+			for (int i = 0; i < _shards.Length; i++)
+			{
+				Shard p = _shards[i];
+				Vector2 pos = new Vector2(
+					p.Vel.X * _elapsed * (1f - 0.25f * t),
+					p.Vel.Y * _elapsed + 210f * _elapsed * _elapsed);
+				float ang = p.Angle + p.Spin * _elapsed;
+				float s = p.Size * (1f - 0.24f * t);
+				Vector2 fwd = new Vector2(Mathf.Cos(ang), Mathf.Sin(ang));
+				Vector2 side = new Vector2(-fwd.Y, fwd.X);
+				// Tinh thể băng hình thoi sắc cạnh
+				_shardPts[0] = pos + fwd * (s * 1.45f);
+				_shardPts[1] = pos + side * (s * 0.56f);
+				_shardPts[2] = pos - fwd * (s * 1.35f);
+				_shardPts[3] = pos - side * (s * 0.56f);
+				_shardOutline[0] = _shardPts[0];
+				_shardOutline[1] = _shardPts[1];
+				_shardOutline[2] = _shardPts[2];
+				_shardOutline[3] = _shardPts[3];
+				_shardOutline[4] = _shardPts[0];
+				Color col = new Color(p.Fill.R, p.Fill.G, p.Fill.B, alpha);
+				Color outline = new Color(0.08f, 0.24f, 0.44f, alpha * 0.78f);
+				DrawColoredPolygon(_shardPts, col);
+				DrawPolyline(_shardOutline, outline, 1.3f, true);
+			}
+		}
 	}
 
 	private void SpawnFlowerBouquetThrow(Vector2 from, Vector2 to, float dir)

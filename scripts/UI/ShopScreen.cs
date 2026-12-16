@@ -767,7 +767,9 @@ public partial class ShopScreen : Control
 				{
 					string charDesc = ch.Role.Contains("Cướp bóc", StringComparison.OrdinalIgnoreCase)
 						? "Vai trò Cướp bóc (tối đa 1 trên sân): móc bụi cỏ trốn đi rón rén mép cỏ né Quân Thủ Chợ, móc Tiền Lẻ & rút đạn Rổ Hàng rồi ôm bát chạy về nộp ví."
-						: $"Vai trò {ch.Role}. Mở khóa để chọn ra trận và nâng cấp chỉ số tại tab Nhân vật.";
+						: ch.Role.Contains("Khống chế", StringComparison.OrdinalIgnoreCase)
+							? "Vai trò Khống chế tầm trung: ném que kem lạnh làm chậm kẻ địch và tích đủ 4 tầng để Đóng Băng cứng tuyến đầu, mở đường cho đồng đội dồn sát thương."
+							: $"Vai trò {ch.Role}. Mở khóa để chọn ra trận và nâng cấp chỉ số tại tab Nhân vật.";
 					list.Add(new ShopEntry
 					{
 						Id = $"char_{ch.Id}",

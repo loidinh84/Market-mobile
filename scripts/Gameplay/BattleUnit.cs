@@ -44,6 +44,7 @@ public partial class BattleUnit : Node2D
 	public string DisplayName { get; private set; }
 	public int UnitLevel { get; private set; } = 1;
 	public bool IsRanged { get; private set; }
+	public bool IsCryoController { get; private set; }
 	public bool IsLooter { get; private set; }
 	public LooterPhase CurrentLooterPhase { get; private set; } = LooterPhase.None;
 	public int CarriedLootCash { get; private set; } = 0;
@@ -151,7 +152,8 @@ public partial class BattleUnit : Node2D
 		_flankSide = flankSide >= 0f ? 1f : -1f;
 
 		string role = profile?.Role ?? "Cận chiến";
-		IsRanged = role.Contains("Xạ thủ", StringComparison.OrdinalIgnoreCase);
+		IsCryoController = role.Contains("Khống chế", StringComparison.OrdinalIgnoreCase) || CharacterId == 5;
+		IsRanged = role.Contains("Xạ thủ", StringComparison.OrdinalIgnoreCase) || IsCryoController;
 		IsLooter = role.Contains("Cướp bóc", StringComparison.OrdinalIgnoreCase) || CharacterId == 4;
 		bool isTank = role.Contains("Đỡ đòn", StringComparison.OrdinalIgnoreCase);
 		bool isAssassin = role.Contains("Sát thủ", StringComparison.OrdinalIgnoreCase);
@@ -161,10 +163,10 @@ public partial class BattleUnit : Node2D
 		BaseDamage = Mathf.Max(8, Mathf.RoundToInt((profile?.Damage ?? 15) * statMultiplier));
 		Defense = profile?.Defense ?? 15;
 
-		MoveSpeed = IsLooter ? LooterUnitConfig.SneakMoveSpeed : (isAssassin ? 215f : (isTank ? 122f : (IsRanged ? 142f : 156f)));
-		AttackRange = IsRanged ? 285f : (isTank ? 96f : 104f);
-		AttackInterval = isAssassin ? 0.72f : (IsRanged ? 1.05f : 0.92f);
-		KillGoldReward = IsLooter ? 22 : (isTank || isAssassin ? 25 : (IsRanged ? 22 : 16));
+		MoveSpeed = IsLooter ? LooterUnitConfig.SneakMoveSpeed : (IsCryoController ? CryoUnitConfig.MoveSpeed : (isAssassin ? 215f : (isTank ? 122f : (IsRanged ? 142f : 156f))));
+		AttackRange = IsCryoController ? CryoUnitConfig.AttackRange : (IsRanged ? 285f : (isTank ? 96f : 104f));
+		AttackInterval = IsCryoController ? CryoUnitConfig.AttackInterval : (isAssassin ? 0.72f : (IsRanged ? 1.05f : 0.92f));
+		KillGoldReward = IsLooter ? 22 : (IsCryoController ? CryoUnitConfig.KillGoldReward : (isTank || isAssassin ? 25 : (IsRanged ? 22 : 16)));
 
 		if (IsLooter)
 		{
