@@ -65,6 +65,19 @@ public static class CharacterVisualCatalog
 			ScaleRatioVsMrs7 = 1.94f, // Dáng thiếu niên lanh lẹ ~182px (nhỏ gọn hơn người lớn 190px một chút)
 			BattleOffset = new Vector2(0f, 5f),
 			HasCustomVisual = true
+		},
+		[5] = new CharacterVisualSpec
+		{
+			CharacterId = 5,
+			SpriteFramesPath = "res://resources/sprite_frames/ong_chin_frames.tres",
+			PortraitPath = "res://assets/sprites/icons/avatar_ong_chin.png",
+			StageIdleFramesPath = null, // Dùng trực tiếp ảnh IdleFront.png 1024x1024 gốc để sắc nét tuyệt đối trên Sảnh & Tab Nhân vật
+			StageIdleTexturePath = "res://assets/sprites/characters/OngChinBanKem/IdleFront.png",
+			StageIdleScaleRatioVsMrs7 = 1.01f, // Ảnh gốc 1024x1024 khớp tỉ lệ 1:1 với Bà Bảy (1024px) — thu nhỏ khi hiển thị nên hoàn toàn không bị mờ
+			NativeFacesRight = true,
+			ScaleRatioVsMrs7 = 2.02f, // Khung 512px (cao ~467px) * 0.404 = ~190px khớp tuyệt đối với Bà Bảy & Bé Ba
+			BattleOffset = new Vector2(0f, 2f),
+			HasCustomVisual = true
 		}
 	};
 

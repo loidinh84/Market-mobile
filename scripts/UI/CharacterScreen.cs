@@ -1085,7 +1085,8 @@ public partial class CharacterScreen : Control
                         ? $"Không thể mở khóa nhân vật {character.Name}!"
                         : res.Message,
                     character.Currency,
-                    "Giá mở khóa:"
+                    "Giá mở khóa:",
+                    titleOverride: res.StatusCode == 400 ? null : "Không thể mở khóa"
                 );
             }
         }
@@ -1467,7 +1468,7 @@ public partial class CharacterScreen : Control
         ApplyCharacterStageTint(animate: true);
     }
 
-    private void OpenFailModal(int price, string message, CurrencyType currency = CurrencyType.Gold, string costTitle = "Giá mở khóa:")
+    private void OpenFailModal(int price, string message, CurrencyType currency = CurrencyType.Gold, string costTitle = "Giá mở khóa:", string titleOverride = null)
     {
         if (_failModal == null) return;
 
@@ -1475,7 +1476,12 @@ public partial class CharacterScreen : Control
         int missing = Mathf.Max(0, price - balance);
         string unit = GetCurrencyName(currency);
 
-        if (_failTitleLabel != null) _failTitleLabel.Text = currency == CurrencyType.Rau ? "Không đủ Rau" : "Không đủ Vàng";
+        if (_failTitleLabel != null)
+        {
+            _failTitleLabel.Text = !string.IsNullOrWhiteSpace(titleOverride)
+                ? titleOverride
+                : (currency == CurrencyType.Rau ? "Không đủ Rau" : "Không đủ Vàng");
+        }
         if (_failMessageLabel != null) _failMessageLabel.Text = message;
         if (_failCostLabel != null) _failCostLabel.Text = costTitle;
         if (_failCostValue != null) _failCostValue.Text = $"{price:N0} {unit}";
@@ -1640,7 +1646,7 @@ public partial class CharacterScreen : Control
             _characterDisplay.Position = new Vector2(stageCenterX, hostSize.Y - 518f);
         }
 
-        // 3. Căn thanh dock 5 ô nhân vật thẳng trục dưới bục Trống Đồng
+        // 3. Căn thanh dock ô nhân vật thẳng trục dưới bục Trống Đồng (tự thu gọn khoảng cách & cỡ thẻ khi có > 5 nhân vật)
         if (_avatarDock != null)
         {
             const float dockW = 678f;
@@ -1653,6 +1659,23 @@ public partial class CharacterScreen : Control
             _avatarDock.OffsetRight = stageCenterX + dockW * 0.5f;
             _avatarDock.OffsetBottom = -28f;
             _avatarDock.OffsetTop = -28f - dockH;
+
+            int avatarCount = _avatarCards.Count;
+            if (avatarCount > 5 && _avatarList is HBoxContainer avatarBox)
+            {
+                const float innerDockW = 538f;
+                int sep = avatarCount <= 6 ? 10 : 6;
+                float cardW = Mathf.Clamp(Mathf.Floor((innerDockW - sep * (avatarCount - 1)) / avatarCount), 60f, 84f);
+                float cardH = Mathf.Clamp(Mathf.Round(cardW * 0.96f), 58f, 82f);
+                avatarBox.AddThemeConstantOverride("separation", sep);
+                for (int i = 0; i < avatarCount; i++)
+                {
+                    if (_avatarCards[i] != null)
+                    {
+                        _avatarCards[i].CustomMinimumSize = new Vector2(cardW, cardH);
+                    }
+                }
+            }
         }
 
         // 4. Căn bảng thông số (InfoPanel) bám mép phải với khoảng đệm an toàn
