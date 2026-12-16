@@ -75,6 +75,7 @@ public partial class FirstTimeNameModal : Control
 		}
 
 		UIButtonHelper.AttachToAllButtons(this);
+		MobileUiHelper.AttachKeyboardAvoidance(_dialogFrame, _nameInput);
 		Visible = false;
 	}
 
