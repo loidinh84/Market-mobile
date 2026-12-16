@@ -1,0 +1,362 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/UI/DailyLoginModal.cs" id="1_script"]
+[ext_resource type="FontFile" uid="uid://cjd25dmr5o11b" path="res://assets/fonts/FZ-Orcish.ttf" id="2_font"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/avarta_modal_profile/modal_ui/panel_modal_avatar_frame.png" id="3_modal_bg"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/avarta_modal_profile/modal_ui/banner_modal_title.png" id="4_title_banner"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/avarta_modal_profile/modal_ui/panel_grid_tray.png" id="5_grid_tray"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/avarta_modal_profile/modal_ui/btn_close_x.png" id="6_btn_close"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/avarta_modal_profile/modal_ui/btn_confirm.png" id="7_btn_confirm"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/avarta_modal_profile/modal_ui/btn_cancel.png" id="8_btn_disabled"]
+[ext_resource type="Texture2D" path="res://assets/sprites/icons/animation_chest/chest_full_00.png" id="9_chest"]
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_modal_bg"]
+content_margin_left = 0.0
+content_margin_top = 0.0
+content_margin_right = 0.0
+content_margin_bottom = 0.0
+texture = ExtResource("3_modal_bg")
+texture_margin_left = 68.0
+texture_margin_top = 68.0
+texture_margin_right = 68.0
+texture_margin_bottom = 68.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_grid_tray"]
+content_margin_left = 20.0
+content_margin_top = 18.0
+content_margin_right = 20.0
+content_margin_bottom = 18.0
+texture = ExtResource("5_grid_tray")
+texture_margin_left = 28.0
+texture_margin_top = 28.0
+texture_margin_right = 28.0
+texture_margin_bottom = 28.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_progress_pill"]
+content_margin_left = 18.0
+content_margin_top = 8.0
+content_margin_right = 18.0
+content_margin_bottom = 8.0
+bg_color = Color(0.03, 0.16, 0.21, 0.94)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.95, 0.79, 0.42, 0.9)
+corner_radius_top_left = 14
+corner_radius_top_right = 14
+corner_radius_bottom_right = 14
+corner_radius_bottom_left = 14
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_footer_bar"]
+content_margin_left = 22.0
+content_margin_top = 14.0
+content_margin_right = 22.0
+content_margin_bottom = 14.0
+bg_color = Color(0.032, 0.165, 0.215, 0.92)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.94, 0.78, 0.44, 0.75)
+corner_radius_top_left = 18
+corner_radius_top_right = 18
+corner_radius_bottom_right = 18
+corner_radius_bottom_left = 18
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_preview_icon"]
+content_margin_left = 10.0
+content_margin_top = 10.0
+content_margin_right = 10.0
+content_margin_bottom = 10.0
+bg_color = Color(0.06, 0.27, 0.34, 0.95)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.98, 0.82, 0.40, 0.95)
+corner_radius_top_left = 14
+corner_radius_top_right = 14
+corner_radius_bottom_right = 14
+corner_radius_bottom_left = 14
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_close_normal"]
+texture = ExtResource("6_btn_close")
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_close_hover"]
+texture = ExtResource("6_btn_close")
+modulate_color = Color(1.08, 1.08, 1.08, 1)
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_close_pressed"]
+texture = ExtResource("6_btn_close")
+modulate_color = Color(0.86, 0.86, 0.86, 1)
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_claim_normal"]
+content_margin_left = 22.0
+content_margin_top = 8.0
+content_margin_right = 22.0
+content_margin_bottom = 10.0
+texture = ExtResource("7_btn_confirm")
+texture_margin_left = 32.0
+texture_margin_top = 20.0
+texture_margin_right = 32.0
+texture_margin_bottom = 20.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_claim_hover"]
+content_margin_left = 22.0
+content_margin_top = 8.0
+content_margin_right = 22.0
+content_margin_bottom = 10.0
+texture = ExtResource("7_btn_confirm")
+texture_margin_left = 32.0
+texture_margin_top = 20.0
+texture_margin_right = 32.0
+texture_margin_bottom = 20.0
+modulate_color = Color(1.08, 1.08, 1.08, 1)
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_claim_pressed"]
+content_margin_left = 22.0
+content_margin_top = 10.0
+content_margin_right = 22.0
+content_margin_bottom = 8.0
+texture = ExtResource("7_btn_confirm")
+texture_margin_left = 32.0
+texture_margin_top = 20.0
+texture_margin_right = 32.0
+texture_margin_bottom = 20.0
+modulate_color = Color(0.88, 0.88, 0.88, 1)
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_claim_disabled"]
+content_margin_left = 22.0
+content_margin_top = 8.0
+content_margin_right = 22.0
+content_margin_bottom = 10.0
+texture = ExtResource("8_btn_disabled")
+texture_margin_left = 32.0
+texture_margin_top = 20.0
+texture_margin_right = 32.0
+texture_margin_bottom = 20.0
+modulate_color = Color(0.84, 0.88, 0.90, 0.92)
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_focus"]
+
+[node name="DailyLoginModal" type="Control"]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1_script")
+
+[node name="Backdrop" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.68)
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="DialogFrame" type="Control" parent="Center"]
+custom_minimum_size = Vector2(1460, 880)
+layout_mode = 2
+
+[node name="ModalBg" type="Panel" parent="Center/DialogFrame"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = 26.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxTexture_modal_bg")
+
+[node name="TitleBanner" type="TextureRect" parent="Center/DialogFrame"]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -290.0
+offset_top = -14.0
+offset_right = 290.0
+offset_bottom = 94.0
+grow_horizontal = 2
+mouse_filter = 2
+texture = ExtResource("4_title_banner")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="TitleLabel" type="Label" parent="Center/DialogFrame/TitleBanner"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_bottom = -6.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(1, 0.96, 0.84, 1)
+theme_override_colors/font_outline_color = Color(0.28, 0.14, 0.04, 0.96)
+theme_override_constants/outline_size = 6
+theme_override_fonts/font = ExtResource("2_font")
+theme_override_font_sizes/font_size = 40
+text = "Điểm danh 14 ngày"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="CloseBtn" type="Button" parent="Center/DialogFrame"]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -88.0
+offset_top = 18.0
+offset_right = -14.0
+offset_bottom = 92.0
+grow_horizontal = 0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_styles/normal = SubResource("StyleBoxTexture_close_normal")
+theme_override_styles/hover = SubResource("StyleBoxTexture_close_hover")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_close_pressed")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_focus")
+
+[node name="ContentVBox" type="VBoxContainer" parent="Center/DialogFrame"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 64.0
+offset_top = 104.0
+offset_right = -64.0
+offset_bottom = -50.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 14
+
+[node name="HeaderRow" type="HBoxContainer" parent="Center/DialogFrame/ContentVBox"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="ProgressBadge" type="PanelContainer" parent="Center/DialogFrame/ContentVBox/HeaderRow"]
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_progress_pill")
+
+[node name="ProgressLabel" type="Label" parent="Center/DialogFrame/ContentVBox/HeaderRow/ProgressBadge"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.88, 0.48, 1)
+theme_override_colors/font_outline_color = Color(0.02, 0.08, 0.1, 0.9)
+theme_override_constants/outline_size = 3
+theme_override_fonts/font = ExtResource("2_font")
+theme_override_font_sizes/font_size = 24
+text = "Đã nhận: 0 / 14 ngày"
+vertical_alignment = 1
+
+[node name="SubtitleLabel" type="Label" parent="Center/DialogFrame/ContentVBox/HeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.88, 0.97, 0.98, 0.96)
+theme_override_colors/font_outline_color = Color(0.02, 0.08, 0.1, 0.8)
+theme_override_constants/outline_size = 3
+theme_override_fonts/font = ExtResource("2_font")
+theme_override_font_sizes/font_size = 22
+text = "Đăng nhập mỗi ngày nhận quà tăng dần — Mốc Ngày 7 & Ngày 14 cực giá trị!"
+vertical_alignment = 1
+
+[node name="GridTray" type="PanelContainer" parent="Center/DialogFrame/ContentVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_styles/panel = SubResource("StyleBoxTexture_grid_tray")
+
+[node name="DaysGrid" type="GridContainer" parent="Center/DialogFrame/ContentVBox/GridTray"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 12
+columns = 7
+
+[node name="FooterBar" type="PanelContainer" parent="Center/DialogFrame/ContentVBox"]
+custom_minimum_size = Vector2(0, 112)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_footer_bar")
+
+[node name="FooterHBox" type="HBoxContainer" parent="Center/DialogFrame/ContentVBox/FooterBar"]
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="PreviewIconWrap" type="PanelContainer" parent="Center/DialogFrame/ContentVBox/FooterBar/FooterHBox"]
+custom_minimum_size = Vector2(82, 82)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_styles/panel = SubResource("StyleBoxFlat_preview_icon")
+
+[node name="PreviewIcon" type="TextureRect" parent="Center/DialogFrame/ContentVBox/FooterBar/FooterHBox/PreviewIconWrap"]
+layout_mode = 2
+mouse_filter = 2
+texture = ExtResource("9_chest")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="PreviewTextVBox" type="VBoxContainer" parent="Center/DialogFrame/ContentVBox/FooterBar/FooterHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_override_constants/separation = 3
+
+[node name="SelectedDayLabel" type="Label" parent="Center/DialogFrame/ContentVBox/FooterBar/FooterHBox/PreviewTextVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.90, 0.52, 1)
+theme_override_colors/font_outline_color = Color(0.02, 0.08, 0.1, 0.9)
+theme_override_constants/outline_size = 3
+theme_override_fonts/font = ExtResource("2_font")
+theme_override_font_sizes/font_size = 26
+text = "Ngày 1 · Vàng Khởi Nghiệp"
+
+[node name="SelectedRewardLabel" type="Label" parent="Center/DialogFrame/ContentVBox/FooterBar/FooterHBox/PreviewTextVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.96, 0.99, 1, 1)
+theme_override_colors/font_outline_color = Color(0.02, 0.08, 0.1, 0.85)
+theme_override_constants/outline_size = 3
+theme_override_fonts/font = ExtResource("2_font")
+theme_override_font_sizes/font_size = 22
+text = "Phần thưởng: +200 Vàng"
+
+[node name="StatusLabel" type="Label" parent="Center/DialogFrame/ContentVBox/FooterBar/FooterHBox/PreviewTextVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.58, 0.96, 0.78, 1)
+theme_override_colors/font_outline_color = Color(0.02, 0.08, 0.1, 0.85)
+theme_override_constants/outline_size = 2
+theme_override_fonts/font = ExtResource("2_font")
+theme_override_font_sizes/font_size = 19
+text = "Hôm nay bạn có thể nhận thưởng điểm danh!"
+
+[node name="ClaimBtn" type="Button" parent="Center/DialogFrame/ContentVBox/FooterBar/FooterHBox"]
+custom_minimum_size = Vector2(316, 76)
+layout_mode = 2
+size_flags_vertical = 4
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_disabled_color = Color(0.86, 0.92, 0.94, 0.88)
+theme_override_colors/font_outline_color = Color(0.08, 0.24, 0.12, 0.95)
+theme_override_constants/outline_size = 4
+theme_override_fonts/font = ExtResource("2_font")
+theme_override_font_sizes/font_size = 28
+theme_override_styles/normal = SubResource("StyleBoxTexture_claim_normal")
+theme_override_styles/hover = SubResource("StyleBoxTexture_claim_hover")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_claim_pressed")
+theme_override_styles/disabled = SubResource("StyleBoxTexture_claim_disabled")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_focus")
+text = "Nhận quà Ngày 1"

@@ -15,10 +15,17 @@ public partial class LobbyScreen : Control
 	private ModeSelectScreen _modeSelectScreen;
 	private LobbySocialDrawer _socialDrawer;
 	private ProfileModal _profileModal;
+	private DailyLoginModal _dailyLoginModal;
+	private FirstTimeNameModal _firstTimeNameModal;
 	private MatchFoundOverlay _matchFoundOverlay;
 	private Button _profileBtn;
 	private TextureRect _nameBannerAvatar;
 	private TextureButton _lobbySettingBtn;
+	private Control _dailyChestBox;
+	private TextureRect _dailyChestIcon;
+	private Control _dailyChestRedDot;
+	private Button _dailyChestBtn;
+	private Tween _dailyChestWiggleTween;
 	private Control _heroStageAnchor;
 	private Label _heroNameLabel;
 	private LeftSidebar _leftSidebar;
@@ -77,6 +84,8 @@ public partial class LobbyScreen : Control
 	private const string ModeSelectScenePath = "res://scenes/ui/mode_select_screen.tscn";
 	private const string SocialDrawerScenePath = "res://prefabs/ui/lobby_social_drawer.tscn";
 	private const string ProfileModalScenePath = "res://prefabs/ui/profile_modal.tscn";
+	private const string DailyLoginModalScenePath = "res://prefabs/ui/daily_login_modal.tscn";
+	private const string FirstTimeNameModalScenePath = "res://prefabs/ui/first_time_name_modal.tscn";
 	private const string MatchFoundOverlayScenePath = "res://prefabs/ui/match_found_overlay.tscn";
 	private const string PreMatchPrepScenePath = "res://scenes/ui/pre_match_prep_screen.tscn";
 	private Control _embeddedHost;
@@ -166,6 +175,14 @@ public partial class LobbyScreen : Control
 		{
 			_lobbySettingBtn.Pressed += OnLobbySettingBtnPressed;
 		}
+		_dailyChestBox = GetNodeOrNull<Control>("DailyChestBox");
+		_dailyChestIcon = GetNodeOrNull<TextureRect>("DailyChestBox/Wrap/VBox/ChestIcon");
+		_dailyChestRedDot = GetNodeOrNull<Control>("DailyChestBox/Wrap/RedDot");
+		_dailyChestBtn = GetNodeOrNull<Button>("DailyChestBox/Wrap/HitBtn");
+		if (_dailyChestBtn != null)
+		{
+			_dailyChestBtn.Pressed += OpenDailyLoginModal;
+		}
 		_rightColumn = GetNodeOrNull<Control>("RightColumn");
 		_chatBox = GetNodeOrNull<Control>("ChatPreviewBar");
 		_previewLine1 = GetNodeOrNull<Label>("ChatPreviewBar/HBox/LinesVBox/Line1");
@@ -202,8 +219,10 @@ public partial class LobbyScreen : Control
 			_data.CurrenciesChanged += OnSharedCurrenciesChanged;
 			_data.MatchConfigChanged += SyncModeCardVisual;
 			_data.ProfileChanged += OnProfileChanged;
+			_data.DailyLoginChanged += OnDailyLoginChanged;
 			SyncModeCardVisual();
 			SyncProfileAvatarVisual(_data.AvatarStyleIndex);
+			SyncDailyChestBadge();
 
 			var activeCharacter = _data.ActiveCharacter;
 			if (_characterDisplay != null && activeCharacter != null)
@@ -226,6 +245,10 @@ public partial class LobbyScreen : Control
 		{
 			UIButtonHelper.AttachBounceEffect(openSocialBtn, 0.97f, ButtonPivotMode.Center, _chatBox);
 		}
+		if (_dailyChestBtn != null && _dailyChestBox != null)
+		{
+			UIButtonHelper.AttachBounceEffect(_dailyChestBtn, 0.94f, ButtonPivotMode.Center, _dailyChestBox);
+		}
 
 		// Nếu chuyển từ màn hình khác sang với cờ mở Túi đồ hoặc popup Cài đặt
 		if (_data != null && _data.PendingOpenInventory)
@@ -238,6 +261,7 @@ public partial class LobbyScreen : Control
 			if (_characterDisplay != null) _characterDisplay.Visible = false;
 			if (_heroStageAnchor != null) _heroStageAnchor.Visible = false;
 			if (_topBar != null) _topBar.Visible = false;
+			if (_dailyChestBox != null) _dailyChestBox.Visible = false;
 			if (_nameBanner != null) _nameBanner.Visible = false;
 			if (_rightColumn != null) _rightColumn.Visible = false;
 			if (_chatBox != null) _chatBox.Visible = false;
@@ -253,6 +277,12 @@ public partial class LobbyScreen : Control
 		{
 			_data.PendingOpenSettings = false;
 			OpenSettingsModal();
+		}
+
+		// Nếu là tài khoản vừa đăng ký lần đầu -> mở modal đặt tên trong game
+		if (_data != null && (_data.NeedsInitialNameSetup || _data.PendingInitialNameSetup))
+		{
+			OpenFirstTimeNameModalDeferred();
 		}
 
 		// Khởi tạo ngầm màn hình Nhân vật & Cửa hàng ở các frame kế tiếp để chuyển tab tức thì
@@ -284,6 +314,7 @@ public partial class LobbyScreen : Control
 		UnbindRealtimeEvents();
 		_lobbyToastTween?.Kill();
 		_tabContentTween?.Kill();
+		_dailyChestWiggleTween?.Kill();
 		if (_leftSidebar != null)
 		{
 			_leftSidebar.TabSelected -= OnTabSelected;
@@ -304,6 +335,7 @@ public partial class LobbyScreen : Control
 			_data.CurrenciesChanged -= OnSharedCurrenciesChanged;
 			_data.MatchConfigChanged -= SyncModeCardVisual;
 			_data.ProfileChanged -= OnProfileChanged;
+			_data.DailyLoginChanged -= OnDailyLoginChanged;
 		}
 		if (GetViewport() != null)
 		{
@@ -728,6 +760,7 @@ public partial class LobbyScreen : Control
 		if (_characterDisplay != null) _characterDisplay.Visible = isLobby;
 		if (_heroStageAnchor != null) _heroStageAnchor.Visible = isLobby;
 		if (_topBar != null) _topBar.Visible = isLobby;
+		if (_dailyChestBox != null) _dailyChestBox.Visible = isLobby;
 		if (_nameBanner != null) _nameBanner.Visible = isLobby;
 		if (_rightColumn != null) _rightColumn.Visible = isLobby;
 		if (_chatBox != null) _chatBox.Visible = isLobby;
@@ -908,7 +941,7 @@ public partial class LobbyScreen : Control
 	private void FadeInLobbyNodes()
 	{
 		var activeColor = CharacterVisualCatalog.GetEffectiveTintWithSkin(_data?.ActiveCharacter, _data?.EquippedShopSkinId);
-		Control[] controls = { _topBar, _nameBanner, _rightColumn, _chatBox, _heroStageAnchor };
+		Control[] controls = { _topBar, _dailyChestBox, _nameBanner, _rightColumn, _chatBox, _heroStageAnchor };
 
 		_tabContentTween = CreateTween().SetParallel(true).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
 		foreach (var ctrl in controls)
@@ -961,6 +994,87 @@ public partial class LobbyScreen : Control
 		}
 
 		_profileModal?.OpenModal();
+	}
+
+	private void OnDailyLoginChanged(int claimedDays, bool canClaimToday)
+	{
+		SyncDailyChestBadge();
+	}
+
+	private void SyncDailyChestBadge()
+	{
+		bool canClaim = _data != null && _data.CanClaimDailyLoginToday;
+		if (_dailyChestRedDot != null)
+		{
+			_dailyChestRedDot.Visible = canClaim;
+		}
+
+		_dailyChestWiggleTween?.Kill();
+		if (_dailyChestIcon != null)
+		{
+			_dailyChestIcon.Rotation = 0f;
+			if (canClaim)
+			{
+				_dailyChestIcon.PivotOffset = _dailyChestIcon.CustomMinimumSize * 0.5f;
+				_dailyChestWiggleTween = CreateTween().SetLoops();
+				_dailyChestWiggleTween.TweenInterval(1.8f);
+				_dailyChestWiggleTween.TweenProperty(_dailyChestIcon, "rotation", Mathf.DegToRad(-8f), 0.08f);
+				_dailyChestWiggleTween.TweenProperty(_dailyChestIcon, "rotation", Mathf.DegToRad(8f), 0.12f);
+				_dailyChestWiggleTween.TweenProperty(_dailyChestIcon, "rotation", Mathf.DegToRad(-5f), 0.10f);
+				_dailyChestWiggleTween.TweenProperty(_dailyChestIcon, "rotation", 0f, 0.08f);
+			}
+		}
+	}
+
+	private void OpenDailyLoginModal()
+	{
+		if (!IsInstanceValid(_dailyLoginModal))
+		{
+			var host = _modalOverlayHost ?? (Control)this;
+			var packed = GD.Load<PackedScene>(DailyLoginModalScenePath);
+			_dailyLoginModal = packed?.Instantiate<DailyLoginModal>();
+			if (_dailyLoginModal != null)
+			{
+				_dailyLoginModal.RewardClaimed += OnDailyLoginRewardClaimed;
+				host.AddChild(_dailyLoginModal);
+			}
+		}
+
+		_dailyLoginModal?.OpenModal();
+	}
+
+	private void OnDailyLoginRewardClaimed(int day, string rewardSummary)
+	{
+		SyncDailyChestBadge();
+		ShowLobbyToast($"Đã nhận quà Ngày {day}: {rewardSummary}!");
+	}
+
+	private async void OpenFirstTimeNameModalDeferred()
+	{
+		var tree = GetTree();
+		if (tree == null) return;
+		await ToSignal(tree.CreateTimer(0.18), SceneTreeTimer.SignalName.Timeout);
+		if (!IsInstanceValid(this) || !IsInsideTree()) return;
+		if (_data == null || (!_data.NeedsInitialNameSetup && !_data.PendingInitialNameSetup)) return;
+
+		if (!IsInstanceValid(_firstTimeNameModal))
+		{
+			var host = _modalOverlayHost ?? (Control)this;
+			var packed = GD.Load<PackedScene>(FirstTimeNameModalScenePath);
+			_firstTimeNameModal = packed?.Instantiate<FirstTimeNameModal>();
+			if (_firstTimeNameModal != null)
+			{
+				_firstTimeNameModal.NameCompleted += OnFirstTimeNameCompleted;
+				host.AddChild(_firstTimeNameModal);
+			}
+		}
+
+		_firstTimeNameModal?.OpenModal();
+	}
+
+	private void OnFirstTimeNameCompleted(string displayName)
+	{
+		ShowLobbyToast($"Chào mừng {displayName} gia nhập Chợ Phiên!");
 	}
 
 	private void OnInventoryGoToShop(int shopTabIndex)

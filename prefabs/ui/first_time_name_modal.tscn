@@ -1,0 +1,384 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/UI/FirstTimeNameModal.cs" id="1_script"]
+[ext_resource type="FontFile" uid="uid://cjd25dmr5o11b" path="res://assets/fonts/FZ-Orcish.ttf" id="2_font"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/avarta_modal_profile/modal_ui/panel_modal_avatar_frame.png" id="3_modal_bg"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/avarta_modal_profile/modal_ui/banner_modal_title.png" id="4_title_banner"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/avarta_modal_profile/modal_ui/frame_avatar_preview.png" id="5_avatar_frame"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/avarta_modal_profile/avatars/avatar_01_meo_ngau.png" id="6_avatar_default"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/avarta_modal_profile/modal_ui/btn_cancel.png" id="7_btn_secondary"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/avarta_modal_profile/modal_ui/btn_confirm.png" id="8_btn_confirm"]
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_modal_bg"]
+content_margin_left = 0.0
+content_margin_top = 0.0
+content_margin_right = 0.0
+content_margin_bottom = 0.0
+texture = ExtResource("3_modal_bg")
+texture_margin_left = 68.0
+texture_margin_top = 68.0
+texture_margin_right = 68.0
+texture_margin_bottom = 68.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_input_card"]
+content_margin_left = 22.0
+content_margin_top = 18.0
+content_margin_right = 22.0
+content_margin_bottom = 18.0
+bg_color = Color(0.032, 0.165, 0.215, 0.90)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.93, 0.78, 0.44, 0.72)
+corner_radius_top_left = 18
+corner_radius_top_right = 18
+corner_radius_bottom_right = 18
+corner_radius_bottom_left = 18
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_line_edit"]
+content_margin_left = 18.0
+content_margin_top = 10.0
+content_margin_right = 18.0
+content_margin_bottom = 10.0
+bg_color = Color(0.018, 0.105, 0.145, 0.96)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.92, 0.78, 0.46, 0.85)
+corner_radius_top_left = 14
+corner_radius_top_right = 14
+corner_radius_bottom_right = 14
+corner_radius_bottom_left = 14
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_line_edit_focus"]
+content_margin_left = 18.0
+content_margin_top = 10.0
+content_margin_right = 18.0
+content_margin_bottom = 10.0
+bg_color = Color(0.025, 0.135, 0.185, 0.98)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(1, 0.90, 0.48, 1)
+corner_radius_top_left = 14
+corner_radius_top_right = 14
+corner_radius_bottom_right = 14
+corner_radius_bottom_left = 14
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_secondary_normal"]
+content_margin_left = 18.0
+content_margin_top = 8.0
+content_margin_right = 18.0
+content_margin_bottom = 10.0
+texture = ExtResource("7_btn_secondary")
+texture_margin_left = 32.0
+texture_margin_top = 20.0
+texture_margin_right = 32.0
+texture_margin_bottom = 20.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_secondary_hover"]
+content_margin_left = 18.0
+content_margin_top = 8.0
+content_margin_right = 18.0
+content_margin_bottom = 10.0
+texture = ExtResource("7_btn_secondary")
+texture_margin_left = 32.0
+texture_margin_top = 20.0
+texture_margin_right = 32.0
+texture_margin_bottom = 20.0
+modulate_color = Color(1.08, 1.08, 1.08, 1)
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_secondary_pressed"]
+content_margin_left = 18.0
+content_margin_top = 10.0
+content_margin_right = 18.0
+content_margin_bottom = 8.0
+texture = ExtResource("7_btn_secondary")
+texture_margin_left = 32.0
+texture_margin_top = 20.0
+texture_margin_right = 32.0
+texture_margin_bottom = 20.0
+modulate_color = Color(0.88, 0.88, 0.88, 1)
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_confirm_normal"]
+content_margin_left = 22.0
+content_margin_top = 8.0
+content_margin_right = 22.0
+content_margin_bottom = 10.0
+texture = ExtResource("8_btn_confirm")
+texture_margin_left = 32.0
+texture_margin_top = 20.0
+texture_margin_right = 32.0
+texture_margin_bottom = 20.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_confirm_hover"]
+content_margin_left = 22.0
+content_margin_top = 8.0
+content_margin_right = 22.0
+content_margin_bottom = 10.0
+texture = ExtResource("8_btn_confirm")
+texture_margin_left = 32.0
+texture_margin_top = 20.0
+texture_margin_right = 32.0
+texture_margin_bottom = 20.0
+modulate_color = Color(1.08, 1.08, 1.08, 1)
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_confirm_pressed"]
+content_margin_left = 22.0
+content_margin_top = 10.0
+content_margin_right = 22.0
+content_margin_bottom = 8.0
+texture = ExtResource("8_btn_confirm")
+texture_margin_left = 32.0
+texture_margin_top = 20.0
+texture_margin_right = 32.0
+texture_margin_bottom = 20.0
+modulate_color = Color(0.88, 0.88, 0.88, 1)
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_focus"]
+
+[node name="FirstTimeNameModal" type="Control"]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_script")
+
+[node name="Backdrop" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.74)
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="DialogFrame" type="Control" parent="Center"]
+custom_minimum_size = Vector2(900, 570)
+layout_mode = 2
+
+[node name="ModalBg" type="Panel" parent="Center/DialogFrame"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = 26.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxTexture_modal_bg")
+
+[node name="TitleBanner" type="TextureRect" parent="Center/DialogFrame"]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -280.0
+offset_top = -14.0
+offset_right = 280.0
+offset_bottom = 94.0
+grow_horizontal = 2
+mouse_filter = 2
+texture = ExtResource("4_title_banner")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="TitleLabel" type="Label" parent="Center/DialogFrame/TitleBanner"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_bottom = -6.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(1, 0.96, 0.84, 1)
+theme_override_colors/font_outline_color = Color(0.28, 0.14, 0.04, 0.96)
+theme_override_constants/outline_size = 6
+theme_override_fonts/font = ExtResource("2_font")
+theme_override_font_sizes/font_size = 38
+text = "Đặt tên thương lái"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="ContentVBox" type="VBoxContainer" parent="Center/DialogFrame"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 74.0
+offset_top = 112.0
+offset_right = -74.0
+offset_bottom = -50.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 18
+
+[node name="WelcomeRow" type="HBoxContainer" parent="Center/DialogFrame/ContentVBox"]
+layout_mode = 2
+theme_override_constants/separation = 22
+
+[node name="AvatarWrap" type="Control" parent="Center/DialogFrame/ContentVBox/WelcomeRow"]
+custom_minimum_size = Vector2(124, 124)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+
+[node name="AvatarIcon" type="TextureRect" parent="Center/DialogFrame/ContentVBox/WelcomeRow/AvatarWrap"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 10.0
+offset_top = 10.0
+offset_right = -10.0
+offset_bottom = -10.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("6_avatar_default")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="AvatarFrame" type="TextureRect" parent="Center/DialogFrame/ContentVBox/WelcomeRow/AvatarWrap"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("5_avatar_frame")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="IntroVBox" type="VBoxContainer" parent="Center/DialogFrame/ContentVBox/WelcomeRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_override_constants/separation = 6
+
+[node name="HeadingLabel" type="Label" parent="Center/DialogFrame/ContentVBox/WelcomeRow/IntroVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.90, 0.50, 1)
+theme_override_colors/font_outline_color = Color(0.02, 0.08, 0.10, 0.92)
+theme_override_constants/outline_size = 4
+theme_override_fonts/font = ExtResource("2_font")
+theme_override_font_sizes/font_size = 28
+text = "Chào mừng tân thủ đến Chợ Phiên!"
+
+[node name="DescLabel" type="Label" parent="Center/DialogFrame/ContentVBox/WelcomeRow/IntroVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.88, 0.97, 0.98, 0.96)
+theme_override_colors/font_outline_color = Color(0.02, 0.08, 0.10, 0.85)
+theme_override_constants/outline_size = 2
+theme_override_fonts/font = ExtResource("2_font")
+theme_override_font_sizes/font_size = 20
+text = "Hãy đặt tên hiển thị trong game để mọi người nhận ra bạn trong trận đấu và bảng xếp hạng. Lần đặt tên đầu tiên hoàn toàn miễn phí!"
+autowrap_mode = 3
+
+[node name="InputCard" type="PanelContainer" parent="Center/DialogFrame/ContentVBox"]
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_input_card")
+
+[node name="InputVBox" type="VBoxContainer" parent="Center/DialogFrame/ContentVBox/InputCard"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="LabelRow" type="HBoxContainer" parent="Center/DialogFrame/ContentVBox/InputCard/InputVBox"]
+layout_mode = 2
+
+[node name="FieldLabel" type="Label" parent="Center/DialogFrame/ContentVBox/InputCard/InputVBox/LabelRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 0.92, 0.62, 1)
+theme_override_colors/font_outline_color = Color(0.02, 0.08, 0.10, 0.9)
+theme_override_constants/outline_size = 2
+theme_override_fonts/font = ExtResource("2_font")
+theme_override_font_sizes/font_size = 21
+text = "Tên trong game (2–24 ký tự)"
+
+[node name="CharCountLabel" type="Label" parent="Center/DialogFrame/ContentVBox/InputCard/InputVBox/LabelRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.76, 0.92, 0.94, 0.9)
+theme_override_fonts/font = ExtResource("2_font")
+theme_override_font_sizes/font_size = 19
+text = "0 / 24"
+horizontal_alignment = 2
+
+[node name="InputRow" type="HBoxContainer" parent="Center/DialogFrame/ContentVBox/InputCard/InputVBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="NameInput" type="LineEdit" parent="Center/DialogFrame/ContentVBox/InputCard/InputVBox/InputRow"]
+custom_minimum_size = Vector2(0, 64)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_placeholder_color = Color(0.62, 0.78, 0.82, 0.72)
+theme_override_colors/caret_color = Color(1, 0.90, 0.48, 1)
+theme_override_fonts/font = ExtResource("2_font")
+theme_override_font_sizes/font_size = 26
+theme_override_styles/normal = SubResource("StyleBoxFlat_line_edit")
+theme_override_styles/focus = SubResource("StyleBoxFlat_line_edit_focus")
+placeholder_text = "Nhập tên thương lái của bạn..."
+max_length = 24
+
+[node name="RandomBtn" type="Button" parent="Center/DialogFrame/ContentVBox/InputCard/InputVBox/InputRow"]
+custom_minimum_size = Vector2(182, 64)
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0.06, 0.16, 0.22, 0.95)
+theme_override_constants/outline_size = 3
+theme_override_fonts/font = ExtResource("2_font")
+theme_override_font_sizes/font_size = 22
+theme_override_styles/normal = SubResource("StyleBoxTexture_secondary_normal")
+theme_override_styles/hover = SubResource("StyleBoxTexture_secondary_hover")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_secondary_pressed")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_focus")
+text = "Ngẫu nhiên"
+
+[node name="StatusLabel" type="Label" parent="Center/DialogFrame/ContentVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.76, 0.94, 0.96, 0.92)
+theme_override_colors/font_outline_color = Color(0.02, 0.08, 0.10, 0.85)
+theme_override_constants/outline_size = 2
+theme_override_fonts/font = ExtResource("2_font")
+theme_override_font_sizes/font_size = 20
+text = "Bạn vẫn có thể đổi tên sau này bằng Thẻ đổi tên trong Hồ sơ."
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="ConfirmCenter" type="CenterContainer" parent="Center/DialogFrame/ContentVBox"]
+layout_mode = 2
+
+[node name="ConfirmBtn" type="Button" parent="Center/DialogFrame/ContentVBox/ConfirmCenter"]
+custom_minimum_size = Vector2(330, 74)
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0.08, 0.24, 0.12, 0.95)
+theme_override_constants/outline_size = 4
+theme_override_fonts/font = ExtResource("2_font")
+theme_override_font_sizes/font_size = 28
+theme_override_styles/normal = SubResource("StyleBoxTexture_confirm_normal")
+theme_override_styles/hover = SubResource("StyleBoxTexture_confirm_hover")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_confirm_pressed")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_focus")
+text = "Xác nhận tên"
