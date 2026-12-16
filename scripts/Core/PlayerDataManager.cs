@@ -101,6 +101,9 @@ public partial class PlayerDataManager : Node
     [Signal]
     public delegate void SeasonRewardsChangedEventHandler();
 
+    [Signal]
+    public delegate void DailyLoginChangedEventHandler(int claimedDays, bool canClaimToday);
+
     private const string SaveFilePath = "user://save_data.json";
     private const string DefaultPlayerName = "Nguyễn Văn A";
     private const string DefaultPlayerId = "123467";
@@ -156,6 +159,25 @@ public partial class PlayerDataManager : Node
     public bool HasReceivedRenameCardGift { get; private set; } = false;
     public bool HasReceivedBattleBoostersGift { get; private set; } = false;
     public int RenameCardCount => GetItemQuantity(RenameCardItemId);
+
+    /// <summary>
+    /// Cờ đánh dấu tài khoản vừa đăng ký cần mở modal đặt tên trong game ngay khi vào Sảnh.
+    /// </summary>
+    public bool PendingInitialNameSetup { get; set; } = false;
+    public bool NeedsInitialNameSetup { get; private set; } = false;
+
+    /// <summary>
+    /// Trạng thái chuỗi điểm danh 14 ngày (theo múi giờ Việt Nam UTC+7).
+    /// </summary>
+    public int DailyLoginClaimedDays { get; private set; } = 0;
+    public string DailyLoginLastClaimDate { get; private set; } = string.Empty;
+    public bool CanClaimDailyLoginToday =>
+        DailyLoginClaimedDays < DailyLoginCatalog.TotalDays &&
+        !string.Equals(DailyLoginLastClaimDate, GetTodayVnDateKey(), StringComparison.Ordinal);
+    public int NextDailyLoginDay =>
+        DailyLoginClaimedDays < DailyLoginCatalog.TotalDays
+            ? DailyLoginClaimedDays + 1
+            : DailyLoginCatalog.TotalDays;
 
     public bool IsRankedUnlocked => PlayerLevel >= EffectiveRankRequiredLevel;
     public PlayMatchType SelectedPlayType { get; private set; } = PlayMatchType.Normal;
@@ -268,6 +290,8 @@ public partial class PlayerDataManager : Node
         public bool HasReceivedLuckBagGift { get; set; } = false;
         public bool HasReceivedRenameCardGift { get; set; } = false;
         public bool HasReceivedBattleBoostersGift { get; set; } = false;
+        public int DailyLoginClaimedDays { get; set; } = 0;
+        public string DailyLoginLastClaimDate { get; set; } = string.Empty;
         public int SelectedPlayType { get; set; } = 0;
         public int SelectedTeamMode { get; set; } = 0;
         public string SelectedMapId { get; set; } = "map_cho_dau_moi";
@@ -439,6 +463,9 @@ public partial class PlayerDataManager : Node
         HasReceivedLuckBagGift = true;
         HasReceivedRenameCardGift = true;
         HasReceivedBattleBoostersGift = true;
+        NeedsInitialNameSetup = false;
+        DailyLoginClaimedDays = 0;
+        DailyLoginLastClaimDate = string.Empty;
         SelectedPlayType = PlayMatchType.Normal;
         SelectedTeamMode = TeamMode.Solo1v1;
         SelectedMapId = "map_cho_dau_moi";
@@ -1631,6 +1658,130 @@ public partial class PlayerDataManager : Node
         _preConsumedOnlineMatchItems.Clear();
         _redeemedGiftcodes.Clear();
         LastMatchSummary = null;
+        PendingInitialNameSetup = false;
+        NeedsInitialNameSetup = false;
+    }
+
+    public static string GetTodayVnDateKey()
+    {
+        return DateTime.UtcNow.AddHours(7).ToString("yyyy-MM-dd");
+    }
+
+    public void ApplyInitialName(string newDisplayName)
+    {
+        string cleaned = (newDisplayName ?? string.Empty).Trim();
+        if (cleaned.Length >= 2)
+        {
+            PlayerName = cleaned;
+        }
+        PendingInitialNameSetup = false;
+        NeedsInitialNameSetup = false;
+        SaveToDisk();
+        EmitSignal(SignalName.ProfileChanged, PlayerName, AvatarStyleIndex);
+    }
+
+    public void ApplyServerDailyLoginClaim(ClaimDailyLoginResultDto dto, out string rewardSummary)
+    {
+        rewardSummary = string.Empty;
+        if (dto == null) return;
+
+        if (dto.Balance != null)
+        {
+            Coins = (int)Math.Clamp(dto.Balance.Coins, 0L, int.MaxValue);
+            Rau = (int)Math.Clamp(dto.Balance.Rau, 0L, int.MaxValue);
+            GachaTickets = Mathf.Max(0, dto.Balance.GachaTickets);
+        }
+
+        bool inventoryChanged = false;
+        if (dto.GrantedItems != null)
+        {
+            foreach (var item in dto.GrantedItems)
+            {
+                if (item == null || string.IsNullOrWhiteSpace(item.ItemId)) continue;
+                int qty = item.QuantityAfter > 0
+                    ? item.QuantityAfter
+                    : GetItemQuantity(item.ItemId) + Mathf.Max(1, item.Amount);
+                _itemQuantities[item.ItemId] = qty;
+                RecordRecentItem(item.ItemId);
+                inventoryChanged = true;
+            }
+        }
+
+        if (dto.DailyLogin != null)
+        {
+            DailyLoginClaimedDays = Mathf.Clamp(dto.DailyLogin.ClaimedDays, 0, DailyLoginCatalog.TotalDays);
+            DailyLoginLastClaimDate = dto.DailyLogin.LastClaimDate ?? GetTodayVnDateKey();
+        }
+        else
+        {
+            DailyLoginClaimedDays = Mathf.Clamp(Mathf.Max(DailyLoginClaimedDays + 1, dto.Day), 0, DailyLoginCatalog.TotalDays);
+            DailyLoginLastClaimDate = GetTodayVnDateKey();
+        }
+
+        var meta = DailyLoginCatalog.GetDay(dto.Day);
+        if (meta.GachaTickets > 0)
+        {
+            RecordRecentItem("res_gacha_ticket");
+        }
+        rewardSummary = meta.BuildSummaryText();
+
+        SaveToDisk();
+        EmitSignal(SignalName.CurrenciesChanged, Coins, Rau);
+        EmitSignal(SignalName.GachaStateChanged, GachaTickets, GachaPityCount);
+        if (inventoryChanged)
+        {
+            EmitSignal(SignalName.InventoryChanged);
+        }
+        EmitSignal(SignalName.DailyLoginChanged, DailyLoginClaimedDays, CanClaimDailyLoginToday);
+    }
+
+    public bool TryClaimDailyLoginOffline(out DailyLoginRewardMeta claimedReward, out string error)
+    {
+        claimedReward = null;
+        error = string.Empty;
+
+        if (DailyLoginClaimedDays >= DailyLoginCatalog.TotalDays)
+        {
+            error = "Bạn đã nhận đủ toàn bộ 14 ngày quà đăng nhập!";
+            return false;
+        }
+        if (!CanClaimDailyLoginToday)
+        {
+            error = "Hôm nay bạn đã điểm danh rồi, hẹn quay lại ngày mai nhé!";
+            return false;
+        }
+
+        int day = NextDailyLoginDay;
+        var reward = DailyLoginCatalog.GetDay(day);
+        if (reward.Coins > 0) Coins += reward.Coins;
+        if (reward.Rau > 0) Rau += reward.Rau;
+        if (reward.GachaTickets > 0)
+        {
+            GachaTickets += reward.GachaTickets;
+            RecordRecentItem("res_gacha_ticket");
+        }
+
+        bool inventoryChanged = false;
+        if (!string.IsNullOrWhiteSpace(reward.ItemId) && reward.ItemAmount > 0)
+        {
+            _itemQuantities[reward.ItemId] = GetItemQuantity(reward.ItemId) + reward.ItemAmount;
+            RecordRecentItem(reward.ItemId);
+            inventoryChanged = true;
+        }
+
+        DailyLoginClaimedDays = day;
+        DailyLoginLastClaimDate = GetTodayVnDateKey();
+        claimedReward = reward;
+
+        SaveToDisk();
+        EmitSignal(SignalName.CurrenciesChanged, Coins, Rau);
+        EmitSignal(SignalName.GachaStateChanged, GachaTickets, GachaPityCount);
+        if (inventoryChanged)
+        {
+            EmitSignal(SignalName.InventoryChanged);
+        }
+        EmitSignal(SignalName.DailyLoginChanged, DailyLoginClaimedDays, CanClaimDailyLoginToday);
+        return true;
     }
 
     public void ApplyServerBootstrap(BootstrapDataDto dto)
@@ -2793,6 +2944,14 @@ public partial class PlayerDataManager : Node
             }
         }
 
+        // Đồng bộ trạng thái đặt tên lần đầu & điểm danh 14 ngày từ server
+        NeedsInitialNameSetup = dto.NeedsInitialNameSetup || PendingInitialNameSetup;
+        if (dto.DailyLogin != null)
+        {
+            DailyLoginClaimedDays = Mathf.Clamp(dto.DailyLogin.ClaimedDays, 0, DailyLoginCatalog.TotalDays);
+            DailyLoginLastClaimDate = dto.DailyLogin.LastClaimDate ?? string.Empty;
+        }
+
         // Đồng bộ mốc thưởng Rank đã nhận
         _claimedSeasonRankRewards.Clear();
         if (dto.SeasonRewardClaims != null)
@@ -2811,6 +2970,7 @@ public partial class PlayerDataManager : Node
         EmitSignal(SignalName.MatchConfigChanged);
         EmitSignal(SignalName.ProfileChanged, PlayerName, AvatarStyleIndex);
         EmitSignal(SignalName.SeasonRewardsChanged);
+        EmitSignal(SignalName.DailyLoginChanged, DailyLoginClaimedDays, CanClaimDailyLoginToday);
     }
 
     public void SaveToDisk()
@@ -2845,6 +3005,8 @@ public partial class PlayerDataManager : Node
                 HasReceivedLuckBagGift = HasReceivedLuckBagGift,
                 HasReceivedRenameCardGift = HasReceivedRenameCardGift,
                 HasReceivedBattleBoostersGift = HasReceivedBattleBoostersGift,
+                DailyLoginClaimedDays = DailyLoginClaimedDays,
+                DailyLoginLastClaimDate = DailyLoginLastClaimDate,
                 SelectedPlayType = (int)SelectedPlayType,
                 SelectedTeamMode = (int)SelectedTeamMode,
                 SelectedMapId = SelectedMapId,
@@ -2952,6 +3114,8 @@ public partial class PlayerDataManager : Node
             HasReceivedLuckBagGift = dto.HasReceivedLuckBagGift;
             HasReceivedRenameCardGift = dto.HasReceivedRenameCardGift;
             HasReceivedBattleBoostersGift = dto.HasReceivedBattleBoostersGift;
+            DailyLoginClaimedDays = Mathf.Clamp(dto.DailyLoginClaimedDays, 0, DailyLoginCatalog.TotalDays);
+            DailyLoginLastClaimDate = dto.DailyLoginLastClaimDate ?? string.Empty;
             SelectedPlayType = Enum.IsDefined(typeof(PlayMatchType), dto.SelectedPlayType)
                 ? (PlayMatchType)dto.SelectedPlayType : PlayMatchType.Normal;
             if (SelectedPlayType == PlayMatchType.Ranked && !IsRankedUnlocked)

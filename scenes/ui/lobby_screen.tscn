@@ -16,6 +16,7 @@
 [ext_resource type="Texture2D" uid="uid://drq0me00hinxl" path="res://assets/sprites/ui/pen.png" id="23_pen"]
 [ext_resource type="Texture2D" uid="uid://cy8gr4eifo602" path="res://assets/sprites/icons/avatar_character.png" id="24_avatar"]
 [ext_resource type="Texture2D" uid="uid://c511besfwrxi3" path="res://assets/sprites/icons/icon_setting.png" id="25_setting"]
+[ext_resource type="Texture2D" path="res://assets/sprites/icons/animation_chest/chest_full_00.png" id="26_daily_chest"]
 [ext_resource type="PackedScene" uid="uid://doo0fbyyhpvuf" path="res://scenes/ui/settings_panel.tscn" id="99_settings"]
 [ext_resource type="PackedScene" path="res://prefabs/ui/coin_bar.tscn" id="200_coinbar"]
 
@@ -97,6 +98,33 @@ corner_radius_bottom_left = 10
 shadow_color = Color(0, 0, 0, 0.32)
 shadow_size = 4
 shadow_offset = Vector2(0, 2)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_daily_chest_card"]
+bg_color = Color(0.04, 0.22, 0.27, 0.88)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.97, 0.81, 0.42, 0.95)
+corner_radius_top_left = 18
+corner_radius_top_right = 18
+corner_radius_bottom_right = 18
+corner_radius_bottom_left = 18
+shadow_color = Color(0, 0, 0, 0.34)
+shadow_size = 6
+shadow_offset = Vector2(0, 3)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_daily_chest_dot"]
+bg_color = Color(0.92, 0.18, 0.16, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(1, 0.95, 0.82, 1)
+corner_radius_top_left = 14
+corner_radius_top_right = 14
+corner_radius_bottom_right = 14
+corner_radius_bottom_left = 14
 
 [node name="LobbyScreen" type="Control" unique_id=1218370626 node_paths=PackedStringArray("_sidebarTabs")]
 layout_mode = 3
@@ -203,6 +231,99 @@ mouse_default_cursor_shape = 2
 texture_normal = ExtResource("25_setting")
 ignore_texture_size = true
 stretch_mode = 5
+
+[node name="DailyChestBox" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -158.0
+offset_top = -644.0
+offset_right = -28.0
+offset_bottom = -512.0
+grow_horizontal = 0
+grow_vertical = 0
+theme_override_styles/panel = SubResource("StyleBoxFlat_daily_chest_card")
+
+[node name="Wrap" type="Control" parent="DailyChestBox"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="VBox" type="VBoxContainer" parent="DailyChestBox/Wrap"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 6.0
+offset_top = 8.0
+offset_right = -6.0
+offset_bottom = -6.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/separation = 2
+
+[node name="ChestIcon" type="TextureRect" parent="DailyChestBox/Wrap/VBox"]
+custom_minimum_size = Vector2(82, 82)
+layout_mode = 2
+size_flags_horizontal = 4
+size_flags_vertical = 3
+mouse_filter = 2
+texture = ExtResource("26_daily_chest")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Label" type="Label" parent="DailyChestBox/Wrap/VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.93, 0.62, 1)
+theme_override_colors/font_outline_color = Color(0.04, 0.10, 0.14, 0.95)
+theme_override_constants/outline_size = 3
+theme_override_fonts/font = ExtResource("5_font")
+theme_override_font_sizes/font_size = 19
+text = "Quà 14 ngày"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="RedDot" type="PanelContainer" parent="DailyChestBox/Wrap"]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -24.0
+offset_top = -10.0
+offset_right = 8.0
+offset_bottom = 22.0
+grow_horizontal = 0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_daily_chest_dot")
+
+[node name="ExclaimLabel" type="Label" parent="DailyChestBox/Wrap/RedDot"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_fonts/font = ExtResource("5_font")
+theme_override_font_sizes/font_size = 18
+text = "!"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="HitBtn" type="Button" parent="DailyChestBox/Wrap"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_styles/normal = SubResource("StyleBoxEmpty_previewbtn")
+theme_override_styles/pressed = SubResource("StyleBoxEmpty_previewbtn")
+theme_override_styles/hover = SubResource("StyleBoxEmpty_previewbtn")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_previewbtn")
+flat = true
 
 [node name="RightColumn" type="Control" parent="." unique_id=2000000000]
 layout_mode = 1

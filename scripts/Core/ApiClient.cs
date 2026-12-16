@@ -113,6 +113,42 @@ public sealed class SeasonRewardClaimDto
 	public int Tier { get; set; }
 }
 
+public sealed class DailyLoginStateDto
+{
+	public int ClaimedDays { get; set; }
+	public int TotalDays { get; set; } = 14;
+	public bool CanClaimToday { get; set; }
+	public int NextDay { get; set; } = 1;
+	public string LastClaimDate { get; set; }
+}
+
+public sealed class DailyLoginBalanceDto
+{
+	public long Coins { get; set; }
+	public long Rau { get; set; }
+	public int GachaTickets { get; set; }
+}
+
+public sealed class DailyLoginGrantedItemDto
+{
+	public string ItemId { get; set; }
+	public int Amount { get; set; }
+	public int QuantityAfter { get; set; }
+}
+
+public sealed class ClaimDailyLoginResultDto
+{
+	public int Day { get; set; }
+	public DailyLoginBalanceDto Balance { get; set; }
+	public List<DailyLoginGrantedItemDto> GrantedItems { get; set; } = new();
+	public DailyLoginStateDto DailyLogin { get; set; }
+}
+
+public sealed class InitialNameResultDto
+{
+	public string DisplayName { get; set; }
+}
+
 public sealed class FullProfileDataDto
 {
 	public AuthUserDto User { get; set; }
@@ -122,6 +158,8 @@ public sealed class FullProfileDataDto
 	public List<PlayerInventoryItemDto> Inventory { get; set; } = new();
 	public MatchPreferencesDto MatchPreferences { get; set; }
 	public List<string> OneTimeClaims { get; set; } = new();
+	public bool NeedsInitialNameSetup { get; set; }
+	public DailyLoginStateDto DailyLogin { get; set; }
 	public List<SeasonRewardClaimDto> SeasonRewardClaims { get; set; } = new();
 }
 
@@ -1061,6 +1099,16 @@ public partial class ApiClient : Node
 	public Task<ApiResult<RedeemGiftcodeResultDto>> RedeemGiftcodeAsync(string code)
 	{
 		return SendAuthorizedAsync<RedeemGiftcodeResultDto>(HttpMethod.Post, "/api/player/giftcode", new { code });
+	}
+
+	public Task<ApiResult<InitialNameResultDto>> SetInitialNameAsync(string displayName)
+	{
+		return SendAuthorizedAsync<InitialNameResultDto>(HttpMethod.Post, "/api/player/initial-name", new { displayName });
+	}
+
+	public Task<ApiResult<ClaimDailyLoginResultDto>> ClaimDailyLoginAsync()
+	{
+		return SendAuthorizedAsync<ClaimDailyLoginResultDto>(HttpMethod.Post, "/api/player/daily-login/claim", null);
 	}
 
 	public Task<ApiResult<SelectCharacterResultDto>> SelectCharacterAsync(int characterId)
