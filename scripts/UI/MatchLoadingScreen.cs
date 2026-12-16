@@ -55,10 +55,14 @@ public partial class MatchLoadingScreen : Control
 	private TextureRect _mapBgFallback;
 	private SubViewportContainer _mapBgViewportContainer;
 	private SubViewport _mapBgViewport;
+	private Control _topHeader;
+	private Control _arenaCenter;
 	private Label _mapTitleLabel;
 	private VBoxContainer _blueTeamVBox;
 	private Control _vsBadge;
 	private VBoxContainer _redTeamVBox;
+	private Control _loadingTipPanel;
+	private Tween _vsPulseTween;
 
 	private PlayerDataManager _data;
 	private RealtimeMatchClient _realtime;
@@ -83,9 +87,14 @@ public partial class MatchLoadingScreen : Control
 
 	public override void _Ready()
 	{
+		MobileUiHelper.ConfigureMobileBackNavigation(this);
+		MobileUiHelper.SetKeepScreenOn(true);
+
 		_mapBgFallback = GetNodeOrNull<TextureRect>("MapBgFallback");
 		_mapBgViewportContainer = GetNodeOrNull<SubViewportContainer>("MapBgViewportContainer");
 		_mapBgViewport = GetNodeOrNull<SubViewport>("MapBgViewportContainer/MapBgViewport");
+		_topHeader = GetNodeOrNull<Control>("TopHeader");
+		_arenaCenter = GetNodeOrNull<Control>("ArenaCenter");
 		_mapTitleLabel = GetNodeOrNull<Label>("TopHeader/ModeHeaderPlaque/MapTitleLabel");
 		_blueTeamVBox = GetNodeOrNull<VBoxContainer>("ArenaCenter/VersusHBox/BlueTeamVBox");
 		_vsBadge = GetNodeOrNull<Control>("ArenaCenter/VersusHBox/VsBadge");
@@ -123,52 +132,54 @@ public partial class MatchLoadingScreen : Control
 		SetupMapBackground(map);
 		BuildVersusCards();
 		SetupRotatingTipBanner();
+		ApplyLoadingSafeArea();
+		MobileUiHelper.WatchSafeArea(this, ApplyLoadingSafeArea);
 		PlayIntroAnimation();
 		BeginThreadedMapLoad();
 	}
 
+	private void ApplyLoadingSafeArea()
+	{
+		if (!IsInstanceValid(this) || !IsInsideTree()) return;
+		Vector4 safe = MobileUiHelper.GetSafeAreaMargins(this);
+		float leftExtra = MobileUiHelper.ComputeExtraInset(safe.X, builtInMargin: 24f, extraGap: 6f, maxExtra: 72f);
+		float rightExtra = MobileUiHelper.ComputeExtraInset(safe.Z, builtInMargin: 24f, extraGap: 6f, maxExtra: 72f);
+		float topExtra = MobileUiHelper.ComputeExtraInset(safe.Y, builtInMargin: 28f, extraGap: 4f, maxExtra: 24f);
+		float bottomExtra = MobileUiHelper.ComputeExtraInset(safe.W, builtInMargin: 24f, extraGap: 6f, maxExtra: 32f);
+
+		if (_topHeader != null && IsInstanceValid(_topHeader))
+		{
+			_topHeader.OffsetTop = 28f + topExtra;
+			_topHeader.OffsetBottom = 148f + topExtra;
+		}
+		if (_arenaCenter != null && IsInstanceValid(_arenaCenter))
+		{
+			_arenaCenter.OffsetLeft = leftExtra;
+			_arenaCenter.OffsetRight = -rightExtra;
+			_arenaCenter.OffsetTop = 132f + topExtra;
+			_arenaCenter.OffsetBottom = -(84f + bottomExtra);
+		}
+		if (_loadingTipPanel != null && IsInstanceValid(_loadingTipPanel))
+		{
+			_loadingTipPanel.OffsetBottom = -(16f + bottomExtra);
+			_loadingTipPanel.OffsetTop = -(96f + bottomExtra);
+		}
+	}
+
 	private void SetupRotatingTipBanner()
 	{
-		var tipPanel = new PanelContainer
-		{
-			Name = "LoadingTipBanner",
-			MouseFilter = MouseFilterEnum.Ignore
-		};
-		tipPanel.SetAnchorsPreset(LayoutPreset.CenterBottom);
-		tipPanel.OffsetLeft = -520f;
-		tipPanel.OffsetRight = 520f;
-		tipPanel.OffsetTop = -84f;
-		tipPanel.OffsetBottom = -24f;
-		tipPanel.AddThemeStyleboxOverride("panel", new StyleBoxFlat
-		{
-			BgColor = new Color(0.03f, 0.14f, 0.19f, 0.88f),
-			BorderWidthLeft = 2,
-			BorderWidthTop = 2,
-			BorderWidthRight = 2,
-			BorderWidthBottom = 2,
-			BorderColor = new Color(0.95f, 0.80f, 0.36f, 0.80f),
-			CornerRadiusTopLeft = 16,
-			CornerRadiusTopRight = 16,
-			CornerRadiusBottomRight = 16,
-			CornerRadiusBottomLeft = 16,
-			ContentMarginLeft = 24,
-			ContentMarginTop = 8,
-			ContentMarginRight = 24,
-			ContentMarginBottom = 8
-		});
-
-		_loadingTipLabel = new Label
-		{
-			HorizontalAlignment = HorizontalAlignment.Center,
-			VerticalAlignment = VerticalAlignment.Center,
-			AutowrapMode = TextServer.AutowrapMode.WordSmart,
-			MouseFilter = MouseFilterEnum.Ignore
-		};
-		if (OrcishFont != null) _loadingTipLabel.AddThemeFontOverride("font", OrcishFont);
-		_loadingTipLabel.AddThemeFontSizeOverride("font_size", 24);
-		_loadingTipLabel.AddThemeColorOverride("font_color", new Color(1f, 0.95f, 0.78f, 0.98f));
-		tipPanel.AddChild(_loadingTipLabel);
-		AddChild(tipPanel);
+		_loadingTipPanel = MobileUiHelper.CreateSoftScrimBanner(
+			"LoadingTipBanner",
+			out _loadingTipLabel,
+			fontSize: 24,
+			padX: 84f,
+			padY: 18f);
+		_loadingTipPanel.SetAnchorsPreset(LayoutPreset.CenterBottom);
+		_loadingTipPanel.OffsetLeft = -640f;
+		_loadingTipPanel.OffsetRight = 640f;
+		_loadingTipPanel.OffsetTop = -96f;
+		_loadingTipPanel.OffsetBottom = -16f;
+		AddChild(_loadingTipPanel);
 
 		_loadingTipStartIdx = (int)(Time.GetTicksMsec() % (ulong)MobileUiHelper.GameplayTips.Length);
 		_loadingTipShownIdx = _loadingTipStartIdx;
@@ -177,6 +188,7 @@ public partial class MatchLoadingScreen : Control
 
 	public override void _ExitTree()
 	{
+		_vsPulseTween?.Kill();
 		if (_realtime != null)
 		{
 			_realtime.BattleLoadProgress -= OnRealtimeBattleLoadProgress;
@@ -234,7 +246,14 @@ public partial class MatchLoadingScreen : Control
 			if (nextTip != _loadingTipShownIdx)
 			{
 				_loadingTipShownIdx = nextTip;
-				_loadingTipLabel.Text = MobileUiHelper.GetGameplayTip(nextTip);
+				string tipText = MobileUiHelper.GetGameplayTip(nextTip);
+				var tipTw = _loadingTipLabel.CreateTween();
+				tipTw.TweenProperty(_loadingTipLabel, "modulate:a", 0f, 0.14f);
+				tipTw.TweenCallback(Callable.From(() =>
+				{
+					if (IsInstanceValid(_loadingTipLabel)) _loadingTipLabel.Text = tipText;
+				}));
+				tipTw.TweenProperty(_loadingTipLabel, "modulate:a", 1f, 0.18f);
 			}
 		}
 
@@ -325,6 +344,7 @@ public partial class MatchLoadingScreen : Control
 	{
 		if (_sceneTransitioned) return;
 		_sceneTransitioned = true;
+		MobileUiHelper.HapticMedium();
 
 		if (_threadedRequested)
 		{
@@ -463,27 +483,30 @@ public partial class MatchLoadingScreen : Control
 
 		if (isDuo)
 		{
-			string mateName = playType == PlayMatchType.Bot ? "Bot Đồng Đội" : "Trần Minh Khoa";
+			string mateName = playType == PlayMatchType.Bot ? GameCatalog.GetActiveBotAllyName() : "Trần Minh Khoa";
 			CreatePlayerCard(
 				_blueTeamVBox, isBlueTeam: true, isSelf: false, isCompact: true,
 				mateName, 14, 2, 62, 74,
-				new[] { 0, 1, 2 }, new[] { "item_tra_da", "item_bua_x2" }, loadSpeed: 1.08f);
+				new[] { 0, 1, 2 }, new[] { "item_tra_da", "item_bua_x2" }, loadSpeed: 1.08f,
+				avatarStyleIndex: playType == PlayMatchType.Bot ? GameCatalog.GetActiveBotAllyAvatar() : 2);
 		}
 
 		// Phe đối thủ (Phải - đỏ thẫm)
-		string opp1Name = playType == PlayMatchType.Bot ? "Bot Tiểu Thương #1" : "Hai Lúa Miền Tây";
+		string opp1Name = playType == PlayMatchType.Bot ? GameCatalog.GetActiveBotEnemyName(0) : "Hai Lúa Miền Tây";
 		CreatePlayerCard(
 			_redTeamVBox, isBlueTeam: false, isSelf: false, isCompact: isDuo,
 			opp1Name, 15, 3, 59, 91,
-			new[] { 1, 2, 3 }, new[] { "item_nuoc_mia", "item_giap_noi" }, loadSpeed: 1.15f);
+			new[] { 1, 2, 3 }, new[] { "item_nuoc_mia", "item_giap_noi" }, loadSpeed: 1.15f,
+			avatarStyleIndex: playType == PlayMatchType.Bot ? GameCatalog.GetActiveBotEnemyAvatar(0) : 1);
 
 		if (isDuo)
 		{
-			string opp2Name = playType == PlayMatchType.Bot ? "Bot Tiểu Thương #2" : "Chị Tư Sạp Rau";
+			string opp2Name = playType == PlayMatchType.Bot ? GameCatalog.GetActiveBotEnemyName(1) : "Chị Tư Sạp Rau";
 			CreatePlayerCard(
 				_redTeamVBox, isBlueTeam: false, isSelf: false, isCompact: true,
 				opp2Name, 13, 2, 55, 63,
-				new[] { 0, 3 }, new[] { "item_tra_da", "item_gio_hang" }, loadSpeed: 0.96f);
+				new[] { 0, 3 }, new[] { "item_tra_da", "item_gio_hang" }, loadSpeed: 0.96f,
+				avatarStyleIndex: playType == PlayMatchType.Bot ? GameCatalog.GetActiveBotEnemyAvatar(1) : 3);
 		}
 	}
 
@@ -503,7 +526,7 @@ public partial class MatchLoadingScreen : Control
 		int avatarStyleIndex = 0)
 	{
 		float cardW = isCompact ? 536f : 648f;
-		float cardH = isCompact ? 418f : 620f;
+		float cardH = isCompact ? 406f : 620f;
 
 		var btn = new Button
 		{
@@ -581,14 +604,14 @@ public partial class MatchLoadingScreen : Control
 		btn.AddChild(nameVBox);
 
 		string displayName = isSelf ? $"{playerName} (Bạn)" : playerName;
-		var nameLbl = MakeOutlinedLabel(displayName, new Color(1f, 0.99f, 0.94f, 1f), isCompact ? 22 : 28, expandFill: true, clip: true);
+		var nameLbl = MakeOutlinedLabel(displayName, new Color(1f, 0.99f, 0.94f, 1f), isCompact ? 24 : 30, expandFill: true, clip: true);
 		nameLbl.HorizontalAlignment = HorizontalAlignment.Center;
 		nameVBox.AddChild(nameLbl);
 
 		var subLbl = MakeOutlinedLabel(
 			$"Cấp {level} · Chạm để xem chi tiết",
 			isBlueTeam ? new Color(0.84f, 0.95f, 0.94f, 0.92f) : new Color(0.98f, 0.88f, 0.84f, 0.92f),
-			isCompact ? 14 : 18,
+			isCompact ? 17 : 21,
 			expandFill: true,
 			clip: true,
 			outlineSize: 2);
@@ -625,7 +648,7 @@ public partial class MatchLoadingScreen : Control
 		var pctLbl = MakeOutlinedLabel(
 			"0%",
 			new Color(0.60f, 0.98f, 0.72f, 1f),
-			isCompact ? 17 : 22,
+			isCompact ? 20 : 25,
 			expandFill: false,
 			clip: false,
 			outlineSize: 3);
@@ -649,7 +672,7 @@ public partial class MatchLoadingScreen : Control
 		PlaceRect(frontView, bodyX, bodyY, bodyW, bodyH);
 		btn.AddChild(frontView);
 
-		frontView.AddChild(MakeSectionDivider("Đội hình", isCompact ? 16 : 21));
+		frontView.AddChild(MakeSectionDivider("Đội hình", isCompact ? 19 : 24));
 
 		var charsRow = new HBoxContainer
 		{
@@ -661,7 +684,7 @@ public partial class MatchLoadingScreen : Control
 
 		var chars = _data?.Characters ?? PlayerDataManager.CreateDefaultCharacters();
 		float charSlotW = isCompact ? 76f : 92f;
-		float charSlotH = isCompact ? 90f : 112f;
+		float charSlotH = isCompact ? 86f : 112f;
 
 		for (int i = 0; i < MaxCharSlotDisplay; i++)
 		{
@@ -677,16 +700,16 @@ public partial class MatchLoadingScreen : Control
 					ch.Name,
 					charSlotW,
 					charSlotH,
-					isCompact ? 13 : 16,
+					isCompact ? 16 : 19,
 					isItem: false));
 			}
 			else
 			{
-				charsRow.AddChild(BuildEmptyDashedSlot(charSlotW, charSlotH, isCompact ? 13 : 16));
+				charsRow.AddChild(BuildEmptyDashedSlot(charSlotW, charSlotH, isCompact ? 16 : 19));
 			}
 		}
 
-		frontView.AddChild(MakeSectionDivider("Vật phẩm", isCompact ? 16 : 21));
+		frontView.AddChild(MakeSectionDivider("Vật phẩm", isCompact ? 19 : 24));
 
 		var itemsRow = new HBoxContainer
 		{
@@ -696,7 +719,7 @@ public partial class MatchLoadingScreen : Control
 		itemsRow.AddThemeConstantOverride("separation", isCompact ? 16 : 22);
 		frontView.AddChild(itemsRow);
 
-		float itemSlotSz = isCompact ? 72f : 94f;
+		float itemSlotSz = isCompact ? 68f : 94f;
 		for (int i = 0; i < MaxItemSlotDisplay; i++)
 		{
 			var meta = (itemIds != null && i < itemIds.Length && !string.IsNullOrEmpty(itemIds[i]))
@@ -712,12 +735,12 @@ public partial class MatchLoadingScreen : Control
 					meta.Name,
 					itemSlotSz,
 					itemSlotSz,
-					isCompact ? 13 : 16,
+					isCompact ? 16 : 19,
 					isItem: true));
 			}
 			else
 			{
-				itemsRow.AddChild(BuildEmptyDashedSlot(itemSlotSz, itemSlotSz, isCompact ? 13 : 16));
+				itemsRow.AddChild(BuildEmptyDashedSlot(itemSlotSz, itemSlotSz, isCompact ? 16 : 19));
 			}
 		}
 
@@ -732,8 +755,8 @@ public partial class MatchLoadingScreen : Control
 		PlaceRect(backView, bodyX + 12f, bodyY, bodyW - 24f, bodyH);
 		btn.AddChild(backView);
 
-		backView.AddChild(MakeSectionDivider("Hồ sơ chiến đấu", isCompact ? 16 : 21));
-		var statsLbl = MakeDarkLabel($"Tỉ lệ thắng: {winRatePct}%  ·  Tổng trận: {totalMatches}", isCompact ? 18 : 24);
+		backView.AddChild(MakeSectionDivider("Hồ sơ chiến đấu", isCompact ? 19 : 24));
+		var statsLbl = MakeDarkLabel($"Tỉ lệ thắng: {winRatePct}%  ·  Tổng trận: {totalMatches}", isCompact ? 21 : 26);
 		statsLbl.HorizontalAlignment = HorizontalAlignment.Center;
 		backView.AddChild(statsLbl);
 
@@ -747,7 +770,7 @@ public partial class MatchLoadingScreen : Control
 		}
 		var heroesSummary = MakeDarkLabel(
 			heroNames.Count > 0 ? $"Tướng ra trận:\n{string.Join(" · ", heroNames)}" : "Chưa chọn tướng",
-			isCompact ? 15 : 19);
+			isCompact ? 18 : 22);
 		heroesSummary.HorizontalAlignment = HorizontalAlignment.Center;
 		heroesSummary.AutowrapMode = TextServer.AutowrapMode.WordSmart;
 		backView.AddChild(heroesSummary);
@@ -763,7 +786,7 @@ public partial class MatchLoadingScreen : Control
 		}
 		var itemsSummary = MakeDarkLabel(
 			itemNames.Count > 0 ? $"Vật phẩm mang theo: {string.Join(", ", itemNames)}" : "Không mang vật phẩm",
-			isCompact ? 15 : 19);
+			isCompact ? 18 : 22);
 		itemsSummary.HorizontalAlignment = HorizontalAlignment.Center;
 		itemsSummary.AutowrapMode = TextServer.AutowrapMode.WordSmart;
 		backView.AddChild(itemsSummary);
@@ -956,6 +979,7 @@ public partial class MatchLoadingScreen : Control
 	private static void FlipCard(LoadingPlayerCard card)
 	{
 		if (card?.RootBtn == null || !IsInstanceValid(card.RootBtn)) return;
+		MobileUiHelper.HapticLight();
 		card.RootBtn.PivotOffset = card.RootBtn.Size * 0.5f;
 
 		var tw = card.RootBtn.CreateTween();
@@ -1022,6 +1046,16 @@ public partial class MatchLoadingScreen : Control
 			tw.TweenProperty(_vsBadge, "modulate:a", 1f, 0.28f).SetDelay(0.12f);
 			tw.TweenProperty(_vsBadge, "scale", Vector2.One, 0.45f).SetDelay(0.12f)
 				.SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+			tw.Chain().TweenCallback(Callable.From(() =>
+			{
+				if (_vsBadge == null || !IsInstanceValid(_vsBadge)) return;
+				_vsPulseTween?.Kill();
+				_vsPulseTween = _vsBadge.CreateTween().SetLoops();
+				_vsPulseTween.TweenProperty(_vsBadge, "scale", new Vector2(1.055f, 1.055f), 0.90f)
+					.SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
+				_vsPulseTween.TweenProperty(_vsBadge, "scale", Vector2.One, 0.90f)
+					.SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
+			}));
 		}
 
 		for (int i = 0; i < _playerCards.Count; i++)

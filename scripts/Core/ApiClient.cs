@@ -582,6 +582,30 @@ public sealed class MatchHistoryParticipantDto
 	public string Result { get; set; }
 }
 
+public sealed class MatchHistorySummaryRowDto
+{
+	public string PlayerId { get; set; }
+	public string DisplayName { get; set; }
+	public int Level { get; set; } = 1;
+	public int AvatarStyleIndex { get; set; }
+	public int Team { get; set; } = 1;
+	public int UnitsDeployed { get; set; }
+	public int Kills { get; set; }
+	public int Damage { get; set; }
+	public int MarketLevel { get; set; } = 1;
+	public int RankPointsDelta { get; set; }
+	public bool IsMvp { get; set; }
+	public bool IsSvp { get; set; }
+}
+
+public sealed class MatchHistorySummarySnapshotDto
+{
+	public int Team1BaseHpPercent { get; set; }
+	public int Team2BaseHpPercent { get; set; }
+	public int? DurationSeconds { get; set; }
+	public List<MatchHistorySummaryRowDto> Rows { get; set; } = new();
+}
+
 public sealed class MatchHistoryItemDto
 {
 	public string MatchId { get; set; }
@@ -598,6 +622,7 @@ public sealed class MatchHistoryItemDto
 	public int ExpDelta { get; set; }
 	public int RpDelta { get; set; }
 	public int? DurationSeconds { get; set; }
+	public MatchHistorySummarySnapshotDto Summary { get; set; }
 	public List<MatchHistoryParticipantDto> Participants { get; set; } = new();
 	public List<MatchHistoryParticipantDto> Opponents { get; set; } = new();
 	public string StartedAt { get; set; }
@@ -1318,9 +1343,10 @@ public partial class ApiClient : Node
 		return SendAuthorizedAsync<StartMatchResultDto>(HttpMethod.Post, "/api/matches/start", body);
 	}
 
-	public Task<ApiResult<FinishMatchResultDto>> FinishMatchAsync(string matchId, string result)
+	public Task<ApiResult<FinishMatchResultDto>> FinishMatchAsync(string matchId, string result, object summary = null)
 	{
-		return SendAuthorizedAsync<FinishMatchResultDto>(HttpMethod.Post, $"/api/matches/{matchId}/finish", new { result });
+		object payload = summary != null ? new { result, summary } : new { result };
+		return SendAuthorizedAsync<FinishMatchResultDto>(HttpMethod.Post, $"/api/matches/{matchId}/finish", payload);
 	}
 
 	public Task<ApiResult<MatchHistoryPageDto>> GetMatchHistoryAsync(int page = 1, int limit = 20)

@@ -103,11 +103,12 @@ public partial class ProfileModal : Control
 	private static readonly Font ProfileOrcishFont = GD.Load<Font>("res://assets/fonts/FZ-Orcish.ttf");
 	private static readonly Texture2D TexHistModalFrame = GD.Load<Texture2D>("res://assets/sprites/ui/avarta_modal_profile/modal_ui/panel_modal_avatar_frame.png");
 	private static readonly Texture2D TexHistTitleBanner = GD.Load<Texture2D>("res://assets/sprites/ui/avarta_modal_profile/modal_ui/banner_modal_title.png");
-	private static readonly Texture2D TexHistCloseX = GD.Load<Texture2D>("res://assets/sprites/ui/battle/btn_close_gold_bamboo.png");
+	private static readonly Texture2D TexHistCloseX = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/btn_close_normal.png");
+	private static readonly Texture2D TexHistCloseXPressed = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/btn_close_pressed.png");
 	private static readonly Texture2D TexHistGridTray = GD.Load<Texture2D>("res://assets/sprites/ui/avarta_modal_profile/modal_ui/panel_grid_tray.png");
 	private static readonly Texture2D TexHistBtnGreen = GD.Load<Texture2D>("res://assets/sprites/ui/inventory_ui/tabs_buttons/btn_open_gift.png");
-	private static readonly Texture2D TexHistBtnRed = GD.Load<Texture2D>("res://assets/sprites/ui/battle/btn_pill_red_bamboo.png");
-	private static readonly Texture2D TexHistPillBronze = GD.Load<Texture2D>("res://assets/sprites/ui/inventory_ui/tabs_buttons/banner_detail_title.png");
+	private static readonly Texture2D TexHistBtnRed = GD.Load<Texture2D>("res://assets/sprites/ui/inventory_ui/tabs_buttons/btn_badge_red.png");
+	private static readonly Texture2D TexHistPillAmber = GD.Load<Texture2D>("res://assets/sprites/ui/inventory_ui/tabs_buttons/btn_badge_amber.png");
 	private static readonly Texture2D TexHistRowWin = GD.Load<Texture2D>("res://assets/sprites/ui/victory_lose/summary/panels/row_player_normal.png");
 	private static readonly Texture2D TexHistRowLose = GD.Load<Texture2D>("res://assets/sprites/ui/victory_lose/summary/panels/row_player_defeat_normal.png");
 	private static readonly Texture2D TexHistIconWin = GD.Load<Texture2D>("res://assets/sprites/ui/victory_lose/summary/icons/icon_trophy_gold.png");
@@ -115,6 +116,7 @@ public partial class ProfileModal : Control
 	private static readonly Texture2D TexHistIconDraw = GD.Load<Texture2D>("res://assets/sprites/ui/victory_lose/summary/icons/icon_rank_diamond.png");
 	private static readonly Texture2D TexHistAvatarGold = GD.Load<Texture2D>("res://assets/sprites/ui/victory_lose/summary/controls/frame_avatar_gold.png");
 	private static readonly Texture2D TexHistAvatarSlate = GD.Load<Texture2D>("res://assets/sprites/ui/victory_lose/summary/controls/frame_avatar_slate.png");
+	private static readonly PackedScene MatchSummaryPageScene = GD.Load<PackedScene>("res://scenes/ui/match_summary_screen.tscn");
 	private Button _matchHistoryBtn;
 	private Control _historyModal;
 	private Control _historyDim;
@@ -123,6 +125,8 @@ public partial class ProfileModal : Control
 	private Label _historyStatusLabel;
 	private Tween _historyTween;
 	private bool _isLoadingHistory = false;
+	private MatchSummaryScreen _detailPage;
+	private Tween _detailTween;
 
 	private PlayerDataManager _data;
 	private Tween _modalTween;
@@ -235,6 +239,7 @@ public partial class ProfileModal : Control
 		_modalTween?.Kill();
 		_avatarPickerTween?.Kill();
 		_historyTween?.Kill();
+		_detailTween?.Kill();
 		if (_data != null)
 		{
 			_data.ProfileChanged -= OnProfileDataChanged;
@@ -285,6 +290,11 @@ public partial class ProfileModal : Control
 	public bool HandleBackRequest()
 	{
 		if (!Visible) return false;
+		if (_detailPage != null && IsInstanceValid(_detailPage) && _detailPage.Visible)
+		{
+			CloseMatchDetailModal();
+			return true;
+		}
 		if (_historyModal != null && _historyModal.Visible)
 		{
 			CloseMatchHistoryModal();
@@ -469,38 +479,7 @@ public partial class ProfileModal : Control
 
 	private void ConfigureAvatarScrollBar()
 	{
-		var vScroll = _avatarScroll?.GetVScrollBar();
-		if (vScroll == null) return;
-
-		var trackTex = GD.Load<Texture2D>("res://assets/sprites/ui/avarta_modal_profile/modal_ui/scrollbar_track.png");
-		var grabberTex = GD.Load<Texture2D>("res://assets/sprites/ui/avarta_modal_profile/modal_ui/scrollbar_grabber.png");
-
-		if (trackTex != null)
-		{
-			var trackStyle = new StyleBoxTexture
-			{
-				Texture = trackTex,
-				TextureMarginTop = 8,
-				TextureMarginBottom = 8
-			};
-			vScroll.AddThemeStyleboxOverride("scroll", trackStyle);
-			vScroll.AddThemeStyleboxOverride("scroll_focus", trackStyle);
-		}
-
-		if (grabberTex != null)
-		{
-			var grabberStyle = new StyleBoxTexture
-			{
-				Texture = grabberTex,
-				TextureMarginTop = 8,
-				TextureMarginBottom = 8
-			};
-			var grabberHover = (StyleBoxTexture)grabberStyle.Duplicate();
-			grabberHover.ModulateColor = new Color(1.12f, 1.12f, 1.12f, 1f);
-			vScroll.AddThemeStyleboxOverride("grabber", grabberStyle);
-			vScroll.AddThemeStyleboxOverride("grabber_highlight", grabberHover);
-			vScroll.AddThemeStyleboxOverride("grabber_pressed", grabberHover);
-		}
+		MobileUiHelper.AttachAutoHideSmoothScrollbar(_avatarScroll);
 	}
 
 	private void BuildAvatarGrid()
@@ -950,7 +929,7 @@ public partial class ProfileModal : Control
 		closeHistBtn.OffsetRight = 2f;
 		closeHistBtn.OffsetBottom = 86f;
 		var closeNormal = MakeTextureBox(TexHistCloseX, 0, 0, 0, 0, 0, 0);
-		var closePressed = MakeTextureBox(TexHistCloseX, 0, 0, 0, 0, 0, 0, new Color(0.88f, 0.88f, 0.88f, 1f));
+		var closePressed = MakeTextureBox(TexHistCloseXPressed ?? TexHistCloseX, 0, 0, 0, 0, 0, 0);
 		closeHistBtn.AddThemeStyleboxOverride("normal", closeNormal);
 		closeHistBtn.AddThemeStyleboxOverride("hover", closeNormal);
 		closeHistBtn.AddThemeStyleboxOverride("pressed", closePressed);
@@ -1119,9 +1098,19 @@ public partial class ProfileModal : Control
 				_historyStatusLabel.Text = string.Empty;
 				_historyStatusLabel.Visible = false;
 			}
+			int renderedCount = 0;
 			foreach (var item in res.Data.Items)
 			{
+				string rKey = (item?.Result ?? string.Empty).Trim().ToLowerInvariant();
+				// Chỉ hiển thị các trận đã hoàn tất (bỏ qua bản ghi đang đấu / chưa kết thúc)
+				if (string.IsNullOrEmpty(rKey) || rKey == "in_progress") continue;
 				_historyListVBox.AddChild(BuildHistoryRow(item));
+				renderedCount++;
+			}
+			if (renderedCount == 0 && _historyStatusLabel != null)
+			{
+				_historyStatusLabel.Visible = true;
+				_historyStatusLabel.Text = "Bạn chưa có trận đấu nào hoàn tất.";
 			}
 		}
 		finally
@@ -1130,9 +1119,9 @@ public partial class ProfileModal : Control
 		}
 	}
 
-	private static Control BuildHistoryRow(MatchHistoryItemDto item)
+	private Control BuildHistoryRow(MatchHistoryItemDto item)
 	{
-		string resKey = (item.Result ?? "in_progress").ToLowerInvariant();
+		string resKey = (item.Result ?? "lose").ToLowerInvariant();
 		bool isWin = resKey == "win";
 		bool isLose = resKey == "lose" || resKey == "left";
 
@@ -1142,18 +1131,41 @@ public partial class ProfileModal : Control
 			"lose" => "THUA",
 			"draw" => "HÒA",
 			"left" => "RỜI TRẬN",
-			_ => "ĐANG ĐẤU"
+			_ => "KẾT THÚC"
 		};
 
 		Texture2D rowTex = isLose ? TexHistRowLose : TexHistRowWin;
 		Color? rowTint = isWin ? new Color(0.95f, 1.06f, 0.98f, 1f) : (Color?)null;
+		Color pressedTint = rowTint.HasValue ? rowTint.Value.Darkened(0.10f) : new Color(0.90f, 0.90f, 0.90f, 1f);
 
-		var panel = new PanelContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-		panel.AddThemeStyleboxOverride("panel", MakeTextureBox(rowTex, 24, 18, 22, 14, 24, 14, rowTint));
+		var rowBtn = new Button
+		{
+			SizeFlagsHorizontal = SizeFlags.ExpandFill,
+			CustomMinimumSize = new Vector2(0, 108),
+			FocusMode = FocusModeEnum.None,
+			MouseDefaultCursorShape = CursorShape.PointingHand
+		};
+		var normStyle = MakeTextureBox(rowTex, 24, 18, 22, 14, 24, 14, rowTint);
+		var pressStyle = MakeTextureBox(rowTex, 24, 18, 22, 14, 24, 14, pressedTint);
+		rowBtn.AddThemeStyleboxOverride("normal", normStyle);
+		rowBtn.AddThemeStyleboxOverride("hover", normStyle);
+		rowBtn.AddThemeStyleboxOverride("pressed", pressStyle);
+		rowBtn.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+		rowBtn.Pressed += () =>
+		{
+			if (MobileUiHelper.WasScrollDraggedRecently) return;
+			MobileUiHelper.HapticLight();
+			OpenMatchDetailModal(item);
+		};
 
-		var row = new HBoxContainer();
+		var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+		row.SetAnchorsPreset(LayoutPreset.FullRect);
+		row.OffsetLeft = 22f;
+		row.OffsetTop = 12f;
+		row.OffsetRight = -24f;
+		row.OffsetBottom = -12f;
 		row.AddThemeConstantOverride("separation", 16);
-		panel.AddChild(row);
+		rowBtn.AddChild(row);
 
 		var resultIcon = new TextureRect
 		{
@@ -1166,20 +1178,22 @@ public partial class ProfileModal : Control
 		};
 		row.AddChild(resultIcon);
 
+		// Đồng bộ 100% cùng 1 kiểu khung lục giác viền vàng cho THẮNG (xanh) / THUA (đỏ) / HÒA (hổ phách)
 		var resultPill = new PanelContainer
 		{
-			CustomMinimumSize = new Vector2(146, 54),
-			SizeFlagsVertical = SizeFlags.ShrinkCenter
+			CustomMinimumSize = new Vector2(154, 54),
+			SizeFlagsVertical = SizeFlags.ShrinkCenter,
+			MouseFilter = MouseFilterEnum.Ignore
 		};
-		Texture2D pillTex = isWin ? TexHistBtnGreen : (isLose ? TexHistBtnRed : TexHistPillBronze);
-		float pillPadBottom = isLose ? 12f : 8f;
-		resultPill.AddThemeStyleboxOverride("panel", MakeTextureBox(pillTex, 26, 14, 12, 6, 12, pillPadBottom));
+		Texture2D pillTex = isWin ? TexHistBtnGreen : (isLose ? TexHistBtnRed : TexHistPillAmber);
+		resultPill.AddThemeStyleboxOverride("panel", MakeTextureBox(pillTex, 36, 18, 16, 6, 16, 8));
 
 		var badgeLbl = new Label
 		{
 			Text = badgeText,
 			HorizontalAlignment = HorizontalAlignment.Center,
-			VerticalAlignment = VerticalAlignment.Center
+			VerticalAlignment = VerticalAlignment.Center,
+			MouseFilter = MouseFilterEnum.Ignore
 		};
 		if (ProfileOrcishFont != null) badgeLbl.AddThemeFontOverride("font", ProfileOrcishFont);
 		badgeLbl.AddThemeFontSizeOverride("font_size", 24);
@@ -1224,17 +1238,11 @@ public partial class ProfileModal : Control
 			row.AddChild(avWrap);
 		}
 
-		var infoVBox = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+		var infoVBox = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore };
 		infoVBox.AddThemeConstantOverride("separation", 4);
 		row.AddChild(infoVBox);
 
-		string modeLabel = item.PlayType switch
-		{
-			"Ranked" => "Xếp hạng",
-			"Bot" => string.IsNullOrWhiteSpace(item.BotDifficulty) ? "Đấu Máy" : $"Đấu Máy ({item.BotDifficulty})",
-			"Custom" => "Phòng Custom",
-			_ => "Đấu Thường"
-		};
+		string modeLabel = FormatHistoryModeLabel(item);
 		string oppText = opp != null
 			? (item.Opponents.Count > 1 ? $"vs {opp.DisplayName} +{item.Opponents.Count - 1}" : $"vs {opp.DisplayName}")
 			: (item.PlayType == "Bot" ? "vs Máy (AI)" : "Trận đấu");
@@ -1242,7 +1250,8 @@ public partial class ProfileModal : Control
 		var topLbl = new Label
 		{
 			Text = $"{modeLabel} · {item.TeamMode} · {item.MapName}  ({oppText})",
-			TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis
+			TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+			MouseFilter = MouseFilterEnum.Ignore
 		};
 		if (ProfileOrcishFont != null) topLbl.AddThemeFontOverride("font", ProfileOrcishFont);
 		topLbl.AddThemeFontSizeOverride("font_size", 28);
@@ -1257,7 +1266,11 @@ public partial class ProfileModal : Control
 		string durText = item.DurationSeconds.HasValue
 			? $"{item.DurationSeconds.Value / 60:00}:{item.DurationSeconds.Value % 60:00}"
 			: string.Empty;
-		var subLbl = new Label { Text = string.IsNullOrEmpty(durText) ? timeText : $"{timeText} · Thời lượng {durText}" };
+		var subLbl = new Label
+		{
+			Text = string.IsNullOrEmpty(durText) ? timeText : $"{timeText} · Thời lượng {durText}",
+			MouseFilter = MouseFilterEnum.Ignore
+		};
 		if (ProfileOrcishFont != null) subLbl.AddThemeFontOverride("font", ProfileOrcishFont);
 		subLbl.AddThemeFontSizeOverride("font_size", 24);
 		subLbl.AddThemeColorOverride("font_color", new Color(0.84f, 0.94f, 0.94f, 0.92f));
@@ -1270,19 +1283,229 @@ public partial class ProfileModal : Control
 		if (item.ExpDelta != 0) rewardParts.Add($"+{item.ExpDelta:N0} EXP");
 		if (item.RpDelta != 0) rewardParts.Add(item.RpDelta > 0 ? $"+{item.RpDelta} RP" : $"{item.RpDelta} RP");
 
+		var rightCol = new VBoxContainer { SizeFlagsVertical = SizeFlags.ShrinkCenter, Alignment = BoxContainer.AlignmentMode.Center, MouseFilter = MouseFilterEnum.Ignore };
+		rightCol.AddThemeConstantOverride("separation", 2);
+		row.AddChild(rightCol);
+
 		var rewardLbl = new Label
 		{
 			Text = rewardParts.Count > 0 ? string.Join(" · ", rewardParts) : "Không thưởng",
 			HorizontalAlignment = HorizontalAlignment.Right,
-			VerticalAlignment = VerticalAlignment.Center
+			VerticalAlignment = VerticalAlignment.Center,
+			MouseFilter = MouseFilterEnum.Ignore
 		};
 		if (ProfileOrcishFont != null) rewardLbl.AddThemeFontOverride("font", ProfileOrcishFont);
 		rewardLbl.AddThemeFontSizeOverride("font_size", 26);
 		rewardLbl.AddThemeColorOverride("font_color", new Color(1f, 0.90f, 0.48f, 1f));
 		rewardLbl.AddThemeColorOverride("font_outline_color", new Color(0.16f, 0.07f, 0.02f, 0.94f));
 		rewardLbl.AddThemeConstantOverride("outline_size", 3);
-		row.AddChild(rewardLbl);
+		rightCol.AddChild(rewardLbl);
 
-		return panel;
+		var hintLbl = new Label
+		{
+			Text = "Xem chi tiết ›",
+			HorizontalAlignment = HorizontalAlignment.Right,
+			MouseFilter = MouseFilterEnum.Ignore
+		};
+		if (ProfileOrcishFont != null) hintLbl.AddThemeFontOverride("font", ProfileOrcishFont);
+		hintLbl.AddThemeFontSizeOverride("font_size", 20);
+		hintLbl.AddThemeColorOverride("font_color", new Color(0.80f, 0.94f, 0.96f, 0.80f));
+		rightCol.AddChild(hintLbl);
+
+		return rowBtn;
+	}
+
+	private static string FormatHistoryModeLabel(MatchHistoryItemDto item) => item.PlayType switch
+	{
+		"Ranked" => "Xếp hạng",
+		"Bot" => string.IsNullOrWhiteSpace(item.BotDifficulty) ? "Đấu Máy" : $"Đấu Máy ({item.BotDifficulty})",
+		"Custom" => "Phòng Custom",
+		_ => "Đấu Thường"
+	};
+
+	/// <summary>
+	/// Mở trang Chi tiết trận đấu TOÀN MÀN HÌNH (tái sử dụng 100% MatchSummaryScreen + nền game) thay cho modal chồng modal.
+	/// </summary>
+	private void OpenMatchDetailModal(MatchHistoryItemDto item)
+	{
+		if (item == null || MatchSummaryPageScene == null) return;
+		if (_detailPage != null && IsInstanceValid(_detailPage))
+		{
+			_detailPage.QueueFree();
+			_detailPage = null;
+		}
+
+		var page = MatchSummaryPageScene.Instantiate<MatchSummaryScreen>();
+		if (page == null) return;
+		page.Name = "MatchHistorySummaryPage";
+		page.SetAnchorsPreset(LayoutPreset.FullRect);
+		page.ZIndex = 40;
+		page.ConfigureForHistory(BuildSummaryFromHistoryItem(item), CloseMatchDetailModal);
+
+		_detailPage = page;
+		AddChild(page);
+		page.MoveToFront();
+		page.Modulate = new Color(1, 1, 1, 0);
+		_detailTween?.Kill();
+		_detailTween = CreateTween();
+		_detailTween.TweenProperty(page, "modulate:a", 1f, 0.16f).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+	}
+
+	private MatchSummaryData BuildSummaryFromHistoryItem(MatchHistoryItemDto item)
+	{
+		string resKey = (item.Result ?? "lose").ToLowerInvariant();
+		bool isWin = resKey == "win";
+		bool isDraw = resKey == "draw";
+		bool isRanked = string.Equals(item.PlayType, "Ranked", StringComparison.OrdinalIgnoreCase);
+		int selfTeam = item.Team == 2 ? 2 : 1;
+		string selfId = item.Participants?.Find(p => p.IsSelf)?.PlayerId
+			?? RealtimeMatchClient.Instance?.SelfPlayerId
+			?? _data?.PlayerId
+			?? string.Empty;
+		string timeStr = DateTimeOffset.TryParse(item.StartedAt, out var dt)
+			? dt.ToLocalTime().ToString("dd/MM HH:mm")
+			: string.Empty;
+
+		var allyRows = new List<MatchSummaryPlayerRow>();
+		var enemyRows = new List<MatchSummaryPlayerRow>();
+		bool hasDetailStats = false;
+		int allyHp = isWin ? 100 : 0;
+		int enemyHp = isWin ? 0 : 100;
+
+		if (item.Summary?.Rows is { Count: > 0 })
+		{
+			hasDetailStats = true;
+			allyHp = selfTeam == 1 ? item.Summary.Team1BaseHpPercent : item.Summary.Team2BaseHpPercent;
+			enemyHp = selfTeam == 1 ? item.Summary.Team2BaseHpPercent : item.Summary.Team1BaseHpPercent;
+			foreach (var sr in item.Summary.Rows)
+			{
+				bool isSelfRow = (!string.IsNullOrEmpty(selfId) && sr.PlayerId == selfId)
+					|| (string.IsNullOrEmpty(sr.PlayerId) && sr.Team == selfTeam && allyRows.Count == 0 && string.Equals(sr.DisplayName, _data?.PlayerName, StringComparison.OrdinalIgnoreCase));
+				bool isAlly = sr.Team == selfTeam;
+				var mapped = new MatchSummaryPlayerRow
+				{
+					PlayerId = sr.PlayerId ?? string.Empty,
+					DisplayName = string.IsNullOrWhiteSpace(sr.DisplayName) ? "Thương lái" : sr.DisplayName,
+					Level = Mathf.Max(1, sr.Level),
+					AvatarStyleIndex = PlayerAvatarCatalog.ClampIndex(sr.AvatarStyleIndex),
+					Team = sr.Team == 2 ? 2 : 1,
+					UnitsDeployed = Mathf.Max(0, sr.UnitsDeployed),
+					Kills = Mathf.Max(0, sr.Kills),
+					Damage = Mathf.Max(0, sr.Damage),
+					MarketLevel = Mathf.Clamp(sr.MarketLevel, 1, 3),
+					RankPointsDelta = isSelfRow ? item.RpDelta : sr.RankPointsDelta,
+					IsSelf = isSelfRow,
+					IsAllyTeam = isAlly,
+					IsMvp = sr.IsMvp,
+					IsSvp = sr.IsSvp
+				};
+				if (isAlly) allyRows.Add(mapped);
+				else enemyRows.Add(mapped);
+			}
+		}
+
+		if (allyRows.Count == 0 && enemyRows.Count == 0)
+		{
+			if (item.Participants != null)
+			{
+				foreach (var p in item.Participants)
+				{
+					bool isAlly = p.Team == selfTeam;
+					var mapped = new MatchSummaryPlayerRow
+					{
+						PlayerId = p.PlayerId ?? string.Empty,
+						DisplayName = string.IsNullOrWhiteSpace(p.DisplayName) ? "Thương lái" : p.DisplayName,
+						Level = Mathf.Max(1, p.Level),
+						AvatarStyleIndex = PlayerAvatarCatalog.ClampIndex(p.AvatarStyleIndex),
+						Team = p.Team == 2 ? 2 : 1,
+						RankPointsDelta = p.IsSelf ? item.RpDelta : 0,
+						IsSelf = p.IsSelf,
+						IsAllyTeam = isAlly,
+						IsMvp = string.Equals(p.Result, "win", StringComparison.OrdinalIgnoreCase),
+						IsSvp = string.Equals(p.Result, "lose", StringComparison.OrdinalIgnoreCase) && p.IsSelf
+					};
+					if (isAlly) allyRows.Add(mapped);
+					else enemyRows.Add(mapped);
+				}
+			}
+		}
+
+		if (allyRows.Count == 0)
+		{
+			allyRows.Add(new MatchSummaryPlayerRow
+			{
+				DisplayName = _data?.PlayerName ?? "Bạn",
+				Level = _data?.PlayerLevel ?? 1,
+				AvatarStyleIndex = _data?.AvatarStyleIndex ?? 0,
+				Team = selfTeam,
+				RankPointsDelta = item.RpDelta,
+				IsSelf = true,
+				IsAllyTeam = true,
+				IsMvp = isWin,
+				IsSvp = !isWin && !isDraw
+			});
+		}
+
+		if (enemyRows.Count == 0)
+		{
+			string oppFallback = string.Equals(item.PlayType, "Bot", StringComparison.OrdinalIgnoreCase)
+				? GameCatalog.GetActiveBotEnemyName(0)
+				: "Đối thủ";
+			enemyRows.Add(new MatchSummaryPlayerRow
+			{
+				DisplayName = oppFallback,
+				Level = Mathf.Max(1, _data?.PlayerLevel ?? 1),
+				AvatarStyleIndex = 1,
+				Team = selfTeam == 1 ? 2 : 1,
+				IsSelf = false,
+				IsAllyTeam = false,
+				IsMvp = !isWin && !isDraw,
+				IsSvp = isWin
+			});
+		}
+
+		return new MatchSummaryData
+		{
+			MatchId = item.MatchId ?? string.Empty,
+			Victory = isWin,
+			IsDraw = isDraw,
+			IsRanked = isRanked,
+			IsOnlinePvp = !string.Equals(item.PlayType, "Bot", StringComparison.OrdinalIgnoreCase),
+			HasDetailedStats = hasDetailStats,
+			TeamModeLabel = string.IsNullOrWhiteSpace(item.TeamMode) ? "1v1" : item.TeamMode,
+			MapName = string.IsNullOrWhiteSpace(item.MapName) ? "Chợ đầu mối" : item.MapName,
+			PlayTypeLabel = FormatHistoryModeLabel(item),
+			StartedAtText = timeStr,
+			AllyBaseHpPercent = allyHp,
+			EnemyBaseHpPercent = enemyHp,
+			DurationSeconds = item.DurationSeconds ?? item.Summary?.DurationSeconds ?? 0,
+			SelfRow = allyRows[0],
+			OpponentRow = enemyRows[0],
+			AllyRows = allyRows,
+			EnemyRows = enemyRows,
+			CoinsDelta = item.CoinsDelta,
+			RauDelta = item.RauDelta,
+			ExpDelta = item.ExpDelta,
+			RpDelta = item.RpDelta,
+			RankTierAfter = _data?.CurrentSeasonRankIndex ?? 0,
+			RankPointsAfter = _data?.CurrentRankPoints ?? 0,
+			LevelAfter = _data?.PlayerLevel ?? 1,
+			ExpAfter = _data?.PlayerExp ?? 0,
+			ExpToNextLevel = _data?.PlayerExpToNextLevel ?? 2000
+		};
+	}
+
+	private void CloseMatchDetailModal()
+	{
+		if (_detailPage == null || !IsInstanceValid(_detailPage)) return;
+		var target = _detailPage;
+		_detailPage = null;
+		_detailTween?.Kill();
+		_detailTween = CreateTween();
+		_detailTween.TweenProperty(target, "modulate:a", 0f, 0.14f);
+		_detailTween.TweenCallback(Callable.From(() =>
+		{
+			if (IsInstanceValid(target)) target.QueueFree();
+		}));
 	}
 }

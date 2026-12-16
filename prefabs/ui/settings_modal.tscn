@@ -4,7 +4,7 @@
 [ext_resource type="FontFile" uid="uid://cjd25dmr5o11b" path="res://assets/fonts/FZ-Orcish.ttf" id="3_font"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/avarta_modal_profile/modal_ui/panel_modal_avatar_frame.png" id="4_modal_bg"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/avarta_modal_profile/modal_ui/banner_modal_title.png" id="5_title_banner"]
-[ext_resource type="Texture2D" path="res://assets/sprites/ui/battle/btn_close_gold_bamboo.png" id="6_btn_close"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_close_normal.png" id="6_btn_close"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/inventory_ui/panels/box_detail_desc.png" id="7_desc_box"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/avarta_modal_profile/modal_ui/btn_cancel.png" id="8_btn_teal"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/battle/btn_pill_red_bamboo.png" id="9_btn_red"]

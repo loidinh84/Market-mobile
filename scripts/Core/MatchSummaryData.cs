@@ -9,6 +9,7 @@ public sealed class MatchSummaryPlayerRow
 	public int Level { get; set; } = 1;
 	public int AvatarStyleIndex { get; set; } = 0;
 	public int Team { get; set; } = 1;
+	public int UnitsDeployed { get; set; } = 0;
 	public int Kills { get; set; } = 0;
 	public int Damage { get; set; } = 0;
 	public int MarketLevel { get; set; } = 1;
@@ -23,8 +24,16 @@ public sealed class MatchSummaryData
 {
 	public string MatchId { get; set; } = string.Empty;
 	public bool Victory { get; set; } = true;
+	public bool IsDraw { get; set; } = false;
+	public bool IsRanked { get; set; } = false;
 	public bool IsOnlinePvp { get; set; } = false;
+	public bool HasDetailedStats { get; set; } = true;
 	public string TeamModeLabel { get; set; } = "1v1";
+	public string MapName { get; set; } = string.Empty;
+	public string PlayTypeLabel { get; set; } = string.Empty;
+	public string StartedAtText { get; set; } = string.Empty;
+	public int AllyBaseHpPercent { get; set; } = 0;
+	public int EnemyBaseHpPercent { get; set; } = 0;
 	public int DurationSeconds { get; set; } = 180;
 
 	public MatchSummaryPlayerRow SelfRow { get; set; } = new();

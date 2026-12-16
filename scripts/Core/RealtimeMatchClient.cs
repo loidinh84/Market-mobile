@@ -533,14 +533,15 @@ public partial class RealtimeMatchClient : Node
 		});
 	}
 
-	public void SendBattleFinishReport(int? winnerTeam, string result = null, bool authoritative = false)
+	public void SendBattleFinishReport(int? winnerTeam, string result = null, bool authoritative = false, object summary = null)
 	{
 		if (!IsInOnlinePvpMatch) return;
 		SendMessage("battle_finish_report", new
 		{
 			winnerTeam,
 			result,
-			authoritative
+			authoritative,
+			summary
 		});
 	}
 

@@ -724,7 +724,7 @@ public partial class LobbyScreen : Control
 		_matchmaking.StartSearch(playType, teamMode, mapId);
 	}
 
-	private PanelContainer _searchTipBanner;
+	private Control _searchTipBanner;
 	private Label _searchTipLabel;
 	private Tween _searchTipTween;
 	private int _searchTipStartIdx = 0;
@@ -754,9 +754,12 @@ public partial class LobbyScreen : Control
 		}
 	}
 
+	private const int SearchTipDelaySeconds = 5;
+
 	private void UpdateSearchTipBanner(bool show, int elapsedSeconds)
 	{
-		if (!show)
+		// Chỉ hiện mẹo tìm trận sau khi đã chờ tối thiểu 5 giây (không hiện tức thì ngay khi bấm Bắt đầu)
+		if (!show || _currentTabIndex != 0 || elapsedSeconds < SearchTipDelaySeconds)
 		{
 			if (IsInstanceValid(_searchTipBanner)) _searchTipBanner.Visible = false;
 			return;
@@ -765,59 +768,34 @@ public partial class LobbyScreen : Control
 		if (!IsInstanceValid(_searchTipBanner))
 		{
 			var host = _modalOverlayHost ?? (Control)this;
-			_searchTipBanner = new PanelContainer
-			{
-				Name = "SearchGameplayTipBanner",
-				MouseFilter = MouseFilterEnum.Ignore,
-				Visible = false
-			};
-			_searchTipBanner.SetAnchorsPreset(LayoutPreset.CenterBottom);
-			_searchTipBanner.OffsetLeft = -460f;
-			_searchTipBanner.OffsetRight = 320f;
-			_searchTipBanner.OffsetTop = -92f;
-			_searchTipBanner.OffsetBottom = -26f;
-			_searchTipBanner.AddThemeStyleboxOverride("panel", new StyleBoxFlat
-			{
-				BgColor = new Color(0.03f, 0.16f, 0.21f, 0.92f),
-				BorderWidthLeft = 2,
-				BorderWidthTop = 2,
-				BorderWidthRight = 2,
-				BorderWidthBottom = 2,
-				BorderColor = new Color(0.95f, 0.80f, 0.36f, 0.82f),
-				CornerRadiusTopLeft = 18,
-				CornerRadiusTopRight = 18,
-				CornerRadiusBottomRight = 18,
-				CornerRadiusBottomLeft = 18,
-				ContentMarginLeft = 22,
-				ContentMarginTop = 8,
-				ContentMarginRight = 22,
-				ContentMarginBottom = 8
-			});
-
-			_searchTipLabel = new Label
-			{
-				HorizontalAlignment = HorizontalAlignment.Center,
-				VerticalAlignment = VerticalAlignment.Center,
-				AutowrapMode = TextServer.AutowrapMode.WordSmart,
-				MouseFilter = MouseFilterEnum.Ignore
-			};
-			if (LobbyOrcishFont != null) _searchTipLabel.AddThemeFontOverride("font", LobbyOrcishFont);
-			_searchTipLabel.AddThemeFontSizeOverride("font_size", 23);
-			_searchTipLabel.AddThemeColorOverride("font_color", new Color(1f, 0.95f, 0.78f, 0.98f));
-			_searchTipBanner.AddChild(_searchTipLabel);
+			_searchTipBanner = MobileUiHelper.CreateSoftScrimBanner(
+				"SearchGameplayTipBanner",
+				out _searchTipLabel,
+				fontSize: 24,
+				padX: 84f,
+				padY: 18f);
+			_searchTipBanner.Visible = false;
+			// Dải mờ cao thoáng (84px) ở khoảng trống phía trên nhân vật, chữ rộng rãi không sát mép trên/dưới và không che khung chat
+			_searchTipBanner.SetAnchorsPreset(LayoutPreset.CenterTop);
+			_searchTipBanner.OffsetLeft = -560f;
+			_searchTipBanner.OffsetRight = 560f;
+			_searchTipBanner.OffsetTop = 104f;
+			_searchTipBanner.OffsetBottom = 188f;
 			host.AddChild(_searchTipBanner);
 		}
 
-		int nextIdx = (_searchTipStartIdx + (elapsedSeconds / 4)) % MobileUiHelper.GameplayTips.Length;
+		int tipStep = (elapsedSeconds - SearchTipDelaySeconds) / 5;
+		int nextIdx = (_searchTipStartIdx + tipStep) % MobileUiHelper.GameplayTips.Length;
+		bool justAppeared = !_searchTipBanner.Visible;
 		_searchTipBanner.Visible = true;
-		if (nextIdx != _lastShownTipIdx && IsInstanceValid(_searchTipLabel))
+		if (justAppeared || (nextIdx != _lastShownTipIdx && IsInstanceValid(_searchTipLabel)))
 		{
 			_lastShownTipIdx = nextIdx;
 			_searchTipLabel.Text = MobileUiHelper.GetGameplayTip(nextIdx);
 			_searchTipTween?.Kill();
-			_searchTipBanner.Modulate = new Color(1, 1, 1, 0.35f);
+			_searchTipBanner.Modulate = new Color(1, 1, 1, 0f);
 			_searchTipTween = CreateTween();
-			_searchTipTween.TweenProperty(_searchTipBanner, "modulate:a", 1f, 0.26f);
+			_searchTipTween.TweenProperty(_searchTipBanner, "modulate:a", 1f, 0.30f);
 		}
 	}
 
@@ -982,6 +960,10 @@ public partial class LobbyScreen : Control
 		if (_nameBanner != null) _nameBanner.Visible = isLobby;
 		if (_rightColumn != null) _rightColumn.Visible = isLobby;
 		if (_chatBox != null) _chatBox.Visible = isLobby;
+		if (IsInstanceValid(_searchTipBanner))
+		{
+			_searchTipBanner.Visible = isLobby && _matchmaking != null && _matchmaking.IsSearching && _matchmaking.ElapsedSeconds >= SearchTipDelaySeconds;
+		}
 		if (_settingsPanel != null) _settingsPanel.Visible = isInventory;
 		_leftSidebar?.SetSettingButtonVisible(!isLobby);
 
@@ -1616,27 +1598,11 @@ public partial class LobbyScreen : Control
 				Visible = false
 			};
 			_lobbyToastPanel.SetAnchorsPreset(LayoutPreset.CenterTop);
-			_lobbyToastPanel.OffsetLeft = -390f;
-			_lobbyToastPanel.OffsetRight = 390f;
-			_lobbyToastPanel.OffsetTop = 26f;
+			_lobbyToastPanel.OffsetLeft = -420f;
+			_lobbyToastPanel.OffsetRight = 420f;
+			_lobbyToastPanel.OffsetTop = 24f;
 			_lobbyToastPanel.OffsetBottom = 96f;
-			_lobbyToastPanel.AddThemeStyleboxOverride("panel", new StyleBoxFlat
-			{
-				BgColor = new Color(0.12f, 0.08f, 0.22f, 0.94f),
-				BorderWidthLeft = 2,
-				BorderWidthTop = 2,
-				BorderWidthRight = 2,
-				BorderWidthBottom = 2,
-				BorderColor = new Color(1f, 0.80f, 0.34f, 0.95f),
-				CornerRadiusTopLeft = 14,
-				CornerRadiusTopRight = 14,
-				CornerRadiusBottomRight = 14,
-				CornerRadiusBottomLeft = 14,
-				ContentMarginLeft = 20,
-				ContentMarginRight = 20,
-				ContentMarginTop = 10,
-				ContentMarginBottom = 10
-			});
+			_lobbyToastPanel.AddThemeStyleboxOverride("panel", MobileUiHelper.CreateSoftFrostedStyle(new Color(0.03f, 0.12f, 0.16f, 0.84f), padH: 36f, padV: 14f, radius: 26));
 
 			_lobbyToastLabel = new Label
 			{
@@ -1646,8 +1612,10 @@ public partial class LobbyScreen : Control
 				MouseFilter = MouseFilterEnum.Ignore
 			};
 			if (LobbyOrcishFont != null) _lobbyToastLabel.AddThemeFontOverride("font", LobbyOrcishFont);
-			_lobbyToastLabel.AddThemeFontSizeOverride("font_size", 28);
-			_lobbyToastLabel.AddThemeColorOverride("font_color", new Color(1f, 0.95f, 0.82f, 1f));
+			_lobbyToastLabel.AddThemeFontSizeOverride("font_size", 27);
+			_lobbyToastLabel.AddThemeColorOverride("font_color", new Color(1f, 0.96f, 0.86f, 1f));
+			_lobbyToastLabel.AddThemeColorOverride("font_outline_color", new Color(0.02f, 0.08f, 0.10f, 0.88f));
+			_lobbyToastLabel.AddThemeConstantOverride("outline_size", 3);
 			_lobbyToastPanel.AddChild(_lobbyToastLabel);
 			host.AddChild(_lobbyToastPanel);
 		}
@@ -1678,27 +1646,11 @@ public partial class LobbyScreen : Control
 			Visible = false
 		};
 		_customInviteBanner.SetAnchorsPreset(LayoutPreset.CenterTop);
-		_customInviteBanner.OffsetLeft = -440f;
-		_customInviteBanner.OffsetRight = 440f;
+		_customInviteBanner.OffsetLeft = -460f;
+		_customInviteBanner.OffsetRight = 460f;
 		_customInviteBanner.OffsetTop = 98f;
-		_customInviteBanner.OffsetBottom = 178f;
-		_customInviteBanner.AddThemeStyleboxOverride("panel", new StyleBoxFlat
-		{
-			BgColor = new Color(0.10f, 0.22f, 0.26f, 0.96f),
-			BorderWidthLeft = 3,
-			BorderWidthTop = 3,
-			BorderWidthRight = 3,
-			BorderWidthBottom = 3,
-			BorderColor = new Color(0.42f, 0.94f, 0.72f, 1f),
-			CornerRadiusTopLeft = 16,
-			CornerRadiusTopRight = 16,
-			CornerRadiusBottomRight = 16,
-			CornerRadiusBottomLeft = 16,
-			ContentMarginLeft = 18,
-			ContentMarginRight = 18,
-			ContentMarginTop = 10,
-			ContentMarginBottom = 10
-		});
+		_customInviteBanner.OffsetBottom = 180f;
+		_customInviteBanner.AddThemeStyleboxOverride("panel", MobileUiHelper.CreateSoftFrostedStyle(new Color(0.03f, 0.16f, 0.20f, 0.88f), padH: 26f, padV: 14f, radius: 24));
 
 		var hbox = new HBoxContainer();
 		hbox.AddThemeConstantOverride("separation", 12);
@@ -1779,24 +1731,23 @@ public partial class LobbyScreen : Control
 		center.SetAnchorsPreset(LayoutPreset.FullRect);
 		_customRoomModal.AddChild(center);
 
-		var card = new PanelContainer { CustomMinimumSize = new Vector2(860, 540), MouseFilter = MouseFilterEnum.Stop };
-		card.AddThemeStyleboxOverride("panel", new StyleBoxFlat
-		{
-			BgColor = new Color(0.14f, 0.11f, 0.22f, 0.98f),
-			BorderWidthLeft = 3,
-			BorderWidthTop = 3,
-			BorderWidthRight = 3,
-			BorderWidthBottom = 3,
-			BorderColor = new Color(0.95f, 0.78f, 0.34f, 0.95f),
-			CornerRadiusTopLeft = 20,
-			CornerRadiusTopRight = 20,
-			CornerRadiusBottomRight = 20,
-			CornerRadiusBottomLeft = 20,
-			ContentMarginLeft = 26,
-			ContentMarginRight = 26,
-			ContentMarginTop = 22,
-			ContentMarginBottom = 22
-		});
+		var card = new PanelContainer { CustomMinimumSize = new Vector2(880, 560), MouseFilter = MouseFilterEnum.Stop };
+		var modalFrameTex = GD.Load<Texture2D>("res://assets/sprites/ui/avarta_modal_profile/modal_ui/panel_modal_avatar_frame.png");
+		StyleBox cardStyle = modalFrameTex != null
+			? new StyleBoxTexture
+			{
+				Texture = modalFrameTex,
+				TextureMarginLeft = 64,
+				TextureMarginTop = 64,
+				TextureMarginRight = 64,
+				TextureMarginBottom = 64,
+				ContentMarginLeft = 42,
+				ContentMarginRight = 42,
+				ContentMarginTop = 34,
+				ContentMarginBottom = 34
+			}
+			: MobileUiHelper.CreateSoftFrostedStyle(new Color(0.06f, 0.20f, 0.24f, 0.94f), padH: 34f, padV: 28f, radius: 24);
+		card.AddThemeStyleboxOverride("panel", cardStyle);
 		center.AddChild(card);
 
 		var rootVBox = new VBoxContainer();
@@ -2085,24 +2036,40 @@ public partial class LobbyScreen : Control
 			MouseDefaultCursorShape = CursorShape.PointingHand
 		};
 		if (LobbyOrcishFont != null) btn.AddThemeFontOverride("font", LobbyOrcishFont);
-		btn.AddThemeFontSizeOverride("font_size", 28);
+		btn.AddThemeFontSizeOverride("font_size", 26);
 		btn.AddThemeColorOverride("font_color", Colors.White);
+		btn.AddThemeColorOverride("font_outline_color", new Color(0.12f, 0.06f, 0.02f, 0.90f));
+		btn.AddThemeConstantOverride("outline_size", 4);
 
-		var style = new StyleBoxFlat
-		{
-			BgColor = bgColor,
-			CornerRadiusTopLeft = 12,
-			CornerRadiusTopRight = 12,
-			CornerRadiusBottomRight = 12,
-			CornerRadiusBottomLeft = 12,
-			ContentMarginLeft = 16,
-			ContentMarginRight = 16,
-			ContentMarginTop = 8,
-			ContentMarginBottom = 8
-		};
+		// Dùng bộ asset nút đồng bộ (btn_open_gift / btn_cancel_active / btn_modal_tab_active) với margin đúng tỉ lệ ảnh
+		bool isGreen = bgColor.G > bgColor.R + 0.15f && bgColor.G >= bgColor.B;
+		bool isRed = bgColor.R > bgColor.G + 0.15f && bgColor.R > bgColor.B + 0.15f;
+		string assetPath = isGreen
+			? "res://assets/sprites/ui/inventory_ui/tabs_buttons/btn_open_gift.png"
+			: isRed
+				? "res://assets/sprites/ui/buttons/btn_cancel_active.png"
+				: "res://assets/sprites/ui/buttons/btn_modal_tab_active.png";
+		float mX = isGreen ? 36f : (isRed ? 26f : 30f);
+		float mY = isGreen ? 18f : (isRed ? 12f : 14f);
+		var tex = GD.Load<Texture2D>(assetPath);
+		StyleBox style = tex != null
+			? new StyleBoxTexture
+			{
+				Texture = tex,
+				TextureMarginLeft = mX,
+				TextureMarginTop = mY,
+				TextureMarginRight = mX,
+				TextureMarginBottom = mY,
+				ContentMarginLeft = 18,
+				ContentMarginRight = 18,
+				ContentMarginTop = 8,
+				ContentMarginBottom = 8
+			}
+			: MobileUiHelper.CreateSoftFrostedStyle(bgColor, padH: 18f, padV: 8f, radius: 18);
 		btn.AddThemeStyleboxOverride("normal", style);
 		btn.AddThemeStyleboxOverride("hover", style);
 		btn.AddThemeStyleboxOverride("pressed", style);
+		btn.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
 		return btn;
 	}
 

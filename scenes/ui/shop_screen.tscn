@@ -16,7 +16,7 @@
 [ext_resource type="Texture2D" uid="uid://c6316kqnef77g" path="res://assets/sprites/icons/Add.svg" id="14_add"]
 [ext_resource type="Texture2D" uid="uid://c0qmyw32bvisi" path="res://assets/sprites/icons/remove.svg" id="15_remove"]
 [ext_resource type="Texture2D" path="res://assets/sprites/icons/modal_form.png" id="16_modal_form"]
-[ext_resource type="Texture2D" path="res://assets/sprites/icons/btn_close_x.png" id="17_btn_close_x"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_close_normal.png" id="17_btn_close_x"]
 [ext_resource type="Texture2D" path="res://assets/sprites/icons/btn_huy_do_son.png" id="18_btn_huy"]
 [ext_resource type="Texture2D" path="res://assets/sprites/icons/btn_mua_ngay_xanh_tre.png" id="19_btn_mua"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/shop_ui/tabs/tab_shop_active.png" id="20_tab_active"]
@@ -88,20 +88,18 @@ texture_margin_bottom = 18.0
 modulate_color = Color(0.88, 0.88, 0.88, 1)
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_toast"]
-content_margin_left = 30.0
-content_margin_top = 14.0
-content_margin_right = 30.0
-content_margin_bottom = 14.0
-bg_color = Color(0.11, 0.56, 0.32, 0.96)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.55, 1, 0.72, 0.95)
-corner_radius_top_left = 16
-corner_radius_top_right = 16
-corner_radius_bottom_right = 16
-corner_radius_bottom_left = 16
+content_margin_left = 36.0
+content_margin_top = 15.0
+content_margin_right = 36.0
+content_margin_bottom = 15.0
+bg_color = Color(0.04, 0.22, 0.18, 0.86)
+corner_radius_top_left = 24
+corner_radius_top_right = 24
+corner_radius_bottom_right = 24
+corner_radius_bottom_left = 24
+shadow_color = Color(0, 0, 0, 0.28)
+shadow_size = 10
+shadow_offset = Vector2(0, 4)
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_buy_dialog"]
 content_margin_left = 36.0
