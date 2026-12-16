@@ -10,6 +10,8 @@ export_credentials.cfg
 
 # C# / .NET build artifacts & user-specific files
 bin/
+!addons/market_notifications/bin/
+!addons/market_notifications/bin/*.aar
 obj/
 .vs/
 *.user
@@ -34,6 +36,7 @@ exports/
 *.mobileprovision
 .env
 .env.local
+google-services.json
 
 # IDEs (giữ lại cấu hình dùng chung trong .vscode)
 .idea/

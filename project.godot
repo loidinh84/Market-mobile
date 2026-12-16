@@ -21,6 +21,7 @@ ApiClient="*res://scripts/Core/ApiClient.cs"
 PlayerDataManager="*res://scripts/Core/PlayerDataManager.cs"
 RealtimeMatchClient="*res://scripts/Core/RealtimeMatchClient.cs"
 AudioManager="*res://scripts/Core/AudioManager.cs"
+NotificationManager="*res://scripts/Core/NotificationManager.cs"
 
 [display]
 
@@ -35,6 +36,10 @@ window/handheld/orientation=4
 [dotnet]
 
 project/assembly_name="Market-mobile"
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/market_notifications/plugin.cfg")
 
 [gui]
 
@@ -55,8 +60,8 @@ pointing/emulate_touch_from_mouse=true
 [rendering]
 
 textures/canvas_textures/default_texture_filter=2
-anti_aliasing/quality/msaa_2d=2
 rendering_device/driver.windows="d3d12"
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
+anti_aliasing/quality/msaa_2d=2

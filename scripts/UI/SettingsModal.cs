@@ -25,6 +25,8 @@ public partial class SettingsModal : Control
 	private Panel _knob;
 	private Button _redDotSwitchBtn;
 	private Panel _redDotKnob;
+	private Button _pushNotifySwitchBtn;
+	private Panel _pushNotifyKnob;
 	private Button _langBtn;
 	private Label _langBtnLabel;
 	private Button _logoutBtn;
@@ -45,9 +47,11 @@ public partial class SettingsModal : Control
 
 	private bool _isMuted = false;
 	private bool _showRedDot = true;
+	private bool _pushNotifyEnabled = true;
 	private int _langIndex = 0; // 0 = Tiếng Việt, 1 = English
 	private Tween _knobTween;
 	private Tween _redDotKnobTween;
+	private Tween _pushNotifyKnobTween;
 	private Tween _modalTween;
 
 	private static readonly StyleBoxFlat StyleSwitchOn = CreateSwitchStyle(new Color(0.20f, 0.68f, 0.36f, 1f));
@@ -69,6 +73,8 @@ public partial class SettingsModal : Control
 		_knob = GetNodeOrNull<Panel>("Center/DialogFrame/BodyRoot/MainVBox/RowSound/SoundSwitchBtn/Knob");
 		_redDotSwitchBtn = GetNodeOrNull<Button>("Center/DialogFrame/BodyRoot/MainVBox/RowRedDot/RedDotSwitchBtn");
 		_redDotKnob = GetNodeOrNull<Panel>("Center/DialogFrame/BodyRoot/MainVBox/RowRedDot/RedDotSwitchBtn/Knob");
+		_pushNotifySwitchBtn = GetNodeOrNull<Button>("Center/DialogFrame/BodyRoot/MainVBox/RowPushNotify/PushNotifySwitchBtn");
+		_pushNotifyKnob = GetNodeOrNull<Panel>("Center/DialogFrame/BodyRoot/MainVBox/RowPushNotify/PushNotifySwitchBtn/Knob");
 		_langBtn = GetNodeOrNull<Button>("Center/DialogFrame/BodyRoot/MainVBox/RowLanguage/LangBtn");
 		_langBtnLabel = GetNodeOrNull<Label>("Center/DialogFrame/BodyRoot/MainVBox/RowLanguage/LangBtn/BtnLabel");
 		_logoutBtn = GetNodeOrNull<Button>("Center/DialogFrame/BodyRoot/MainVBox/LogoutRow/LogoutBtn")
@@ -107,6 +113,11 @@ public partial class SettingsModal : Control
 			_redDotSwitchBtn.Pressed += OnRedDotSwitchPressed;
 		}
 
+		if (_pushNotifySwitchBtn != null)
+		{
+			_pushNotifySwitchBtn.Pressed += OnPushNotifySwitchPressed;
+		}
+
 		if (_langBtn != null)
 		{
 			_langBtn.Pressed += OnLanguagePressed;
@@ -119,6 +130,7 @@ public partial class SettingsModal : Control
 
 		SyncFromAudioServer();
 		SyncRedDotSwitch(animate: false);
+		SyncPushNotifySwitch(animate: false);
 		UIButtonHelper.AttachToAllButtons(this);
 	}
 
@@ -126,6 +138,7 @@ public partial class SettingsModal : Control
 	{
 		_knobTween?.Kill();
 		_redDotKnobTween?.Kill();
+		_pushNotifyKnobTween?.Kill();
 		_modalTween?.Kill();
 	}
 
@@ -133,6 +146,7 @@ public partial class SettingsModal : Control
 	{
 		SyncFromAudioServer();
 		SyncRedDotSwitch(animate: false);
+		SyncPushNotifySwitch(animate: false);
 		RefreshDeleteAccountVisibility();
 		CloseDeleteConfirmModal();
 		Visible = true;
@@ -349,6 +363,57 @@ public partial class SettingsModal : Control
 			else
 			{
 				_redDotKnob.Position = new Vector2(targetX, _redDotKnob.Position.Y);
+			}
+		}
+	}
+
+	private void SyncPushNotifySwitch(bool animate)
+	{
+		var data = PlayerDataManager.Instance ?? GetNodeOrNull<PlayerDataManager>("/root/PlayerDataManager");
+		_pushNotifyEnabled = data?.PushNotificationsEnabled ?? true;
+		UpdatePushNotifySwitchVisual(animate);
+	}
+
+	private void OnPushNotifySwitchPressed()
+	{
+		_pushNotifyEnabled = !_pushNotifyEnabled;
+		var notifier = NotificationManager.Instance ?? GetNodeOrNull<NotificationManager>("/root/NotificationManager");
+		if (notifier != null)
+		{
+			notifier.SetPushNotificationsEnabled(_pushNotifyEnabled);
+		}
+		else
+		{
+			var data = PlayerDataManager.Instance ?? GetNodeOrNull<PlayerDataManager>("/root/PlayerDataManager");
+			data?.SetPushNotificationsEnabled(_pushNotifyEnabled);
+		}
+		UpdatePushNotifySwitchVisual(animate: true);
+	}
+
+	private void UpdatePushNotifySwitchVisual(bool animate)
+	{
+		var style = _pushNotifyEnabled ? StyleSwitchOn : StyleSwitchOff;
+		if (_pushNotifySwitchBtn != null)
+		{
+			_pushNotifySwitchBtn.AddThemeStyleboxOverride("normal", style);
+			_pushNotifySwitchBtn.AddThemeStyleboxOverride("hover", style);
+			_pushNotifySwitchBtn.AddThemeStyleboxOverride("pressed", style);
+		}
+
+		if (_pushNotifyKnob != null)
+		{
+			float targetX = _pushNotifyEnabled ? KnobOnX : KnobOffX;
+			if (animate)
+			{
+				_pushNotifyKnobTween?.Kill();
+				_pushNotifyKnobTween = CreateTween();
+				_pushNotifyKnobTween.TweenProperty(_pushNotifyKnob, "position:x", targetX, 0.16f)
+					.SetTrans(Tween.TransitionType.Quad)
+					.SetEase(Tween.EaseType.Out);
+			}
+			else
+			{
+				_pushNotifyKnob.Position = new Vector2(targetX, _pushNotifyKnob.Position.Y);
 			}
 		}
 	}
@@ -801,6 +866,7 @@ public partial class SettingsModal : Control
 			if (res.Success)
 			{
 				RealtimeMatchClient.Instance?.Disconnect();
+				NotificationManager.Instance?.CancelAllLocalReminders();
 				PlayerDataManager.Instance?.ResetAllData();
 				PlayerDataManager.Instance?.ClearOnlineSession();
 				SetDeleteStatus("Tài khoản đã được xóa vĩnh viễn!", new Color(0.48f, 0.96f, 0.68f, 1f));

@@ -107,6 +107,9 @@ public partial class PlayerDataManager : Node
     [Signal]
     public delegate void RedDotSettingChangedEventHandler(bool enabled);
 
+    [Signal]
+    public delegate void PushNotificationSettingChangedEventHandler(bool enabled);
+
     private const string SaveFilePath = "user://save_data.json";
     private const string DefaultPlayerName = "Nguyễn Văn A";
     private const string DefaultPlayerId = "123467";
@@ -169,6 +172,8 @@ public partial class PlayerDataManager : Node
     public bool PendingInitialNameSetup { get; set; } = false;
     public bool NeedsInitialNameSetup { get; private set; } = false;
     public bool ShowRedDotReminders { get; private set; } = true;
+    public bool PushNotificationsEnabled { get; private set; } = true;
+    public bool HasPromptedNotificationPermission { get; private set; } = false;
 
     public void SetShowRedDotReminders(bool enabled)
     {
@@ -176,6 +181,31 @@ public partial class PlayerDataManager : Node
         ShowRedDotReminders = enabled;
         SaveToDisk();
         EmitSignal(SignalName.RedDotSettingChanged, enabled);
+    }
+
+    public void SetPushNotificationsEnabled(bool enabled)
+    {
+        if (PushNotificationsEnabled == enabled) return;
+        PushNotificationsEnabled = enabled;
+        SaveToDisk();
+        EmitSignal(SignalName.PushNotificationSettingChanged, enabled);
+    }
+
+    public void MarkNotificationPermissionPrompted()
+    {
+        if (HasPromptedNotificationPermission) return;
+        HasPromptedNotificationPermission = true;
+        SaveToDisk();
+    }
+
+    public int GetUnopenedGiftBagCount()
+    {
+        int total = 0;
+        foreach (var bag in GameCatalog.GiftBags)
+        {
+            total += GetItemQuantity(bag.Id);
+        }
+        return total;
     }
 
     /// <summary>
@@ -315,6 +345,8 @@ public partial class PlayerDataManager : Node
         public bool CustomAllowConsumables { get; set; } = true;
         public bool CustomIsPrivate { get; set; } = false;
         public bool ShowRedDotReminders { get; set; } = true;
+        public bool PushNotificationsEnabled { get; set; } = true;
+        public bool HasPromptedNotificationPermission { get; set; } = false;
         public Dictionary<string, int> Items { get; set; } = new();
         public List<string> RecentItems { get; set; } = new();
         public List<string> UnlockedExtraSkins { get; set; } = new();
@@ -3032,6 +3064,8 @@ public partial class PlayerDataManager : Node
                 CustomAllowConsumables = CustomAllowConsumables,
                 CustomIsPrivate = CustomIsPrivate,
                 ShowRedDotReminders = ShowRedDotReminders,
+                PushNotificationsEnabled = PushNotificationsEnabled,
+                HasPromptedNotificationPermission = HasPromptedNotificationPermission,
                 Items = new Dictionary<string, int>(_itemQuantities),
                 RecentItems = new List<string>(_recentItemIds),
                 UnlockedExtraSkins = new List<string>(_unlockedExtraSkins),
@@ -3149,6 +3183,8 @@ public partial class PlayerDataManager : Node
             CustomAllowConsumables = dto.CustomAllowConsumables;
             CustomIsPrivate = dto.CustomIsPrivate;
             ShowRedDotReminders = dto.ShowRedDotReminders;
+            PushNotificationsEnabled = dto.PushNotificationsEnabled;
+            HasPromptedNotificationPermission = dto.HasPromptedNotificationPermission;
 
             _itemQuantities.Clear();
             if (dto.Items != null)

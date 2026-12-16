@@ -294,6 +294,9 @@ public partial class LobbyScreen : Control
 		// Khởi tạo ngầm màn hình Nhân vật & Cửa hàng ở các frame kế tiếp để chuyển tab tức thì
 		PrewarmEmbeddedScreensAsync();
 
+		// Đồng bộ thông báo Android (FCM token + lịch nhắc + xin quyền POST_NOTIFICATIONS đúng 1 lần khi vào Sảnh)
+		InitLobbyNotificationsDeferred();
+
 		// Kết nối WebSocket Realtime PvP khi đang ở phiên đăng nhập online
 		_realtime = RealtimeMatchClient.Instance ?? GetNodeOrNull<RealtimeMatchClient>("/root/RealtimeMatchClient");
 		if (_realtime != null && _data != null && _data.IsOnlineSession)
@@ -1306,6 +1309,23 @@ public partial class LobbyScreen : Control
 	private void OnFirstTimeNameCompleted(string displayName)
 	{
 		ShowLobbyToast($"Chào mừng {displayName} gia nhập Chợ Phiên!");
+		var notifier = NotificationManager.Instance ?? GetNodeOrNull<NotificationManager>("/root/NotificationManager");
+		notifier?.PromptPermissionOnceInLobby();
+	}
+
+	private async void InitLobbyNotificationsDeferred()
+	{
+		var tree = GetTree();
+		if (tree == null) return;
+		await ToSignal(tree.CreateTimer(1.2), SceneTreeTimer.SignalName.Timeout);
+		if (!IsInstanceValid(this) || !IsInsideTree()) return;
+
+		var notifier = NotificationManager.Instance ?? GetNodeOrNull<NotificationManager>("/root/NotificationManager");
+		if (notifier == null) return;
+
+		bool waitForFirstTimeName = (_data != null && (_data.NeedsInitialNameSetup || _data.PendingInitialNameSetup))
+			|| (IsInstanceValid(_firstTimeNameModal) && _firstTimeNameModal.Visible);
+		await notifier.OnLobbyEnteredAsync(allowPermissionPrompt: !waitForFirstTimeName);
 	}
 
 	private void OnInventoryGoToShop(int shopTabIndex)
@@ -1331,6 +1351,11 @@ public partial class LobbyScreen : Control
 	private async void OnLogoutPressed()
 	{
 		_realtime?.Disconnect();
+		var notifier = NotificationManager.Instance ?? GetNodeOrNull<NotificationManager>("/root/NotificationManager");
+		if (notifier != null)
+		{
+			await notifier.OnPlayerLoggingOutAsync();
+		}
 		var api = ApiClient.Instance ?? GetNodeOrNull<ApiClient>("/root/ApiClient");
 		if (api != null)
 		{
