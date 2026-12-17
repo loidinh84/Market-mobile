@@ -1001,6 +1001,7 @@ public partial class BattleMatchController : Node
 					SpawnFloatingText($"-{dealt}", enemy.GlobalPosition + new Vector2(0, -126), new Color(1f, 0.90f, 0.42f, 1f));
 					if (enemy.IsDead)
 					{
+						if (unit.IsAssassin) TriggerAssassinKillRush(unit);
 						RegisterEnemyDefeated(enemy);
 					}
 				},
@@ -1070,7 +1071,11 @@ public partial class BattleMatchController : Node
 						? ally.ApplyNonLethalPreviewDamage(dmg, allyTakenMult)
 						: ally.TakeDamage(dmg, allyTakenMult);
 					_totalEnemyDamageDealt += Mathf.Max(0, dealt);
-					if (ally.IsDead) _alliesDefeatedCount++;
+					if (ally.IsDead)
+					{
+						_alliesDefeatedCount++;
+						if (unit.IsAssassin) TriggerAssassinKillRush(unit);
+					}
 					if (unit.IsRanged) SpawnUnitRangedProjectile(unit, ally.GlobalPosition + new Vector2(0, -24), new Color(1f, 0.44f, 0.40f, 1f));
 					if (unit.IsCryoController && !ally.IsDead) ApplyCryoControllerOnHit(ally);
 					SpawnFloatingText($"-{dealt}", ally.GlobalPosition + new Vector2(0, -126), new Color(1f, 0.48f, 0.44f, 1f));
@@ -4039,6 +4044,98 @@ public partial class BattleMatchController : Node
 		}
 
 		SpawnProjectileVisual(from, to, fallbackColor);
+	}
+
+	private void TriggerAssassinKillRush(BattleUnit assassin)
+	{
+		if (assassin == null || !IsInstanceValid(assassin) || assassin.IsDead) return;
+		assassin.TriggerKillRush(
+			AssassinUnitConfig.KillRushDurationSeconds,
+			AssassinUnitConfig.KillRushMoveSpeedBonusPct,
+			AssassinUnitConfig.KillRushAttackSpeedBonusPct);
+		SpawnFloatingText("Vào số 3!", assassin.GlobalPosition + new Vector2(0, -148), new Color(1.0f, 0.72f, 0.24f, 1f));
+		SpawnSpeedRushBurst(assassin.GlobalPosition + new Vector2(0, -18f));
+	}
+
+	private void SpawnSpeedRushBurst(Vector2 worldPos)
+	{
+		Node parent = (Node)_entitiesHost ?? GetParent();
+		if (parent == null) return;
+		var burst = new SpeedRushBurstVfx
+		{
+			Position = worldPos,
+			ZIndex = 18
+		};
+		parent.AddChild(burst);
+	}
+
+	private sealed partial class SpeedRushBurstVfx : Node2D
+	{
+		private struct Spark
+		{
+			public Vector2 Vel;
+			public float Angle;
+			public float Size;
+			public Color Fill;
+		}
+
+		private static readonly Color[] Palette =
+		{
+			new(1.00f, 0.56f, 0.16f, 1f), // Cam lửa shipper
+			new(1.00f, 0.86f, 0.28f, 1f), // Vàng tia sét
+			new(1.00f, 0.96f, 0.82f, 1f)  // Trắng sáng tốc độ
+		};
+
+		private readonly Spark[] _sparks = new Spark[8];
+		private readonly Vector2[] _pts = new Vector2[4];
+		private float _elapsed = 0f;
+		private const float Duration = 0.36f;
+
+		public override void _Ready()
+		{
+			for (int i = 0; i < _sparks.Length; i++)
+			{
+				float a = (Mathf.Tau * i / _sparks.Length) + (float)GD.RandRange(-0.20, 0.20);
+				float spd = (float)GD.RandRange(95.0, 175.0);
+				_sparks[i] = new Spark
+				{
+					Vel = new Vector2(Mathf.Cos(a) * spd, Mathf.Sin(a) * spd * 0.65f - 20f),
+					Angle = a,
+					Size = (float)GD.RandRange(6.0, 10.5),
+					Fill = Palette[i % Palette.Length]
+				};
+			}
+		}
+
+		public override void _Process(double delta)
+		{
+			_elapsed += (float)delta;
+			if (_elapsed >= Duration)
+			{
+				QueueFree();
+				return;
+			}
+			QueueRedraw();
+		}
+
+		public override void _Draw()
+		{
+			float t = Mathf.Clamp(_elapsed / Duration, 0f, 1f);
+			float alpha = 1f - t;
+			for (int i = 0; i < _sparks.Length; i++)
+			{
+				Spark p = _sparks[i];
+				Vector2 pos = p.Vel * _elapsed * (1f - 0.32f * t);
+				float s = p.Size * (1f - 0.35f * t);
+				Vector2 fwd = new Vector2(Mathf.Cos(p.Angle), Mathf.Sin(p.Angle));
+				Vector2 side = new Vector2(-fwd.Y, fwd.X);
+				_pts[0] = pos + fwd * (s * 1.9f);
+				_pts[1] = pos + side * (s * 0.42f);
+				_pts[2] = pos - fwd * (s * 1.1f);
+				_pts[3] = pos - side * (s * 0.42f);
+				DrawColoredPolygon(_pts, new Color(p.Fill.R, p.Fill.G, p.Fill.B, alpha));
+			}
+		}
 	}
 
 	private void ApplyCryoControllerOnHit(BattleUnit target)
