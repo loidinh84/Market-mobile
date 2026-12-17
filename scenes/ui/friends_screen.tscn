@@ -1,7 +1,8 @@
 [gd_scene format=3]
 
 [ext_resource type="PackedScene" uid="uid://cqikuvhbt1mqq" path="res://prefabs/ui/game_background.tscn" id="1_bg"]
-[ext_resource type="FontFile" uid="uid://cjd25dmr5o11b" path="res://assets/fonts/FZ-Orcish.ttf" id="2_font"]
+[ext_resource type="FontFile" path="res://assets/fonts/Nunito-ExtraBold.ttf" id="2_font"]
+[ext_resource type="FontFile" path="res://assets/fonts/Nunito-SemiBold.ttf" id="font_nunito_body"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_back_normal.png" id="3_back"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_back_disabled.png" id="9_back_disabled"]
 [ext_resource type="PackedScene" path="res://prefabs/ui/friend_item.tscn" id="5_friend_item"]
@@ -422,7 +423,7 @@ visible = false
 layout_mode = 2
 size_flags_vertical = 6
 theme_override_colors/font_color = Color(1, 1, 1, 0.78)
-theme_override_fonts/font = ExtResource("2_font")
+theme_override_fonts/font = ExtResource("font_nunito_body")
 theme_override_font_sizes/font_size = 44
 text = "Chưa có bạn bè nào"
 horizontal_alignment = 1
@@ -443,7 +444,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.12, 0.1, 0.2, 1)
 theme_override_colors/font_placeholder_color = Color(0.42, 0.4, 0.5, 0.85)
-theme_override_fonts/font = ExtResource("2_font")
+theme_override_fonts/font = ExtResource("font_nunito_body")
 theme_override_font_sizes/font_size = 34
 theme_override_styles/normal = SubResource("StyleBoxFlat_search_input")
 theme_override_styles/focus = SubResource("StyleBoxFlat_search_input")
@@ -483,7 +484,7 @@ visible = false
 layout_mode = 2
 size_flags_vertical = 6
 theme_override_colors/font_color = Color(1, 1, 1, 0.78)
-theme_override_fonts/font = ExtResource("2_font")
+theme_override_fonts/font = ExtResource("font_nunito_body")
 theme_override_font_sizes/font_size = 42
 text = "Không tìm thấy người chơi phù hợp"
 horizontal_alignment = 1
@@ -514,7 +515,7 @@ visible = false
 layout_mode = 2
 size_flags_vertical = 6
 theme_override_colors/font_color = Color(1, 1, 1, 0.78)
-theme_override_fonts/font = ExtResource("2_font")
+theme_override_fonts/font = ExtResource("font_nunito_body")
 theme_override_font_sizes/font_size = 44
 text = "Không có yêu cầu kết bạn nào"
 horizontal_alignment = 1
@@ -553,7 +554,7 @@ alignment = 1
 [node name="MessageLabel" type="Label" parent="ConfirmDeleteOverlay/DialogPanel/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_fonts/font = ExtResource("2_font")
+theme_override_fonts/font = ExtResource("font_nunito_body")
 theme_override_font_sizes/font_size = 38
 text = "Xóa bạn này khỏi danh sách?"
 horizontal_alignment = 1
@@ -726,7 +727,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_colors/font_placeholder_color = Color(0.84, 0.82, 0.92, 0.75)
-theme_override_fonts/font = ExtResource("2_font")
+theme_override_fonts/font = ExtResource("font_nunito_body")
 theme_override_font_sizes/font_size = 30
 theme_override_styles/normal = SubResource("StyleBoxFlat_drawer_input")
 theme_override_styles/focus = SubResource("StyleBoxFlat_drawer_input")

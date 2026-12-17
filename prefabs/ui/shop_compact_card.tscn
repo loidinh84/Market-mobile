@@ -5,7 +5,8 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/shop_ui/cards/card_shop_item_square.png" id="3_card_bg"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/shop_ui/tabs/tag_item_category.png" id="4_tag_bg"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/shop_ui/icon_frames/frame_icon_bronze.png" id="5_icon_frame"]
-[ext_resource type="FontFile" uid="uid://cjd25dmr5o11b" path="res://assets/fonts/FZ-Orcish.ttf" id="6_font"]
+[ext_resource type="FontFile" path="res://assets/fonts/Nunito-ExtraBold.ttf" id="6_font"]
+[ext_resource type="FontFile" path="res://assets/fonts/Nunito-SemiBold.ttf" id="font_nunito_body"]
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_root"]
 
@@ -106,7 +107,7 @@ theme_override_styles/panel = SubResource("StyleBoxFlat_badge_qty")
 [node name="StatusLabel" type="Label" parent="CardRoot/StatusBadge" unique_id=1975236347]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.94, 0.72, 1)
-theme_override_fonts/font = ExtResource("6_font")
+theme_override_fonts/font = ExtResource("font_nunito_body")
 theme_override_font_sizes/font_size = 21
 text = "x3"
 horizontal_alignment = 1
@@ -159,7 +160,7 @@ text_overrun_behavior = 3
 [node name="SummaryLabel" type="Label" parent="CardRoot/CardVBox" unique_id=370106922]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.84, 0.96, 0.94, 0.92)
-theme_override_fonts/font = ExtResource("6_font")
+theme_override_fonts/font = ExtResource("font_nunito_body")
 theme_override_font_sizes/font_size = 24
 text = "Hồi phục năng lượng"
 horizontal_alignment = 1

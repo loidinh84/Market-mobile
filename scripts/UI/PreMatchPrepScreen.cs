@@ -14,11 +14,11 @@ public partial class PreMatchPrepScreen : Control
 	private const int TotalItemSlots = 4;
 	private const int UnlockedItemSlots = 3;
 	private const int MinWarehouseCharCells = 8;
-	private const float WarehouseHeroCardHeight = 208f;
-	private const float WarehouseItemCardHeight = 168f;
-	private const int SquadSlotSize = 116;
+	private const float WarehouseHeroCardHeight = 230f;
+	private const float WarehouseItemCardHeight = 186f;
+	private const int SquadSlotSize = 128;
 
-	private static readonly Font OrcishFont = GD.Load<Font>("res://assets/fonts/FZ-Orcish.ttf");
+	private static readonly Font OrcishFont = GD.Load<Font>("res://assets/fonts/Nunito-ExtraBold.ttf");
 	private static readonly Texture2D TexAvatar = GD.Load<Texture2D>("res://assets/sprites/icons/avatar_character.png");
 	private static readonly Texture2D TexCheck = GD.Load<Texture2D>("res://assets/sprites/icons/check.svg");
 
@@ -139,11 +139,12 @@ public partial class PreMatchPrepScreen : Control
 		_tabItemsBtn = GetNodeOrNull<Button>("ContentRoot/LeftColumn/TabsMargin/LeftTabsRow/TabItemsBtn");
 		_leftDrawerPanel = GetNodeOrNull<PanelContainer>("ContentRoot/LeftColumn/LeftDrawerPanel");
 		_drawerScroll = GetNodeOrNull<ScrollContainer>("ContentRoot/LeftColumn/LeftDrawerPanel/DrawerScroll");
-		_drawerVBox = GetNodeOrNull<VBoxContainer>("ContentRoot/LeftColumn/LeftDrawerPanel/DrawerScroll/DrawerVBox");
-		_charsSection = GetNodeOrNull<VBoxContainer>("ContentRoot/LeftColumn/LeftDrawerPanel/DrawerScroll/DrawerVBox/CharsSection");
-		_charsGrid = GetNodeOrNull<GridContainer>("ContentRoot/LeftColumn/LeftDrawerPanel/DrawerScroll/DrawerVBox/CharsSection/CharsGrid");
-		_itemsSection = GetNodeOrNull<VBoxContainer>("ContentRoot/LeftColumn/LeftDrawerPanel/DrawerScroll/DrawerVBox/ItemsSection");
-		_itemsGrid = GetNodeOrNull<GridContainer>("ContentRoot/LeftColumn/LeftDrawerPanel/DrawerScroll/DrawerVBox/ItemsSection/ItemsGrid");
+		_drawerVBox = GetNodeOrNull<VBoxContainer>("ContentRoot/LeftColumn/LeftDrawerPanel/DrawerScroll/DrawerMargin/DrawerVBox")
+			?? GetNodeOrNull<VBoxContainer>("ContentRoot/LeftColumn/LeftDrawerPanel/DrawerScroll/DrawerVBox");
+		_charsSection = _drawerVBox?.GetNodeOrNull<VBoxContainer>("CharsSection");
+		_charsGrid = _charsSection?.GetNodeOrNull<GridContainer>("CharsGrid");
+		_itemsSection = _drawerVBox?.GetNodeOrNull<VBoxContainer>("ItemsSection");
+		_itemsGrid = _itemsSection?.GetNodeOrNull<GridContainer>("ItemsGrid");
 		_statusDot = GetNodeOrNull<Panel>("ContentRoot/LeftColumn/StatusMargin/StatusRow/StatusPill/HBox/StatusDot");
 		_teamStatusLabel = GetNodeOrNull<Label>("ContentRoot/LeftColumn/StatusMargin/StatusRow/StatusPill/HBox/TeamStatusLabel");
 
@@ -800,18 +801,20 @@ public partial class PreMatchPrepScreen : Control
 		scrim.OffsetTop = -66f;
 		mask.AddChild(scrim);
 
+		int fitSize = title != null && title.Length >= 14 ? Mathf.Min(fontSize, 18) : Mathf.Min(fontSize, 20);
 		var nameLbl = MakeOutlinedLabel(
 			title,
 			dim ? new Color(0.86f, 0.88f, 0.88f, 0.92f) : new Color(1f, 0.97f, 0.88f, 1f),
-			fontSize,
+			fitSize,
 			expandFill: false,
 			clip: true);
+		nameLbl.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
 		nameLbl.HorizontalAlignment = HorizontalAlignment.Center;
 		nameLbl.AddThemeColorOverride("font_outline_color", new Color(0.02f, 0.06f, 0.07f, 0.92f));
 		nameLbl.SetAnchorsPreset(LayoutPreset.BottomWide);
-		nameLbl.OffsetLeft = 6f;
-		nameLbl.OffsetRight = -6f;
-		nameLbl.OffsetTop = -40f;
+		nameLbl.OffsetLeft = 8f;
+		nameLbl.OffsetRight = -8f;
+		nameLbl.OffsetTop = -38f;
 		nameLbl.OffsetBottom = -8f;
 		mask.AddChild(nameLbl);
 	}

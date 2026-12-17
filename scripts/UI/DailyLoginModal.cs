@@ -16,7 +16,7 @@ public partial class DailyLoginModal : Control
 	[Signal]
 	public delegate void RewardClaimedEventHandler(int day, string rewardSummary);
 
-	private static readonly Font OrcishFont = GD.Load<Font>("res://assets/fonts/FZ-Orcish.ttf");
+	private static readonly Font OrcishFont = GD.Load<Font>("res://assets/fonts/Nunito-ExtraBold.ttf");
 	private static readonly Texture2D TexSlotNormal = GD.Load<Texture2D>("res://assets/sprites/ui/inventory_ui/slots/slot_inv_normal.png");
 	private static readonly Texture2D TexSlotSelected = GD.Load<Texture2D>("res://assets/sprites/ui/inventory_ui/slots/slot_inv_selected.png");
 	private static readonly Texture2D TexSlotMilestone = GD.Load<Texture2D>("res://assets/sprites/ui/victory_lose/summary/panels/slot_reward_box.png");

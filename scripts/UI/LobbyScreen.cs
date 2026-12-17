@@ -12,6 +12,7 @@ public partial class LobbyScreen : Control
 
 	private SettingsPanel _settingsPanel;
 	private SettingsModal _settingsModal;
+	private MailModal _mailModal;
 	private ModeSelectScreen _modeSelectScreen;
 	private LobbySocialDrawer _socialDrawer;
 	private ProfileModal _profileModal;
@@ -20,6 +21,7 @@ public partial class LobbyScreen : Control
 	private MatchFoundOverlay _matchFoundOverlay;
 	private Button _profileBtn;
 	private TextureRect _nameBannerAvatar;
+	private TextureButton _lobbyMailBtn;
 	private TextureButton _lobbySettingBtn;
 	private Control _dailyChestBox;
 	private TextureRect _dailyChestIcon;
@@ -71,7 +73,7 @@ public partial class LobbyScreen : Control
 	private Label _customInviteLabel;
 	private string _pendingInviteCode = string.Empty;
 
-	private static readonly Font LobbyOrcishFont = GD.Load<Font>("res://assets/fonts/FZ-Orcish.ttf");
+	private static Font LobbyOrcishFont => MobileUiHelper.DisplayFont;
 
 	private static readonly Texture2D TexLobbyTeamSlot = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/mode_1vs1.png");
 	private static readonly Texture2D TexLobbyStyleNormal = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/mode_style_play.png");
@@ -173,6 +175,11 @@ public partial class LobbyScreen : Control
 		_heroStageAnchor = GetNodeOrNull<Control>("HeroStageAnchor");
 		_heroNameLabel = GetNodeOrNull<Label>("HeroStageAnchor/HeroNameTag/NameLabel");
 		_topBar = GetNodeOrNull<Control>("TopBar");
+		_lobbyMailBtn = GetNodeOrNull<TextureButton>("TopBar/TopHBox/LobbyMailBtn");
+		if (_lobbyMailBtn != null)
+		{
+			_lobbyMailBtn.Pressed += OnLobbyMailBtnPressed;
+		}
 		_lobbySettingBtn = GetNodeOrNull<TextureButton>("TopBar/TopHBox/LobbySettingBtn");
 		if (_lobbySettingBtn != null)
 		{
@@ -229,6 +236,7 @@ public partial class LobbyScreen : Control
 			SyncModeCardVisual();
 			SyncProfileAvatarVisual(_data.AvatarStyleIndex);
 			SyncDailyChestBadge();
+			SyncMailBadge();
 
 			var activeCharacter = _data.ActiveCharacter;
 			if (_characterDisplay != null && activeCharacter != null)
@@ -336,6 +344,11 @@ public partial class LobbyScreen : Control
 			_customRoomModal.Visible = false;
 			return;
 		}
+		if (IsInstanceValid(_mailModal) && _mailModal.Visible)
+		{
+			_mailModal.HandleBackRequest();
+			return;
+		}
 		if (IsInstanceValid(_settingsModal) && _settingsModal.Visible)
 		{
 			_settingsModal.HandleBackRequest();
@@ -393,7 +406,7 @@ public partial class LobbyScreen : Control
 		{
 			_lastBackPressMs = now;
 			MobileUiHelper.HapticLight();
-			ShowLobbyToast("Bấm Back lần nữa để thoát game");
+			ShowLobbyToast("Bấm Quay lại lần nữa để thoát game");
 		}
 	}
 
@@ -472,35 +485,35 @@ public partial class LobbyScreen : Control
 		}
 		if (_topBar is MarginContainer topMargin)
 		{
-			topMargin.AddThemeConstantOverride("margin_left", 368 + Mathf.RoundToInt(leftInset));
-			topMargin.AddThemeConstantOverride("margin_right", 268 + Mathf.RoundToInt(rightInset));
+			topMargin.AddThemeConstantOverride("margin_left", 382 + Mathf.RoundToInt(leftInset));
+			topMargin.AddThemeConstantOverride("margin_right", 286 + Mathf.RoundToInt(rightInset));
 		}
 		if (_nameBanner != null)
 		{
-			_nameBanner.OffsetLeft = -252f - rightInset;
+			_nameBanner.OffsetLeft = -270f - rightInset;
 			_nameBanner.OffsetRight = -16f - rightInset;
 		}
 		if (_dailyChestBox != null)
 		{
-			_dailyChestBox.OffsetLeft = -204f - rightInset;
-			_dailyChestBox.OffsetRight = -28f - rightInset;
+			_dailyChestBox.OffsetLeft = -224f - rightInset;
+			_dailyChestBox.OffsetRight = -26f - rightInset;
 		}
 		if (_rightColumn != null)
 		{
-			_rightColumn.OffsetLeft = -456f - rightInset;
+			_rightColumn.OffsetLeft = -486f - rightInset;
 			_rightColumn.OffsetRight = -rightInset;
 		}
 		if (_chatBox != null)
 		{
-			_chatBox.OffsetLeft = 384f + leftInset;
-			_chatBox.OffsetRight = 1064f + leftInset;
+			_chatBox.OffsetLeft = 392f + leftInset;
+			_chatBox.OffsetRight = 1128f + leftInset;
 		}
 
 		var hostSize = (Size.X > 10f && Size.Y > 10f) ? Size : GetViewportRect().Size;
 		float stageLeft = SidebarTab.ActiveWidth + leftInset;
-		float stageRight = Mathf.Max(stageLeft + 240f, hostSize.X - 456f - rightInset);
+		float stageRight = Mathf.Max(stageLeft + 240f, hostSize.X - 486f - rightInset);
 		float opticalCenterX = (stageLeft + stageRight) * 0.5f;
-		float opticalCenterY = hostSize.Y * 0.408f;
+		float opticalCenterY = hostSize.Y * 0.395f;
 
 		if (_characterDisplay != null)
 		{
@@ -508,7 +521,63 @@ public partial class LobbyScreen : Control
 		}
 		if (_heroStageAnchor != null)
 		{
-			_heroStageAnchor.Position = new Vector2(opticalCenterX, opticalCenterY + 286f);
+			_heroStageAnchor.Position = new Vector2(opticalCenterX, opticalCenterY + 324f);
+		}
+	}
+
+	private void OnLobbyMailBtnPressed()
+	{
+		if (_lobbyMailBtn != null)
+		{
+			_lobbyMailBtn.PivotOffset = _lobbyMailBtn.Size / 2f;
+			var wiggle = CreateTween();
+			wiggle.TweenProperty(_lobbyMailBtn, "rotation", Mathf.DegToRad(-12f), 0.10f)
+				.SetTrans(Tween.TransitionType.Quad)
+				.SetEase(Tween.EaseType.Out);
+			wiggle.TweenProperty(_lobbyMailBtn, "rotation", 0f, 0.18f)
+				.SetTrans(Tween.TransitionType.Back)
+				.SetEase(Tween.EaseType.Out);
+		}
+
+		OpenMailModal();
+	}
+
+	private void OpenMailModal()
+	{
+		if (!IsInstanceValid(_mailModal))
+		{
+			var host = _modalOverlayHost ?? (Control)this;
+			_mailModal = new MailModal();
+			_mailModal.InboxUpdated += SyncMailBadge;
+			_mailModal.RewardClaimed += OnMailRewardClaimed;
+			host.AddChild(_mailModal);
+		}
+
+		_mailModal.OpenModal();
+	}
+
+	private void SyncMailBadge()
+	{
+		if (_lobbyMailBtn == null) return;
+		int unread = MailInboxService.GetUnreadOrUnclaimedCount(_data);
+		bool showBadge = unread > 0 && (_data?.ShowRedDotReminders ?? true);
+		MobileUiHelper.SetControlRedDot(_lobbyMailBtn, showBadge, unread, null, new Vector2(4f, -4f));
+	}
+
+	private void OnMailRewardClaimed(string rewardSummary)
+	{
+		SyncMailBadge();
+		if (string.IsNullOrEmpty(rewardSummary)) return;
+		ShowLobbyToast($"Đã nhận quà thư: {rewardSummary}!");
+
+		Vector2 origin = GetViewportRect().Size * 0.5f;
+		if (_coinBar != null && rewardSummary.Contains("Vàng"))
+		{
+			MobileUiHelper.PlayCurrencyFlyEffect(this, "res://assets/sprites/icons/coin.png", origin, _coinBar.GetIconGlobalCenter(), 8, () => _coinBar?.PlayReceivePulse());
+		}
+		if (_rauBar != null && rewardSummary.Contains("Rau"))
+		{
+			MobileUiHelper.PlayCurrencyFlyEffect(this, "res://assets/sprites/icons/rau.png", origin, _rauBar.GetIconGlobalCenter(), 6, () => _rauBar?.PlayReceivePulse());
 		}
 	}
 
@@ -1204,6 +1273,7 @@ public partial class LobbyScreen : Control
 	private void OnRedDotSettingChanged(bool enabled)
 	{
 		SyncDailyChestBadge();
+		SyncMailBadge();
 	}
 
 	private void SyncDailyChestBadge()
@@ -2036,34 +2106,32 @@ public partial class LobbyScreen : Control
 			MouseDefaultCursorShape = CursorShape.PointingHand
 		};
 		if (LobbyOrcishFont != null) btn.AddThemeFontOverride("font", LobbyOrcishFont);
-		btn.AddThemeFontSizeOverride("font_size", 26);
+		btn.AddThemeFontSizeOverride("font_size", 30);
 		btn.AddThemeColorOverride("font_color", Colors.White);
 		btn.AddThemeColorOverride("font_outline_color", new Color(0.12f, 0.06f, 0.02f, 0.90f));
 		btn.AddThemeConstantOverride("outline_size", 4);
 
-		// Dùng bộ asset nút đồng bộ (btn_open_gift / btn_cancel_active / btn_modal_tab_active) với margin đúng tỉ lệ ảnh
+		// Dùng bộ asset nút đồng bộ (btn_open_gift / btn_badge_red / btn_badge_amber) cân trục dọc chuẩn cho Nunito
 		bool isGreen = bgColor.G > bgColor.R + 0.15f && bgColor.G >= bgColor.B;
 		bool isRed = bgColor.R > bgColor.G + 0.15f && bgColor.R > bgColor.B + 0.15f;
 		string assetPath = isGreen
 			? "res://assets/sprites/ui/inventory_ui/tabs_buttons/btn_open_gift.png"
 			: isRed
-				? "res://assets/sprites/ui/buttons/btn_cancel_active.png"
-				: "res://assets/sprites/ui/buttons/btn_modal_tab_active.png";
-		float mX = isGreen ? 36f : (isRed ? 26f : 30f);
-		float mY = isGreen ? 18f : (isRed ? 12f : 14f);
+				? "res://assets/sprites/ui/inventory_ui/tabs_buttons/btn_badge_red.png"
+				: "res://assets/sprites/ui/inventory_ui/tabs_buttons/btn_badge_amber.png";
 		var tex = GD.Load<Texture2D>(assetPath);
 		StyleBox style = tex != null
 			? new StyleBoxTexture
 			{
 				Texture = tex,
-				TextureMarginLeft = mX,
-				TextureMarginTop = mY,
-				TextureMarginRight = mX,
-				TextureMarginBottom = mY,
-				ContentMarginLeft = 18,
-				ContentMarginRight = 18,
-				ContentMarginTop = 8,
-				ContentMarginBottom = 8
+				TextureMarginLeft = 42f,
+				TextureMarginTop = 16f,
+				TextureMarginRight = 42f,
+				TextureMarginBottom = 16f,
+				ContentMarginLeft = 22,
+				ContentMarginRight = 22,
+				ContentMarginTop = 12,
+				ContentMarginBottom = 11
 			}
 			: MobileUiHelper.CreateSoftFrostedStyle(bgColor, padH: 18f, padV: 8f, radius: 18);
 		btn.AddThemeStyleboxOverride("normal", style);

@@ -1,6 +1,7 @@
 [gd_scene format=3 uid="uid://d0sn4h2l55ie"]
 
-[ext_resource type="FontFile" uid="uid://cjd25dmr5o11b" path="res://assets/fonts/FZ-Orcish.ttf" id="1_font"]
+[ext_resource type="FontFile" path="res://assets/fonts/Nunito-ExtraBold.ttf" id="1_font"]
+[ext_resource type="FontFile" path="res://assets/fonts/Nunito-SemiBold.ttf" id="font_nunito_body"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/event/banners/banner_event_spring_2026.png" id="2_banner"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/event/controls/tag_event_ongoing.png" id="3_tag"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/event/controls/pill_event_date.png" id="4_date_pill"]
@@ -150,7 +151,7 @@ layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.98, 0.92, 1)
 theme_override_colors/font_outline_color = Color(0.02, 0.12, 0.16, 0.9)
 theme_override_constants/outline_size = 3
-theme_override_fonts/font = ExtResource("1_font")
+theme_override_fonts/font = ExtResource("font_nunito_body")
 theme_override_font_sizes/font_size = 28
 text = "01/12/2026 - 01/12/2027"
 horizontal_alignment = 1

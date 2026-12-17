@@ -81,16 +81,17 @@ public partial class LobbySocialDrawer : Control
 		public List<ChatEntry> Messages { get; } = new();
 	}
 
-	private const float StripWidth = 104f;
-	private const float ExpandedColWidth = 376f;
-	private const float DrawerCollapsedWidth = 920f;
-	private const float DrawerExpandedWidth = 1192f;
+	private const float StripWidth = 130f;
+	private const float ExpandedColWidth = 416f;
+	private const float DrawerCollapsedWidth = 992f;
+	private const float DrawerExpandedWidth = 1280f;
 
 	private const string FriendsChannelId = "friends_chan";
 	private const string WorldThreadId = "world";
 	private const string TeamThreadId = "team";
 
-	private static readonly Font OrcishFont = GD.Load<Font>("res://assets/fonts/FZ-Orcish.ttf");
+	private static Font OrcishFont => MobileUiHelper.DisplayFont;
+	private static Font BodyFont => MobileUiHelper.BodyFont;
 	private static readonly Texture2D TexAvatar = GD.Load<Texture2D>("res://assets/sprites/icons/avatar_character.png");
 	private static readonly Texture2D TexSocialGroup = GD.Load<Texture2D>("res://assets/sprites/icons/social/icon_social_group.png");
 	private static readonly Texture2D TexSocialAdd = GD.Load<Texture2D>("res://assets/sprites/icons/social/icon_social_add.png");
@@ -103,8 +104,13 @@ public partial class LobbySocialDrawer : Control
 	private Panel _drawerShell;
 	private Button _collapseBtn;
 
-	// Cột trái duy nhất (114px <-> 396px)
+	// Cột trái duy nhất (126px <-> 416px, tự cộng thêm đệm SafeArea bên trong khi có camera đục lỗ)
 	private PanelContainer _leftThreadsCol;
+	private PanelContainer _inputPanel;
+	private StyleBoxFlat _leftColStyle;
+	private StyleBoxFlat _inputPanelStyle;
+	private float _safeLeftInset = 0f;
+	private float _safeBottomInset = 0f;
 	private Control _expandedHeader;
 	private ScrollContainer _threadsScroll;
 	private VBoxContainer _threadsVBox;
@@ -214,6 +220,12 @@ public partial class LobbySocialDrawer : Control
 	private float _dragAccumDy = 0f;
 	private float _scrollVelocity = 0f;
 	private ScrollContainer _inertiaScroll;
+	private ScrollContainer _overscrollTarget;
+	private float _rawOverscrollPull = 0f;
+	private float _overscrollOffsetY = 0f;
+	private float _overscrollSpringVelY = 0f;
+	private bool _isOverscrollSpringing = false;
+	private bool _hasAppliedOverscrollPos = false;
 	private bool _suppressClickAfterDrag = false;
 	private bool _stickerTrayTapOutsideCandidate = false;
 	private int _pendingScrollBottomFrames = 0;
@@ -246,6 +258,17 @@ public partial class LobbySocialDrawer : Control
 		_collapseBtn = GetNodeOrNull<Button>("DrawerShell/CollapseBtn");
 
 		_leftThreadsCol = GetNodeOrNull<PanelContainer>("DrawerShell/BodyHBox/LeftThreadsCol");
+		_inputPanel = GetNodeOrNull<PanelContainer>("DrawerShell/BodyHBox/ChatPanel/InputPanel");
+		if (_leftThreadsCol?.GetThemeStylebox("panel") is StyleBoxFlat origLeftStyle)
+		{
+			_leftColStyle = (StyleBoxFlat)origLeftStyle.Duplicate();
+			_leftThreadsCol.AddThemeStyleboxOverride("panel", _leftColStyle);
+		}
+		if (_inputPanel?.GetThemeStylebox("panel") is StyleBoxFlat origInputStyle)
+		{
+			_inputPanelStyle = (StyleBoxFlat)origInputStyle.Duplicate();
+			_inputPanel.AddThemeStyleboxOverride("panel", _inputPanelStyle);
+		}
 		_expandedHeader = GetNodeOrNull<Control>("DrawerShell/BodyHBox/LeftThreadsCol/VBox/ExpandedHeader");
 		_threadsScroll = GetNodeOrNull<ScrollContainer>("DrawerShell/BodyHBox/LeftThreadsCol/VBox/ThreadsScroll");
 		_threadsVBox = GetNodeOrNull<VBoxContainer>("DrawerShell/BodyHBox/LeftThreadsCol/VBox/ThreadsScroll/ThreadsVBox");
@@ -318,6 +341,8 @@ public partial class LobbySocialDrawer : Control
 		UIButtonHelper.AttachToAllButtons(this);
 		MobileUiHelper.AttachKeyboardAvoidance(_drawerShell, _chatInput);
 		MobileUiHelper.AttachKeyboardAvoidance(_socialDialogBox, _searchInput);
+		MobileUiHelper.WatchSafeArea(this, ApplyDrawerSafeMargins);
+		ApplyDrawerSafeMargins();
 		RefreshAllDrawerUI();
 
 		if (IsOnlineFriendsMode())
@@ -368,20 +393,52 @@ public partial class LobbySocialDrawer : Control
 			_pendingScrollBottomFrames--;
 		}
 
-		if (!_pointerDown && _inertiaScroll != null && Mathf.Abs(_scrollVelocity) > 12f)
+		float dt = Mathf.Min(0.05f, (float)delta);
+
+		if (!_pointerDown && !_isOverscrollSpringing && _inertiaScroll != null && Mathf.Abs(_scrollVelocity) > 12f)
 		{
-			int step = Mathf.RoundToInt(_scrollVelocity * (float)delta);
-			if (step != 0)
-			{
-				_inertiaScroll.ScrollVertical += step;
-			}
-			_scrollVelocity = Mathf.Lerp(_scrollVelocity, 0f, Mathf.Min(1f, (float)delta * 9.5f));
-			if (Mathf.Abs(_scrollVelocity) <= 12f)
+			var inertiaContent = GetScrollContent(_inertiaScroll);
+			float maxScroll = inertiaContent != null ? Mathf.Max(0f, inertiaContent.Size.Y - _inertiaScroll.Size.Y) : 0f;
+			if (maxScroll <= 1f)
 			{
 				_scrollVelocity = 0f;
 				_inertiaScroll = null;
 			}
+			else
+			{
+				float nextScroll = _inertiaScroll.ScrollVertical + _scrollVelocity * dt;
+				if (nextScroll < 0f)
+				{
+					_inertiaScroll.ScrollVertical = 0;
+					TriggerEdgeBounce(_inertiaScroll, Mathf.Clamp(Mathf.Abs(_scrollVelocity) * 0.022f, 10f, 40f));
+					_scrollVelocity = 0f;
+					_inertiaScroll = null;
+				}
+				else if (nextScroll > maxScroll)
+				{
+					_inertiaScroll.ScrollVertical = Mathf.RoundToInt(maxScroll);
+					TriggerEdgeBounce(_inertiaScroll, -Mathf.Clamp(Mathf.Abs(_scrollVelocity) * 0.022f, 10f, 40f));
+					_scrollVelocity = 0f;
+					_inertiaScroll = null;
+				}
+				else
+				{
+					int step = Mathf.RoundToInt(_scrollVelocity * dt);
+					if (step != 0)
+					{
+						_inertiaScroll.ScrollVertical += step;
+					}
+					_scrollVelocity = Mathf.Lerp(_scrollVelocity, 0f, Mathf.Min(1f, dt * 8.5f));
+					if (Mathf.Abs(_scrollVelocity) <= 12f)
+					{
+						_scrollVelocity = 0f;
+						_inertiaScroll = null;
+					}
+				}
+			}
 		}
+
+		UpdateChatOverscroll(dt);
 	}
 
 	public override void _Input(InputEvent @event)
@@ -444,12 +501,17 @@ public partial class LobbySocialDrawer : Control
 				}
 				else if (_gestureAxis == GestureAxis.VerticalScroll || _gestureAxis == GestureAxis.HorizontalSwipe)
 				{
+					ReleaseOverscrollSpring();
 					_suppressClickAfterDrag = true;
 					CallDeferred(MethodName.ResetDragClickSuppression);
 				}
 				else if (_stickerTrayTapOutsideCandidate && _isStickerTrayOpen && _dragStartPos.DistanceTo(mb.Position) <= 12f)
 				{
 					SetStickerTrayOpen(false);
+				}
+				else
+				{
+					ReleaseOverscrollSpring();
 				}
 				ResetDragGesture();
 			}
@@ -460,6 +522,7 @@ public partial class LobbySocialDrawer : Control
 			if ((mm.ButtonMask & MouseButtonMask.Left) == 0)
 			{
 				if (_gestureAxis == GestureAxis.RowSwipe) FinishRowSwipe();
+				ReleaseOverscrollSpring();
 				ResetDragGesture();
 				return;
 			}
@@ -519,14 +582,53 @@ public partial class LobbySocialDrawer : Control
 			}
 			else if (_gestureAxis == GestureAxis.VerticalScroll && _dragScrollTarget != null)
 			{
-				_dragAccumDy -= stepDy;
-				int pixels = Mathf.RoundToInt(_dragAccumDy);
-				if (pixels != 0)
+				MobileUiHelper.MarkScrollDraggedNow();
+				var content = GetScrollContent(_dragScrollTarget);
+				float maxScroll = content != null ? Mathf.Max(0f, content.Size.Y - _dragScrollTarget.Size.Y) : 0f;
+				bool atTop = _dragScrollTarget.ScrollVertical <= 0;
+				bool atBottom = _dragScrollTarget.ScrollVertical >= Mathf.FloorToInt(maxScroll);
+				bool alreadyOver = _overscrollTarget == _dragScrollTarget && Mathf.Abs(_rawOverscrollPull) > 0.5f;
+
+				if (content != null && (alreadyOver || (atTop && stepDy > 0f) || (atBottom && stepDy < 0f)))
 				{
-					_dragScrollTarget.ScrollVertical += pixels;
-					_dragAccumDy -= pixels;
+					if (_overscrollTarget != _dragScrollTarget)
+					{
+						ResetOverscrollImmediate();
+						_overscrollTarget = _dragScrollTarget;
+					}
+					_isOverscrollSpringing = false;
+					_overscrollSpringVelY = 0f;
+
+					float prevRaw = _rawOverscrollPull;
+					_rawOverscrollPull += stepDy;
+
+					if (maxScroll > 1f && ((prevRaw > 0f && _rawOverscrollPull < 0f) || (prevRaw < 0f && _rawOverscrollPull > 0f)))
+					{
+						float leftover = _rawOverscrollPull;
+						_rawOverscrollPull = 0f;
+						_overscrollOffsetY = 0f;
+						_dragScrollTarget.ScrollVertical = Mathf.Clamp(_dragScrollTarget.ScrollVertical - Mathf.RoundToInt(leftover), 0, Mathf.RoundToInt(maxScroll));
+					}
+					else
+					{
+						const float maxPull = 86f;
+						const float resistance = 190f;
+						float absPull = Mathf.Abs(_rawOverscrollPull);
+						_overscrollOffsetY = Mathf.Sign(_rawOverscrollPull) * maxPull * (1f - 1f / (1f + absPull / resistance));
+					}
+					_scrollVelocity = 0f;
 				}
-				_scrollVelocity = -stepDy * 52f;
+				else
+				{
+					_dragAccumDy -= stepDy;
+					int pixels = Mathf.RoundToInt(_dragAccumDy);
+					if (pixels != 0)
+					{
+						_dragScrollTarget.ScrollVertical += pixels;
+						_dragAccumDy -= pixels;
+					}
+					_scrollVelocity = -stepDy * 52f;
+				}
 				GetViewport()?.SetInputAsHandled();
 			}
 		}
@@ -640,6 +742,115 @@ public partial class LobbySocialDrawer : Control
 		_suppressClickAfterDrag = false;
 	}
 
+	private static Control GetScrollContent(ScrollContainer scroll)
+	{
+		if (scroll == null || !IsInstanceValid(scroll)) return null;
+		foreach (Node child in scroll.GetChildren())
+		{
+			if (child is Control ctrl && ctrl is not ScrollBar)
+			{
+				return ctrl;
+			}
+		}
+		return null;
+	}
+
+	private void TriggerEdgeBounce(ScrollContainer scroll, float initialOffsetY)
+	{
+		if (_overscrollTarget != scroll)
+		{
+			ResetOverscrollImmediate();
+			_overscrollTarget = scroll;
+		}
+		_rawOverscrollPull = 0f;
+		_overscrollOffsetY = initialOffsetY;
+		_overscrollSpringVelY = 0f;
+		_isOverscrollSpringing = true;
+	}
+
+	private void ReleaseOverscrollSpring()
+	{
+		if (_overscrollTarget == null) return;
+		if (Mathf.Abs(_overscrollOffsetY) > 0.5f)
+		{
+			if (Mathf.Abs(_overscrollOffsetY) > 54f)
+			{
+				MobileUiHelper.HapticLight();
+			}
+			_isOverscrollSpringing = true;
+			_overscrollSpringVelY = 0f;
+			_rawOverscrollPull = 0f;
+			_scrollVelocity = 0f;
+			_inertiaScroll = null;
+		}
+		else
+		{
+			ResetOverscrollImmediate();
+		}
+	}
+
+	private void ResetOverscrollImmediate()
+	{
+		if (_hasAppliedOverscrollPos && IsInstanceValid(_overscrollTarget))
+		{
+			var content = GetScrollContent(_overscrollTarget);
+			if (content != null && IsInstanceValid(content))
+			{
+				content.Position = new Vector2(content.Position.X, -_overscrollTarget.ScrollVertical);
+			}
+		}
+		_overscrollTarget = null;
+		_rawOverscrollPull = 0f;
+		_overscrollOffsetY = 0f;
+		_overscrollSpringVelY = 0f;
+		_isOverscrollSpringing = false;
+		_hasAppliedOverscrollPos = false;
+	}
+
+	private void UpdateChatOverscroll(float dt)
+	{
+		if (_overscrollTarget == null) return;
+		if (!IsInstanceValid(_overscrollTarget) || !_overscrollTarget.IsVisibleInTree())
+		{
+			ResetOverscrollImmediate();
+			return;
+		}
+
+		var content = GetScrollContent(_overscrollTarget);
+		if (content == null || !IsInstanceValid(content))
+		{
+			ResetOverscrollImmediate();
+			return;
+		}
+
+		if (_isOverscrollSpringing)
+		{
+			const float stiffness = 210f;
+			const float damping = 26f;
+			float accel = -stiffness * _overscrollOffsetY - damping * _overscrollSpringVelY;
+			_overscrollSpringVelY += accel * dt;
+			_overscrollOffsetY += _overscrollSpringVelY * dt;
+
+			if (Mathf.Abs(_overscrollOffsetY) < 0.35f && Mathf.Abs(_overscrollSpringVelY) < 2.5f)
+			{
+				content.Position = new Vector2(content.Position.X, -_overscrollTarget.ScrollVertical);
+				ResetOverscrollImmediate();
+				return;
+			}
+		}
+
+		if (Mathf.Abs(_overscrollOffsetY) > 0.05f)
+		{
+			content.Position = new Vector2(content.Position.X, -_overscrollTarget.ScrollVertical + _overscrollOffsetY);
+			_hasAppliedOverscrollPos = true;
+		}
+		else if (_hasAppliedOverscrollPos)
+		{
+			content.Position = new Vector2(content.Position.X, -_overscrollTarget.ScrollVertical);
+			_hasAppliedOverscrollPos = false;
+		}
+	}
+
 	private ScrollContainer FindScrollAtPosition(Vector2 globalPos)
 	{
 		if (_socialModal != null && _socialModal.Visible)
@@ -741,7 +952,7 @@ public partial class LobbySocialDrawer : Control
 			{
 				Id = WorldThreadId,
 				Title = "Thế Giới",
-				Subtitle = "Kênh chung toàn máy chủ",
+				Subtitle = "Kênh chung",
 				Kind = ThreadKind.World,
 				UnreadCount = 0
 			};
@@ -771,7 +982,7 @@ public partial class LobbySocialDrawer : Control
 		{
 			Id = WorldThreadId,
 			Title = "Thế Giới",
-			Subtitle = "Kênh chung toàn máy chủ",
+			Subtitle = "Kênh chung",
 			Kind = ThreadKind.World,
 			UnreadCount = 3
 		};
@@ -937,6 +1148,63 @@ public partial class LobbySocialDrawer : Control
 		return count;
 	}
 
+	private (float SafeLeft, float SafeBottom, float MaxWidth) ComputeDrawerBounds()
+	{
+		Vector4 safe = MobileUiHelper.GetSafeAreaMargins(this);
+		// Khung chat luôn bám sát 3 cạnh trái / trên / dưới màn hình;
+		// chỉ đệm nội dung bên trong (cột cuộc trò chuyện bên trái + thanh nhập phía dưới) để né camera đục lỗ / thanh cử chỉ.
+		float safeLeft = MobileUiHelper.ComputeExtraInset(safe.X, builtInMargin: 14f, extraGap: 10f, maxExtra: 96f);
+		float safeBottom = MobileUiHelper.ComputeExtraInset(safe.W, builtInMargin: 10f, extraGap: 6f, maxExtra: 32f);
+		float rightSafe = MobileUiHelper.ComputeExtraInset(safe.Z, builtInMargin: 16f, extraGap: 6f, maxExtra: 72f);
+		Vector2 vp = GetViewportRect().Size;
+		float vpW = vp.X > 100f ? vp.X : 1920f;
+		// Chừa đủ chỗ cho tay cầm thu gọn thanh mảnh bên phải (38px + khoảng thoáng)
+		float maxW = Mathf.Max(700f, vpW - rightSafe - 48f);
+		return (safeLeft, safeBottom, maxW);
+	}
+
+	private float GetTargetLeftColWidth(bool expanded)
+	{
+		return (expanded ? ExpandedColWidth : StripWidth) + _safeLeftInset;
+	}
+
+	private float GetTargetDrawerWidth(bool expanded, float maxW)
+	{
+		return Mathf.Min((expanded ? DrawerExpandedWidth : DrawerCollapsedWidth) + _safeLeftInset, maxW);
+	}
+
+	private void ApplyDrawerSafeMargins()
+	{
+		if (_drawerShell == null || !IsInsideTree()) return;
+		var (safeLeft, safeBottom, maxW) = ComputeDrawerBounds();
+		_safeLeftInset = safeLeft;
+		_safeBottomInset = safeBottom;
+
+		_drawerShell.OffsetTop = 0f;
+		_drawerShell.OffsetBottom = 0f;
+
+		if (_leftColStyle != null)
+		{
+			_leftColStyle.ContentMarginLeft = 16f + safeLeft;
+			_leftColStyle.ContentMarginBottom = 16f + safeBottom;
+		}
+		if (_inputPanelStyle != null)
+		{
+			_inputPanelStyle.ContentMarginBottom = 14f + safeBottom;
+		}
+		if (_leftThreadsCol != null && (_expandTween == null || !_expandTween.IsRunning()))
+		{
+			_leftThreadsCol.CustomMinimumSize = new Vector2(GetTargetLeftColWidth(_isListExpanded), _leftThreadsCol.CustomMinimumSize.Y);
+		}
+
+		if (Visible && (_slideTween == null || !_slideTween.IsRunning()))
+		{
+			float targetW = GetTargetDrawerWidth(_isListExpanded, maxW);
+			_drawerShell.OffsetLeft = 0f;
+			_drawerShell.OffsetRight = targetW;
+		}
+	}
+
 	public void OpenDrawer(string initialThreadId = null)
 	{
 		if (!string.IsNullOrEmpty(initialThreadId) && _threads.TryGetValue(initialThreadId, out var initThread))
@@ -952,6 +1220,7 @@ public partial class LobbySocialDrawer : Control
 		}
 
 		_swipedThreadId = null;
+		ResetOverscrollImmediate();
 		ResetDragGesture();
 		_scrollVelocity = 0f;
 		_inertiaScroll = null;
@@ -982,11 +1251,30 @@ public partial class LobbySocialDrawer : Control
 			}
 		}
 
-		float targetW = _isListExpanded ? DrawerExpandedWidth : DrawerCollapsedWidth;
+		var (safeLeft, safeBottom, maxW) = ComputeDrawerBounds();
+		_safeLeftInset = safeLeft;
+		_safeBottomInset = safeBottom;
+		if (_leftColStyle != null)
+		{
+			_leftColStyle.ContentMarginLeft = 16f + safeLeft;
+			_leftColStyle.ContentMarginBottom = 16f + safeBottom;
+		}
+		if (_inputPanelStyle != null)
+		{
+			_inputPanelStyle.ContentMarginBottom = 14f + safeBottom;
+		}
+		if (_leftThreadsCol != null)
+		{
+			_leftThreadsCol.CustomMinimumSize = new Vector2(GetTargetLeftColWidth(_isListExpanded), _leftThreadsCol.CustomMinimumSize.Y);
+		}
+
+		float targetW = GetTargetDrawerWidth(_isListExpanded, maxW);
 		if (_drawerShell != null)
 		{
-			_drawerShell.OffsetLeft = -targetW;
-			_drawerShell.OffsetRight = 0f;
+			_drawerShell.OffsetTop = 0f;
+			_drawerShell.OffsetBottom = 0f;
+			_drawerShell.OffsetLeft = -(targetW + 44f);
+			_drawerShell.OffsetRight = -44f;
 		}
 		if (_backdrop != null) _backdrop.Modulate = new Color(1, 1, 1, 0);
 
@@ -1032,6 +1320,7 @@ public partial class LobbySocialDrawer : Control
 	public void CloseDrawer()
 	{
 		_swipedThreadId = null;
+		ResetOverscrollImmediate();
 		ResetDragGesture();
 		_scrollVelocity = 0f;
 		_inertiaScroll = null;
@@ -1041,14 +1330,15 @@ public partial class LobbySocialDrawer : Control
 		CloseMenuDropdown();
 		SetStickerTrayOpen(false);
 		if (!Visible || _drawerShell == null) return;
-		float targetW = _isListExpanded ? DrawerExpandedWidth : DrawerCollapsedWidth;
+		var (_, _, maxW) = ComputeDrawerBounds();
+		float targetW = GetTargetDrawerWidth(_isListExpanded, maxW);
 
 		_slideTween?.Kill();
 		_slideTween = CreateTween().SetParallel(true);
 		if (_backdrop != null) _slideTween.TweenProperty(_backdrop, "modulate:a", 0f, 0.18f);
-		_slideTween.TweenProperty(_drawerShell, "offset_left", -targetW, 0.22f)
+		_slideTween.TweenProperty(_drawerShell, "offset_left", -(targetW + 44f), 0.22f)
 			.SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.In);
-		_slideTween.TweenProperty(_drawerShell, "offset_right", 0f, 0.22f)
+		_slideTween.TweenProperty(_drawerShell, "offset_right", -44f, 0.22f)
 			.SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.In);
 		_slideTween.Chain().TweenCallback(Callable.From(() => Visible = false));
 	}
@@ -1104,8 +1394,11 @@ public partial class LobbySocialDrawer : Control
 		_swipedThreadId = null;
 		CloseMenuDropdown();
 
-		float colTargetW = expanded ? ExpandedColWidth : StripWidth;
-		float drawerTargetW = expanded ? DrawerExpandedWidth : DrawerCollapsedWidth;
+		var (safeLeft, safeBottom, maxW) = ComputeDrawerBounds();
+		_safeLeftInset = safeLeft;
+		_safeBottomInset = safeBottom;
+		float colTargetW = GetTargetLeftColWidth(expanded);
+		float drawerTargetW = GetTargetDrawerWidth(expanded, maxW);
 
 		if (_expandedHeader != null) _expandedHeader.Visible = expanded;
 		if (_toggleStripIcon != null) _toggleStripIcon.FlipH = expanded;
@@ -1120,6 +1413,7 @@ public partial class LobbySocialDrawer : Control
 		}
 		if (_drawerShell != null)
 		{
+			_expandTween.TweenProperty(_drawerShell, "offset_left", 0f, 0.22f);
 			_expandTween.TweenProperty(_drawerShell, "offset_right", drawerTargetW, 0.22f);
 		}
 	}
@@ -1146,6 +1440,7 @@ public partial class LobbySocialDrawer : Control
 		}
 
 		SaveCurrentDraft();
+		ResetOverscrollImmediate();
 		_activeThreadId = threadId;
 		bool hadUnread = thread.UnreadCount > 0;
 		thread.UnreadCount = 0;
@@ -1315,7 +1610,7 @@ public partial class LobbySocialDrawer : Control
 
 	private Control BuildCollapsedAvatarTile(ChatThread thread, bool active)
 	{
-		var holder = new Control { CustomMinimumSize = new Vector2(0, 84), MouseFilter = MouseFilterEnum.Pass };
+		var holder = new Control { CustomMinimumSize = new Vector2(0, 96), MouseFilter = MouseFilterEnum.Pass };
 		var card = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
 		card.SetAnchorsPreset(LayoutPreset.FullRect);
 		card.AddThemeStyleboxOverride("panel", active ? _tileActiveCream : _tileInactivePlum);
@@ -1323,7 +1618,7 @@ public partial class LobbySocialDrawer : Control
 
 		var center = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore };
 		card.AddChild(center);
-		var avatarNode = BuildThreadAvatarNode(thread, 60, active);
+		var avatarNode = BuildThreadAvatarNode(thread, 74, active);
 		center.AddChild(avatarNode);
 		AttachBadgeToAvatarCorner(avatarNode, thread.UnreadCount);
 
@@ -1335,14 +1630,14 @@ public partial class LobbySocialDrawer : Control
 	{
 		var holder = new Control
 		{
-			CustomMinimumSize = new Vector2(0, 92),
+			CustomMinimumSize = new Vector2(0, 106),
 			SizeFlagsHorizontal = SizeFlags.ExpandFill,
 			ClipContents = true,
 			MouseFilter = MouseFilterEnum.Pass
 		};
 
 		bool canSwipe = thread.CanPin || thread.CanDelete;
-		float revealWidth = (thread.CanPin && thread.CanDelete) ? 132f : (canSwipe ? 70f : 0f);
+		float revealWidth = (thread.CanPin && thread.CanDelete) ? 148f : (canSwipe ? 78f : 0f);
 
 		if (canSwipe)
 		{
@@ -1390,10 +1685,10 @@ public partial class LobbySocialDrawer : Control
 		holder.AddChild(card);
 
 		var hbox = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-		hbox.AddThemeConstantOverride("separation", 12);
+		hbox.AddThemeConstantOverride("separation", 14);
 		card.AddChild(hbox);
 
-		var avatarNode = BuildThreadAvatarNode(thread, 64, active);
+		var avatarNode = BuildThreadAvatarNode(thread, 76, active);
 		hbox.AddChild(avatarNode);
 		AttachBadgeToAvatarCorner(avatarNode, thread.UnreadCount);
 
@@ -1433,7 +1728,7 @@ public partial class LobbySocialDrawer : Control
 				topRow.AddChild(new TextureRect
 				{
 					Texture = pinBadge,
-					CustomMinimumSize = new Vector2(20, 20),
+					CustomMinimumSize = new Vector2(26, 26),
 					SizeFlagsVertical = SizeFlags.ShrinkCenter,
 					ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
 					StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
@@ -1446,7 +1741,7 @@ public partial class LobbySocialDrawer : Control
 		if (!string.IsNullOrEmpty(lastTime))
 		{
 			var timeLbl = new Label { Text = lastTime, MouseFilter = MouseFilterEnum.Ignore };
-			timeLbl.AddThemeFontOverride("font", OrcishFont);
+			timeLbl.AddThemeFontOverride("font", BodyFont);
 			timeLbl.AddThemeFontSizeOverride("font_size", 22);
 			timeLbl.AddThemeColorOverride("font_color", subColor);
 			topRow.AddChild(timeLbl);
@@ -1462,7 +1757,7 @@ public partial class LobbySocialDrawer : Control
 					: thread.Subtitle));
 		Color draftColor = active ? new Color(0.76f, 0.22f, 0.18f, 1f) : new Color(1.0f, 0.62f, 0.45f, 1f);
 		var subLbl = new Label { Text = lastMsg, ClipText = true, MouseFilter = MouseFilterEnum.Ignore };
-		subLbl.AddThemeFontOverride("font", OrcishFont);
+		subLbl.AddThemeFontOverride("font", BodyFont);
 		subLbl.AddThemeFontSizeOverride("font_size", 24);
 		subLbl.AddThemeColorOverride("font_color", hasDraft ? draftColor : subColor);
 		info.AddChild(subLbl);
@@ -1477,7 +1772,7 @@ public partial class LobbySocialDrawer : Control
 		var btn = new Button
 		{
 			Flat = true,
-			CustomMinimumSize = new Vector2(56, 56),
+			CustomMinimumSize = new Vector2(64, 64),
 			SizeFlagsVertical = SizeFlags.ShrinkCenter,
 			FocusMode = FocusModeEnum.None,
 			MouseFilter = MouseFilterEnum.Pass,
@@ -1528,7 +1823,8 @@ public partial class LobbySocialDrawer : Control
 			MouseFilter = MouseFilterEnum.Ignore
 		};
 		Color borderCol = onLightBg ? new Color(0.70f, 0.62f, 0.50f, 0.7f) : new Color(1, 1, 1, 0.32f);
-		box.AddThemeStyleboxOverride("panel", MakeBox(bg, borderCol, 2, 14, 12, 12, 12));
+		int iconPad = Mathf.Max(6, sizePx / 9);
+		box.AddThemeStyleboxOverride("panel", MakeBox(bg, borderCol, 2, 14, iconPad, iconPad, iconPad));
 
 		if (tex != null)
 		{
@@ -1593,7 +1889,16 @@ public partial class LobbySocialDrawer : Control
 		if (_headerAvatarHost != null)
 		{
 			ClearChildren(_headerAvatarHost);
-			_headerAvatarHost.AddChild(BuildThreadAvatarNode(thread, 52));
+			var headerAv = BuildThreadAvatarNode(thread, 64);
+			if (thread.IsFriend && !string.IsNullOrWhiteSpace(thread.Id))
+			{
+				var friendMeta = _friends.FirstOrDefault(f => f.Id == thread.Id);
+				string targetId = thread.Id;
+				string targetName = thread.Title;
+				int targetAvIdx = friendMeta?.AvatarStyleIndex ?? 0;
+				AttachProfileTapOverlay(headerAv, targetId, targetName, targetAvIdx);
+			}
+			_headerAvatarHost.AddChild(headerAv);
 		}
 
 		if (_chatHeaderTitle != null)
@@ -1629,7 +1934,7 @@ public partial class LobbySocialDrawer : Control
 				SizeFlagsHorizontal = SizeFlags.ExpandFill,
 				MouseFilter = MouseFilterEnum.Ignore
 			};
-			emptyLbl.AddThemeFontOverride("font", OrcishFont);
+			emptyLbl.AddThemeFontOverride("font", BodyFont);
 			emptyLbl.AddThemeFontSizeOverride("font_size", 26);
 			emptyLbl.AddThemeColorOverride("font_color", new Color(0.46f, 0.39f, 0.33f, 0.85f));
 			_messagesVBox.AddChild(emptyLbl);
@@ -1674,7 +1979,7 @@ public partial class LobbySocialDrawer : Control
 				CustomMinimumSize = new Vector2(560, 0),
 				MouseFilter = MouseFilterEnum.Ignore
 			};
-			noticeLbl.AddThemeFontOverride("font", OrcishFont);
+			noticeLbl.AddThemeFontOverride("font", BodyFont);
 			noticeLbl.AddThemeFontSizeOverride("font_size", 24);
 			noticeLbl.AddThemeColorOverride("font_color", txtCol);
 			noticePanel.AddChild(noticeLbl);
@@ -1698,8 +2003,8 @@ public partial class LobbySocialDrawer : Control
 				HorizontalAlignment = HorizontalAlignment.Right,
 				MouseFilter = MouseFilterEnum.Ignore
 			};
-			metaLbl.AddThemeFontOverride("font", OrcishFont);
-			metaLbl.AddThemeFontSizeOverride("font_size", 24);
+			metaLbl.AddThemeFontOverride("font", BodyFont);
+			metaLbl.AddThemeFontSizeOverride("font_size", 27);
 			metaLbl.AddThemeColorOverride("font_color", new Color(0.14f, 0.48f, 0.43f, 1f));
 			col.AddChild(metaLbl);
 			col.AddChild(BuildChatMessageBody(msg));
@@ -1708,20 +2013,24 @@ public partial class LobbySocialDrawer : Control
 			return row;
 		}
 
-		var avatarFrame = new PanelContainer { CustomMinimumSize = new Vector2(56, 56), SizeFlagsVertical = SizeFlags.ShrinkBegin, MouseFilter = MouseFilterEnum.Ignore };
+		var avatarFrame = new PanelContainer { CustomMinimumSize = new Vector2(76, 76), SizeFlagsVertical = SizeFlags.ShrinkBegin, MouseFilter = MouseFilterEnum.Pass };
 		avatarFrame.AddThemeStyleboxOverride("panel", _avatarFrame);
 		avatarFrame.AddChild(new TextureRect { Texture = PlayerAvatarCatalog.GetTexture(msg.SenderAvatarStyleIndex) ?? TexAvatar, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered, MouseFilter = MouseFilterEnum.Ignore });
+		if (!string.IsNullOrWhiteSpace(msg.SenderId))
+		{
+			AttachProfileTapOverlay(avatarFrame, msg.SenderId, msg.Sender, msg.SenderAvatarStyleIndex);
+		}
 		row.AddChild(avatarFrame);
 
 		var otherCol = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Pass };
-		otherCol.AddThemeConstantOverride("separation", 4);
+		otherCol.AddThemeConstantOverride("separation", 5);
 
 		var otherMetaRow = new HBoxContainer { MouseFilter = MouseFilterEnum.Pass };
 		otherMetaRow.AddThemeConstantOverride("separation", 10);
 
 		var otherMetaLbl = new Label { Text = $"{msg.Sender} · {msg.TimeLabel}", MouseFilter = MouseFilterEnum.Ignore };
-		otherMetaLbl.AddThemeFontOverride("font", OrcishFont);
-		otherMetaLbl.AddThemeFontSizeOverride("font_size", 24);
+		otherMetaLbl.AddThemeFontOverride("font", BodyFont);
+		otherMetaLbl.AddThemeFontSizeOverride("font_size", 27);
 		otherMetaLbl.AddThemeColorOverride("font_color", new Color(0.45f, 0.32f, 0.22f, 1f));
 		otherMetaRow.AddChild(otherMetaLbl);
 
@@ -1735,8 +2044,8 @@ public partial class LobbySocialDrawer : Control
 				MouseFilter = MouseFilterEnum.Pass,
 				MouseDefaultCursorShape = CursorShape.PointingHand
 			};
-			reportBtn.AddThemeFontOverride("font", OrcishFont);
-			reportBtn.AddThemeFontSizeOverride("font_size", 20);
+			reportBtn.AddThemeFontOverride("font", BodyFont);
+			reportBtn.AddThemeFontSizeOverride("font_size", 23);
 			var reportStyle = MakeBox(new Color(0.95f, 0.86f, 0.84f, 0.92f), new Color(0.76f, 0.28f, 0.24f, 0.72f), 1, 8, 8, 2, 2);
 			ApplyButtonStyle(reportBtn, reportStyle, new Color(0.62f, 0.14f, 0.14f, 1f));
 			reportBtn.Pressed += () =>
@@ -1770,7 +2079,7 @@ public partial class LobbySocialDrawer : Control
 			wrap.AddChild(new TextureRect
 			{
 				Texture = stickerTex,
-				CustomMinimumSize = new Vector2(128, 128),
+				CustomMinimumSize = new Vector2(144, 144),
 				ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
 				StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
 				MouseFilter = MouseFilterEnum.Ignore
@@ -1789,11 +2098,11 @@ public partial class LobbySocialDrawer : Control
 		{
 			Text = safeText,
 			AutowrapMode = TextServer.AutowrapMode.WordSmart,
-			CustomMinimumSize = new Vector2(Mathf.Min(msg.IsSelf ? 480 : 500, safeText.Length * 15 + 42), 0),
+			CustomMinimumSize = new Vector2(Mathf.Min(msg.IsSelf ? 540 : 560, safeText.Length * 17 + 48), 0),
 			MouseFilter = MouseFilterEnum.Ignore
 		};
-		textLbl.AddThemeFontOverride("font", OrcishFont);
-		textLbl.AddThemeFontSizeOverride("font_size", 28);
+		textLbl.AddThemeFontOverride("font", BodyFont);
+		textLbl.AddThemeFontSizeOverride("font_size", 32);
 		textLbl.AddThemeColorOverride("font_color", msg.IsSelf ? Colors.White : new Color(0.18f, 0.13f, 0.11f, 1f));
 		bubble.AddChild(textLbl);
 		return bubble;
@@ -2159,10 +2468,7 @@ public partial class LobbySocialDrawer : Control
 			if (!res.Success || res.Data == null) return;
 
 			worldThread.ConversationId = res.Data.ConversationId;
-			if (res.Data.OnlineCount > 0)
-			{
-				worldThread.Subtitle = $"Kênh chung · {res.Data.OnlineCount} trực tuyến";
-			}
+			worldThread.Subtitle = "Kênh chung";
 
 			worldThread.Messages.Clear();
 			if (res.Data.Messages != null)
@@ -3094,6 +3400,52 @@ public partial class LobbySocialDrawer : Control
 		}
 	}
 
+	private void AttachProfileTapOverlay(Control host, string playerId, string displayName, int avatarStyleIndex)
+	{
+		if (host == null || string.IsNullOrWhiteSpace(playerId)) return;
+		host.MouseFilter = MouseFilterEnum.Pass;
+		var tapBtn = new Button
+		{
+			Flat = true,
+			FocusMode = FocusModeEnum.None,
+			MouseFilter = MouseFilterEnum.Pass,
+			MouseDefaultCursorShape = CursorShape.PointingHand
+		};
+		var empty = new StyleBoxEmpty();
+		tapBtn.AddThemeStyleboxOverride("normal", empty);
+		tapBtn.AddThemeStyleboxOverride("hover", empty);
+		tapBtn.AddThemeStyleboxOverride("pressed", empty);
+		tapBtn.AddThemeStyleboxOverride("focus", empty);
+		host.AddChild(tapBtn);
+		tapBtn.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+		tapBtn.Pressed += () =>
+		{
+			if (_suppressClickAfterDrag || MobileUiHelper.WasScrollDraggedRecently) return;
+			PublicProfileModal.ShowForPlayer(
+				this,
+				playerId,
+				displayName,
+				avatarStyleIndex,
+				onChatWithFriend: OpenFriendChatFromProfile);
+		};
+		UIButtonHelper.AttachBounceEffect(tapBtn, targetControl: host);
+	}
+
+	private void OpenFriendChatFromProfile(string friendId)
+	{
+		if (string.IsNullOrWhiteSpace(friendId)) return;
+		var friend = _friends.FirstOrDefault(f => f.Id == friendId);
+		if (friend != null)
+		{
+			EnsureDirectThreadForFriend(friend);
+		}
+		CloseSocialModal();
+		if (_threads.ContainsKey(friendId))
+		{
+			SelectThread(friendId);
+		}
+	}
+
 	private void AddBlockedPlayerCard(FriendMeta blocked)
 	{
 		var (card, row) = CreateFriendCardScaffold(blocked);
@@ -3191,7 +3543,12 @@ public partial class LobbySocialDrawer : Control
 		row.AddThemeConstantOverride("separation", 20);
 		card.AddChild(row);
 
-		row.AddChild(BuildAvatarWithDot(friend, 84));
+		var avatarNode = BuildAvatarWithDot(friend, 84);
+		if (!string.IsNullOrWhiteSpace(friend?.Id))
+		{
+			AttachProfileTapOverlay(avatarNode, friend.Id, friend.Name, friend.AvatarStyleIndex);
+		}
+		row.AddChild(avatarNode);
 
 		var info = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore };
 		info.AddThemeConstantOverride("separation", 4);
@@ -3208,7 +3565,7 @@ public partial class LobbySocialDrawer : Control
 			? $"Cấp {friend.Level} · {GameCatalog.GetRankTier(friend.RankTier).Name}"
 			: (!friend.IsOnline ? "Ngoại tuyến" : friend.IsInMatch ? "Đang trong trận" : "Trực tuyến");
 		var subLbl = new Label { Text = $"ID: {friend.DisplayCode} · {stTxt}", MouseFilter = MouseFilterEnum.Ignore };
-		subLbl.AddThemeFontOverride("font", OrcishFont);
+		subLbl.AddThemeFontOverride("font", BodyFont);
 		subLbl.AddThemeFontSizeOverride("font_size", 28);
 		subLbl.AddThemeColorOverride("font_color", stColor);
 		info.AddChild(subLbl);
@@ -3607,7 +3964,7 @@ public partial class LobbySocialDrawer : Control
 			Text = string.Empty,
 			HorizontalAlignment = HorizontalAlignment.Center
 		};
-		_reportTargetLabel.AddThemeFontOverride("font", OrcishFont);
+		_reportTargetLabel.AddThemeFontOverride("font", BodyFont);
 		_reportTargetLabel.AddThemeFontSizeOverride("font_size", 26);
 		_reportTargetLabel.AddThemeColorOverride("font_color", new Color(0.22f, 0.15f, 0.11f, 1f));
 		vbox.AddChild(_reportTargetLabel);
@@ -3620,7 +3977,7 @@ public partial class LobbySocialDrawer : Control
 			AutowrapMode = TextServer.AutowrapMode.WordSmart,
 			CustomMinimumSize = new Vector2(580, 0)
 		};
-		_reportExcerptLabel.AddThemeFontOverride("font", OrcishFont);
+		_reportExcerptLabel.AddThemeFontOverride("font", BodyFont);
 		_reportExcerptLabel.AddThemeFontSizeOverride("font_size", 25);
 		_reportExcerptLabel.AddThemeColorOverride("font_color", new Color(0.30f, 0.22f, 0.16f, 1f));
 		excerptPanel.AddChild(_reportExcerptLabel);
@@ -3666,7 +4023,7 @@ public partial class LobbySocialDrawer : Control
 			AutowrapMode = TextServer.AutowrapMode.WordSmart,
 			CustomMinimumSize = new Vector2(580, 28)
 		};
-		_reportStatusLabel.AddThemeFontOverride("font", OrcishFont);
+		_reportStatusLabel.AddThemeFontOverride("font", BodyFont);
 		_reportStatusLabel.AddThemeFontSizeOverride("font_size", 24);
 		_reportStatusLabel.AddThemeColorOverride("font_color", new Color(0.68f, 0.16f, 0.16f, 1f));
 		vbox.AddChild(_reportStatusLabel);

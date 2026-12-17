@@ -20,8 +20,8 @@
 [ext_resource type="Texture2D" uid="uid://dy06cpkpenosu" path="res://assets/sprites/icons/refresh.svg" id="19_refresh"]
 [ext_resource type="Texture2D" uid="uid://32v1ugfxvx62" path="res://assets/sprites/ui/posters/coin_poster.png" id="20_coin_poster"]
 [ext_resource type="Texture2D" uid="uid://c0y8xxfrqol7" path="res://assets/sprites/icons/check.svg" id="21_check"]
-[ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_cancel_active.png" id="22_cancel_active"]
-[ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_confirm_active.png" id="23_confirm_active"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/inventory_ui/tabs_buttons/btn_badge_red.png" id="22_cancel_active"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/inventory_ui/tabs_buttons/btn_open_gift.png" id="23_confirm_active"]
 [ext_resource type="Texture2D" path="res://assets/sprites/icons/animation_chest/bg_vn_01_chon_ruong_1280x720.png" id="24_bg_vn01"]
 [ext_resource type="Texture2D" path="res://assets/sprites/icons/animation_chest/bg_vn_02_lui_vua_sanh_thuong_1280x720.png" id="25_bg_vn02"]
 [ext_resource type="Texture2D" path="res://assets/sprites/icons/animation_chest/bg_transition_sheet_4x6.jpg" id="26_bg_trans"]
@@ -29,11 +29,15 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/icons/animation_chest/chest_open_100deg_spritesheet_16frames.png" id="28_chest_sheet"]
 [ext_resource type="Texture2D" path="res://assets/sprites/icons/animation_chest/spritesheets/beam_01_trang_thuong_8frames.png" id="29_beam_white"]
 [ext_resource type="Texture2D" path="res://assets/sprites/icons/animation_chest/spritesheets/beam_05_vang_cao_cap_8frames.png" id="30_beam_gold"]
-[ext_resource type="FontFile" uid="uid://cjd25dmr5o11b" path="res://assets/fonts/FZ-Orcish.ttf" id="31_font_orcish"]
+[ext_resource type="FontFile" path="res://assets/fonts/Nunito-ExtraBold.ttf" id="31_font_orcish"]
+[ext_resource type="FontFile" path="res://assets/fonts/Nunito-SemiBold.ttf" id="font_nunito_body"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/event/banners/panel_giftcode_bar.png" id="32_giftcode_bar"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/event/icons/icon_giftcode_lixi.png" id="33_giftcode_lixi"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/event/controls/input_giftcode_bg.png" id="34_giftcode_input"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/event/controls/btn_redeem_giftcode.png" id="35_giftcode_btn"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/avarta_modal_profile/modal_ui/panel_modal_avatar_frame.png" id="36_modal_frame"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/inventory_ui/tabs_buttons/btn_badge_amber.png" id="37_btn_amber"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/inventory_ui/tabs_buttons/btn_badge_purple.png" id="38_btn_purple"]
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_giftcode_input"]
 content_margin_left = 28.0
@@ -47,9 +51,9 @@ texture_margin_right = 24.0
 texture_margin_bottom = 18.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_giftcode_btn"]
-content_margin_left = 24.0
-content_margin_top = 10.0
-content_margin_right = 24.0
+content_margin_left = 26.0
+content_margin_top = 12.0
+content_margin_right = 26.0
 content_margin_bottom = 12.0
 texture = ExtResource("35_giftcode_btn")
 texture_margin_left = 26.0
@@ -58,10 +62,10 @@ texture_margin_right = 26.0
 texture_margin_bottom = 18.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_giftcode_btn_pressed"]
-content_margin_left = 24.0
-content_margin_top = 12.0
-content_margin_right = 24.0
-content_margin_bottom = 10.0
+content_margin_left = 26.0
+content_margin_top = 13.0
+content_margin_right = 26.0
+content_margin_bottom = 11.0
 texture = ExtResource("35_giftcode_btn")
 texture_margin_left = 26.0
 texture_margin_top = 18.0
@@ -132,83 +136,71 @@ corner_radius_top_right = 10
 corner_radius_bottom_right = 10
 corner_radius_bottom_left = 10
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_roll1"]
-content_margin_left = 22.0
-content_margin_top = 10.0
-content_margin_right = 22.0
-content_margin_bottom = 10.0
-bg_color = Color(0.62, 0.22, 0.56, 1)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(1, 0.76, 0.92, 0.95)
-corner_radius_top_left = 12
-corner_radius_top_right = 12
-corner_radius_bottom_right = 12
-corner_radius_bottom_left = 12
+[sub_resource type="StyleBoxTexture" id="StyleBoxFlat_btn_roll1"]
+content_margin_left = 26.0
+content_margin_top = 13.0
+content_margin_right = 26.0
+content_margin_bottom = 12.0
+texture = ExtResource("38_btn_purple")
+texture_margin_left = 36.0
+texture_margin_top = 18.0
+texture_margin_right = 36.0
+texture_margin_bottom = 18.0
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_roll10"]
-content_margin_left = 22.0
-content_margin_top = 10.0
-content_margin_right = 22.0
-content_margin_bottom = 10.0
-bg_color = Color(0.86, 0.52, 0.12, 1)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(1, 0.92, 0.62, 0.98)
-corner_radius_top_left = 12
-corner_radius_top_right = 12
-corner_radius_bottom_right = 12
-corner_radius_bottom_left = 12
+[sub_resource type="StyleBoxTexture" id="StyleBoxFlat_btn_roll10"]
+content_margin_left = 26.0
+content_margin_top = 13.0
+content_margin_right = 26.0
+content_margin_bottom = 12.0
+texture = ExtResource("37_btn_amber")
+texture_margin_left = 36.0
+texture_margin_top = 18.0
+texture_margin_right = 36.0
+texture_margin_bottom = 18.0
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_modal_box"]
-content_margin_left = 34.0
-content_margin_top = 28.0
-content_margin_right = 34.0
-content_margin_bottom = 26.0
-bg_color = Color(0.18, 0.12, 0.32, 0.98)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.55, 0.45, 0.85, 0.92)
-corner_radius_top_left = 22
-corner_radius_top_right = 22
-corner_radius_bottom_right = 22
-corner_radius_bottom_left = 22
+[sub_resource type="StyleBoxTexture" id="StyleBoxFlat_modal_box"]
+content_margin_left = 54.0
+content_margin_top = 46.0
+content_margin_right = 54.0
+content_margin_bottom = 44.0
+texture = ExtResource("36_modal_frame")
+texture_margin_left = 68.0
+texture_margin_top = 68.0
+texture_margin_right = 68.0
+texture_margin_bottom = 68.0
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_modal_inset"]
-content_margin_left = 20.0
-content_margin_top = 16.0
-content_margin_right = 20.0
-content_margin_bottom = 16.0
-bg_color = Color(0.12, 0.08, 0.24, 0.9)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.45, 0.35, 0.72, 0.65)
-corner_radius_top_left = 14
-corner_radius_top_right = 14
-corner_radius_bottom_right = 14
-corner_radius_bottom_left = 14
+content_margin_left = 22.0
+content_margin_top = 18.0
+content_margin_right = 22.0
+content_margin_bottom = 18.0
+bg_color = Color(0.02, 0.12, 0.17, 0.72)
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_right = 16
+corner_radius_bottom_left = 16
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxFlat_btn_cancel"]
-content_margin_left = 24.0
-content_margin_top = 10.0
-content_margin_right = 24.0
-content_margin_bottom = 8.0
+content_margin_left = 26.0
+content_margin_top = 13.0
+content_margin_right = 26.0
+content_margin_bottom = 12.0
 texture = ExtResource("22_cancel_active")
+texture_margin_left = 36.0
+texture_margin_top = 18.0
+texture_margin_right = 36.0
+texture_margin_bottom = 18.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_btn_confirm"]
-content_margin_left = 24.0
-content_margin_top = 10.0
-content_margin_right = 24.0
-content_margin_bottom = 8.0
+content_margin_left = 26.0
+content_margin_top = 13.0
+content_margin_right = 26.0
+content_margin_bottom = 12.0
 texture = ExtResource("23_confirm_active")
+texture_margin_left = 36.0
+texture_margin_top = 18.0
+texture_margin_right = 36.0
+texture_margin_bottom = 18.0
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_toast"]
 content_margin_left = 36.0
@@ -240,21 +232,16 @@ corner_radius_top_right = 12
 corner_radius_bottom_right = 12
 corner_radius_bottom_left = 12
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_gold"]
-content_margin_left = 22.0
-content_margin_top = 10.0
-content_margin_right = 22.0
-content_margin_bottom = 10.0
-bg_color = Color(0.84, 0.54, 0.1, 1)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(1, 0.92, 0.58, 0.98)
-corner_radius_top_left = 12
-corner_radius_top_right = 12
-corner_radius_bottom_right = 12
-corner_radius_bottom_left = 12
+[sub_resource type="StyleBoxTexture" id="StyleBoxFlat_btn_gold"]
+content_margin_left = 24.0
+content_margin_top = 12.0
+content_margin_right = 24.0
+content_margin_bottom = 12.0
+texture = ExtResource("37_btn_amber")
+texture_margin_left = 36.0
+texture_margin_top = 18.0
+texture_margin_right = 36.0
+texture_margin_bottom = 18.0
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_rau"]
 content_margin_left = 22.0
@@ -507,10 +494,10 @@ layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -1080.0
-offset_top = 30.0
+offset_left = -1240.0
+offset_top = 18.0
 offset_right = -44.0
-offset_bottom = 98.0
+offset_bottom = 104.0
 grow_horizontal = 0
 theme_override_constants/separation = 18
 alignment = 2
@@ -640,7 +627,7 @@ size_flags_horizontal = 3
 size_flags_vertical = 4
 theme_override_colors/font_color = Color(1, 0.98, 0.92, 1)
 theme_override_colors/font_placeholder_color = Color(0.56, 0.78, 0.80, 0.72)
-theme_override_fonts/font = ExtResource("31_font_orcish")
+theme_override_fonts/font = ExtResource("font_nunito_body")
 theme_override_font_sizes/font_size = 30
 theme_override_styles/normal = SubResource("StyleBoxTexture_giftcode_input")
 theme_override_styles/focus = SubResource("StyleBoxTexture_giftcode_input")
@@ -1205,12 +1192,14 @@ theme_override_constants/separation = 28
 alignment = 1
 
 [node name="Roll1Btn" type="Button" parent="ContentArea/GachaDetailView/BodySplit/StageCol/RollButtonsRow" unique_id=853224243]
-custom_minimum_size = Vector2(240, 74)
+custom_minimum_size = Vector2(256, 78)
 layout_mode = 2
+focus_mode = 0
 mouse_default_cursor_shape = 2
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn_roll1")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_roll1")
 theme_override_styles/hover = SubResource("StyleBoxFlat_btn_roll1")
+theme_override_styles/focus = SubResource("StyleBoxFlat_btn_roll1")
 
 [node name="HBox" type="HBoxContainer" parent="ContentArea/GachaDetailView/BodySplit/StageCol/RollButtonsRow/Roll1Btn" unique_id=697258636]
 layout_mode = 1
@@ -1224,7 +1213,7 @@ theme_override_constants/separation = 10
 alignment = 1
 
 [node name="TicketIcon" type="TextureRect" parent="ContentArea/GachaDetailView/BodySplit/StageCol/RollButtonsRow/Roll1Btn/HBox" unique_id=1909721999]
-custom_minimum_size = Vector2(80, 80)
+custom_minimum_size = Vector2(62, 50)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
@@ -1234,17 +1223,22 @@ stretch_mode = 5
 
 [node name="CostLabel" type="Label" parent="ContentArea/GachaDetailView/BodySplit/StageCol/RollButtonsRow/Roll1Btn/HBox" unique_id=1989830296]
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.92, 0.5, 1)
-theme_override_font_sizes/font_size = 40
+theme_override_colors/font_color = Color(1, 0.96, 0.78, 1)
+theme_override_colors/font_outline_color = Color(0.24, 0.04, 0.22, 0.92)
+theme_override_constants/outline_size = 4
+theme_override_fonts/font = ExtResource("31_font_orcish")
+theme_override_font_sizes/font_size = 38
 text = "1"
 
 [node name="Roll10Btn" type="Button" parent="ContentArea/GachaDetailView/BodySplit/StageCol/RollButtonsRow" unique_id=288661284]
-custom_minimum_size = Vector2(260, 74)
+custom_minimum_size = Vector2(276, 78)
 layout_mode = 2
+focus_mode = 0
 mouse_default_cursor_shape = 2
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn_roll10")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_roll10")
 theme_override_styles/hover = SubResource("StyleBoxFlat_btn_roll10")
+theme_override_styles/focus = SubResource("StyleBoxFlat_btn_roll10")
 
 [node name="HBox" type="HBoxContainer" parent="ContentArea/GachaDetailView/BodySplit/StageCol/RollButtonsRow/Roll10Btn" unique_id=1007498186]
 layout_mode = 1
@@ -1258,7 +1252,7 @@ theme_override_constants/separation = 10
 alignment = 1
 
 [node name="TicketIcon" type="TextureRect" parent="ContentArea/GachaDetailView/BodySplit/StageCol/RollButtonsRow/Roll10Btn/HBox" unique_id=2069724045]
-custom_minimum_size = Vector2(80, 80)
+custom_minimum_size = Vector2(62, 50)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
@@ -1268,8 +1262,11 @@ stretch_mode = 5
 
 [node name="CostLabel" type="Label" parent="ContentArea/GachaDetailView/BodySplit/StageCol/RollButtonsRow/Roll10Btn/HBox" unique_id=1764665720]
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.96, 0.72, 1)
-theme_override_font_sizes/font_size = 40
+theme_override_colors/font_color = Color(1, 0.98, 0.82, 1)
+theme_override_colors/font_outline_color = Color(0.28, 0.11, 0.02, 0.92)
+theme_override_constants/outline_size = 4
+theme_override_fonts/font = ExtResource("31_font_orcish")
+theme_override_font_sizes/font_size = 38
 text = "10"
 
 [node name="LeftSidebar" parent="." unique_id=1732724915 instance=ExtResource("2_sidebar")]
@@ -1354,7 +1351,7 @@ layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.96, 0.84, 0.94)
 theme_override_colors/font_outline_color = Color(0.16, 0.05, 0.02, 0.9)
 theme_override_constants/outline_size = 5
-theme_override_fonts/font = ExtResource("31_font_orcish")
+theme_override_fonts/font = ExtResource("font_nunito_body")
 theme_override_font_sizes/font_size = 24
 text = "Bấm vào thẻ phát sáng để lật mở quà hiếm!"
 horizontal_alignment = 1
@@ -1391,13 +1388,14 @@ theme_override_styles/focus = SubResource("StyleBoxTexture_btn_confirm")
 text = "Nhận Quà"
 
 [node name="HallRoll1Btn" type="Button" parent="GachaHallRewardLayer/HallContentVBox/HallActionsRow"]
-custom_minimum_size = Vector2(204, 74)
+custom_minimum_size = Vector2(246, 74)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn_roll1")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_roll1")
 theme_override_styles/hover = SubResource("StyleBoxFlat_btn_roll1")
+theme_override_styles/focus = SubResource("StyleBoxFlat_btn_roll1")
 
 [node name="HBox" type="HBoxContainer" parent="GachaHallRewardLayer/HallContentVBox/HallActionsRow/HallRoll1Btn"]
 layout_mode = 1
@@ -1413,8 +1411,10 @@ alignment = 1
 [node name="Label" type="Label" parent="GachaHallRewardLayer/HallContentVBox/HallActionsRow/HallRoll1Btn/HBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0.24, 0.04, 0.22, 0.92)
+theme_override_constants/outline_size = 4
 theme_override_fonts/font = ExtResource("31_font_orcish")
-theme_override_font_sizes/font_size = 28
+theme_override_font_sizes/font_size = 29
 text = "Mở 1"
 
 [node name="TicketIcon" type="TextureRect" parent="GachaHallRewardLayer/HallContentVBox/HallActionsRow/HallRoll1Btn/HBox"]
@@ -1428,19 +1428,22 @@ stretch_mode = 5
 
 [node name="CostLabel" type="Label" parent="GachaHallRewardLayer/HallContentVBox/HallActionsRow/HallRoll1Btn/HBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.92, 0.5, 1)
+theme_override_colors/font_color = Color(1, 0.94, 0.62, 1)
+theme_override_colors/font_outline_color = Color(0.24, 0.04, 0.22, 0.92)
+theme_override_constants/outline_size = 4
 theme_override_fonts/font = ExtResource("31_font_orcish")
-theme_override_font_sizes/font_size = 26
+theme_override_font_sizes/font_size = 28
 text = "1"
 
 [node name="HallRoll10Btn" type="Button" parent="GachaHallRewardLayer/HallContentVBox/HallActionsRow"]
-custom_minimum_size = Vector2(226, 74)
+custom_minimum_size = Vector2(262, 74)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn_roll10")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_roll10")
 theme_override_styles/hover = SubResource("StyleBoxFlat_btn_roll10")
+theme_override_styles/focus = SubResource("StyleBoxFlat_btn_roll10")
 
 [node name="HBox" type="HBoxContainer" parent="GachaHallRewardLayer/HallContentVBox/HallActionsRow/HallRoll10Btn"]
 layout_mode = 1
@@ -1456,8 +1459,10 @@ alignment = 1
 [node name="Label" type="Label" parent="GachaHallRewardLayer/HallContentVBox/HallActionsRow/HallRoll10Btn/HBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0.28, 0.11, 0.02, 0.92)
+theme_override_constants/outline_size = 4
 theme_override_fonts/font = ExtResource("31_font_orcish")
-theme_override_font_sizes/font_size = 28
+theme_override_font_sizes/font_size = 29
 text = "Mở 10"
 
 [node name="TicketIcon" type="TextureRect" parent="GachaHallRewardLayer/HallContentVBox/HallActionsRow/HallRoll10Btn/HBox"]
@@ -1471,9 +1476,11 @@ stretch_mode = 5
 
 [node name="CostLabel" type="Label" parent="GachaHallRewardLayer/HallContentVBox/HallActionsRow/HallRoll10Btn/HBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.96, 0.72, 1)
+theme_override_colors/font_color = Color(1, 0.96, 0.74, 1)
+theme_override_colors/font_outline_color = Color(0.28, 0.11, 0.02, 0.92)
+theme_override_constants/outline_size = 4
 theme_override_fonts/font = ExtResource("31_font_orcish")
-theme_override_font_sizes/font_size = 26
+theme_override_font_sizes/font_size = 28
 text = "10"
 
 [node name="DropRateModal" type="Control" parent="." unique_id=1982340301]
@@ -1709,14 +1716,15 @@ text = "Đóng"
 
 [node name="ToastBanner" type="PanelContainer" parent="." unique_id=597407072]
 visible = false
+custom_minimum_size = Vector2(720, 64)
 layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -680.0
+offset_left = -760.0
 offset_top = 132.0
 offset_right = -40.0
-offset_bottom = 192.0
+offset_bottom = 200.0
 grow_horizontal = 0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_toast")
@@ -1724,11 +1732,11 @@ theme_override_styles/panel = SubResource("StyleBoxFlat_toast")
 [node name="ToastLabel" type="Label" parent="ToastBanner" unique_id=452346790]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_font_sizes/font_size = 28
+theme_override_font_sizes/font_size = 26
 text = "Thông báo"
 horizontal_alignment = 1
 vertical_alignment = 1
-autowrap_mode = 2
+autowrap_mode = 3
 
 [node name="BuyTicketModal" type="Control" parent="." unique_id=2105062920]
 visible = false
@@ -2135,23 +2143,30 @@ theme_override_constants/separation = 18
 alignment = 1
 
 [node name="OkBtn" type="Button" parent="RewardResultModal/Center/DialogBox/DialogVBox/ActionsHBox" unique_id=756234787]
-custom_minimum_size = Vector2(226, 66)
+custom_minimum_size = Vector2(238, 72)
 layout_mode = 2
+focus_mode = 0
 mouse_default_cursor_shape = 2
 theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_font_sizes/font_size = 29
-theme_override_styles/normal = SubResource("StyleBoxFlat_btn_rau")
-theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_rau")
-theme_override_styles/hover = SubResource("StyleBoxFlat_btn_rau")
+theme_override_colors/font_outline_color = Color(0.04, 0.24, 0.1, 0.88)
+theme_override_constants/outline_size = 4
+theme_override_fonts/font = ExtResource("31_font_orcish")
+theme_override_font_sizes/font_size = 30
+theme_override_styles/normal = SubResource("StyleBoxTexture_btn_confirm")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_btn_confirm")
+theme_override_styles/hover = SubResource("StyleBoxTexture_btn_confirm")
+theme_override_styles/focus = SubResource("StyleBoxTexture_btn_confirm")
 text = "Nhận Quà"
 
 [node name="Roll1Btn" type="Button" parent="RewardResultModal/Center/DialogBox/DialogVBox/ActionsHBox" unique_id=1982340502]
-custom_minimum_size = Vector2(194, 66)
+custom_minimum_size = Vector2(236, 72)
 layout_mode = 2
+focus_mode = 0
 mouse_default_cursor_shape = 2
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn_roll1")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_roll1")
 theme_override_styles/hover = SubResource("StyleBoxFlat_btn_roll1")
+theme_override_styles/focus = SubResource("StyleBoxFlat_btn_roll1")
 
 [node name="HBox" type="HBoxContainer" parent="RewardResultModal/Center/DialogBox/DialogVBox/ActionsHBox/Roll1Btn" unique_id=1982340503]
 layout_mode = 1
@@ -2167,7 +2182,10 @@ alignment = 1
 [node name="Label" type="Label" parent="RewardResultModal/Center/DialogBox/DialogVBox/ActionsHBox/Roll1Btn/HBox" unique_id=1982340504]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_font_sizes/font_size = 29
+theme_override_colors/font_outline_color = Color(0.24, 0.04, 0.22, 0.92)
+theme_override_constants/outline_size = 4
+theme_override_fonts/font = ExtResource("31_font_orcish")
+theme_override_font_sizes/font_size = 28
 text = "Mở 1"
 
 [node name="TicketIcon" type="TextureRect" parent="RewardResultModal/Center/DialogBox/DialogVBox/ActionsHBox/Roll1Btn/HBox" unique_id=1982340505]
@@ -2181,17 +2199,22 @@ stretch_mode = 5
 
 [node name="CostLabel" type="Label" parent="RewardResultModal/Center/DialogBox/DialogVBox/ActionsHBox/Roll1Btn/HBox" unique_id=1982340506]
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.92, 0.5, 1)
-theme_override_font_sizes/font_size = 26
+theme_override_colors/font_color = Color(1, 0.94, 0.62, 1)
+theme_override_colors/font_outline_color = Color(0.24, 0.04, 0.22, 0.92)
+theme_override_constants/outline_size = 4
+theme_override_fonts/font = ExtResource("31_font_orcish")
+theme_override_font_sizes/font_size = 27
 text = "1"
 
 [node name="Roll10Btn" type="Button" parent="RewardResultModal/Center/DialogBox/DialogVBox/ActionsHBox" unique_id=1982340511]
-custom_minimum_size = Vector2(218, 66)
+custom_minimum_size = Vector2(252, 72)
 layout_mode = 2
+focus_mode = 0
 mouse_default_cursor_shape = 2
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn_roll10")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_roll10")
 theme_override_styles/hover = SubResource("StyleBoxFlat_btn_roll10")
+theme_override_styles/focus = SubResource("StyleBoxFlat_btn_roll10")
 
 [node name="HBox" type="HBoxContainer" parent="RewardResultModal/Center/DialogBox/DialogVBox/ActionsHBox/Roll10Btn" unique_id=1982340512]
 layout_mode = 1
@@ -2207,7 +2230,10 @@ alignment = 1
 [node name="Label" type="Label" parent="RewardResultModal/Center/DialogBox/DialogVBox/ActionsHBox/Roll10Btn/HBox" unique_id=1982340513]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_font_sizes/font_size = 29
+theme_override_colors/font_outline_color = Color(0.28, 0.11, 0.02, 0.92)
+theme_override_constants/outline_size = 4
+theme_override_fonts/font = ExtResource("31_font_orcish")
+theme_override_font_sizes/font_size = 28
 text = "Mở 10"
 
 [node name="TicketIcon" type="TextureRect" parent="RewardResultModal/Center/DialogBox/DialogVBox/ActionsHBox/Roll10Btn/HBox" unique_id=1982340514]
@@ -2221,6 +2247,9 @@ stretch_mode = 5
 
 [node name="CostLabel" type="Label" parent="RewardResultModal/Center/DialogBox/DialogVBox/ActionsHBox/Roll10Btn/HBox" unique_id=1982340515]
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.96, 0.72, 1)
-theme_override_font_sizes/font_size = 26
+theme_override_colors/font_color = Color(1, 0.96, 0.74, 1)
+theme_override_colors/font_outline_color = Color(0.28, 0.11, 0.02, 0.92)
+theme_override_constants/outline_size = 4
+theme_override_fonts/font = ExtResource("31_font_orcish")
+theme_override_font_sizes/font_size = 27
 text = "10"

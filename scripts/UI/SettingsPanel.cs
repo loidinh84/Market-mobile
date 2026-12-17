@@ -43,7 +43,7 @@ public partial class SettingsPanel : Control
 	[Signal]
 	public delegate void GoToEventsRequestedEventHandler();
 
-	private static readonly Font OrcishFont = GD.Load<Font>("res://assets/fonts/FZ-Orcish.ttf");
+	private static readonly Font OrcishFont = GD.Load<Font>("res://assets/fonts/Nunito-ExtraBold.ttf");
 
 	private static BagCategory _rememberedCategory = BagCategory.All;
 
@@ -126,7 +126,8 @@ public partial class SettingsPanel : Control
 			GetNodeOrNull<Button>("BottomDock/FilterRow/FilterGiftBagsBtn")
 		};
 		_itemsScroll = GetNodeOrNull<ScrollContainer>("BottomDock/TrayPanel/TrayContent/Scroll");
-		_itemsRow = GetNodeOrNull<Container>("BottomDock/TrayPanel/TrayContent/Scroll/ItemsRow");
+		_itemsRow = GetNodeOrNull<Container>("BottomDock/TrayPanel/TrayContent/Scroll/ScrollMargin/ItemsRow")
+			?? GetNodeOrNull<Container>("BottomDock/TrayPanel/TrayContent/Scroll/ItemsRow");
 		_emptyStateBox = GetNodeOrNull<Control>("BottomDock/TrayPanel/TrayContent/EmptyStateBox");
 		_emptyLabel = GetNodeOrNull<Label>("BottomDock/TrayPanel/TrayContent/EmptyStateBox/EmptyLabel");
 		_emptyShopBtn = GetNodeOrNull<Button>("BottomDock/TrayPanel/TrayContent/EmptyStateBox/EmptyShopBtn");
@@ -382,7 +383,7 @@ public partial class SettingsPanel : Control
 			Name = "Vé Rương May Mắn",
 			Tag = "Tài nguyên",
 			Summary = "Dùng mở Rương May Mắn",
-			Description = "Sử dụng tại tab Sự kiện -> Rương May Mắn để rút thưởng Vàng, Rau và vật phẩm hiếm.",
+			Description = "Sử dụng tại mục Sự kiện -> Rương May Mắn để rút thưởng Vàng, Rau và vật phẩm hiếm.",
 			IconPath = "res://assets/sprites/icons/ticket.png",
 			IconTint = Colors.White,
 			Quantity = tickets,
@@ -520,7 +521,7 @@ public partial class SettingsPanel : Control
 				{
 					BagCategory.Consumables => "Bạn chưa có vật phẩm tiêu thụ nào.\nHãy ghé Cửa hàng để mua trà đá, nước mía hoặc bùa bổ trợ!",
 					BagCategory.Items => "Bạn chưa có vật phẩm bổ trợ nào.\nHãy ghé Cửa hàng để trang bị thêm!",
-					BagCategory.GiftBags => "Bạn chưa có túi quà nào.\nHãy mở Rương May Mắn ở tab Sự kiện để săn Túi Lộc!",
+					BagCategory.GiftBags => "Bạn chưa có túi quà nào.\nHãy mở Rương May Mắn ở mục Sự kiện để săn Túi Lộc!",
 					BagCategory.Recent => "Chưa có vật phẩm nào mới nhận gần đây.",
 					_ => "Túi đồ hiện đang trống."
 				};
@@ -654,7 +655,8 @@ public partial class SettingsPanel : Control
 			MouseFilter = MouseFilterEnum.Ignore
 		};
 		nameLabel.AddThemeFontOverride("font", OrcishFont);
-		nameLabel.AddThemeFontSizeOverride("font_size", 23);
+		nameLabel.AddThemeFontSizeOverride("font_size", 20);
+		nameLabel.AddThemeConstantOverride("line_spacing", -2);
 		nameLabel.AddThemeColorOverride("font_color", isSelected ? new Color(1f, 0.96f, 0.78f, 1f) : new Color(0.92f, 0.98f, 0.96f, 0.95f));
 		nameLabel.AddThemeColorOverride("font_outline_color", new Color(0.02f, 0.12f, 0.16f, 0.92f));
 		nameLabel.AddThemeConstantOverride("outline_size", 3);
@@ -714,7 +716,10 @@ public partial class SettingsPanel : Control
 		}
 		if (_detailTitle != null)
 		{
-			_detailTitle.Text = _selectedEntry.Name;
+			string titleText = _selectedEntry.Name ?? string.Empty;
+			_detailTitle.Text = titleText;
+			int titleSize = titleText.Length >= 20 ? 24 : (titleText.Length >= 15 ? 27 : 30);
+			_detailTitle.AddThemeFontSizeOverride("font_size", titleSize);
 		}
 		if (_detailTagLabel != null)
 		{

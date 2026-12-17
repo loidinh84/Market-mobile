@@ -291,7 +291,7 @@ public partial class ShopScreen : Control
 		// Đồng bộ hoàn toàn icon Rau với thanh Rau tích lũy ở góc trên (rau.png)
 		_shopCabbageIconTex = _rauIconTexture;
 		_shopCheckIconTex = GD.Load<Texture2D>("res://assets/sprites/ui/shop_ui/icons/icon_check_owned.png");
-		_lockIconTexture = GD.Load<Texture2D>("res://assets/sprites/ui/shop_ui/icons/icon_lock_shop.png");
+		_lockIconTexture = GD.Load<Texture2D>("res://assets/sprites/ui/character_ui/icons/icon_slot_lock.png");
 
 		_cardUnlockedTex = GD.Load<Texture2D>("res://assets/sprites/ui/shop_ui/cards/card_shop_unlocked.png");
 		_cardLockedTex = GD.Load<Texture2D>("res://assets/sprites/ui/shop_ui/cards/card_shop_locked.png");
@@ -371,10 +371,10 @@ public partial class ShopScreen : Control
 			contentLeft: 16, contentTop: 16, contentRight: 16, contentBottom: 16);
 		_iconFrameGreenStyle = CreateTextureStyle(
 			"res://assets/sprites/ui/shop_ui/icon_frames/frame_icon_green.png",
-			contentLeft: 16, contentTop: 16, contentRight: 16, contentBottom: 16);
+			contentLeft: 22, contentTop: 22, contentRight: 22, contentBottom: 22);
 		_iconFramePurpleStyle = CreateTextureStyle(
 			"res://assets/sprites/ui/shop_ui/icon_frames/frame_icon_purple.png",
-			contentLeft: 16, contentTop: 16, contentRight: 16, contentBottom: 16);
+			contentLeft: 22, contentTop: 22, contentRight: 22, contentBottom: 22);
 
 		_pillGoldStyle = CreateTextureStyle(
 			"res://assets/sprites/ui/shop_ui/ribbons_buttons/btn_price_gold.png",
@@ -486,6 +486,18 @@ public partial class ShopScreen : Control
 		}
 		_styleTabHover ??= _styleTabInactive;
 		_styleTabFocusEmpty = new StyleBoxEmpty();
+
+		if (GameCatalog.IsSkinsFeatureLocked && _tabButtons[(int)ShopTab.Skins] is Button skinsTabBtn)
+		{
+			var tabLockTex = GD.Load<Texture2D>("res://assets/sprites/ui/character_ui/icons/icon_slot_lock.png");
+			if (tabLockTex != null)
+			{
+				skinsTabBtn.Icon = tabLockTex;
+				skinsTabBtn.ExpandIcon = true;
+				skinsTabBtn.AddThemeConstantOverride("icon_max_width", 22);
+				skinsTabBtn.AddThemeConstantOverride("h_separation", 8);
+			}
+		}
 
 		_marketToolbar = GetNodeOrNull<Control>("ShopPanel/MainVBox/BodyMargin/BodyArea/MarketToolbarMargin");
 		_postTradeBtn = GetNodeOrNull<Button>("ShopPanel/MainVBox/TabsHeader/TabsMargin/SubTabsHBox/PostTradeBtn");
@@ -769,7 +781,7 @@ public partial class ShopScreen : Control
 						? "Vai trò Cướp bóc (tối đa 1 trên sân): móc bụi cỏ trốn đi rón rén mép cỏ né Quân Thủ Chợ, móc Tiền Lẻ & rút đạn Rổ Hàng rồi ôm bát chạy về nộp ví."
 						: ch.Role.Contains("Khống chế", StringComparison.OrdinalIgnoreCase)
 							? "Vai trò Khống chế tầm trung: ném que kem lạnh làm chậm kẻ địch và tích đủ 4 tầng để Đóng Băng cứng tuyến đầu, mở đường cho đồng đội dồn sát thương."
-							: $"Vai trò {ch.Role}. Mở khóa để chọn ra trận và nâng cấp chỉ số tại tab Nhân vật.";
+							: $"Vai trò {ch.Role}. Mở khóa để chọn ra trận và nâng cấp chỉ số tại mục Nhân vật.";
 					list.Add(new ShopEntry
 					{
 						Id = $"char_{ch.Id}",
@@ -943,7 +955,89 @@ public partial class ShopScreen : Control
 
 		var entries = BuildCatalogForTab(_currentTab);
 
-		if (entries.Count == 0 && _currentTab == ShopTab.Market && _data != null && _data.IsOnlineSession)
+		if (_currentTab == ShopTab.Skins && GameCatalog.IsSkinsFeatureLocked)
+		{
+			_cardsGrid.Columns = 1;
+			var lockedCenter = new CenterContainer
+			{
+				CustomMinimumSize = new Vector2(1180, 560),
+				SizeFlagsHorizontal = SizeFlags.ExpandFill,
+				SizeFlagsVertical = SizeFlags.ExpandFill,
+				MouseFilter = MouseFilterEnum.Ignore
+			};
+			var lockedCard = new PanelContainer
+			{
+				CustomMinimumSize = new Vector2(740, 340),
+				MouseFilter = MouseFilterEnum.Ignore
+			};
+			lockedCard.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+			{
+				BgColor = new Color(0.02f, 0.11f, 0.16f, 0.72f),
+				BorderColor = new Color(0.95f, 0.78f, 0.34f, 0.62f),
+				BorderWidthLeft = 2,
+				BorderWidthTop = 2,
+				BorderWidthRight = 2,
+				BorderWidthBottom = 2,
+				CornerRadiusTopLeft = 22,
+				CornerRadiusTopRight = 22,
+				CornerRadiusBottomRight = 22,
+				CornerRadiusBottomLeft = 22,
+				ContentMarginLeft = 42,
+				ContentMarginTop = 36,
+				ContentMarginRight = 42,
+				ContentMarginBottom = 36
+			});
+			var vbox = new VBoxContainer
+			{
+				Alignment = BoxContainer.AlignmentMode.Center,
+				MouseFilter = MouseFilterEnum.Ignore
+			};
+			vbox.AddThemeConstantOverride("separation", 18);
+
+			var lockTex = GD.Load<Texture2D>("res://assets/sprites/ui/character_ui/icons/icon_slot_lock.png");
+			if (lockTex != null)
+			{
+				vbox.AddChild(new TextureRect
+				{
+					Texture = lockTex,
+					CustomMinimumSize = new Vector2(96, 122),
+					SizeFlagsHorizontal = SizeFlags.ShrinkCenter,
+					ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+					StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+					MouseFilter = MouseFilterEnum.Ignore
+				});
+			}
+
+			var displayFont = MobileUiHelper.DisplayFont;
+			var bodyFont = MobileUiHelper.BodyFont;
+			var titleLbl = new Label
+			{
+				Text = "Trang phục đang khóa",
+				HorizontalAlignment = HorizontalAlignment.Center
+			};
+			if (displayFont != null) titleLbl.AddThemeFontOverride("font", displayFont);
+			titleLbl.AddThemeFontSizeOverride("font_size", 40);
+			titleLbl.AddThemeColorOverride("font_color", new Color(1f, 0.94f, 0.76f, 1f));
+			titleLbl.AddThemeColorOverride("font_outline_color", new Color(0.03f, 0.12f, 0.16f, 0.96f));
+			titleLbl.AddThemeConstantOverride("outline_size", 5);
+			vbox.AddChild(titleLbl);
+
+			var descLbl = new Label
+			{
+				Text = "Trang phục riêng cho từng nhân vật đang được thiết kế · Sắp ra mắt!",
+				HorizontalAlignment = HorizontalAlignment.Center,
+				AutowrapMode = TextServer.AutowrapMode.WordSmart
+			};
+			if (bodyFont != null) descLbl.AddThemeFontOverride("font", bodyFont);
+			descLbl.AddThemeFontSizeOverride("font_size", 27);
+			descLbl.AddThemeColorOverride("font_color", new Color(0.90f, 0.97f, 0.95f, 0.94f));
+			vbox.AddChild(descLbl);
+
+			lockedCard.AddChild(vbox);
+			lockedCenter.AddChild(lockedCard);
+			_cardsGrid.AddChild(lockedCenter);
+		}
+		else if (entries.Count == 0 && _currentTab == ShopTab.Market && _data != null && _data.IsOnlineSession)
 		{
 			_cardsGrid.Columns = 1;
 			if (_isLoadingServerMarket)
@@ -1033,10 +1127,21 @@ public partial class ShopScreen : Control
 			heroImage.Modulate = isOwned ? entry.IconTint : entry.IconTint * new Color(0.82f, 0.84f, 0.88f, 0.95f);
 		}
 
-		if (card.FindChild("LockIcon", true, false) is TextureRect lockIcon)
+		if (card.FindChild("LockIcon", true, false) is Control lockControl)
 		{
-			lockIcon.Visible = !isOwned && _lockIconTexture != null;
-			if (_lockIconTexture != null) lockIcon.Texture = _lockIconTexture;
+			lockControl.Visible = !isOwned && _lockIconTexture != null;
+			if (_lockIconTexture != null)
+			{
+				if (lockControl is TextureRect lockTexRect)
+				{
+					lockTexRect.Texture = _lockIconTexture;
+				}
+				else
+				{
+					if (lockControl.GetNodeOrNull<TextureRect>("Face") is TextureRect face) face.Texture = _lockIconTexture;
+					if (lockControl.GetNodeOrNull<TextureRect>("Shadow") is TextureRect shadow) shadow.Texture = _lockIconTexture;
+				}
+			}
 		}
 
 		if (card.FindChild("NameRibbon", true, false) is PanelContainer nameRibbon)
@@ -1048,6 +1153,9 @@ public partial class ShopScreen : Control
 		if (card.FindChild("NameLabel", true, false) is Label nameLabel)
 		{
 			nameLabel.Text = entry.Name;
+			int len = entry.Name?.Length ?? 0;
+			int fitSize = len >= 15 ? 27 : (len >= 13 ? 30 : 34);
+			nameLabel.AddThemeFontSizeOverride("font_size", fitSize);
 		}
 
 		if (card.FindChild("ActionsRow", true, false) is Control actionsRow)
@@ -1586,6 +1694,12 @@ public partial class ShopScreen : Control
 			return;
 		}
 
+		if (entry.Kind == ShopEntryKind.Skin && GameCatalog.IsSkinsFeatureLocked)
+		{
+			ShowToast("Trang phục nhân vật đang được thiết kế · Sắp ra mắt!");
+			return;
+		}
+
 		if (entry.Kind == ShopEntryKind.Skin && (_data?.IsSkinUnlocked(entry.Id) ?? false))
 		{
 			if (_data != null && _data.TryEquipShopSkin(entry.Id))
@@ -1622,6 +1736,7 @@ public partial class ShopScreen : Control
 	private void OpenBuyModal(ShopEntry entry)
 	{
 		if (_buyModal == null || entry == null) return;
+		if (entry.Kind == ShopEntryKind.Skin && GameCatalog.IsSkinsFeatureLocked) return;
 
 		_pendingEntry = entry;
 		_pendingQuantity = 1;
@@ -1805,6 +1920,15 @@ public partial class ShopScreen : Control
 			case ShopEntryKind.Character:
 				success = _data.TryUnlockCharacter(entry.CharacterId, activeCurrency);
 				successToast = $"Đã mở khóa và chọn nhân vật {entry.Name}!";
+				if (success)
+				{
+					var unlockedChar = _data.GetCharacter(entry.CharacterId);
+					if (unlockedChar != null)
+					{
+						int cid = entry.CharacterId;
+						CharacterUnlockShowcase.Show(this, unlockedChar, () => _data?.SetSelectedCharacter(cid));
+					}
+				}
 				break;
 
 			case ShopEntryKind.ConsumableItem:
@@ -1875,6 +1999,12 @@ public partial class ShopScreen : Control
 					_data.ApplyServerCharacterUnlock(res.Data, activeCurrency, autoSelect: true);
 					RebuildGrid(animate: false);
 					ShowToast($"Đã mở khóa và chọn nhân vật {entry.Name}!");
+					var unlockedChar = _data.GetCharacter(entry.CharacterId);
+					if (unlockedChar != null)
+					{
+						int cid = entry.CharacterId;
+						CharacterUnlockShowcase.Show(this, unlockedChar, () => _data?.SetSelectedCharacter(cid));
+					}
 				}
 				else if (res.StatusCode == 400)
 				{
@@ -2080,7 +2210,7 @@ public partial class ShopScreen : Control
 
 		if (_offerItemIds.Count == 0)
 		{
-			ShowToast("Túi vật phẩm đang trống — hãy mua vật phẩm ở tab Vật phẩm trước!");
+			ShowToast("Túi vật phẩm đang trống — hãy mua vật phẩm ở mục Vật phẩm trước!");
 			return;
 		}
 

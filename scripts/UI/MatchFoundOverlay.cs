@@ -40,7 +40,7 @@ public partial class MatchFoundOverlay : Control
 	private const int BambooFrameW = 640;
 	private const int BambooFrameH = 360;
 
-	private static readonly Font OrcishFont = GD.Load<Font>("res://assets/fonts/FZ-Orcish.ttf");
+	private static readonly Font OrcishFont = GD.Load<Font>("res://assets/fonts/Nunito-ExtraBold.ttf");
 	private static readonly Texture2D TexAvatar = GD.Load<Texture2D>("res://assets/sprites/icons/avatar_character.png");
 	private static readonly Texture2D TexBarWaiting = GD.Load<Texture2D>("res://assets/sprites/ui/match_found/02_PlayerBars/bar_player_waiting.png");
 	private static readonly Texture2D TexBarReady = GD.Load<Texture2D>("res://assets/sprites/ui/match_found/02_PlayerBars/bar_player_ready.png");

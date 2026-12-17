@@ -6,22 +6,23 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/shop_ui/cards/card_shop_item_square.png" id="4_card_bg"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/shop_ui/tabs/tag_item_category.png" id="5_tag_bg"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/shop_ui/icon_frames/frame_icon_purple.png" id="6_icon_frame"]
-[ext_resource type="FontFile" uid="uid://cjd25dmr5o11b" path="res://assets/fonts/FZ-Orcish.ttf" id="7_font"]
+[ext_resource type="FontFile" path="res://assets/fonts/Nunito-ExtraBold.ttf" id="7_font"]
+[ext_resource type="FontFile" path="res://assets/fonts/Nunito-SemiBold.ttf" id="font_nunito_body"]
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_root"]
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_tag"]
 content_margin_left = 26.0
-content_margin_top = 12.0
+content_margin_top = 14.0
 content_margin_right = 26.0
-content_margin_bottom = 14.0
+content_margin_bottom = 10.0
 texture = ExtResource("5_tag_bg")
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_icon_frame"]
-content_margin_left = 14.0
-content_margin_top = 14.0
-content_margin_right = 14.0
-content_margin_bottom = 14.0
+content_margin_left = 22.0
+content_margin_top = 22.0
+content_margin_right = 22.0
+content_margin_bottom = 22.0
 texture = ExtResource("6_icon_frame")
 
 [node name="ShopSkinCard" type="PanelContainer" unique_id=2009524835]
@@ -111,7 +112,7 @@ size_flags_vertical = 3
 mouse_filter = 2
 
 [node name="IconFrame" type="PanelContainer" parent="CardRoot/CardVBox/ArtCenter" unique_id=607558359]
-custom_minimum_size = Vector2(124, 124)
+custom_minimum_size = Vector2(132, 132)
 layout_mode = 2
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxTexture_icon_frame")
@@ -137,7 +138,7 @@ text_overrun_behavior = 3
 [node name="SummaryLabel" type="Label" parent="CardRoot/CardVBox" unique_id=27138199]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.84, 0.96, 0.94, 0.92)
-theme_override_fonts/font = ExtResource("7_font")
+theme_override_fonts/font = ExtResource("font_nunito_body")
 theme_override_font_sizes/font_size = 24
 text = "Màu hồng quyến rũ."
 horizontal_alignment = 1
