@@ -27,7 +27,7 @@ public partial class MatchLoadingScreen : Control
 	private const int MaxCharSlotDisplay = 5;
 	private const int MaxItemSlotDisplay = 3;
 
-	private static readonly Font OrcishFont = GD.Load<Font>("res://assets/fonts/FZ-Orcish.ttf");
+	private static readonly Font OrcishFont = GD.Load<Font>("res://assets/fonts/Nunito-ExtraBold.ttf");
 	private static readonly Texture2D TexAvatar = GD.Load<Texture2D>("res://assets/sprites/icons/avatar_character.png");
 
 	// Loading screen UI textures
@@ -198,12 +198,15 @@ public partial class MatchLoadingScreen : Control
 		}
 	}
 
-	private void OnRealtimeBattleRejoinDuringLoad(RealtimeBattleRejoinDto rejoin)
+	private async void OnRealtimeBattleRejoinDuringLoad(RealtimeBattleRejoinDto rejoin)
 	{
 		if (_sceneTransitioned || !_isOnlinePvp) return;
 		if (rejoin == null || !rejoin.InBattle)
 		{
 			_sceneTransitioned = true;
+			ShowUrgentLoadStatus("Trận đấu đã kết thúc, đang quay về sảnh...");
+			await ToSignal(GetTree().CreateTimer(0.75), SceneTreeTimer.SignalName.Timeout);
+			if (!IsInstanceValid(this) || !IsInsideTree()) return;
 			GetTree().ChangeSceneToFile("res://scenes/ui/lobby_screen.tscn");
 			return;
 		}
@@ -213,13 +216,23 @@ public partial class MatchLoadingScreen : Control
 		}
 	}
 
-	private void OnRealtimeBattleEndedDuringLoad(RealtimeBattleEndedDto ended)
+	private async void OnRealtimeBattleEndedDuringLoad(RealtimeBattleEndedDto ended)
 	{
 		if (_sceneTransitioned || !_isOnlinePvp) return;
 		_sceneTransitioned = true;
 		if (ended != null) _data?.ApplyServerMatchFinished(ended.ToFinishMatchResultDto());
 		_realtime?.ClearBattleState();
+		ShowUrgentLoadStatus("Trận đấu đã kết thúc, đang quay về sảnh...");
+		await ToSignal(GetTree().CreateTimer(0.75), SceneTreeTimer.SignalName.Timeout);
+		if (!IsInstanceValid(this) || !IsInsideTree()) return;
 		GetTree().ChangeSceneToFile("res://scenes/ui/lobby_screen.tscn");
+	}
+
+	private void ShowUrgentLoadStatus(string text)
+	{
+		if (_loadingTipLabel == null || !IsInstanceValid(_loadingTipLabel)) return;
+		_loadingTipLabel.Modulate = Colors.White;
+		_loadingTipLabel.Text = text;
 	}
 
 	private void OnRealtimeBattleLoadProgress(string roomId, int loadedCount, int totalCount)
@@ -240,20 +253,34 @@ public partial class MatchLoadingScreen : Control
 		float dt = (float)delta;
 		_elapsed += dt;
 
-		if (_loadingTipLabel != null && MobileUiHelper.GameplayTips.Length > 0)
+		bool waitingForOnlinePeers = _isOnlinePvp && _sentBattleLoaded && !_battleGoReceived && _displayedProgress >= 0.99f;
+		if (_loadingTipLabel != null)
 		{
-			int nextTip = (_loadingTipStartIdx + (int)(_elapsed / 3.2f)) % MobileUiHelper.GameplayTips.Length;
-			if (nextTip != _loadingTipShownIdx)
+			if (_isOnlinePvp && _battleGoReceived && _displayedProgress >= 0.99f)
 			{
-				_loadingTipShownIdx = nextTip;
-				string tipText = MobileUiHelper.GetGameplayTip(nextTip);
-				var tipTw = _loadingTipLabel.CreateTween();
-				tipTw.TweenProperty(_loadingTipLabel, "modulate:a", 0f, 0.14f);
-				tipTw.TweenCallback(Callable.From(() =>
+				_loadingTipLabel.Text = "Tất cả đã sẵn sàng — Bắt đầu!";
+			}
+			else if (waitingForOnlinePeers)
+			{
+				_loadingTipLabel.Text = _waitingForGoElapsed >= 6.0f
+					? $"Đang chờ kết nối, sắp bắt đầu trận đấu ({_onlineLoadedCount}/{_onlineTotalCount})..."
+					: $"Bạn đã sẵn sàng! Đang chờ người chơi khác ({_onlineLoadedCount}/{_onlineTotalCount})...";
+			}
+			else if (MobileUiHelper.GameplayTips.Length > 0)
+			{
+				int nextTip = (_loadingTipStartIdx + (int)(_elapsed / 3.2f)) % MobileUiHelper.GameplayTips.Length;
+				if (nextTip != _loadingTipShownIdx)
 				{
-					if (IsInstanceValid(_loadingTipLabel)) _loadingTipLabel.Text = tipText;
-				}));
-				tipTw.TweenProperty(_loadingTipLabel, "modulate:a", 1f, 0.18f);
+					_loadingTipShownIdx = nextTip;
+					string tipText = MobileUiHelper.GetGameplayTip(nextTip);
+					var tipTw = _loadingTipLabel.CreateTween();
+					tipTw.TweenProperty(_loadingTipLabel, "modulate:a", 0f, 0.14f);
+					tipTw.TweenCallback(Callable.From(() =>
+					{
+						if (IsInstanceValid(_loadingTipLabel)) _loadingTipLabel.Text = tipText;
+					}));
+					tipTw.TweenProperty(_loadingTipLabel, "modulate:a", 1f, 0.18f);
+				}
 			}
 		}
 

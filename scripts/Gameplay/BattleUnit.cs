@@ -13,7 +13,7 @@ namespace MarketMobile.Gameplay;
 public partial class BattleUnit : Node2D
 {
 	private static readonly PackedScene Mrs7Scene = GD.Load<PackedScene>("res://prefabs/characters/mrs_7.tscn");
-	private static readonly Font OrcishFont = GD.Load<Font>("res://assets/fonts/FZ-Orcish.ttf");
+	private static readonly Font OrcishFont = GD.Load<Font>("res://assets/fonts/Nunito-ExtraBold.ttf");
 	private static readonly Shader UnitStatusShader = GD.Load<Shader>("res://assets/shaders/unit_status_fx.gdshader");
 	private static readonly Shader IceShellRevealShader = GD.Load<Shader>("res://assets/shaders/ice_shell_reveal.gdshader");
 	private static readonly Texture2D TexIceCrystalShell = GD.Load<Texture2D>("res://assets/sprites/vfx/vfx_ice_crystal_shell.png");

@@ -1,7 +1,8 @@
 [gd_scene format=3]
 
 [ext_resource type="PackedScene" uid="uid://cqikuvhbt1mqq" path="res://prefabs/ui/game_background.tscn" id="1_bg"]
-[ext_resource type="FontFile" uid="uid://cjd25dmr5o11b" path="res://assets/fonts/FZ-Orcish.ttf" id="2_font"]
+[ext_resource type="FontFile" path="res://assets/fonts/Nunito-ExtraBold.ttf" id="2_font"]
+[ext_resource type="FontFile" path="res://assets/fonts/Nunito-SemiBold.ttf" id="font_nunito_body"]
 [ext_resource type="Script" path="res://scripts/UI/ModeSelectScreen.cs" id="3_script"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_back_normal.png" id="4_back"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_back_disabled.png" id="15_back_disabled"]
@@ -15,8 +16,8 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/icons/level_bot.png" id="12_botlvl"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_close_normal.png" id="13_close_normal"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_close_pressed.png" id="14_close_pressed"]
-[ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_confirm_active.png" id="16_confirm_active"]
-[ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_confirm_disabled.png" id="17_confirm_disabled"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/inventory_ui/tabs_buttons/btn_open_gift.png" id="16_confirm_active"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/inventory_ui/tabs_buttons/btn_open_gift.png" id="17_confirm_disabled"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/frames/frame_modal_form.png" id="18_modal_form"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_modal_tab_active.png" id="19_modal_tab_active"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_modal_tab_inactive.png" id="20_modal_tab_inactive"]
@@ -25,8 +26,9 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_season_rewards.png" id="26_btn_season_rewards"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/ranks_128x128/rank_04_ngoc_bich.png" id="27_rank_default"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/icons_profile/icon_winrate.png" id="28_icon_winrate"]
-[ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_cancel_active.png" id="31_cancel_active"]
-[ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_cancel_disabled.png" id="32_cancel_disabled"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/inventory_ui/tabs_buttons/btn_badge_red.png" id="31_cancel_active"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/inventory_ui/tabs_buttons/btn_badge_red.png" id="32_cancel_disabled"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/avarta_modal_profile/modal_ui/panel_modal_avatar_frame.png" id="33_modal_frame"]
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_modal_close_normal"]
 texture = ExtResource("13_close_normal")
@@ -38,18 +40,27 @@ texture = ExtResource("14_close_pressed")
 blend_mode = 1
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_cancel_active"]
-content_margin_left = 26.0
-content_margin_top = 12.0
-content_margin_right = 26.0
-content_margin_bottom = 10.0
+content_margin_left = 28.0
+content_margin_top = 13.0
+content_margin_right = 28.0
+content_margin_bottom = 12.0
 texture = ExtResource("31_cancel_active")
+texture_margin_left = 36.0
+texture_margin_top = 18.0
+texture_margin_right = 36.0
+texture_margin_bottom = 18.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_cancel_disabled"]
-content_margin_left = 26.0
-content_margin_top = 12.0
-content_margin_right = 26.0
-content_margin_bottom = 10.0
+content_margin_left = 28.0
+content_margin_top = 13.0
+content_margin_right = 28.0
+content_margin_bottom = 12.0
 texture = ExtResource("32_cancel_disabled")
+texture_margin_left = 36.0
+texture_margin_top = 18.0
+texture_margin_right = 36.0
+texture_margin_bottom = 18.0
+modulate_color = Color(0.62, 0.62, 0.64, 0.85)
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_season_pill"]
 content_margin_left = 12.0
@@ -138,9 +149,9 @@ corner_radius_bottom_left = 12
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_pill"]
 content_margin_left = 14.0
-content_margin_top = 11.0
+content_margin_top = 8.0
 content_margin_right = 14.0
-content_margin_bottom = 5.0
+content_margin_bottom = 8.0
 bg_color = Color(0.24, 0.16, 0.42, 0.95)
 corner_radius_top_left = 6
 corner_radius_top_right = 6
@@ -149,9 +160,9 @@ corner_radius_bottom_left = 6
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_line_edit"]
 content_margin_left = 10.0
-content_margin_top = 10.0
+content_margin_top = 8.0
 content_margin_right = 10.0
-content_margin_bottom = 5.0
+content_margin_bottom = 7.0
 bg_color = Color(0.18, 0.11, 0.34, 0.96)
 border_width_left = 2
 border_width_top = 2
@@ -165,9 +176,9 @@ corner_radius_bottom_left = 6
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_invite_btn"]
 content_margin_left = 16.0
-content_margin_top = 11.0
+content_margin_top = 8.0
 content_margin_right = 16.0
-content_margin_bottom = 5.0
+content_margin_bottom = 8.0
 bg_color = Color(0.14, 0.45, 0.86, 1)
 border_width_left = 2
 border_width_top = 2
@@ -180,18 +191,27 @@ corner_radius_bottom_right = 6
 corner_radius_bottom_left = 6
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_confirm_active"]
-content_margin_left = 26.0
-content_margin_top = 12.0
-content_margin_right = 26.0
-content_margin_bottom = 10.0
+content_margin_left = 28.0
+content_margin_top = 13.0
+content_margin_right = 28.0
+content_margin_bottom = 12.0
 texture = ExtResource("16_confirm_active")
+texture_margin_left = 36.0
+texture_margin_top = 18.0
+texture_margin_right = 36.0
+texture_margin_bottom = 18.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_confirm_disabled"]
-content_margin_left = 26.0
-content_margin_top = 12.0
-content_margin_right = 26.0
-content_margin_bottom = 10.0
+content_margin_left = 28.0
+content_margin_top = 13.0
+content_margin_right = 28.0
+content_margin_bottom = 12.0
 texture = ExtResource("17_confirm_disabled")
+texture_margin_left = 36.0
+texture_margin_top = 18.0
+texture_margin_right = 36.0
+texture_margin_bottom = 18.0
+modulate_color = Color(0.62, 0.66, 0.66, 0.85)
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_rules_modal"]
 content_margin_left = 0.0
@@ -218,7 +238,7 @@ corner_radius_bottom_left = 12
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_modal_tab_active"]
 content_margin_left = 14.0
-content_margin_top = 12.0
+content_margin_top = 14.0
 content_margin_right = 14.0
 content_margin_bottom = 8.0
 texture = ExtResource("19_modal_tab_active")
@@ -229,7 +249,7 @@ texture_margin_bottom = 14.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_modal_tab_inactive"]
 content_margin_left = 14.0
-content_margin_top = 12.0
+content_margin_top = 14.0
 content_margin_right = 14.0
 content_margin_bottom = 8.0
 texture = ExtResource("20_modal_tab_inactive")
@@ -238,17 +258,28 @@ texture_margin_top = 14.0
 texture_margin_right = 30.0
 texture_margin_bottom = 14.0
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_modal_box"]
-bg_color = Color(0.16, 0.09, 0.32, 0.98)
-border_width_left = 3
-border_width_top = 3
-border_width_right = 3
-border_width_bottom = 3
-border_color = Color(0.95, 0.78, 0.28, 0.85)
-corner_radius_top_left = 8
-corner_radius_top_right = 8
-corner_radius_bottom_right = 8
-corner_radius_bottom_left = 8
+[sub_resource type="StyleBoxTexture" id="StyleBoxFlat_modal_box"]
+content_margin_left = 10.0
+content_margin_top = 10.0
+content_margin_right = 10.0
+content_margin_bottom = 10.0
+texture = ExtResource("33_modal_frame")
+texture_margin_left = 44.0
+texture_margin_top = 44.0
+texture_margin_right = 44.0
+texture_margin_bottom = 44.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_invite_inset"]
+bg_color = Color(0.03, 0.14, 0.18, 0.88)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.72, 0.62, 0.36, 0.45)
+corner_radius_top_left = 14
+corner_radius_top_right = 14
+corner_radius_bottom_right = 14
+corner_radius_bottom_left = 14
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_toast"]
 content_margin_left = 34.0
@@ -473,7 +504,7 @@ theme_override_colors/font_outline_color = Color(0, 0, 0, 0.65)
 theme_override_constants/outline_size = 3
 theme_override_fonts/font = ExtResource("2_font")
 theme_override_font_sizes/font_size = 27
-text = "Yêu cầu level 10"
+text = "Yêu cầu Cấp 10"
 horizontal_alignment = 1
 
 [node name="TabBot" type="TextureButton" parent="SafeMargin/RootVBox/MainSplit/LeftCol"]
@@ -858,7 +889,7 @@ layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.89, 0.56, 1)
 theme_override_colors/font_outline_color = Color(0.12, 0.03, 0.03, 0.9)
 theme_override_constants/outline_size = 3
-theme_override_fonts/font = ExtResource("2_font")
+theme_override_fonts/font = ExtResource("font_nunito_body")
 theme_override_font_sizes/font_size = 21
 text = "Thưởng mùa"
 horizontal_alignment = 1
@@ -884,10 +915,10 @@ theme_override_styles/panel = SubResource("StyleBoxFlat_maps_panel")
 
 [node name="Margin" type="MarginContainer" parent="SafeMargin/RootVBox/MainSplit/RightCol/MapSection/MapsPanel"]
 layout_mode = 2
-theme_override_constants/margin_left = 18
-theme_override_constants/margin_top = 18
-theme_override_constants/margin_right = 14
-theme_override_constants/margin_bottom = 18
+theme_override_constants/margin_left = 2
+theme_override_constants/margin_top = 2
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 10
 
 [node name="MapsScroll" type="ScrollContainer" parent="SafeMargin/RootVBox/MainSplit/RightCol/MapSection/MapsPanel/Margin"]
 layout_mode = 2
@@ -896,13 +927,16 @@ horizontal_scroll_mode = 0
 [node name="ContentMargin" type="MarginContainer" parent="SafeMargin/RootVBox/MainSplit/RightCol/MapSection/MapsPanel/Margin/MapsScroll"]
 layout_mode = 2
 size_flags_horizontal = 3
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 18
 theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 8
 
 [node name="MapsGrid" type="GridContainer" parent="SafeMargin/RootVBox/MainSplit/RightCol/MapSection/MapsPanel/Margin/MapsScroll/ContentMargin"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/h_separation = 22
-theme_override_constants/v_separation = 18
+theme_override_constants/h_separation = 26
+theme_override_constants/v_separation = 22
 columns = 2
 
 [node name="DynamicArea" type="VBoxContainer" parent="SafeMargin/RootVBox/MainSplit/RightCol"]
@@ -1175,7 +1209,7 @@ custom_minimum_size = Vector2(118, 52)
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.92, 0.5, 1)
 theme_override_colors/font_placeholder_color = Color(0.76, 0.72, 0.9, 0.75)
-theme_override_fonts/font = ExtResource("2_font")
+theme_override_fonts/font = ExtResource("font_nunito_body")
 theme_override_font_sizes/font_size = 25
 theme_override_styles/normal = SubResource("StyleBoxFlat_line_edit")
 theme_override_styles/focus = SubResource("StyleBoxFlat_line_edit")
@@ -1253,7 +1287,7 @@ custom_minimum_size = Vector2(118, 52)
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.92, 0.5, 1)
 theme_override_colors/font_placeholder_color = Color(0.76, 0.72, 0.9, 0.75)
-theme_override_fonts/font = ExtResource("2_font")
+theme_override_fonts/font = ExtResource("font_nunito_body")
 theme_override_font_sizes/font_size = 25
 theme_override_styles/normal = SubResource("StyleBoxFlat_line_edit")
 theme_override_styles/focus = SubResource("StyleBoxFlat_line_edit")
@@ -1331,7 +1365,7 @@ custom_minimum_size = Vector2(118, 52)
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.92, 0.5, 1)
 theme_override_colors/font_placeholder_color = Color(0.76, 0.72, 0.9, 0.75)
-theme_override_fonts/font = ExtResource("2_font")
+theme_override_fonts/font = ExtResource("font_nunito_body")
 theme_override_font_sizes/font_size = 25
 theme_override_styles/normal = SubResource("StyleBoxFlat_line_edit")
 theme_override_styles/focus = SubResource("StyleBoxFlat_line_edit")
@@ -1391,7 +1425,7 @@ grow_vertical = 2
 mouse_filter = 2
 
 [node name="DialogBox" type="Control" parent="RulesModal/Center"]
-custom_minimum_size = Vector2(880, 540)
+custom_minimum_size = Vector2(960, 600)
 layout_mode = 2
 
 [node name="BgPanel" type="Panel" parent="RulesModal/Center/DialogBox"]
@@ -1430,7 +1464,7 @@ theme_override_colors/font_color = Color(0.32, 0.14, 0.04, 1)
 theme_override_colors/font_outline_color = Color(1, 0.96, 0.86, 0.8)
 theme_override_constants/outline_size = 3
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 44
+theme_override_font_sizes/font_size = 46
 text = "Thể Lệ Chế Độ Chơi"
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -1440,7 +1474,7 @@ layout_mode = 2
 theme_override_constants/separation = 10
 
 [node name="TabRuleNormal" type="Button" parent="RulesModal/Center/DialogBox/Margin/VBox/TabsRow"]
-custom_minimum_size = Vector2(0, 56)
+custom_minimum_size = Vector2(0, 62)
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
@@ -1449,7 +1483,7 @@ theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_colors/font_outline_color = Color(0.28, 0.1, 0.02, 0.85)
 theme_override_constants/outline_size = 4
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 25
+theme_override_font_sizes/font_size = 28
 theme_override_styles/normal = SubResource("StyleBoxTexture_modal_tab_active")
 theme_override_styles/pressed = SubResource("StyleBoxTexture_modal_tab_active")
 theme_override_styles/hover = SubResource("StyleBoxTexture_modal_tab_active")
@@ -1457,7 +1491,7 @@ theme_override_styles/focus = SubResource("StyleBoxTexture_modal_tab_active")
 text = "Đấu Thường"
 
 [node name="TabRuleRank" type="Button" parent="RulesModal/Center/DialogBox/Margin/VBox/TabsRow"]
-custom_minimum_size = Vector2(0, 56)
+custom_minimum_size = Vector2(0, 62)
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
@@ -1466,7 +1500,7 @@ theme_override_colors/font_color = Color(0.96, 0.91, 0.82, 0.94)
 theme_override_colors/font_outline_color = Color(0.22, 0.12, 0.05, 0.78)
 theme_override_constants/outline_size = 4
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 25
+theme_override_font_sizes/font_size = 28
 theme_override_styles/normal = SubResource("StyleBoxTexture_modal_tab_inactive")
 theme_override_styles/pressed = SubResource("StyleBoxTexture_modal_tab_inactive")
 theme_override_styles/hover = SubResource("StyleBoxTexture_modal_tab_inactive")
@@ -1474,7 +1508,7 @@ theme_override_styles/focus = SubResource("StyleBoxTexture_modal_tab_inactive")
 text = "Xếp hạng"
 
 [node name="TabRuleBot" type="Button" parent="RulesModal/Center/DialogBox/Margin/VBox/TabsRow"]
-custom_minimum_size = Vector2(0, 56)
+custom_minimum_size = Vector2(0, 62)
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
@@ -1483,7 +1517,7 @@ theme_override_colors/font_color = Color(0.96, 0.91, 0.82, 0.94)
 theme_override_colors/font_outline_color = Color(0.22, 0.12, 0.05, 0.78)
 theme_override_constants/outline_size = 4
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 25
+theme_override_font_sizes/font_size = 28
 theme_override_styles/normal = SubResource("StyleBoxTexture_modal_tab_inactive")
 theme_override_styles/pressed = SubResource("StyleBoxTexture_modal_tab_inactive")
 theme_override_styles/hover = SubResource("StyleBoxTexture_modal_tab_inactive")
@@ -1491,7 +1525,7 @@ theme_override_styles/focus = SubResource("StyleBoxTexture_modal_tab_inactive")
 text = "Đấu với máy"
 
 [node name="TabRuleCustom" type="Button" parent="RulesModal/Center/DialogBox/Margin/VBox/TabsRow"]
-custom_minimum_size = Vector2(0, 56)
+custom_minimum_size = Vector2(0, 62)
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
@@ -1500,7 +1534,7 @@ theme_override_colors/font_color = Color(0.96, 0.91, 0.82, 0.94)
 theme_override_colors/font_outline_color = Color(0.22, 0.12, 0.05, 0.78)
 theme_override_constants/outline_size = 4
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 25
+theme_override_font_sizes/font_size = 28
 theme_override_styles/normal = SubResource("StyleBoxTexture_modal_tab_inactive")
 theme_override_styles/pressed = SubResource("StyleBoxTexture_modal_tab_inactive")
 theme_override_styles/hover = SubResource("StyleBoxTexture_modal_tab_inactive")
@@ -1527,23 +1561,23 @@ theme_override_constants/separation = 12
 layout_mode = 2
 theme_override_colors/font_color = Color(0.62, 0.2, 0.04, 1)
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 31
+theme_override_font_sizes/font_size = 34
 text = "Thể lệ Đấu Thường"
 
 [node name="BodyLabel" type="Label" parent="RulesModal/Center/DialogBox/Margin/VBox/BodyPanel/Margin/VBox"]
 layout_mode = 2
 size_flags_vertical = 3
 theme_override_colors/font_color = Color(0.24, 0.13, 0.06, 1)
-theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 28
-text = "• Không trừ điểm Rank"
+theme_override_fonts/font = ExtResource("font_nunito_body")
+theme_override_font_sizes/font_size = 30
+text = "• Không trừ điểm Xếp hạng"
 autowrap_mode = 3
 
 [node name="Footer" type="CenterContainer" parent="RulesModal/Center/DialogBox/Margin/VBox"]
 layout_mode = 2
 
 [node name="OkBtn" type="Button" parent="RulesModal/Center/DialogBox/Margin/VBox/Footer"]
-custom_minimum_size = Vector2(204, 70)
+custom_minimum_size = Vector2(224, 74)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
@@ -1552,7 +1586,7 @@ theme_override_colors/font_disabled_color = Color(0.84, 0.86, 0.9, 0.88)
 theme_override_colors/font_outline_color = Color(0.04, 0.24, 0.1, 0.85)
 theme_override_constants/outline_size = 4
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 30
+theme_override_font_sizes/font_size = 32
 theme_override_styles/normal = SubResource("StyleBoxTexture_confirm_active")
 theme_override_styles/pressed = SubResource("StyleBoxTexture_confirm_active")
 theme_override_styles/hover = SubResource("StyleBoxTexture_confirm_active")
@@ -1606,16 +1640,16 @@ grow_vertical = 2
 mouse_filter = 2
 
 [node name="DialogBox" type="PanelContainer" parent="InviteModal/Center"]
-custom_minimum_size = Vector2(820, 540)
+custom_minimum_size = Vector2(880, 580)
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_modal_box")
 
 [node name="Margin" type="MarginContainer" parent="InviteModal/Center/DialogBox"]
 layout_mode = 2
-theme_override_constants/margin_left = 28
-theme_override_constants/margin_top = 24
-theme_override_constants/margin_right = 28
-theme_override_constants/margin_bottom = 24
+theme_override_constants/margin_left = 36
+theme_override_constants/margin_top = 30
+theme_override_constants/margin_right = 36
+theme_override_constants/margin_bottom = 30
 
 [node name="VBox" type="VBoxContainer" parent="InviteModal/Center/DialogBox/Margin"]
 layout_mode = 2
@@ -1627,13 +1661,13 @@ layout_mode = 2
 [node name="TitleLabel" type="Label" parent="InviteModal/Center/DialogBox/Margin/VBox/Header"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_colors/font_color = Color(1, 0.88, 0.35, 1)
+theme_override_colors/font_color = Color(1, 0.92, 0.56, 1)
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 38
+theme_override_font_sizes/font_size = 42
 text = "Mời Bạn Vào Phòng Custom"
 
 [node name="CloseBtn" type="Button" parent="InviteModal/Center/DialogBox/Margin/VBox/Header"]
-custom_minimum_size = Vector2(66, 66)
+custom_minimum_size = Vector2(72, 72)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
@@ -1644,15 +1678,15 @@ theme_override_styles/focus = SubResource("StyleBoxTexture_modal_close_normal")
 
 [node name="RoomSummaryLabel" type="Label" parent="InviteModal/Center/DialogBox/Margin/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.86, 0.9, 1, 0.94)
-theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 24
+theme_override_colors/font_color = Color(0.88, 0.96, 0.94, 0.95)
+theme_override_fonts/font = ExtResource("font_nunito_body")
+theme_override_font_sizes/font_size = 26
 text = "Chế độ: 1 VS 1 · Ghế người xem: 2 ghế"
 
 [node name="FriendsPanel" type="PanelContainer" parent="InviteModal/Center/DialogBox/Margin/VBox"]
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_styles/panel = SubResource("StyleBoxFlat_dark_card")
+theme_override_styles/panel = SubResource("StyleBoxFlat_invite_inset")
 
 [node name="Margin" type="MarginContainer" parent="InviteModal/Center/DialogBox/Margin/VBox/FriendsPanel"]
 layout_mode = 2
@@ -1682,7 +1716,7 @@ theme_override_constants/separation = 10
 layout_mode = 2
 
 [node name="DoneBtn" type="Button" parent="InviteModal/Center/DialogBox/Margin/VBox/Footer"]
-custom_minimum_size = Vector2(204, 70)
+custom_minimum_size = Vector2(224, 74)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
@@ -1691,7 +1725,7 @@ theme_override_colors/font_disabled_color = Color(0.84, 0.86, 0.9, 0.88)
 theme_override_colors/font_outline_color = Color(0.04, 0.24, 0.1, 0.85)
 theme_override_constants/outline_size = 4
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 30
+theme_override_font_sizes/font_size = 32
 theme_override_styles/normal = SubResource("StyleBoxTexture_confirm_active")
 theme_override_styles/pressed = SubResource("StyleBoxTexture_confirm_active")
 theme_override_styles/hover = SubResource("StyleBoxTexture_confirm_active")
@@ -1727,7 +1761,7 @@ grow_vertical = 2
 mouse_filter = 2
 
 [node name="DialogBox" type="Control" parent="SeasonRewardModal/Center"]
-custom_minimum_size = Vector2(980, 690)
+custom_minimum_size = Vector2(1040, 730)
 layout_mode = 2
 
 [node name="BgPanel" type="Panel" parent="SeasonRewardModal/Center/DialogBox"]
@@ -1766,7 +1800,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.32, 0.14, 0.04, 1)
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 42
+theme_override_font_sizes/font_size = 44
 text = "Thưởng Xếp Hạng · Mùa 1"
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -1776,7 +1810,7 @@ layout_mode = 2
 theme_override_constants/separation = 12
 
 [node name="SummaryIcon" type="TextureRect" parent="SeasonRewardModal/Center/DialogBox/Margin/VBox/SummaryRow"]
-custom_minimum_size = Vector2(44, 44)
+custom_minimum_size = Vector2(48, 48)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
@@ -1788,8 +1822,8 @@ stretch_mode = 5
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.32, 0.14, 0.04, 1)
-theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 25
+theme_override_fonts/font = ExtResource("font_nunito_body")
+theme_override_font_sizes/font_size = 28
 text = "Bậc hiện tại: Ngọc Bích · 1,850 RP"
 vertical_alignment = 1
 
@@ -1801,8 +1835,8 @@ theme_override_styles/panel = SubResource("StyleBoxFlat_season_pill")
 [node name="CountdownLabel" type="Label" parent="SeasonRewardModal/Center/DialogBox/Margin/VBox/SummaryRow/CountdownPill"]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.92, 0.68, 1)
-theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 24
+theme_override_fonts/font = ExtResource("font_nunito_body")
+theme_override_font_sizes/font_size = 26
 text = "Còn 24 ngày kết thúc mùa"
 vertical_alignment = 1
 
@@ -1841,7 +1875,7 @@ theme_override_constants/separation = 20
 alignment = 1
 
 [node name="ClaimAllBtn" type="Button" parent="SeasonRewardModal/Center/DialogBox/Margin/VBox/Footer"]
-custom_minimum_size = Vector2(246, 68)
+custom_minimum_size = Vector2(266, 74)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
@@ -1850,7 +1884,7 @@ theme_override_colors/font_disabled_color = Color(0.84, 0.86, 0.9, 0.88)
 theme_override_colors/font_outline_color = Color(0.04, 0.24, 0.1, 0.85)
 theme_override_constants/outline_size = 4
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 28
+theme_override_font_sizes/font_size = 30
 theme_override_styles/normal = SubResource("StyleBoxTexture_confirm_active")
 theme_override_styles/pressed = SubResource("StyleBoxTexture_confirm_active")
 theme_override_styles/hover = SubResource("StyleBoxTexture_confirm_active")
@@ -1859,7 +1893,7 @@ theme_override_styles/focus = SubResource("StyleBoxTexture_confirm_active")
 text = "Nhận tất cả"
 
 [node name="CloseOkBtn" type="Button" parent="SeasonRewardModal/Center/DialogBox/Margin/VBox/Footer"]
-custom_minimum_size = Vector2(186, 68)
+custom_minimum_size = Vector2(204, 74)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
@@ -1868,7 +1902,7 @@ theme_override_colors/font_disabled_color = Color(0.84, 0.86, 0.9, 0.88)
 theme_override_colors/font_outline_color = Color(0.32, 0.04, 0.04, 0.88)
 theme_override_constants/outline_size = 4
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 28
+theme_override_font_sizes/font_size = 30
 theme_override_styles/normal = SubResource("StyleBoxTexture_cancel_active")
 theme_override_styles/pressed = SubResource("StyleBoxTexture_cancel_active")
 theme_override_styles/hover = SubResource("StyleBoxTexture_cancel_active")
@@ -1896,15 +1930,15 @@ theme_override_styles/focus = SubResource("StyleBoxTexture_modal_close_normal")
 
 [node name="ToastBanner" type="PanelContainer" parent="."]
 visible = false
-custom_minimum_size = Vector2(580, 64)
+custom_minimum_size = Vector2(700, 66)
 layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -612.0
+offset_left = -732.0
 offset_top = 114.0
 offset_right = -32.0
-offset_bottom = 178.0
+offset_bottom = 184.0
 grow_horizontal = 0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_toast")
@@ -1913,8 +1947,8 @@ theme_override_styles/panel = SubResource("StyleBoxFlat_toast")
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 28
+theme_override_font_sizes/font_size = 26
 text = "Thông báo"
 horizontal_alignment = 1
 vertical_alignment = 1
-autowrap_mode = 2
+autowrap_mode = 3

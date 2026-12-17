@@ -22,7 +22,7 @@ public partial class ModeSelectScreen : Control
 	private const float InactiveTabWidth = 345f;
 	private const double InviteCooldownSeconds = 5.0;
 
-	private static readonly Font OrcishFont = GD.Load<Font>("res://assets/fonts/FZ-Orcish.ttf");
+	private static readonly Font OrcishFont = GD.Load<Font>("res://assets/fonts/Nunito-ExtraBold.ttf");
 	private static readonly Texture2D TexTabNormal = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/tab_normal.png");
 	private static readonly Texture2D TexTabRank = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/tab_ranked.png");
 	private static readonly Texture2D TexTabBot = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/tab_ai.png");
@@ -32,6 +32,7 @@ public partial class ModeSelectScreen : Control
 	private static readonly Texture2D TexMode2v2Active = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/btn_2v2.png");
 	private static readonly Texture2D TexModeInactive = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/btn_inactive.png");
 	private static readonly Texture2D TexLockedIcon = GD.Load<Texture2D>("res://assets/sprites/icons/locked.png");
+	private static readonly Texture2D TexMapLockIcon = GD.Load<Texture2D>("res://assets/sprites/ui/character_ui/icons/icon_slot_lock.png");
 	private static readonly Texture2D TexFriendAvatar = GD.Load<Texture2D>("res://assets/sprites/icons/avatar_character.png");
 	private static readonly Texture2D TexModalTabActive = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/btn_modal_tab_active.png");
 	private static readonly Texture2D TexModalTabInactive = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/btn_modal_tab_inactive.png");
@@ -911,7 +912,7 @@ public partial class ModeSelectScreen : Control
 			MobileUiHelper.HapticHeavy();
 			ShakeControl(_tabRanked);
 			RattleLockIcon(_rankLockIcon);
-			ShowToast($"Chỉ mở khi bạn đạt Level {PlayerDataManager.RankRequiredLevel}!");
+			ShowToast($"Chỉ mở khi bạn đạt Cấp {PlayerDataManager.RankRequiredLevel}!");
 			return;
 		}
 
@@ -1539,15 +1540,21 @@ public partial class ModeSelectScreen : Control
 
 			if (tier.RewardGold > 0)
 			{
-				rewardsRow.AddChild(BuildRewardChip(TexIconCoin, $"+{tier.RewardGold:N0}", new Color(1.0f, 0.88f, 0.38f, 1f)));
+				var chip = BuildRewardChip(TexIconCoin, $"+{tier.RewardGold:N0}", new Color(1.0f, 0.88f, 0.38f, 1f));
+				MobileUiHelper.AttachHoldTooltip(chip, $"Vàng Chợ (+{tier.RewardGold:N0})", "Dùng nâng cấp chỉ số và mua sắm tại Cửa hàng.");
+				rewardsRow.AddChild(chip);
 			}
 			if (tier.RewardRau > 0)
 			{
-				rewardsRow.AddChild(BuildRewardChip(TexIconRau, $"+{tier.RewardRau:N0}", new Color(0.56f, 0.96f, 0.66f, 1f)));
+				var chip = BuildRewardChip(TexIconRau, $"+{tier.RewardRau:N0}", new Color(0.56f, 0.96f, 0.66f, 1f));
+				MobileUiHelper.AttachHoldTooltip(chip, $"Rau Sạch (+{tier.RewardRau:N0})", "Tài nguyên quý mua nhân vật hiếm & vé rương.");
+				rewardsRow.AddChild(chip);
 			}
 			if (tier.RewardTickets > 0)
 			{
-				rewardsRow.AddChild(BuildRewardChip(TexIconTicket, $"x{tier.RewardTickets}", new Color(1.0f, 0.80f, 0.95f, 1f)));
+				var chip = BuildRewardChip(TexIconTicket, $"x{tier.RewardTickets}", new Color(1.0f, 0.80f, 0.95f, 1f));
+				MobileUiHelper.AttachHoldTooltip(chip, $"Vé Rương May Mắn (x{tier.RewardTickets})", "Dùng mở Rương May Mắn tại mục Sự kiện.");
+				rewardsRow.AddChild(chip);
 			}
 
 			var actionBtn = new Button
@@ -1643,6 +1650,20 @@ public partial class ModeSelectScreen : Control
 				rpLbl.AddThemeFontSizeOverride("font_size", 23);
 				rpLbl.AddThemeColorOverride("font_color", new Color(0.28f, 0.22f, 0.16f, 0.92f));
 				lbRow.AddChild(rpLbl);
+
+				if (!string.IsNullOrWhiteSpace(entry.PlayerId))
+				{
+					var capturedEntry = entry;
+					lbCard.MouseFilter = MouseFilterEnum.Pass;
+					lbCard.MouseDefaultCursorShape = CursorShape.PointingHand;
+					lbCard.GuiInput += @event =>
+					{
+						bool isRelease = (@event is InputEventMouseButton mb && !mb.Pressed && mb.ButtonIndex == MouseButton.Left)
+							|| (@event is InputEventScreenTouch st && !st.Pressed);
+						if (!isRelease || MobileUiHelper.WasScrollDraggedRecently) return;
+						PublicProfileModal.ShowForPlayer(this, capturedEntry.PlayerId, capturedEntry.DisplayName, capturedEntry.AvatarStyleIndex);
+					};
+				}
 
 				_seasonRewardListVBox.AddChild(lbCard);
 			}
@@ -1753,7 +1774,7 @@ public partial class ModeSelectScreen : Control
 			}
 			else
 			{
-				ShowToast(string.IsNullOrWhiteSpace(res.Message) ? "Không thể nhận thưởng bậc Rank này!" : res.Message);
+				ShowToast(string.IsNullOrWhiteSpace(res.Message) ? "Không thể nhận thưởng bậc Xếp hạng này!" : res.Message);
 			}
 		}
 		finally
@@ -1973,18 +1994,43 @@ public partial class ModeSelectScreen : Control
 			bottomBar.AddChild(selectedLabel);
 		}
 
-		// Chỉ thêm ổ khóa overlay bằng code cho các map khóa mới chưa vẽ sẵn ổ khóa trong ảnh
-		if (map.IsComingSoon && map.Id != "map_sap_ra_mat" && TexLockedIcon != null)
+		// Ổ khóa 3D nổi hẳn ra ngoài góc trên-trái khung bản đồ (kèm bóng đổ tạo chiều sâu)
+		Control lockBadge = null;
+		var mapLockTex = TexMapLockIcon ?? TexLockedIcon;
+		if (map.IsComingSoon && mapLockTex != null)
 		{
-			var lockBadge = new TextureRect
+			lockBadge = new Control
 			{
-				Texture = TexLockedIcon,
-				ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-				StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-				Position = new Vector2(18, 16),
-				Size = new Vector2(38, 46),
+				Position = new Vector2(-13f, -12f),
+				Size = new Vector2(52f, 68f),
+				PivotOffset = new Vector2(26f, 34f),
+				Rotation = -0.15f,
+				ZIndex = 2,
 				MouseFilter = MouseFilterEnum.Ignore
 			};
+
+			var lockShadow = new TextureRect
+			{
+				Texture = mapLockTex,
+				ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+				StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+				Position = new Vector2(4f, 6f),
+				Size = new Vector2(52f, 68f),
+				Modulate = new Color(0.02f, 0.01f, 0.05f, 0.56f),
+				MouseFilter = MouseFilterEnum.Ignore
+			};
+			lockBadge.AddChild(lockShadow);
+
+			var lockFace = new TextureRect
+			{
+				Texture = mapLockTex,
+				ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+				StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+				Position = Vector2.Zero,
+				Size = new Vector2(52f, 68f),
+				MouseFilter = MouseFilterEnum.Ignore
+			};
+			lockBadge.AddChild(lockFace);
 			wrapper.AddChild(lockBadge);
 		}
 
@@ -2001,20 +2047,21 @@ public partial class ModeSelectScreen : Control
 		clickBtn.AddThemeStyleboxOverride("hover", empty);
 		clickBtn.AddThemeStyleboxOverride("pressed", empty);
 		clickBtn.AddThemeStyleboxOverride("focus", empty);
-		clickBtn.Pressed += () => OnMapClicked(map, wrapper);
+		clickBtn.Pressed += () => OnMapClicked(map, wrapper, lockBadge);
 		wrapper.AddChild(clickBtn);
 
 		UIButtonHelper.AttachBounceEffect(clickBtn, pressedScale: 0.978f, targetControl: wrapper);
 		return wrapper;
 	}
 
-	private void OnMapClicked(MapMeta map, Control cardPanel)
+	private void OnMapClicked(MapMeta map, Control cardPanel, Control lockBadge = null)
 	{
 		if (MobileUiHelper.WasScrollDraggedRecently) return;
 		if (map.IsComingSoon)
 		{
 			MobileUiHelper.HapticHeavy();
 			ShakeControl(cardPanel);
+			RattleLockIcon(lockBadge, baseRot: -0.15f);
 			ShowToast("Bản đồ này sắp ra mắt ở bản cập nhật tới!");
 			return;
 		}
@@ -2538,7 +2585,7 @@ public partial class ModeSelectScreen : Control
 			case PlayMatchType.Ranked:
 				_rulesBodyTitle.Text = $"Thể lệ Đấu Xếp hạng · {GameCatalog.CurrentSeasonName}";
 				_rulesBodyLabel.Text =
-					$"• Mở khóa khi tài khoản đạt từ Level {PlayerDataManager.RankRequiredLevel} trở lên.\n" +
+					$"• Mở khóa khi tài khoản đạt từ Cấp {PlayerDataManager.RankRequiredLevel} trở lên.\n" +
 					"• Tính điểm RP sau mỗi trận qua 7 bậc (Đồng → Thách Đấu) và nhận thưởng từng mốc trong Mùa 1.\n" +
 					"• Chỉ áp dụng bản đồ chuẩn thi đấu · Củ cải Đỏ (3s) & Trắng (5s) hồi theo chuẩn.";
 				break;
@@ -2546,7 +2593,7 @@ public partial class ModeSelectScreen : Control
 				_rulesBodyTitle.Text = "Thể lệ Đấu với máy";
 				_rulesBodyLabel.Text =
 					"• Chọn thoải mái mọi chế độ (1 VS 1, 2 VS 2) và toàn bộ bản đồ đã mở.\n" +
-					"• Điều chỉnh cấp độ AI: Dễ (Xanh lá), Vừa (Vàng) hoặc Khó (Tím).\n" +
+					"• Điều chỉnh độ khó máy: Dễ (Xanh lá), Vừa (Vàng) hoặc Khó (Tím).\n" +
 					"• Ra quân bằng Củ cải Đỏ & Trắng, hạ địch nhận Vàng trong trận.";
 				break;
 			case PlayMatchType.Custom:
@@ -2572,7 +2619,7 @@ public partial class ModeSelectScreen : Control
 		{
 			MobileUiHelper.HapticHeavy();
 			ShakeControl(_confirmBtn);
-			ShowToast($"Chỉ mở khi bạn đạt Level {PlayerDataManager.RankRequiredLevel}!");
+			ShowToast($"Chỉ mở khi bạn đạt Cấp {PlayerDataManager.RankRequiredLevel}!");
 			return;
 		}
 
@@ -2692,11 +2739,10 @@ public partial class ModeSelectScreen : Control
 		tw.TweenProperty(target, "position:x", startX, 0.04f);
 	}
 
-	private void RattleLockIcon(Control lockIcon)
+	private void RattleLockIcon(Control lockIcon, float baseRot = -0.45f)
 	{
 		if (lockIcon == null || !lockIcon.Visible) return;
 		lockIcon.PivotOffset = lockIcon.Size * 0.5f;
-		float baseRot = -0.45f;
 		var tw = CreateTween();
 		tw.TweenProperty(lockIcon, "rotation", baseRot - 0.18f, 0.045f);
 		tw.TweenProperty(lockIcon, "rotation", baseRot + 0.20f, 0.055f);

@@ -453,7 +453,7 @@ public partial class NotificationManager : Node
 				"scheduleLocalNotification",
 				NotifIdBagsAndTickets,
 				"Vé Rương May Mắn đã đầy tay!",
-				$"Bạn đang giữ {tickets} Vé Rương May Mắn — vào tab Sự kiện rút thưởng ngay hôm nay!",
+				$"Bạn đang giữ {tickets} Vé Rương May Mắn — vào mục Sự kiện rút thưởng ngay hôm nay!",
 				ChannelDailyRewards,
 				ReminderBagsTicketsDelaySeconds,
 				"events");

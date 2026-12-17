@@ -2305,23 +2305,30 @@ public partial class EventsScreen : Control
 			{
 				iconRect.Texture = LoadIcon(reward.IconPath);
 				iconRect.Modulate = reward.IconTint;
-				if (isHallLayout)
-				{
-					iconRect.CustomMinimumSize = rewards.Count == 1 ? new Vector2(82f, 82f) : new Vector2(66f, 66f);
-				}
+				iconRect.CustomMinimumSize = isHallLayout
+					? (rewards.Count == 1 ? new Vector2(74f, 74f) : new Vector2(62f, 62f))
+					: new Vector2(60f, 60f);
 			}
 			if (item.FindChild("AmountLabel", true, false) is Label amountLabel)
 			{
 				amountLabel.Text = reward.AmountText;
+				amountLabel.AddThemeFontSizeOverride("font_size", 24);
 				amountLabel.AddThemeColorOverride("font_color", GetRarityAccentColor(reward.Rarity));
 			}
+			// Chỉ hiển thị hình ảnh + số lượng gọn trong thẻ quà; đè tay lên thẻ để xem tên & chi tiết
 			if (item.FindChild("NameLabel", true, false) is Label nameLabel)
 			{
 				nameLabel.Text = reward.Name;
+				nameLabel.Visible = false;
 			}
 			if (item.FindChild("NoteLabel", true, false) is Label noteLabel)
 			{
 				noteLabel.Text = reward.Note;
+				noteLabel.Visible = false;
+			}
+			if (frontCard != null)
+			{
+				MobileUiHelper.AttachHoldTooltip(frontCard, $"{reward.Name} ({reward.AmountText})", reward.Note);
 			}
 
 			if (allowMysteryFlip)

@@ -24,7 +24,7 @@ public partial class BattleMatchController : Node
 	private static readonly Texture2D TexArrowUpBoost = GD.Load<Texture2D>("res://assets/sprites/icons/battle/icon_arrow_up_boost.png");
 	private static readonly Texture2D TexFlowerBouquet = GD.Load<Texture2D>("res://assets/sprites/vfx/vfx_proj_flower_bouquet.png");
 	private static readonly Texture2D TexIcePopsicle = GD.Load<Texture2D>("res://assets/sprites/vfx/vfx_proj_ice_popsicle.png");
-	private static readonly Font OrcishFont = GD.Load<Font>("res://assets/fonts/FZ-Orcish.ttf");
+	private static readonly Font OrcishFont = GD.Load<Font>("res://assets/fonts/Nunito-ExtraBold.ttf");
 
 	// Tọa độ chuẩn (mặc định dùng cho map_01_market_village; các map khác như map_1 có thể chỉnh trực tiếp qua Inspector)
 	[ExportGroup("Map Layout")]
@@ -434,10 +434,10 @@ public partial class BattleMatchController : Node
 
 	private static (ProgressBar bar, Label title, BaseAmmoPipsVisual ammoVisual) AttachBaseOverheadWidget(Node2D baseNode, string labelText, bool isAlly)
 	{
-		// Bù ngược scale của base để thanh máu world-space luôn sắc nét chuẩn tỉ lệ
+		// Bù ngược scale của base để thanh máu world-space luôn sắc nét và không trồi đè lên thanh HUD phía trên
 		float baseScale = Mathf.Max(0.1f, baseNode.Scale.X);
 		float invScale = 1f / baseScale;
-		float offsetY = baseScale < 0.8f ? -490f : -760f;
+		float offsetY = baseScale < 0.8f ? -395f : -625f;
 		var holder = new Node2D
 		{
 			Name = "BaseOverheadUI",

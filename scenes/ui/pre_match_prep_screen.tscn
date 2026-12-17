@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
-[ext_resource type="FontFile" uid="uid://cjd25dmr5o11b" path="res://assets/fonts/FZ-Orcish.ttf" id="1_font"]
+[ext_resource type="FontFile" path="res://assets/fonts/Nunito-ExtraBold.ttf" id="1_font"]
+[ext_resource type="FontFile" path="res://assets/fonts/Nunito-SemiBold.ttf" id="font_nunito_body"]
 [ext_resource type="Script" path="res://scripts/UI/PreMatchPrepScreen.cs" id="2_script"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/prep-screen/01_TopHUD/ribbon_mode_header.png" id="3_ribbon"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/prep-screen/01_TopHUD/badge_timer_60s.png" id="4_timer_badge"]
@@ -16,7 +17,7 @@
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_mode_ribbon"]
 content_margin_left = 34.0
-content_margin_top = 8.0
+content_margin_top = 9.0
 content_margin_right = 56.0
 content_margin_bottom = 8.0
 texture = ExtResource("3_ribbon")
@@ -34,9 +35,9 @@ texture = ExtResource("4_timer_badge")
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_pill_dark"]
 content_margin_left = 24.0
-content_margin_top = 8.0
+content_margin_top = 10.0
 content_margin_right = 24.0
-content_margin_bottom = 8.0
+content_margin_bottom = 6.0
 texture = ExtResource("6_pill_dark")
 texture_margin_left = 26.0
 texture_margin_top = 10.0
@@ -103,9 +104,9 @@ texture_margin_bottom = 18.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_teammate_pill"]
 content_margin_left = 26.0
-content_margin_top = 8.0
+content_margin_top = 10.0
 content_margin_right = 26.0
-content_margin_bottom = 8.0
+content_margin_bottom = 6.0
 texture = ExtResource("12_teammate_pill")
 texture_margin_left = 24.0
 texture_margin_top = 12.0
@@ -116,7 +117,7 @@ texture_margin_bottom = 12.0
 content_margin_left = 48.0
 content_margin_top = 14.0
 content_margin_right = 48.0
-content_margin_bottom = 16.0
+content_margin_bottom = 12.0
 texture = ExtResource("13_btn_lock_normal")
 texture_margin_left = 36.0
 texture_margin_top = 18.0
@@ -127,7 +128,7 @@ texture_margin_bottom = 18.0
 content_margin_left = 48.0
 content_margin_top = 14.0
 content_margin_right = 48.0
-content_margin_bottom = 16.0
+content_margin_bottom = 12.0
 texture = ExtResource("13_btn_lock_normal")
 texture_margin_left = 36.0
 texture_margin_top = 18.0
@@ -137,9 +138,9 @@ modulate_color = Color(1.08, 1.08, 1.08, 1)
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_btn_lock_pressed"]
 content_margin_left = 48.0
-content_margin_top = 16.0
+content_margin_top = 14.0
 content_margin_right = 48.0
-content_margin_bottom = 14.0
+content_margin_bottom = 12.0
 texture = ExtResource("13_btn_lock_normal")
 texture_margin_left = 36.0
 texture_margin_top = 18.0
@@ -151,7 +152,7 @@ modulate_color = Color(0.86, 0.86, 0.86, 1)
 content_margin_left = 48.0
 content_margin_top = 14.0
 content_margin_right = 48.0
-content_margin_bottom = 16.0
+content_margin_bottom = 12.0
 texture = ExtResource("13_btn_lock_normal")
 texture_margin_left = 36.0
 texture_margin_top = 18.0
@@ -163,7 +164,7 @@ modulate_color = Color(0.72, 0.78, 0.74, 0.92)
 content_margin_left = 30.0
 content_margin_top = 12.0
 content_margin_right = 30.0
-content_margin_bottom = 12.0
+content_margin_bottom = 11.0
 bg_color = Color(0.03, 0.12, 0.16, 0.66)
 corner_radius_top_left = 26
 corner_radius_top_right = 26
@@ -253,7 +254,7 @@ theme_override_colors/font_color = Color(1, 0.98, 0.92, 1)
 theme_override_colors/font_outline_color = Color(0.05, 0.14, 0.16, 0.9)
 theme_override_constants/outline_size = 4
 theme_override_fonts/font = ExtResource("1_font")
-theme_override_font_sizes/font_size = 30
+theme_override_font_sizes/font_size = 32
 text = "Chuẩn bị · Xếp hạng · 1 VS 1 · Chợ Đầu Mối"
 vertical_alignment = 1
 
@@ -298,15 +299,15 @@ horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="OpponentStatusPill" type="PanelContainer" parent="TopHud"]
-custom_minimum_size = Vector2(380, 58)
+custom_minimum_size = Vector2(404, 62)
 layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -436.0
-offset_top = 26.0
+offset_left = -456.0
+offset_top = 24.0
 offset_right = -36.0
-offset_bottom = 84.0
+offset_bottom = 86.0
 grow_horizontal = 0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_soft_status")
@@ -316,8 +317,8 @@ layout_mode = 2
 theme_override_colors/font_color = Color(0.95, 0.97, 0.96, 0.96)
 theme_override_colors/font_outline_color = Color(0.04, 0.10, 0.12, 0.8)
 theme_override_constants/outline_size = 3
-theme_override_fonts/font = ExtResource("1_font")
-theme_override_font_sizes/font_size = 27
+theme_override_fonts/font = ExtResource("font_nunito_body")
+theme_override_font_sizes/font_size = 29
 text = "Đối thủ đang chọn đội hình..."
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -339,7 +340,7 @@ mouse_filter = 2
 layout_mode = 1
 anchors_preset = 9
 anchor_bottom = 1.0
-offset_right = 916.0
+offset_right = 948.0
 grow_vertical = 2
 mouse_filter = 2
 theme_override_constants/separation = 0
@@ -356,7 +357,7 @@ mouse_filter = 2
 theme_override_constants/separation = 16
 
 [node name="TabCharsBtn" type="Button" parent="ContentRoot/LeftColumn/TabsMargin/LeftTabsRow"]
-custom_minimum_size = Vector2(290, 68)
+custom_minimum_size = Vector2(306, 74)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
@@ -366,7 +367,7 @@ theme_override_colors/font_pressed_color = Color(1, 1, 1, 1)
 theme_override_colors/font_outline_color = Color(0.32, 0.15, 0.02, 0.92)
 theme_override_constants/outline_size = 4
 theme_override_fonts/font = ExtResource("1_font")
-theme_override_font_sizes/font_size = 32
+theme_override_font_sizes/font_size = 35
 theme_override_styles/normal = SubResource("StyleBoxTexture_tab_active")
 theme_override_styles/pressed = SubResource("StyleBoxTexture_tab_active")
 theme_override_styles/hover = SubResource("StyleBoxTexture_tab_active")
@@ -374,7 +375,7 @@ theme_override_styles/focus = SubResource("StyleBoxEmpty_transparent")
 text = "Nhân vật"
 
 [node name="TabItemsBtn" type="Button" parent="ContentRoot/LeftColumn/TabsMargin/LeftTabsRow"]
-custom_minimum_size = Vector2(290, 68)
+custom_minimum_size = Vector2(306, 74)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
@@ -384,7 +385,7 @@ theme_override_colors/font_pressed_color = Color(1, 1, 1, 1)
 theme_override_colors/font_outline_color = Color(0.04, 0.16, 0.18, 0.9)
 theme_override_constants/outline_size = 4
 theme_override_fonts/font = ExtResource("1_font")
-theme_override_font_sizes/font_size = 32
+theme_override_font_sizes/font_size = 35
 theme_override_styles/normal = SubResource("StyleBoxTexture_tab_inactive")
 theme_override_styles/pressed = SubResource("StyleBoxTexture_tab_active")
 theme_override_styles/hover = SubResource("StyleBoxTexture_tab_inactive")
@@ -402,16 +403,24 @@ size_flags_horizontal = 3
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
 
-[node name="DrawerVBox" type="VBoxContainer" parent="ContentRoot/LeftColumn/LeftDrawerPanel/DrawerScroll"]
+[node name="DrawerMargin" type="MarginContainer" parent="ContentRoot/LeftColumn/LeftDrawerPanel/DrawerScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/margin_left = 2
+theme_override_constants/margin_top = 2
+theme_override_constants/margin_right = 22
+theme_override_constants/margin_bottom = 6
+
+[node name="DrawerVBox" type="VBoxContainer" parent="ContentRoot/LeftColumn/LeftDrawerPanel/DrawerScroll/DrawerMargin"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 16
 
-[node name="CharsSection" type="VBoxContainer" parent="ContentRoot/LeftColumn/LeftDrawerPanel/DrawerScroll/DrawerVBox"]
+[node name="CharsSection" type="VBoxContainer" parent="ContentRoot/LeftColumn/LeftDrawerPanel/DrawerScroll/DrawerMargin/DrawerVBox"]
 layout_mode = 2
 theme_override_constants/separation = 10
 
-[node name="CharsTitle" type="Label" parent="ContentRoot/LeftColumn/LeftDrawerPanel/DrawerScroll/DrawerVBox/CharsSection"]
+[node name="CharsTitle" type="Label" parent="ContentRoot/LeftColumn/LeftDrawerPanel/DrawerScroll/DrawerMargin/DrawerVBox/CharsSection"]
 visible = false
 layout_mode = 2
 theme_override_colors/font_color = Color(0.28, 0.19, 0.12, 1)
@@ -419,18 +428,18 @@ theme_override_fonts/font = ExtResource("1_font")
 theme_override_font_sizes/font_size = 28
 text = "NHÂN VẬT"
 
-[node name="CharsGrid" type="GridContainer" parent="ContentRoot/LeftColumn/LeftDrawerPanel/DrawerScroll/DrawerVBox/CharsSection"]
+[node name="CharsGrid" type="GridContainer" parent="ContentRoot/LeftColumn/LeftDrawerPanel/DrawerScroll/DrawerMargin/DrawerVBox/CharsSection"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/h_separation = 18
 theme_override_constants/v_separation = 18
 columns = 4
 
-[node name="ItemsSection" type="VBoxContainer" parent="ContentRoot/LeftColumn/LeftDrawerPanel/DrawerScroll/DrawerVBox"]
+[node name="ItemsSection" type="VBoxContainer" parent="ContentRoot/LeftColumn/LeftDrawerPanel/DrawerScroll/DrawerMargin/DrawerVBox"]
 layout_mode = 2
 theme_override_constants/separation = 10
 
-[node name="ItemsTitle" type="Label" parent="ContentRoot/LeftColumn/LeftDrawerPanel/DrawerScroll/DrawerVBox/ItemsSection"]
+[node name="ItemsTitle" type="Label" parent="ContentRoot/LeftColumn/LeftDrawerPanel/DrawerScroll/DrawerMargin/DrawerVBox/ItemsSection"]
 visible = false
 layout_mode = 2
 theme_override_colors/font_color = Color(0.28, 0.19, 0.12, 1)
@@ -438,7 +447,7 @@ theme_override_fonts/font = ExtResource("1_font")
 theme_override_font_sizes/font_size = 28
 text = "VẬT PHẨM"
 
-[node name="ItemsGrid" type="GridContainer" parent="ContentRoot/LeftColumn/LeftDrawerPanel/DrawerScroll/DrawerVBox/ItemsSection"]
+[node name="ItemsGrid" type="GridContainer" parent="ContentRoot/LeftColumn/LeftDrawerPanel/DrawerScroll/DrawerMargin/DrawerVBox/ItemsSection"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/h_separation = 18
@@ -478,7 +487,7 @@ layout_mode = 2
 theme_override_colors/font_color = Color(0.96, 0.95, 0.90, 0.96)
 theme_override_colors/font_outline_color = Color(0.04, 0.10, 0.12, 0.78)
 theme_override_constants/outline_size = 3
-theme_override_fonts/font = ExtResource("1_font")
+theme_override_fonts/font = ExtResource("font_nunito_body")
 theme_override_font_sizes/font_size = 27
 text = "Chờ khóa chọn"
 vertical_alignment = 1
@@ -489,9 +498,9 @@ anchors_preset = 11
 anchor_left = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -736.0
-offset_top = 64.0
-offset_bottom = -60.0
+offset_left = -816.0
+offset_top = 46.0
+offset_bottom = -38.0
 grow_horizontal = 0
 grow_vertical = 2
 theme_override_styles/panel = SubResource("StyleBoxTexture_right_squad")
@@ -501,7 +510,7 @@ layout_mode = 2
 theme_override_constants/separation = 0
 
 [node name="SquadHeader" type="MarginContainer" parent="ContentRoot/RightSquadPanel/SquadVBox"]
-custom_minimum_size = Vector2(0, 72)
+custom_minimum_size = Vector2(0, 74)
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/margin_top = 12
@@ -520,7 +529,7 @@ theme_override_colors/font_color = Color(1, 0.99, 0.95, 1)
 theme_override_colors/font_outline_color = Color(0.32, 0.15, 0.02, 0.92)
 theme_override_constants/outline_size = 5
 theme_override_fonts/font = ExtResource("1_font")
-theme_override_font_sizes/font_size = 34
+theme_override_font_sizes/font_size = 37
 text = "ĐỘI HÌNH RA TRẬN"
 vertical_alignment = 1
 
@@ -549,7 +558,7 @@ theme_override_constants/separation = 12
 layout_mode = 2
 theme_override_colors/font_color = Color(0.95, 0.97, 0.96, 1)
 theme_override_fonts/font = ExtResource("1_font")
-theme_override_font_sizes/font_size = 27
+theme_override_font_sizes/font_size = 30
 text = "Nhân vật"
 
 [node name="CharSlotsHBox" type="HBoxContainer" parent="ContentRoot/RightSquadPanel/SquadVBox/SquadBodyMargin/SquadBodyVBox/CharsTrayPanel/VBox"]
@@ -568,7 +577,7 @@ theme_override_constants/separation = 12
 layout_mode = 2
 theme_override_colors/font_color = Color(0.95, 0.97, 0.96, 1)
 theme_override_fonts/font = ExtResource("1_font")
-theme_override_font_sizes/font_size = 27
+theme_override_font_sizes/font_size = 30
 text = "Vật phẩm"
 
 [node name="ItemSlotsHBox" type="HBoxContainer" parent="ContentRoot/RightSquadPanel/SquadVBox/SquadBodyMargin/SquadBodyVBox/ItemsTrayPanel/VBox"]
@@ -588,7 +597,7 @@ theme_override_styles/panel = SubResource("StyleBoxTexture_teammate_pill")
 [node name="TeammateBadgeLabel" type="Label" parent="ContentRoot/RightSquadPanel/SquadVBox/SquadBodyMargin/SquadBodyVBox/TeammateHost/TeammateBadgePill"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.94, 0.97, 0.98, 0.96)
-theme_override_fonts/font = ExtResource("1_font")
+theme_override_fonts/font = ExtResource("font_nunito_body")
 theme_override_font_sizes/font_size = 26
 text = "Đồng đội · Đấu đơn 1 VS 1"
 horizontal_alignment = 1
@@ -596,7 +605,7 @@ vertical_alignment = 1
 
 [node name="TeammateDuoPanel" type="PanelContainer" parent="ContentRoot/RightSquadPanel/SquadVBox/SquadBodyMargin/SquadBodyVBox/TeammateHost"]
 visible = false
-custom_minimum_size = Vector2(688, 0)
+custom_minimum_size = Vector2(740, 0)
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxTexture_slot_tray")
 
@@ -608,7 +617,7 @@ theme_override_constants/separation = 14
 layout_mode = 2
 
 [node name="LockInBtn" type="Button" parent="ContentRoot/RightSquadPanel/SquadVBox/SquadBodyMargin/SquadBodyVBox/LockBtnCenter"]
-custom_minimum_size = Vector2(420, 104)
+custom_minimum_size = Vector2(440, 110)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
@@ -635,7 +644,7 @@ theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_colors/font_outline_color = Color(0.06, 0.30, 0.14, 0.95)
 theme_override_constants/outline_size = 5
 theme_override_fonts/font = ExtResource("1_font")
-theme_override_font_sizes/font_size = 38
+theme_override_font_sizes/font_size = 42
 text = "KHÓA CHỌN"
 horizontal_alignment = 1
 vertical_alignment = 1

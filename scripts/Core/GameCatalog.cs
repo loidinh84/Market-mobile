@@ -257,7 +257,7 @@ public static class GameCatalog
 		},
 		new()
 		{
-			Id = "item_boost_spawn", Name = "Giảm Spawn", Tag = "Chiến thuật",
+			Id = "item_boost_spawn", Name = "Gọi quân nhanh", Tag = "Chiến thuật",
 			Summary = "-45% hồi chiêu gọi quân (15s)",
 			Description = "Rút ngắn 45% thời gian chờ triển khai toàn bộ tiểu thương trong 15 giây để dồn đợt tổng công.",
 			Price = 220, Currency = CurrencyType.Gold,
@@ -275,21 +275,27 @@ public static class GameCatalog
 		}
 	};
 
+	/// <summary>
+	/// Khóa tạm thời tính năng Trang phục ở cả màn Nhân vật và Cửa hàng cho tới khi hoàn tất bộ skin riêng cho từng nhân vật.
+	/// Đổi thành false khi sẵn sàng mở bán & trang bị skin.
+	/// </summary>
+	public static readonly bool IsSkinsFeatureLocked = true;
+
 	public static readonly SkinItemMeta[] Skins =
 	{
 		new()
 		{
 			Id = "outfit_default", Name = "Áo Dài Đỏ", Tag = "Mặc định",
 			Summary = "Trang phục gốc Bà Bảy",
-			Description = "Bộ áo dài truyền thống đã mở sẵn và đồng bộ với tab Nhân vật.",
+			Description = "Bộ áo dài truyền thống đã mở sẵn và đồng bộ với mục Nhân vật.",
 			Price = 0, Currency = CurrencyType.Gold,
 			IconPath = "res://assets/sprites/icons/ao_dai.png", IconTint = Colors.White
 		},
 		new()
 		{
 			Id = "hat_pink", Name = "Nón Hoa Hồng", Tag = "Phụ kiện",
-			Summary = "Đồng bộ tab Nhân vật",
-			Description = "Chiếc nón thanh lịch dành riêng cho Bà Bảy. Mua 1 lần dùng chung ở cả hai tab.",
+			Summary = "Đồng bộ mục Nhân vật",
+			Description = "Chiếc nón thanh lịch dành riêng cho Bà Bảy. Mua 1 lần dùng chung ở cả hai mục.",
 			Price = 1500, Currency = CurrencyType.Gold,
 			IconPath = "res://assets/sprites/icons/hat_pink.png", IconTint = Colors.White
 		},
@@ -591,7 +597,7 @@ public static class GameCatalog
 		"Sẵn sàng rồi nè!",
 		"Hay quá bạn ơi!",
 		"Cố lên nào!",
-		"Thiếu 1 slot nữa!",
+		"Thiếu 1 người nữa!",
 		"Trận hay, cảm ơn nha!"
 	};
 

@@ -2,7 +2,8 @@
 
 [ext_resource type="Script" path="res://scripts/UI/MatchSummaryScreen.cs" id="1_script"]
 [ext_resource type="PackedScene" uid="uid://cqikuvhbt1mqq" path="res://prefabs/ui/game_background.tscn" id="2_bg"]
-[ext_resource type="FontFile" uid="uid://cjd25dmr5o11b" path="res://assets/fonts/FZ-Orcish.ttf" id="5_font"]
+[ext_resource type="FontFile" path="res://assets/fonts/Nunito-ExtraBold.ttf" id="5_font"]
+[ext_resource type="FontFile" path="res://assets/fonts/Nunito-SemiBold.ttf" id="font_nunito_body"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/victory_lose/summary/panels/banner_victory_header.png" id="6_banner_win"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/victory_lose/summary/icons/icon_trophy_gold.png" id="7_trophy"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/victory_lose/summary/panels/bar_table_header.png" id="8_table_hdr"]
@@ -18,10 +19,10 @@
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_transparent"]
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_table_header"]
-content_margin_left = 24.0
-content_margin_top = 8.0
+content_margin_left = 28.0
+content_margin_top = 11.0
 content_margin_right = 24.0
-content_margin_bottom = 8.0
+content_margin_bottom = 10.0
 texture = ExtResource("8_table_hdr")
 texture_margin_left = 24.0
 texture_margin_top = 12.0
@@ -51,10 +52,10 @@ texture_margin_right = 24.0
 texture_margin_bottom = 24.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_btn_home_normal"]
-content_margin_left = 44.0
-content_margin_top = 12.0
-content_margin_right = 44.0
-content_margin_bottom = 14.0
+content_margin_left = 48.0
+content_margin_top = 14.0
+content_margin_right = 48.0
+content_margin_bottom = 13.0
 texture = ExtResource("13_btn_home")
 texture_margin_left = 36.0
 texture_margin_top = 18.0
@@ -62,10 +63,10 @@ texture_margin_right = 36.0
 texture_margin_bottom = 18.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_btn_home_hover"]
-content_margin_left = 44.0
-content_margin_top = 12.0
-content_margin_right = 44.0
-content_margin_bottom = 14.0
+content_margin_left = 48.0
+content_margin_top = 14.0
+content_margin_right = 48.0
+content_margin_bottom = 13.0
 texture = ExtResource("13_btn_home")
 texture_margin_left = 36.0
 texture_margin_top = 18.0
@@ -74,9 +75,9 @@ texture_margin_bottom = 18.0
 modulate_color = Color(1.08, 1.08, 1.08, 1)
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_btn_home_pressed"]
-content_margin_left = 44.0
+content_margin_left = 48.0
 content_margin_top = 14.0
-content_margin_right = 44.0
+content_margin_right = 48.0
 content_margin_bottom = 12.0
 texture = ExtResource("13_btn_home")
 texture_margin_left = 36.0
@@ -102,7 +103,7 @@ layout_mode = 1
 anchors_preset = 0
 offset_left = 0.0
 offset_top = 24.0
-offset_right = 832.0
+offset_right = 1020.0
 offset_bottom = 198.0
 mouse_filter = 2
 
@@ -122,11 +123,11 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 44.0
-offset_top = 16.0
-offset_right = -112.0
-offset_bottom = -18.0
-grow_horizontal = 2
+offset_left = 42.0
+offset_top = 14.0
+offset_right = -110.0
+offset_bottom = -16.0
+grow_horizontal = 1
 grow_vertical = 2
 mouse_filter = 2
 theme_override_constants/separation = 22
@@ -154,33 +155,37 @@ theme_override_colors/font_color = Color(1, 0.94, 0.72, 1)
 theme_override_colors/font_outline_color = Color(0.28, 0.08, 0.02, 0.96)
 theme_override_constants/outline_size = 6
 theme_override_fonts/font = ExtResource("5_font")
-theme_override_font_sizes/font_size = 58
+theme_override_font_sizes/font_size = 56
 text = "CHIẾN THẮNG!"
+clip_text = true
+text_overrun_behavior = 3
 
 [node name="SubtitleLabel" type="Label" parent="HeaderBanner/HeaderHBox/TextVBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.98, 0.91, 0.78, 0.94)
 theme_override_colors/font_outline_color = Color(0.18, 0.04, 0.02, 0.85)
 theme_override_constants/outline_size = 3
-theme_override_fonts/font = ExtResource("5_font")
-theme_override_font_sizes/font_size = 27
+theme_override_fonts/font = ExtResource("font_nunito_body")
+theme_override_font_sizes/font_size = 24
 text = "Tổng kết trận đấu • 1v1 • 03:42"
+clip_text = true
+text_overrun_behavior = 3
 
 [node name="MainContent" type="VBoxContainer" parent="."]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 184.0
-offset_top = 228.0
-offset_right = -184.0
+offset_left = 140.0
+offset_top = 224.0
+offset_right = -140.0
 offset_bottom = -126.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_constants/separation = 16
 
 [node name="TableHeaderBar" type="PanelContainer" parent="MainContent"]
-custom_minimum_size = Vector2(0, 56)
+custom_minimum_size = Vector2(0, 62)
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxTexture_table_header")
 
@@ -193,56 +198,56 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.95, 0.98, 0.97, 0.96)
 theme_override_fonts/font = ExtResource("5_font")
-theme_override_font_sizes/font_size = 28
-text = "          Người chơi"
+theme_override_font_sizes/font_size = 31
+text = "Người chơi"
 vertical_alignment = 1
 
 [node name="ColUnits" type="Label" parent="MainContent/TableHeaderBar/HeaderCols"]
-custom_minimum_size = Vector2(132, 0)
+custom_minimum_size = Vector2(142, 0)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.95, 0.98, 0.97, 0.96)
 theme_override_fonts/font = ExtResource("5_font")
-theme_override_font_sizes/font_size = 26
+theme_override_font_sizes/font_size = 29
 text = "Quân gọi"
 horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="ColKills" type="Label" parent="MainContent/TableHeaderBar/HeaderCols"]
-custom_minimum_size = Vector2(126, 0)
+custom_minimum_size = Vector2(136, 0)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.95, 0.98, 0.97, 0.96)
 theme_override_fonts/font = ExtResource("5_font")
-theme_override_font_sizes/font_size = 26
+theme_override_font_sizes/font_size = 29
 text = "Hạ gục"
 horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="ColDamage" type="Label" parent="MainContent/TableHeaderBar/HeaderCols"]
-custom_minimum_size = Vector2(184, 0)
+custom_minimum_size = Vector2(196, 0)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.95, 0.98, 0.97, 0.96)
 theme_override_fonts/font = ExtResource("5_font")
-theme_override_font_sizes/font_size = 26
+theme_override_font_sizes/font_size = 29
 text = "Sát thương"
 horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="ColMarket" type="Label" parent="MainContent/TableHeaderBar/HeaderCols"]
-custom_minimum_size = Vector2(152, 0)
+custom_minimum_size = Vector2(162, 0)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.95, 0.98, 0.97, 0.96)
 theme_override_fonts/font = ExtResource("5_font")
-theme_override_font_sizes/font_size = 26
+theme_override_font_sizes/font_size = 29
 text = "Cấp chợ"
 horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="ColRank" type="Label" parent="MainContent/TableHeaderBar/HeaderCols"]
-custom_minimum_size = Vector2(174, 0)
+custom_minimum_size = Vector2(186, 0)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.95, 0.98, 0.97, 0.96)
 theme_override_fonts/font = ExtResource("5_font")
-theme_override_font_sizes/font_size = 26
+theme_override_font_sizes/font_size = 29
 text = "Điểm hạng"
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -330,7 +335,7 @@ layout_mode = 2
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.88, 0.96, 0.95, 0.92)
-theme_override_fonts/font = ExtResource("5_font")
+theme_override_fonts/font = ExtResource("font_nunito_body")
 theme_override_font_sizes/font_size = 26
 text = "Cấp 12 • 1,650 / 2,000"
 

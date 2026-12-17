@@ -13,7 +13,7 @@ namespace MarketMobile.UI;
 public partial class MatchSummaryScreen : Control
 {
 	private const string SummaryBase = "res://assets/sprites/ui/victory_lose/summary/";
-	private static readonly Font OrcishFont = GD.Load<Font>("res://assets/fonts/FZ-Orcish.ttf");
+	private static readonly Font OrcishFont = GD.Load<Font>("res://assets/fonts/Nunito-ExtraBold.ttf");
 
 	private static readonly Color ColorWinTitle = new(1f, 0.94f, 0.72f, 1f);
 	private static readonly Color ColorWinOutline = new(0.28f, 0.08f, 0.02f, 0.96f);
@@ -263,12 +263,35 @@ public partial class MatchSummaryScreen : Control
 		_rankRewardIcon = GetNodeOrNull<TextureRect>("MainContent/BottomCardsRow/RewardsCard/RewardsVBox/SlotsRow/RankSlot/VBox/Icon");
 		_rankRewardAmountLabel = GetNodeOrNull<Label>("MainContent/BottomCardsRow/RewardsCard/RewardsVBox/SlotsRow/RankSlot/VBox/AmountLabel");
 
+		// Chỉ giữ Hình ảnh + Số lượng gọn gàng trong thẻ quà; đè giữ để xem tên & chi tiết
+		ConfigureCompactRewardSlot(_coinsSlot, "Vàng Chợ", "Tiền tệ chính dùng mua nhân vật, vật phẩm & nâng cấp chỉ số.");
+		ConfigureCompactRewardSlot(_rauSlot, "Rau Sạch", "Tài nguyên quý dùng đổi nhân vật hiếm, vé rương & Chợ Phiên.");
+		ConfigureCompactRewardSlot(_rankSlot, "Điểm Hạng (RP)", "Điểm tích lũy thăng bậc Xếp Hạng trong Mùa giải hiện tại.");
+
 		_homeBtn = GetNodeOrNull<Button>("ActionsRow/HomeBtn");
 	}
 
 	private void BindSignals()
 	{
 		if (_homeBtn != null) _homeBtn.Pressed += OnHomePressed;
+	}
+
+	private static void ConfigureCompactRewardSlot(Control slot, string title, string description)
+	{
+		if (slot == null) return;
+		if (slot.GetNodeOrNull<Label>("VBox/NameLabel") is Label nameLbl)
+		{
+			nameLbl.Visible = false;
+		}
+		if (slot.GetNodeOrNull<TextureRect>("VBox/Icon") is TextureRect iconRect)
+		{
+			iconRect.CustomMinimumSize = new Vector2(62f, 58f);
+		}
+		if (slot.GetNodeOrNull<Label>("VBox/AmountLabel") is Label amtLbl)
+		{
+			amtLbl.AddThemeFontSizeOverride("font_size", 30);
+		}
+		MobileUiHelper.AttachHoldTooltip(slot, title, description);
 	}
 
 	private void OnMatchSummaryUpdated(MatchSummaryData updated)
@@ -561,6 +584,35 @@ public partial class MatchSummaryScreen : Control
 			starIcon.OffsetRight = 4;
 			starIcon.OffsetBottom = 4;
 			avatarWrap.AddChild(starIcon);
+		}
+
+		// Cho phép chạm vào avatar người chơi thật (không phải bot) để xem hồ sơ công khai
+		bool isInspectablePlayer = !string.IsNullOrWhiteSpace(row.PlayerId)
+			&& !row.PlayerId.StartsWith("bot", StringComparison.OrdinalIgnoreCase);
+		if (isInspectablePlayer)
+		{
+			avatarWrap.MouseFilter = MouseFilterEnum.Pass;
+			var capturedRow = row;
+			var avTapBtn = new Button
+			{
+				Flat = true,
+				FocusMode = FocusModeEnum.None,
+				MouseFilter = MouseFilterEnum.Pass,
+				MouseDefaultCursorShape = CursorShape.PointingHand
+			};
+			var empty = new StyleBoxEmpty();
+			avTapBtn.AddThemeStyleboxOverride("normal", empty);
+			avTapBtn.AddThemeStyleboxOverride("hover", empty);
+			avTapBtn.AddThemeStyleboxOverride("pressed", empty);
+			avTapBtn.AddThemeStyleboxOverride("focus", empty);
+			avatarWrap.AddChild(avTapBtn);
+			avTapBtn.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+			avTapBtn.Pressed += () =>
+			{
+				if (MobileUiHelper.WasScrollDraggedRecently) return;
+				PublicProfileModal.ShowForPlayer(this, capturedRow.PlayerId, capturedRow.DisplayName, capturedRow.AvatarStyleIndex);
+			};
+			UIButtonHelper.AttachBounceEffect(avTapBtn, targetControl: avatarWrap);
 		}
 
 		// Tên + Cấp

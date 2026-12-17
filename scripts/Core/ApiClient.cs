@@ -169,6 +169,79 @@ public sealed class InitialNameResultDto
 	public string DisplayName { get; set; }
 }
 
+public sealed class PrivacySettingsDto
+{
+	public bool PublicProfile { get; set; } = true;
+	public bool ShowMatchHistory { get; set; } = true;
+	public bool ShowRankStats { get; set; } = true;
+	public bool ShowCharacters { get; set; } = true;
+	public bool AllowFriendRequests { get; set; } = true;
+}
+
+public sealed class UpdatePrivacySettingsResultDto
+{
+	public PrivacySettingsDto PrivacySettings { get; set; }
+}
+
+public sealed class PublicProfilePrivacyStateDto
+{
+	public bool IsProfileHidden { get; set; }
+	public bool IsRankHidden { get; set; }
+	public bool IsCharactersHidden { get; set; }
+	public bool IsHistoryHidden { get; set; }
+	public bool AllowFriendRequests { get; set; } = true;
+}
+
+public sealed class PublicProfileRankDto
+{
+	public int RankTier { get; set; }
+	public int RankPoints { get; set; }
+	public int HighestRankTier { get; set; }
+	public int TotalMatches { get; set; }
+	public int TotalWins { get; set; }
+	public int WinRate { get; set; }
+}
+
+public sealed class PublicProfileCharacterDto
+{
+	public int CharacterId { get; set; }
+	public int DamageLevel { get; set; }
+	public int HealthLevel { get; set; }
+	public int DefenseLevel { get; set; }
+}
+
+public sealed class PublicProfileRecentMatchDto
+{
+	public string MatchId { get; set; }
+	public string PlayType { get; set; }
+	public string TeamMode { get; set; }
+	public string MapId { get; set; }
+	public string MapName { get; set; }
+	public string Result { get; set; }
+	public int RpDelta { get; set; }
+	public int? DurationSeconds { get; set; }
+	public string OpponentName { get; set; }
+	public string StartedAt { get; set; }
+}
+
+public sealed class PublicProfileDataDto
+{
+	public string Id { get; set; }
+	public string PlayerCode { get; set; }
+	public string DisplayName { get; set; }
+	public int AvatarStyleIndex { get; set; }
+	public int Level { get; set; }
+	public bool IsOnline { get; set; }
+	public bool IsInMatch { get; set; }
+	public bool IsSelf { get; set; }
+	public string Relationship { get; set; } = "none";
+	public PublicProfilePrivacyStateDto Privacy { get; set; } = new();
+	public PublicProfileRankDto Rank { get; set; }
+	public int? SelectedCharacterId { get; set; }
+	public List<PublicProfileCharacterDto> Characters { get; set; } = new();
+	public List<PublicProfileRecentMatchDto> RecentMatches { get; set; } = new();
+}
+
 public sealed class FullProfileDataDto
 {
 	public AuthUserDto User { get; set; }
@@ -181,6 +254,7 @@ public sealed class FullProfileDataDto
 	public bool NeedsInitialNameSetup { get; set; }
 	public DailyLoginStateDto DailyLogin { get; set; }
 	public List<SeasonRewardClaimDto> SeasonRewardClaims { get; set; } = new();
+	public PrivacySettingsDto PrivacySettings { get; set; }
 }
 
 public sealed class RenameResultDto
@@ -1169,6 +1243,23 @@ public partial class ApiClient : Node
 		return SendAuthorizedAsync<EquipSkinResultDto>(HttpMethod.Patch, "/api/player/equipped-skin", new { skinId });
 	}
 
+	public Task<ApiResult<UpdatePrivacySettingsResultDto>> UpdatePrivacySettingsAsync(PrivacySettingsDto settings)
+	{
+		return SendAuthorizedAsync<UpdatePrivacySettingsResultDto>(
+			HttpMethod.Patch,
+			"/api/player/privacy",
+			settings ?? new PrivacySettingsDto());
+	}
+
+	public Task<ApiResult<PublicProfileDataDto>> GetPublicProfileAsync(string targetIdOrCode)
+	{
+		string clean = Uri.EscapeDataString((targetIdOrCode ?? string.Empty).Trim());
+		return SendAuthorizedAsync<PublicProfileDataDto>(
+			HttpMethod.Get,
+			$"/api/player/{clean}/public-profile",
+			null);
+	}
+
 	public Task<ApiResult<BuyCharacterResultDto>> BuyCharacterAsync(int characterId, CurrencyType currency, string idempotencyKey = null)
 	{
 		string currencyCode = currency == CurrencyType.Rau ? "rau" : "coins";
@@ -1802,12 +1893,14 @@ public partial class ApiClient : Node
 
 		return statusCode switch
 		{
-			(int)HttpStatusCode.BadRequest => "Dữ liệu không hợp lệ!",
-			(int)HttpStatusCode.Unauthorized => "Phiên đăng nhập không hợp lệ hoặc đã hết hạn!",
+			(int)HttpStatusCode.BadRequest => "Thông tin chưa hợp lệ!",
+			(int)HttpStatusCode.Unauthorized => "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại!",
 			(int)HttpStatusCode.Forbidden => "Tài khoản không có quyền thực hiện thao tác này!",
+			(int)HttpStatusCode.NotFound => "Không tìm thấy dữ liệu yêu cầu!",
 			(int)HttpStatusCode.Conflict => "Dữ liệu đã tồn tại!",
 			(int)HttpStatusCode.TooManyRequests => "Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút!",
-			_ => $"Lỗi máy chủ (HTTP {statusCode})."
+			502 or 503 or 504 => "Hệ thống đang bận hoặc bảo trì, vui lòng thử lại sau!",
+			_ => "Có trục trặc kết nối tạm thời, vui lòng thử lại!"
 		};
 	}
 

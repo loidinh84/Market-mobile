@@ -27,17 +27,17 @@ public partial class SidebarTab : Control
     private Label _notifBadgeLabel;
     private Tween _notifPulseTween;
 
-    public const float ActiveWidth = 350f;
-    public const float InactiveWidth = 286f;
-    public const float TabHeight = 134f;
+    public const float ActiveWidth = 366f;
+    public const float InactiveWidth = 300f;
+    public const float TabHeight = 144f;
 
     private float _leftSafeInset = 0f;
     private float EffectiveActiveWidth => ActiveWidth + _leftSafeInset;
     private float EffectiveInactiveWidth => InactiveWidth + _leftSafeInset;
 
-    private const float InactiveIconCenterX = 118f;
-    private const float InactiveIconCenterY = 30f;
-    private const float ActiveIconCenterY = 67f;
+    private const float InactiveIconCenterX = 124f;
+    private const float InactiveIconCenterY = 32f;
+    private const float ActiveIconCenterY = 72f;
 
     /// <summary>
     /// Đẩy chữ & icon bên trong tab sang phải đúng bằng vùng camera đục lỗ bên trái,
@@ -64,30 +64,30 @@ public partial class SidebarTab : Control
 
     public Vector2 GetActiveIconSize()
     {
-        return new Vector2(96f, 96f);
+        return new Vector2(102f, 102f);
     }
 
     public Vector2 GetInactiveIconSize()
     {
-        return new Vector2(88f, 88f);
+        return new Vector2(94f, 94f);
     }
 
     public Vector2 GetActiveIconPos()
     {
         string t = NormalizedTitle;
         var size = GetActiveIconSize();
-        float centerX = 234f;
+        float centerX = 246f;
 
         if (TabIndex == 0 || t == "Sảnh")
-            centerX = 226f;
+            centerX = 238f;
         else if (TabIndex == 1 || t == "Nhân vật")
-            centerX = 244f;
+            centerX = 256f;
         else if (TabIndex == 2 || t == "Sự kiện")
-            centerX = 234f;
+            centerX = 246f;
         else if (TabIndex == 3 || t == "Cửa hàng")
-            centerX = 244f;
+            centerX = 256f;
         else if (TabIndex == 4 || t == "Túi đồ" || t == "Cài đặt")
-            centerX = 230f;
+            centerX = 242f;
 
         return new Vector2(centerX + _leftSafeInset - size.X * 0.5f, ActiveIconCenterY - size.Y * 0.5f);
     }
@@ -102,31 +102,31 @@ public partial class SidebarTab : Control
     {
         string t = NormalizedTitle;
         float baseX = 44f;
-        float baseY = 38f;
+        float baseY = 44f;
         if (TabIndex == 0 || t == "Sảnh")
         {
             baseX = 62f;
-            baseY = 37f;
+            baseY = 43f;
         }
         else if (TabIndex == 1 || t == "Nhân vật")
-            baseX = 36f;
-        else if (TabIndex == 2 || t == "Sự kiện")
-            baseX = 50f;
-        else if (TabIndex == 3 || t == "Cửa hàng")
             baseX = 34f;
+        else if (TabIndex == 2 || t == "Sự kiện")
+            baseX = 48f;
+        else if (TabIndex == 3 || t == "Cửa hàng")
+            baseX = 32f;
         else if (TabIndex == 4 || t == "Túi đồ" || t == "Cài đặt")
-            baseX = 60f;
+            baseX = 58f;
         return new Vector2(baseX + _leftSafeInset, baseY);
     }
 
-    private static readonly Vector2 ActiveLabelSize = new(190f, 56f);
-    private static readonly Vector2 InactiveLabelPos = new(0f, 70f);
-    private static readonly Vector2 InactiveLabelSize = new(236f, 46f);
-    private const int InactiveFontSize = 38;
+    private static readonly Vector2 ActiveLabelSize = new(206f, 60f);
+    private static readonly Vector2 InactiveLabelPos = new(0f, 76f);
+    private static readonly Vector2 InactiveLabelSize = new(248f, 50f);
+    private const int InactiveFontSize = 41;
 
     private int GetActiveFontSize()
     {
-        return (Title != null && Title.Length <= 4) ? 42 : 36;
+        return (Title != null && Title.Length <= 4) ? 46 : 40;
     }
     public override void _Ready()
     {
@@ -194,7 +194,7 @@ public partial class SidebarTab : Control
                 VerticalAlignment = VerticalAlignment.Center,
                 MouseFilter = MouseFilterEnum.Ignore
             };
-            var orcFont = GD.Load<Font>("res://assets/fonts/FZ-Orcish.ttf");
+            var orcFont = GD.Load<Font>("res://assets/fonts/Nunito-ExtraBold.ttf");
             if (orcFont != null) _notifBadgeLabel.AddThemeFontOverride("font", orcFont);
             _notifBadgeLabel.AddThemeFontSizeOverride("font_size", 17);
             _notifBadgeLabel.AddThemeColorOverride("font_color", Colors.White);

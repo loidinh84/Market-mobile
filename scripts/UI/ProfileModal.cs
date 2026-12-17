@@ -100,7 +100,8 @@ public partial class ProfileModal : Control
 	private int _previewHighestRank = 6;
 
 	// Match History Modal
-	private static readonly Font ProfileOrcishFont = GD.Load<Font>("res://assets/fonts/FZ-Orcish.ttf");
+	private static Font ProfileOrcishFont => MobileUiHelper.DisplayFont;
+	private static Font ProfileBodyFont => MobileUiHelper.BodyFont;
 	private static readonly Texture2D TexHistModalFrame = GD.Load<Texture2D>("res://assets/sprites/ui/avarta_modal_profile/modal_ui/panel_modal_avatar_frame.png");
 	private static readonly Texture2D TexHistTitleBanner = GD.Load<Texture2D>("res://assets/sprites/ui/avarta_modal_profile/modal_ui/banner_modal_title.png");
 	private static readonly Texture2D TexHistCloseX = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/btn_close_normal.png");
@@ -815,17 +816,17 @@ public partial class ProfileModal : Control
 			{
 				Name = "MatchHistoryBtn",
 				Text = "Xem lịch sử đấu",
-				CustomMinimumSize = new Vector2(304, 68),
+				CustomMinimumSize = new Vector2(348, 76),
 				FocusMode = FocusModeEnum.None,
 				MouseDefaultCursorShape = CursorShape.PointingHand
 			};
 			if (ProfileOrcishFont != null) _matchHistoryBtn.AddThemeFontOverride("font", ProfileOrcishFont);
-			_matchHistoryBtn.AddThemeFontSizeOverride("font_size", 28);
+			_matchHistoryBtn.AddThemeFontSizeOverride("font_size", 32);
 			_matchHistoryBtn.AddThemeColorOverride("font_color", new Color(1f, 0.98f, 0.90f, 1f));
 			_matchHistoryBtn.AddThemeColorOverride("font_outline_color", new Color(0.06f, 0.22f, 0.10f, 0.96f));
 			_matchHistoryBtn.AddThemeConstantOverride("outline_size", 4);
-			var btnNormal = MakeTextureBox(TexHistBtnGreen, 36, 18, 22, 10, 22, 12);
-			var btnPressed = MakeTextureBox(TexHistBtnGreen, 36, 18, 22, 10, 22, 12, new Color(0.90f, 0.90f, 0.90f, 1f));
+			var btnNormal = MakeTextureBox(TexHistBtnGreen, 42, 16, 26, 12, 26, 11);
+			var btnPressed = MakeTextureBox(TexHistBtnGreen, 42, 16, 26, 13, 26, 10, new Color(0.90f, 0.90f, 0.90f, 1f));
 			_matchHistoryBtn.AddThemeStyleboxOverride("normal", btnNormal);
 			_matchHistoryBtn.AddThemeStyleboxOverride("hover", btnNormal);
 			_matchHistoryBtn.AddThemeStyleboxOverride("pressed", btnPressed);
@@ -869,7 +870,7 @@ public partial class ProfileModal : Control
 		var frame = new Control
 		{
 			Name = "HistoryFrame",
-			CustomMinimumSize = new Vector2(1380, 860),
+			CustomMinimumSize = new Vector2(1620, 956),
 			MouseFilter = MouseFilterEnum.Stop
 		};
 		_historyFrame = frame;
@@ -894,10 +895,10 @@ public partial class ProfileModal : Control
 			MouseFilter = MouseFilterEnum.Ignore
 		};
 		titleBanner.SetAnchorsPreset(LayoutPreset.CenterTop);
-		titleBanner.OffsetLeft = -310f;
-		titleBanner.OffsetTop = -14f;
-		titleBanner.OffsetRight = 310f;
-		titleBanner.OffsetBottom = 98f;
+		titleBanner.OffsetLeft = -340f;
+		titleBanner.OffsetTop = -16f;
+		titleBanner.OffsetRight = 340f;
+		titleBanner.OffsetBottom = 108f;
 		frame.AddChild(titleBanner);
 
 		var titleLbl = new Label
@@ -908,9 +909,10 @@ public partial class ProfileModal : Control
 			MouseFilter = MouseFilterEnum.Ignore
 		};
 		titleLbl.SetAnchorsPreset(LayoutPreset.FullRect);
-		titleLbl.OffsetBottom = -6f;
+		titleLbl.OffsetTop = 2f;
+		titleLbl.OffsetBottom = 0f;
 		if (ProfileOrcishFont != null) titleLbl.AddThemeFontOverride("font", ProfileOrcishFont);
-		titleLbl.AddThemeFontSizeOverride("font_size", 44);
+		titleLbl.AddThemeFontSizeOverride("font_size", 48);
 		titleLbl.AddThemeColorOverride("font_color", new Color(1f, 0.96f, 0.84f, 1f));
 		titleLbl.AddThemeColorOverride("font_outline_color", new Color(0.28f, 0.14f, 0.04f, 0.96f));
 		titleLbl.AddThemeConstantOverride("outline_size", 6);
@@ -919,15 +921,15 @@ public partial class ProfileModal : Control
 		var closeHistBtn = new Button
 		{
 			Name = "CloseHistBtn",
-			CustomMinimumSize = new Vector2(84, 84),
+			CustomMinimumSize = new Vector2(88, 88),
 			FocusMode = FocusModeEnum.None,
 			MouseDefaultCursorShape = CursorShape.PointingHand
 		};
 		closeHistBtn.SetAnchorsPreset(LayoutPreset.TopRight);
-		closeHistBtn.OffsetLeft = -82f;
-		closeHistBtn.OffsetTop = 2f;
+		closeHistBtn.OffsetLeft = -86f;
+		closeHistBtn.OffsetTop = 0f;
 		closeHistBtn.OffsetRight = 2f;
-		closeHistBtn.OffsetBottom = 86f;
+		closeHistBtn.OffsetBottom = 88f;
 		var closeNormal = MakeTextureBox(TexHistCloseX, 0, 0, 0, 0, 0, 0);
 		var closePressed = MakeTextureBox(TexHistCloseXPressed ?? TexHistCloseX, 0, 0, 0, 0, 0, 0);
 		closeHistBtn.AddThemeStyleboxOverride("normal", closeNormal);
@@ -940,11 +942,11 @@ public partial class ProfileModal : Control
 
 		var bodyVBox = new VBoxContainer();
 		bodyVBox.SetAnchorsPreset(LayoutPreset.FullRect);
-		bodyVBox.OffsetLeft = 64f;
-		bodyVBox.OffsetTop = 114f;
-		bodyVBox.OffsetRight = -64f;
-		bodyVBox.OffsetBottom = -56f;
-		bodyVBox.AddThemeConstantOverride("separation", 12);
+		bodyVBox.OffsetLeft = 58f;
+		bodyVBox.OffsetTop = 122f;
+		bodyVBox.OffsetRight = -58f;
+		bodyVBox.OffsetBottom = -52f;
+		bodyVBox.AddThemeConstantOverride("separation", 14);
 		frame.AddChild(bodyVBox);
 
 		var trayPanel = new PanelContainer
@@ -952,11 +954,11 @@ public partial class ProfileModal : Control
 			SizeFlagsHorizontal = SizeFlags.ExpandFill,
 			SizeFlagsVertical = SizeFlags.ExpandFill
 		};
-		trayPanel.AddThemeStyleboxOverride("panel", MakeTextureBox(TexHistGridTray, 28, 28, 22, 18, 22, 18));
+		trayPanel.AddThemeStyleboxOverride("panel", MakeTextureBox(TexHistGridTray, 28, 28, 24, 20, 24, 20));
 		bodyVBox.AddChild(trayPanel);
 
 		var trayVBox = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill };
-		trayVBox.AddThemeConstantOverride("separation", 10);
+		trayVBox.AddThemeConstantOverride("separation", 12);
 		trayPanel.AddChild(trayVBox);
 
 		_historyStatusLabel = new Label
@@ -964,8 +966,8 @@ public partial class ProfileModal : Control
 			Text = string.Empty,
 			HorizontalAlignment = HorizontalAlignment.Center
 		};
-		if (ProfileOrcishFont != null) _historyStatusLabel.AddThemeFontOverride("font", ProfileOrcishFont);
-		_historyStatusLabel.AddThemeFontSizeOverride("font_size", 28);
+		if (ProfileBodyFont != null) _historyStatusLabel.AddThemeFontOverride("font", ProfileBodyFont);
+		_historyStatusLabel.AddThemeFontSizeOverride("font_size", 34);
 		_historyStatusLabel.AddThemeColorOverride("font_color", new Color(0.92f, 0.96f, 0.94f, 0.94f));
 		_historyStatusLabel.AddThemeColorOverride("font_outline_color", new Color(0.02f, 0.10f, 0.14f, 0.92f));
 		_historyStatusLabel.AddThemeConstantOverride("outline_size", 3);
@@ -979,9 +981,19 @@ public partial class ProfileModal : Control
 		};
 		trayVBox.AddChild(scroll);
 
+		var historyMargin = new MarginContainer
+		{
+			SizeFlagsHorizontal = SizeFlags.ExpandFill
+		};
+		historyMargin.AddThemeConstantOverride("margin_left", 4);
+		historyMargin.AddThemeConstantOverride("margin_top", 4);
+		historyMargin.AddThemeConstantOverride("margin_right", 24);
+		historyMargin.AddThemeConstantOverride("margin_bottom", 8);
+		scroll.AddChild(historyMargin);
+
 		_historyListVBox = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-		_historyListVBox.AddThemeConstantOverride("separation", 12);
-		scroll.AddChild(_historyListVBox);
+		_historyListVBox.AddThemeConstantOverride("separation", 16);
+		historyMargin.AddChild(_historyListVBox);
 		MobileUiHelper.AttachElasticOverscroll(scroll, 104f, LoadMatchHistoryAsync);
 
 		AddChild(_historyModal);
@@ -1065,7 +1077,7 @@ public partial class ProfileModal : Control
 			_historyStatusLabel.Text = string.Empty;
 			_historyStatusLabel.Visible = false;
 		}
-		var shimmer = MobileUiHelper.CreateShimmerSkeletonList(4, new Vector2(0, 96), columns: 1, separation: 12);
+		var shimmer = MobileUiHelper.CreateShimmerSkeletonList(4, new Vector2(0, 144), columns: 1, separation: 16);
 		_historyListVBox.AddChild(shimmer);
 		try
 		{
@@ -1141,12 +1153,12 @@ public partial class ProfileModal : Control
 		var rowBtn = new Button
 		{
 			SizeFlagsHorizontal = SizeFlags.ExpandFill,
-			CustomMinimumSize = new Vector2(0, 108),
+			CustomMinimumSize = new Vector2(0, 144),
 			FocusMode = FocusModeEnum.None,
 			MouseDefaultCursorShape = CursorShape.PointingHand
 		};
-		var normStyle = MakeTextureBox(rowTex, 24, 18, 22, 14, 24, 14, rowTint);
-		var pressStyle = MakeTextureBox(rowTex, 24, 18, 22, 14, 24, 14, pressedTint);
+		var normStyle = MakeTextureBox(rowTex, 24, 18, 24, 16, 26, 16, rowTint);
+		var pressStyle = MakeTextureBox(rowTex, 24, 18, 24, 16, 26, 16, pressedTint);
 		rowBtn.AddThemeStyleboxOverride("normal", normStyle);
 		rowBtn.AddThemeStyleboxOverride("hover", normStyle);
 		rowBtn.AddThemeStyleboxOverride("pressed", pressStyle);
@@ -1160,17 +1172,17 @@ public partial class ProfileModal : Control
 
 		var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
 		row.SetAnchorsPreset(LayoutPreset.FullRect);
-		row.OffsetLeft = 22f;
-		row.OffsetTop = 12f;
-		row.OffsetRight = -24f;
-		row.OffsetBottom = -12f;
-		row.AddThemeConstantOverride("separation", 16);
+		row.OffsetLeft = 26f;
+		row.OffsetTop = 14f;
+		row.OffsetRight = -28f;
+		row.OffsetBottom = -14f;
+		row.AddThemeConstantOverride("separation", 20);
 		rowBtn.AddChild(row);
 
 		var resultIcon = new TextureRect
 		{
 			Texture = isWin ? TexHistIconWin : (isLose ? TexHistIconLose : TexHistIconDraw),
-			CustomMinimumSize = new Vector2(46, 46),
+			CustomMinimumSize = new Vector2(60, 60),
 			SizeFlagsVertical = SizeFlags.ShrinkCenter,
 			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
 			StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
@@ -1181,12 +1193,12 @@ public partial class ProfileModal : Control
 		// Đồng bộ 100% cùng 1 kiểu khung lục giác viền vàng cho THẮNG (xanh) / THUA (đỏ) / HÒA (hổ phách)
 		var resultPill = new PanelContainer
 		{
-			CustomMinimumSize = new Vector2(154, 54),
+			CustomMinimumSize = new Vector2(186, 66),
 			SizeFlagsVertical = SizeFlags.ShrinkCenter,
 			MouseFilter = MouseFilterEnum.Ignore
 		};
 		Texture2D pillTex = isWin ? TexHistBtnGreen : (isLose ? TexHistBtnRed : TexHistPillAmber);
-		resultPill.AddThemeStyleboxOverride("panel", MakeTextureBox(pillTex, 36, 18, 16, 6, 16, 8));
+		resultPill.AddThemeStyleboxOverride("panel", MakeTextureBox(pillTex, 42, 16, 18, 10, 18, 9));
 
 		var badgeLbl = new Label
 		{
@@ -1196,7 +1208,7 @@ public partial class ProfileModal : Control
 			MouseFilter = MouseFilterEnum.Ignore
 		};
 		if (ProfileOrcishFont != null) badgeLbl.AddThemeFontOverride("font", ProfileOrcishFont);
-		badgeLbl.AddThemeFontSizeOverride("font_size", 24);
+		badgeLbl.AddThemeFontSizeOverride("font_size", 30);
 		badgeLbl.AddThemeColorOverride("font_color", new Color(1f, 0.98f, 0.92f, 1f));
 		badgeLbl.AddThemeColorOverride("font_outline_color", new Color(0.14f, 0.05f, 0.02f, 0.94f));
 		badgeLbl.AddThemeConstantOverride("outline_size", 3);
@@ -1208,7 +1220,7 @@ public partial class ProfileModal : Control
 		{
 			var avWrap = new Control
 			{
-				CustomMinimumSize = new Vector2(72, 72),
+				CustomMinimumSize = new Vector2(94, 94),
 				SizeFlagsVertical = SizeFlags.ShrinkCenter,
 				MouseFilter = MouseFilterEnum.Ignore
 			};
@@ -1220,10 +1232,10 @@ public partial class ProfileModal : Control
 				MouseFilter = MouseFilterEnum.Ignore
 			};
 			avTex.SetAnchorsPreset(LayoutPreset.FullRect);
-			avTex.OffsetLeft = 7f;
-			avTex.OffsetTop = 7f;
-			avTex.OffsetRight = -7f;
-			avTex.OffsetBottom = -7f;
+			avTex.OffsetLeft = 8f;
+			avTex.OffsetTop = 8f;
+			avTex.OffsetRight = -8f;
+			avTex.OffsetBottom = -8f;
 			avWrap.AddChild(avTex);
 
 			var avFrame = new TextureRect
@@ -1239,7 +1251,7 @@ public partial class ProfileModal : Control
 		}
 
 		var infoVBox = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore };
-		infoVBox.AddThemeConstantOverride("separation", 4);
+		infoVBox.AddThemeConstantOverride("separation", 6);
 		row.AddChild(infoVBox);
 
 		string modeLabel = FormatHistoryModeLabel(item);
@@ -1254,10 +1266,10 @@ public partial class ProfileModal : Control
 			MouseFilter = MouseFilterEnum.Ignore
 		};
 		if (ProfileOrcishFont != null) topLbl.AddThemeFontOverride("font", ProfileOrcishFont);
-		topLbl.AddThemeFontSizeOverride("font_size", 28);
+		topLbl.AddThemeFontSizeOverride("font_size", 33);
 		topLbl.AddThemeColorOverride("font_color", new Color(1f, 0.99f, 0.95f, 1f));
 		topLbl.AddThemeColorOverride("font_outline_color", new Color(0.03f, 0.08f, 0.10f, 0.92f));
-		topLbl.AddThemeConstantOverride("outline_size", 3);
+		topLbl.AddThemeConstantOverride("outline_size", 4);
 		infoVBox.AddChild(topLbl);
 
 		string timeText = DateTimeOffset.TryParse(item.StartedAt, out var dt)
@@ -1271,11 +1283,11 @@ public partial class ProfileModal : Control
 			Text = string.IsNullOrEmpty(durText) ? timeText : $"{timeText} · Thời lượng {durText}",
 			MouseFilter = MouseFilterEnum.Ignore
 		};
-		if (ProfileOrcishFont != null) subLbl.AddThemeFontOverride("font", ProfileOrcishFont);
-		subLbl.AddThemeFontSizeOverride("font_size", 24);
+		if (ProfileBodyFont != null) subLbl.AddThemeFontOverride("font", ProfileBodyFont);
+		subLbl.AddThemeFontSizeOverride("font_size", 27);
 		subLbl.AddThemeColorOverride("font_color", new Color(0.84f, 0.94f, 0.94f, 0.92f));
 		subLbl.AddThemeColorOverride("font_outline_color", new Color(0.03f, 0.08f, 0.10f, 0.85f));
-		subLbl.AddThemeConstantOverride("outline_size", 2);
+		subLbl.AddThemeConstantOverride("outline_size", 3);
 		infoVBox.AddChild(subLbl);
 
 		var rewardParts = new List<string>(3);
@@ -1284,7 +1296,7 @@ public partial class ProfileModal : Control
 		if (item.RpDelta != 0) rewardParts.Add(item.RpDelta > 0 ? $"+{item.RpDelta} RP" : $"{item.RpDelta} RP");
 
 		var rightCol = new VBoxContainer { SizeFlagsVertical = SizeFlags.ShrinkCenter, Alignment = BoxContainer.AlignmentMode.Center, MouseFilter = MouseFilterEnum.Ignore };
-		rightCol.AddThemeConstantOverride("separation", 2);
+		rightCol.AddThemeConstantOverride("separation", 6);
 		row.AddChild(rightCol);
 
 		var rewardLbl = new Label
@@ -1295,10 +1307,10 @@ public partial class ProfileModal : Control
 			MouseFilter = MouseFilterEnum.Ignore
 		};
 		if (ProfileOrcishFont != null) rewardLbl.AddThemeFontOverride("font", ProfileOrcishFont);
-		rewardLbl.AddThemeFontSizeOverride("font_size", 26);
+		rewardLbl.AddThemeFontSizeOverride("font_size", 31);
 		rewardLbl.AddThemeColorOverride("font_color", new Color(1f, 0.90f, 0.48f, 1f));
 		rewardLbl.AddThemeColorOverride("font_outline_color", new Color(0.16f, 0.07f, 0.02f, 0.94f));
-		rewardLbl.AddThemeConstantOverride("outline_size", 3);
+		rewardLbl.AddThemeConstantOverride("outline_size", 4);
 		rightCol.AddChild(rewardLbl);
 
 		var hintLbl = new Label
@@ -1307,9 +1319,9 @@ public partial class ProfileModal : Control
 			HorizontalAlignment = HorizontalAlignment.Right,
 			MouseFilter = MouseFilterEnum.Ignore
 		};
-		if (ProfileOrcishFont != null) hintLbl.AddThemeFontOverride("font", ProfileOrcishFont);
-		hintLbl.AddThemeFontSizeOverride("font_size", 20);
-		hintLbl.AddThemeColorOverride("font_color", new Color(0.80f, 0.94f, 0.96f, 0.80f));
+		if (ProfileBodyFont != null) hintLbl.AddThemeFontOverride("font", ProfileBodyFont);
+		hintLbl.AddThemeFontSizeOverride("font_size", 24);
+		hintLbl.AddThemeColorOverride("font_color", new Color(0.84f, 0.96f, 0.98f, 0.88f));
 		rightCol.AddChild(hintLbl);
 
 		return rowBtn;

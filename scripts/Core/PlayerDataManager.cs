@@ -110,6 +110,9 @@ public partial class PlayerDataManager : Node
     [Signal]
     public delegate void PushNotificationSettingChangedEventHandler(bool enabled);
 
+    [Signal]
+    public delegate void PrivacySettingsChangedEventHandler();
+
     private const string SaveFilePath = "user://save_data.json";
     private const string DefaultPlayerName = "Nguyễn Văn A";
     private const string DefaultPlayerId = "123467";
@@ -174,6 +177,63 @@ public partial class PlayerDataManager : Node
     public bool ShowRedDotReminders { get; private set; } = true;
     public bool PushNotificationsEnabled { get; private set; } = true;
     public bool HasPromptedNotificationPermission { get; private set; } = false;
+    public bool PrivacyPublicProfile { get; private set; } = true;
+    public bool PrivacyShowMatchHistory { get; private set; } = true;
+    public bool PrivacyShowRankStats { get; private set; } = true;
+    public bool PrivacyShowCharacters { get; private set; } = true;
+    public bool PrivacyAllowFriendRequests { get; private set; } = true;
+
+    public PrivacySettingsDto GetPrivacySettingsDto() => new()
+    {
+        PublicProfile = PrivacyPublicProfile,
+        ShowMatchHistory = PrivacyShowMatchHistory,
+        ShowRankStats = PrivacyShowRankStats,
+        ShowCharacters = PrivacyShowCharacters,
+        AllowFriendRequests = PrivacyAllowFriendRequests
+    };
+
+    public void SetPrivacySettings(
+        bool publicProfile,
+        bool showMatchHistory,
+        bool showRankStats,
+        bool showCharacters,
+        bool allowFriendRequests,
+        bool syncToServer = true)
+    {
+        bool changed =
+            PrivacyPublicProfile != publicProfile ||
+            PrivacyShowMatchHistory != showMatchHistory ||
+            PrivacyShowRankStats != showRankStats ||
+            PrivacyShowCharacters != showCharacters ||
+            PrivacyAllowFriendRequests != allowFriendRequests;
+
+        PrivacyPublicProfile = publicProfile;
+        PrivacyShowMatchHistory = showMatchHistory;
+        PrivacyShowRankStats = showRankStats;
+        PrivacyShowCharacters = showCharacters;
+        PrivacyAllowFriendRequests = allowFriendRequests;
+
+        if (!changed) return;
+
+        SaveToDisk();
+        EmitSignal(SignalName.PrivacySettingsChanged);
+
+        if (syncToServer && IsOnlineSession && ApiClient.Instance != null)
+        {
+            _ = SyncPrivacySettingsToServerAsync(GetPrivacySettingsDto());
+        }
+    }
+
+    private async Task SyncPrivacySettingsToServerAsync(PrivacySettingsDto dto)
+    {
+        var api = ApiClient.Instance;
+        if (api == null) return;
+        var res = await api.UpdatePrivacySettingsAsync(dto);
+        if (!res.Success)
+        {
+            GD.PushWarning($"[PlayerDataManager] Đồng bộ quyền riêng tư thất bại: {res.Message}");
+        }
+    }
 
     public void SetShowRedDotReminders(bool enabled)
     {
@@ -347,6 +407,11 @@ public partial class PlayerDataManager : Node
         public bool ShowRedDotReminders { get; set; } = true;
         public bool PushNotificationsEnabled { get; set; } = true;
         public bool HasPromptedNotificationPermission { get; set; } = false;
+        public bool PrivacyPublicProfile { get; set; } = true;
+        public bool PrivacyShowMatchHistory { get; set; } = true;
+        public bool PrivacyShowRankStats { get; set; } = true;
+        public bool PrivacyShowCharacters { get; set; } = true;
+        public bool PrivacyAllowFriendRequests { get; set; } = true;
         public Dictionary<string, int> Items { get; set; } = new();
         public List<string> RecentItems { get; set; } = new();
         public List<string> UnlockedExtraSkins { get; set; } = new();
@@ -522,6 +587,11 @@ public partial class PlayerDataManager : Node
         CustomStartingWhiteRadish = 0;
         CustomAllowConsumables = true;
         CustomIsPrivate = false;
+        PrivacyPublicProfile = true;
+        PrivacyShowMatchHistory = true;
+        PrivacyShowRankStats = true;
+        PrivacyShowCharacters = true;
+        PrivacyAllowFriendRequests = true;
         _itemQuantities.Clear();
         _itemQuantities["gift_tan_thu"] = 1;
         _itemQuantities["gift_loc_cho"] = 1;
@@ -573,6 +643,15 @@ public partial class PlayerDataManager : Node
         else Coins += amount;
 
         EmitSignal(SignalName.CurrenciesChanged, Coins, Rau);
+        SaveToDisk();
+    }
+
+    public void AddGachaTickets(int count)
+    {
+        if (count <= 0) return;
+        GachaTickets += count;
+        EmitSignal(SignalName.GachaStateChanged, GachaTickets, GachaPityCount);
+        EmitSignal(SignalName.InventoryChanged);
         SaveToDisk();
     }
 
@@ -2291,7 +2370,7 @@ public partial class PlayerDataManager : Node
                 if (r == null) continue;
                 GachaRarity rarity = ParseGachaRarity(r.Rarity);
                 string type = (r.RewardType ?? string.Empty).Trim().ToLowerInvariant();
-                string noteSuffix = r.TriggeredPity ? " · Bảo hiểm Pity!" : string.Empty;
+                string noteSuffix = r.TriggeredPity ? " · Đảm bảo mốc hiếm!" : string.Empty;
 
                 if (type == "coins")
                 {
@@ -3009,6 +3088,15 @@ public partial class PlayerDataManager : Node
             }
         }
 
+        if (dto.PrivacySettings != null)
+        {
+            PrivacyPublicProfile = dto.PrivacySettings.PublicProfile;
+            PrivacyShowMatchHistory = dto.PrivacySettings.ShowMatchHistory;
+            PrivacyShowRankStats = dto.PrivacySettings.ShowRankStats;
+            PrivacyShowCharacters = dto.PrivacySettings.ShowCharacters;
+            PrivacyAllowFriendRequests = dto.PrivacySettings.AllowFriendRequests;
+        }
+
         SaveToDisk();
         EmitSignal(SignalName.CurrenciesChanged, Coins, Rau);
         EmitSignal(SignalName.SelectedCharacterChanged, SelectedCharacterIndex);
@@ -3018,6 +3106,7 @@ public partial class PlayerDataManager : Node
         EmitSignal(SignalName.ProfileChanged, PlayerName, AvatarStyleIndex);
         EmitSignal(SignalName.SeasonRewardsChanged);
         EmitSignal(SignalName.DailyLoginChanged, DailyLoginClaimedDays, CanClaimDailyLoginToday);
+        EmitSignal(SignalName.PrivacySettingsChanged);
     }
 
     public void SaveToDisk()
@@ -3067,6 +3156,11 @@ public partial class PlayerDataManager : Node
                 ShowRedDotReminders = ShowRedDotReminders,
                 PushNotificationsEnabled = PushNotificationsEnabled,
                 HasPromptedNotificationPermission = HasPromptedNotificationPermission,
+                PrivacyPublicProfile = PrivacyPublicProfile,
+                PrivacyShowMatchHistory = PrivacyShowMatchHistory,
+                PrivacyShowRankStats = PrivacyShowRankStats,
+                PrivacyShowCharacters = PrivacyShowCharacters,
+                PrivacyAllowFriendRequests = PrivacyAllowFriendRequests,
                 Items = new Dictionary<string, int>(_itemQuantities),
                 RecentItems = new List<string>(_recentItemIds),
                 UnlockedExtraSkins = new List<string>(_unlockedExtraSkins),
@@ -3186,6 +3280,11 @@ public partial class PlayerDataManager : Node
             ShowRedDotReminders = dto.ShowRedDotReminders;
             PushNotificationsEnabled = dto.PushNotificationsEnabled;
             HasPromptedNotificationPermission = dto.HasPromptedNotificationPermission;
+            PrivacyPublicProfile = dto.PrivacyPublicProfile;
+            PrivacyShowMatchHistory = dto.PrivacyShowMatchHistory;
+            PrivacyShowRankStats = dto.PrivacyShowRankStats;
+            PrivacyShowCharacters = dto.PrivacyShowCharacters;
+            PrivacyAllowFriendRequests = dto.PrivacyAllowFriendRequests;
 
             _itemQuantities.Clear();
             if (dto.Items != null)

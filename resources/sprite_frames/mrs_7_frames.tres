@@ -5,6 +5,7 @@
 [ext_resource type="Texture2D" uid="uid://bdx0q8drh7hc7" path="res://assets/sprites/characters/Mrs. 7/Die.png" id="2_kf538"]
 [ext_resource type="Texture2D" path="res://assets/sprites/characters/Mrs. 7/Die_part2.png" id="4_die2"]
 [ext_resource type="Texture2D" uid="uid://cnqbylc38v42f" path="res://assets/sprites/characters/Mrs. 7/Hit.png" id="3_64kdk"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/Mrs. 7/IdleFront.png" id="5_idle"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_0686j"]
 atlas = ExtResource("1_hhiiy")
@@ -222,6 +223,14 @@ animations = [{
 "loop": 1,
 "name": &"hit",
 "speed": 8.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("5_idle")
+}],
+"loop": 1,
+"name": &"idle",
+"speed": 4.0
 }, {
 "frames": [{
 "duration": 1.0,

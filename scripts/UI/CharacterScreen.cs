@@ -79,7 +79,13 @@ public partial class CharacterScreen : Control
     private Vector2 _characterDisplayBaseScale = new(0.56f, 0.56f);
     private Control _pedestal;
     private TextureRect _pedestalAura;
+    private Control _pedestalVfxLayer;
+    private TextureRect _pedestalBeam;
+    private TextureRect _pedestalPulseRing;
+    private readonly List<TextureRect> _pedestalMotes = new();
+    private readonly List<Tween> _pedestalParticleTweens = new();
     private Tween _pedestalGlowTween;
+    private Tween _pedestalRingTween;
     private Control _avatarDock;
     private Control _avatarList;
     private Control _infoPanel;
@@ -122,6 +128,7 @@ public partial class CharacterScreen : Control
 
     // Character Locked Overlay
     private Control _charLockedOverlay;
+    private Control _skinsLockedOverlay;
     private TextureRect _charBigLockIcon;
     private TextureRect _charLockedCurrencyIcon;
     private Label _charLockedPriceLabel;
@@ -315,7 +322,7 @@ public partial class CharacterScreen : Control
 
         _goldIconTexture = GD.Load<Texture2D>("res://assets/sprites/icons/coin.png");
         _rauIconTexture = GD.Load<Texture2D>("res://assets/sprites/icons/rau.png");
-        _orcishFont = GD.Load<Font>("res://assets/fonts/FZ-Orcish.ttf");
+        _orcishFont = MobileUiHelper.DisplayFont;
 
         _btnUpgradeDamage ??= GetNodeOrNull<BaseButton>("InfoPanel/StatsFrame/BodyVBox/StatsInnerBox/InnerVBox/StatsRowsVBox/StatDamageRow/BtnUpgradeDamage");
         _btnUpgradeHealth ??= GetNodeOrNull<BaseButton>("InfoPanel/StatsFrame/BodyVBox/StatsInnerBox/InnerVBox/StatsRowsVBox/StatHealthRow/BtnUpgradeHealth");
@@ -357,14 +364,14 @@ public partial class CharacterScreen : Control
             _confirmBtnStyle = new StyleBoxTexture
             {
                 Texture = confirmTex,
-                TextureMarginLeft = 36,
-                TextureMarginTop = 18,
-                TextureMarginRight = 36,
-                TextureMarginBottom = 18,
+                TextureMarginLeft = 42,
+                TextureMarginTop = 16,
+                TextureMarginRight = 42,
+                TextureMarginBottom = 16,
                 ContentMarginLeft = 34,
                 ContentMarginRight = 34,
-                ContentMarginTop = 10,
-                ContentMarginBottom = 12
+                ContentMarginTop = 12,
+                ContentMarginBottom = 11
             };
         }
         else
@@ -383,8 +390,8 @@ public partial class CharacterScreen : Control
                 CornerRadiusBottomLeft = 16,
                 ContentMarginLeft = 32,
                 ContentMarginRight = 32,
-                ContentMarginTop = 10,
-                ContentMarginBottom = 10
+                ContentMarginTop = 12,
+                ContentMarginBottom = 11
             };
         }
 
@@ -394,14 +401,14 @@ public partial class CharacterScreen : Control
             _cancelModeBtnStyle = new StyleBoxTexture
             {
                 Texture = cancelTex,
-                TextureMarginLeft = 36,
-                TextureMarginTop = 18,
-                TextureMarginRight = 36,
-                TextureMarginBottom = 18,
+                TextureMarginLeft = 42,
+                TextureMarginTop = 16,
+                TextureMarginRight = 42,
+                TextureMarginBottom = 16,
                 ContentMarginLeft = 34,
                 ContentMarginRight = 34,
-                ContentMarginTop = 10,
-                ContentMarginBottom = 12
+                ContentMarginTop = 12,
+                ContentMarginBottom = 11
             };
         }
         else
@@ -451,7 +458,21 @@ public partial class CharacterScreen : Control
         if (_tabSkins != null) _styleTabStatsInactive = _tabSkins.GetThemeStylebox("normal");
 
         if (_tabStats != null) _tabStats.Pressed += () => SwitchSubTab(0);
-        if (_tabSkins != null) _tabSkins.Pressed += () => SwitchSubTab(1);
+        if (_tabSkins != null)
+        {
+            _tabSkins.Pressed += () => SwitchSubTab(1);
+            if (GameCatalog.IsSkinsFeatureLocked)
+            {
+                var lockTex = GD.Load<Texture2D>("res://assets/sprites/ui/character_ui/icons/icon_slot_lock.png");
+                if (lockTex != null)
+                {
+                    _tabSkins.Icon = lockTex;
+                    _tabSkins.ExpandIcon = true;
+                    _tabSkins.AddThemeConstantOverride("icon_max_width", 22);
+                    _tabSkins.AddThemeConstantOverride("h_separation", 8);
+                }
+            }
+        }
 
         _nameValueLabel = GetNodeOrNull<Label>("InfoPanel/StatsFrame/BodyVBox/HeaderRow/NameBanner/NameValue");
         _roleValueLabel = GetNodeOrNull<Label>("InfoPanel/StatsFrame/BodyVBox/StatsInnerBox/InnerVBox/RoleSection/RoleRow/RoleValueHBox/RoleValue");
@@ -581,15 +602,15 @@ public partial class CharacterScreen : Control
 
         if (index == 0) // Chuyển sang Tab Thông số
         {
-            ApplySubTabVisual(_tabStats, _styleTabStatsActive, colorActive, outlineActive, 30);
-            ApplySubTabVisual(_tabSkins, _styleTabStatsInactive, colorInactive, outlineInactive, 28);
+            ApplySubTabVisual(_tabStats, _styleTabStatsActive, colorActive, outlineActive, 34);
+            ApplySubTabVisual(_tabSkins, _styleTabStatsInactive, colorInactive, outlineInactive, 32);
 
             AnimateTabContent(_skinsBody, _statsBody);
         }
         else // Chuyển sang Tab Trang phục
         {
-            ApplySubTabVisual(_tabStats, _styleTabStatsInactive, colorInactive, outlineInactive, 28);
-            ApplySubTabVisual(_tabSkins, _styleTabStatsActive, colorActive, outlineActive, 30);
+            ApplySubTabVisual(_tabStats, _styleTabStatsInactive, colorInactive, outlineInactive, 32);
+            ApplySubTabVisual(_tabSkins, _styleTabStatsActive, colorActive, outlineActive, 34);
 
             AnimateTabContent(_statsBody, _skinsBody);
         }
@@ -633,6 +654,15 @@ public partial class CharacterScreen : Control
 
     private void SetupSkinsAndModal()
     {
+        _skinsLockedOverlay = GetNodeOrNull<Control>("InfoPanel/StatsFrame/SkinsBody/SkinsLockedOverlay");
+        if (_skinsLockedOverlay != null)
+        {
+            _skinsLockedOverlay.Visible = GameCatalog.IsSkinsFeatureLocked;
+            _skinsLockedOverlay.MouseFilter = GameCatalog.IsSkinsFeatureLocked
+                ? MouseFilterEnum.Stop
+                : MouseFilterEnum.Ignore;
+        }
+
         var skinsScroll = GetNodeOrNull<ScrollContainer>("InfoPanel/StatsFrame/SkinsBody/ScrollContainer");
         MobileUiHelper.AttachElasticOverscroll(skinsScroll);
         var cardsFlow = GetNodeOrNull<HFlowContainer>("InfoPanel/StatsFrame/SkinsBody/ScrollContainer/CardsMargin/CardsFlow");
@@ -811,9 +841,19 @@ public partial class CharacterScreen : Control
             _avatarCards.Add(card);
             if (card != null)
             {
+                card.ClipContents = true;
                 var icon = card.GetNodeOrNull<TextureRect>("AvatarIcon");
                 var lockIcon = card.GetNodeOrNull<TextureRect>("LockCenter/LockIcon");
                 var btn = card.GetNodeOrNull<Button>("AvatarBtn");
+                if (icon != null)
+                {
+                    icon.ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize;
+                    icon.StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered;
+                }
+                if (lockIcon != null)
+                {
+                    lockIcon.CustomMinimumSize = new Vector2(36, 46);
+                }
                 _avatarIcons.Add(icon);
                 _avatarLocks.Add(lockIcon);
                 _avatarButtons.Add(btn);
@@ -945,6 +985,15 @@ public partial class CharacterScreen : Control
                 if (_upgradeBtn != null) _upgradeBtn.Disabled = true;
             }
         }
+
+        // Ẩn lớp thông báo "Trang phục đang khóa" nếu chính nhân vật này đang bị khóa để tránh 2 lớp chữ đè lên nhau
+        if (_skinsLockedOverlay != null)
+        {
+            _skinsLockedOverlay.Visible = GameCatalog.IsSkinsFeatureLocked && character.IsUnlocked;
+        }
+
+        // Cập nhật hiệu ứng bệ theo đúng bản sắc nhân vật (hoặc trạng thái khóa trầm)
+        ApplyPedestalTheme(character.Id, character.IsUnlocked);
 
         // Cập nhật viền cho hàng Avatar
         ApplyAvatarVisuals();
@@ -1146,6 +1195,15 @@ public partial class CharacterScreen : Control
             }
         }
 
+        // Bật hào quang đặc trưng của nhân vật + màn xuất hiện vinh danh 3 pha
+        ApplyPedestalTheme(character.Id, isUnlocked: true);
+        ApplyCharacterStageTint(animate: true);
+        CharacterUnlockShowcase.Show(this, character, () =>
+        {
+            _data?.SetSelectedCharacter(charIndex);
+            SelectCharacter(charIndex, animate: false);
+        });
+
         // 4. Nhân vật trên sân khấu sáng rực rỡ
         if (_characterDisplay != null && charIndex == _selectedCharIndex)
         {
@@ -1189,7 +1247,7 @@ public partial class CharacterScreen : Control
         Color effectiveTint = CharacterVisualCatalog.GetEffectiveTintWithSkin(character, _equippedSkinId);
         Color targetColor = character.IsUnlocked
             ? effectiveTint
-            : effectiveTint * new Color(0.7f, 0.7f, 0.75f, 0.85f);
+            : effectiveTint * new Color(0.56f, 0.60f, 0.72f, 0.92f);
 
         if (animate)
         {
@@ -1205,6 +1263,7 @@ public partial class CharacterScreen : Control
 
     private void OnSkinCardClicked(SkinItemMeta skin)
     {
+        if (GameCatalog.IsSkinsFeatureLocked) return;
         if (skin == null || MobileUiHelper.WasScrollDraggedRecently) return;
         if (!IsSkinUnlockedLocal(skin.Id))
         {
@@ -1233,9 +1292,17 @@ public partial class CharacterScreen : Control
             }
         }
 
+        if (_skinsLockedOverlay != null)
+        {
+            bool curUnlocked = _characters != null && _selectedCharIndex >= 0 && _selectedCharIndex < _characters.Length
+                ? _characters[_selectedCharIndex].IsUnlocked
+                : true;
+            _skinsLockedOverlay.Visible = GameCatalog.IsSkinsFeatureLocked && curUnlocked;
+        }
+
         foreach (var w in _skinCards)
         {
-            bool unlocked = IsSkinUnlockedLocal(w.Meta.Id);
+            bool unlocked = !GameCatalog.IsSkinsFeatureLocked && IsSkinUnlockedLocal(w.Meta.Id);
             if (w.LockIcon != null) w.LockIcon.Visible = !unlocked;
             if (w.Icon != null)
             {
@@ -1317,7 +1384,7 @@ public partial class CharacterScreen : Control
 
     private void ConfirmQuickBuy()
     {
-        if (_isApiBusy) return;
+        if (GameCatalog.IsSkinsFeatureLocked || _isApiBusy) return;
         var skin = _pendingQuickBuySkin ?? FindSkinMeta("hat_pink");
         if (skin == null) return;
 
@@ -1584,6 +1651,9 @@ public partial class CharacterScreen : Control
     public override void _ExitTree()
     {
         _pedestalGlowTween?.Kill();
+        _pedestalRingTween?.Kill();
+        foreach (var pt in _pedestalParticleTweens) pt?.Kill();
+        _pedestalParticleTweens.Clear();
         _stageSlideTween?.Kill();
         _quickBuyTween?.Kill();
         _failModalTween?.Kill();
@@ -1605,70 +1675,84 @@ public partial class CharacterScreen : Control
         // Dùng chính kích thước local của CharacterScreen (tránh lệch khi _embeddedHost bị thu hẹp bởi SafeArea tai thỏ / đục lỗ trên điện thoại)
         Vector2 hostSize = (Size.X > 10f && Size.Y > 10f) ? Size : GetViewportRect().Size;
 
-        // Trục sân khấu căn giữa khoảng trống giữa LeftSidebar (~300px) và InfoPanel bên phải (~748px từ mép phải)
-        const float sidebarW = 300f;
-        const float infoRightMargin = 72f;
-        const float infoPanelW = 676f;
-        float rightEdgeOfStage = Mathf.Max(sidebarW + 420f, hostSize.X - infoRightMargin - infoPanelW);
+        // Trục sân khấu căn giữa khoảng trống giữa LeftSidebar (~316px) và InfoPanel bên phải (~828px từ mép phải)
+        const float sidebarW = 316f;
+        const float infoRightMargin = 48f;
+        const float infoPanelW = 780f;
+        float rightEdgeOfStage = Mathf.Max(sidebarW + 440f, hostSize.X - infoRightMargin - infoPanelW);
         float stageCenterX = (sidebarW + rightEdgeOfStage) * 0.5f;
 
-        // 1. Căn bục Trống Đồng gọn cân đối hơn (372x128 thay vì 496x170) kèm ánh sáng hào quang nhẹ
+        // 1. Căn bục Trống Đồng to rõ, cân đối kèm ánh sáng hào quang nhẹ
         if (_pedestal != null)
         {
-            const float pedestalW = 372f;
-            const float pedestalH = 128f;
+            const float pedestalW = 408f;
+            const float pedestalH = 140f;
             _pedestal.AnchorLeft = 0.0f;
             _pedestal.AnchorRight = 0.0f;
             _pedestal.AnchorTop = 1.0f;
             _pedestal.AnchorBottom = 1.0f;
             _pedestal.OffsetLeft = stageCenterX - pedestalW * 0.5f;
             _pedestal.OffsetRight = stageCenterX + pedestalW * 0.5f;
-            _pedestal.OffsetBottom = -194f;
-            _pedestal.OffsetTop = -194f - pedestalH;
+            _pedestal.OffsetBottom = -216f;
+            _pedestal.OffsetTop = -216f - pedestalH;
             _pedestal.PivotOffset = new Vector2(pedestalW * 0.5f, pedestalH * 0.5f);
         }
 
         if (_pedestalAura != null && IsInstanceValid(_pedestalAura))
         {
-            const float auraW = 440f;
-            const float auraH = 160f;
+            const float auraW = 484f;
+            const float auraH = 176f;
             _pedestalAura.AnchorLeft = 0.0f;
             _pedestalAura.AnchorRight = 0.0f;
             _pedestalAura.AnchorTop = 1.0f;
             _pedestalAura.AnchorBottom = 1.0f;
             _pedestalAura.OffsetLeft = stageCenterX - auraW * 0.5f;
             _pedestalAura.OffsetRight = stageCenterX + auraW * 0.5f;
-            _pedestalAura.OffsetBottom = -176f;
-            _pedestalAura.OffsetTop = -176f - auraH;
+            _pedestalAura.OffsetBottom = -196f;
+            _pedestalAura.OffsetTop = -196f - auraH;
             _pedestalAura.PivotOffset = new Vector2(auraW * 0.5f, auraH * 0.5f);
         }
 
-        // 2. Căn nhân vật đứng đúng chính giữa vòng tròn mặt trên bục Trống Đồng
-        if (_characterDisplay != null)
+        if (_pedestalVfxLayer != null && IsInstanceValid(_pedestalVfxLayer))
         {
-            _characterDisplay.Position = new Vector2(stageCenterX, hostSize.Y - 512f);
+            const float vfxW = 500f;
+            const float vfxH = 620f;
+            _pedestalVfxLayer.AnchorLeft = 0.0f;
+            _pedestalVfxLayer.AnchorRight = 0.0f;
+            _pedestalVfxLayer.AnchorTop = 1.0f;
+            _pedestalVfxLayer.AnchorBottom = 1.0f;
+            _pedestalVfxLayer.OffsetLeft = stageCenterX - vfxW * 0.5f;
+            _pedestalVfxLayer.OffsetRight = stageCenterX + vfxW * 0.5f;
+            _pedestalVfxLayer.OffsetBottom = -216f;
+            _pedestalVfxLayer.OffsetTop = -216f - vfxH;
         }
 
-        // 3. Căn thanh dock ô nhân vật thẳng trục dưới bục Trống Đồng (mỗi ô tự vẽ khung slot_inv nên không bao giờ lệch!)
+        // 2. Căn nhân vật đứng đúng tâm mặt trên bục Trống Đồng (bàn chân Mrs.7 cách tâm +299px ở scale 0.62 -> đáp đúng Y = -301px)
+        if (_characterDisplay != null)
+        {
+            _characterDisplay.Position = new Vector2(stageCenterX, hostSize.Y - 600f);
+        }
+
+        // 3. Căn thanh dock ô nhân vật thẳng trục dưới bục Trống Đồng (avatar nền trong suốt ôm kín trọn khung)
         if (_avatarDock != null)
         {
-            const float dockW = 636f;
-            const float dockH = 134f;
+            float dockW = Mathf.Min(756f, Mathf.Max(540f, rightEdgeOfStage - sidebarW - 16f));
+            const float dockH = 156f;
             _avatarDock.AnchorLeft = 0.0f;
             _avatarDock.AnchorRight = 0.0f;
             _avatarDock.AnchorTop = 1.0f;
             _avatarDock.AnchorBottom = 1.0f;
             _avatarDock.OffsetLeft = stageCenterX - dockW * 0.5f;
             _avatarDock.OffsetRight = stageCenterX + dockW * 0.5f;
-            _avatarDock.OffsetBottom = -28f;
-            _avatarDock.OffsetTop = -28f - dockH;
+            _avatarDock.OffsetBottom = -24f;
+            _avatarDock.OffsetTop = -24f - dockH;
 
             int avatarCount = _avatarCards.Count;
             if (avatarCount > 0 && _avatarList is HBoxContainer avatarBox)
             {
-                const float innerDockW = 580f;
+                float innerDockW = dockW - 56f;
                 int sep = avatarCount <= 6 ? 10 : 6;
-                float cardSize = Mathf.Clamp(Mathf.Floor((innerDockW - sep * (avatarCount - 1)) / avatarCount), 66f, 88f);
+                float cardSize = Mathf.Clamp(Mathf.Floor((innerDockW - sep * (avatarCount - 1)) / avatarCount), 76f, 108f);
                 avatarBox.AddThemeConstantOverride("separation", sep);
                 for (int i = 0; i < avatarCount; i++)
                 {
@@ -1690,8 +1774,8 @@ public partial class CharacterScreen : Control
 
             _infoPanel.OffsetRight = -infoRightMargin;
             _infoPanel.OffsetLeft = -(infoRightMargin + infoPanelW);
-            _infoPanel.OffsetTop = 152f;
-            _infoPanel.OffsetBottom = Mathf.Min(hostSize.Y - 96f, 886f);
+            _infoPanel.OffsetTop = 126f;
+            _infoPanel.OffsetBottom = Mathf.Min(hostSize.Y - 56f, 962f);
         }
     }
 
@@ -2129,17 +2213,21 @@ public partial class CharacterScreen : Control
     }
 
     /// <summary>
-    /// Tạo hiệu ứng vầng sáng vàng ấm thở nhẹ dưới bục Trống Đồng để sân khấu nhân vật sinh động hơn.
+    /// Tạo bộ hiệu ứng sân khấu sống động cho bục Trống Đồng:
+    /// vầng sáng nền thở nhẹ + luồng hào quang vàng chiếu lên từ mặt trống + vòng năng lượng lan tỏa + hạt ánh sáng bay lên.
     /// </summary>
     private void SetupPedestalAmbientAnimation()
     {
         if (_pedestal == null || !IsInstanceValid(_pedestal)) return;
+        var addMat = new CanvasItemMaterial { BlendMode = CanvasItemMaterial.BlendModeEnum.Add };
+
+        // 1. Vầng hào quang ấm lan dưới bục Trống Đồng
         var grad = new Gradient();
-        grad.Offsets = new[] { 0.0f, 0.55f, 1.0f };
+        grad.Offsets = new[] { 0.0f, 0.52f, 1.0f };
         grad.Colors = new[]
         {
-            new Color(1.0f, 0.88f, 0.44f, 0.34f),
-            new Color(0.32f, 0.90f, 0.76f, 0.14f),
+            new Color(1.0f, 0.88f, 0.44f, 0.52f),
+            new Color(0.28f, 0.92f, 0.78f, 0.24f),
             new Color(0.10f, 0.50f, 0.50f, 0.0f)
         };
         var radial = new GradientTexture2D
@@ -2155,6 +2243,7 @@ public partial class CharacterScreen : Control
         {
             Name = "PedestalAura",
             Texture = radial,
+            Material = addMat,
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             StretchMode = TextureRect.StretchModeEnum.Scale,
             MouseFilter = MouseFilterEnum.Ignore
@@ -2162,20 +2251,279 @@ public partial class CharacterScreen : Control
         AddChild(_pedestalAura);
         MoveChild(_pedestalAura, _pedestal.GetIndex());
 
+        // 2. Lớp hiệu ứng sân khấu đặt ngay trên mặt bục Trống Đồng, phía sau nhân vật
+        _pedestalVfxLayer = new Control
+        {
+            Name = "PedestalVfxLayer",
+            MouseFilter = MouseFilterEnum.Ignore
+        };
+        AddChild(_pedestalVfxLayer);
+        if (_characterDisplay != null && _characterDisplay.GetParent() == this)
+        {
+            MoveChild(_pedestalVfxLayer, _characterDisplay.GetIndex());
+        }
+        else
+        {
+            MoveChild(_pedestalVfxLayer, _pedestal.GetIndex() + 1);
+        }
+
+        // 2a. Luồng hào quang tròn mềm đồng tâm ngay chính giữa mặt Trống Đồng (bán kính 0.50 -> Alpha = 0 ở cả 4 cạnh, không bao giờ lộ viền hộp)
+        var beamGrad = new Gradient();
+        beamGrad.Offsets = new[] { 0.0f, 0.34f, 0.72f, 1.0f };
+        beamGrad.Colors = new[]
+        {
+            new Color(1.0f, 0.94f, 0.68f, 0.42f),
+            new Color(0.54f, 0.96f, 0.86f, 0.20f),
+            new Color(0.32f, 0.86f, 0.78f, 0.05f),
+            new Color(0.20f, 0.72f, 0.66f, 0.0f)
+        };
+        var beamTex = new GradientTexture2D
+        {
+            Gradient = beamGrad,
+            Fill = GradientTexture2D.FillEnum.Radial,
+            FillFrom = new Vector2(0.5f, 0.5f),
+            FillTo = new Vector2(0.5f, 0.0f),
+            Width = 256,
+            Height = 256
+        };
+        _pedestalBeam = new TextureRect
+        {
+            Name = "PedestalLightBeam",
+            Texture = beamTex,
+            Material = addMat,
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.Scale,
+            Position = new Vector2(20f, 92f),
+            Size = new Vector2(460f, 460f),
+            PivotOffset = new Vector2(230f, 230f),
+            MouseFilter = MouseFilterEnum.Ignore
+        };
+        _pedestalVfxLayer.AddChild(_pedestalBeam);
+
+        // 2b. Vòng ánh sáng năng lượng lan tỏa theo mặt tròn bục Trống Đồng (căn giữa tuyệt đối X = 250)
+        var ringGrad = new Gradient();
+        ringGrad.Offsets = new[] { 0.0f, 0.64f, 0.82f, 0.93f, 1.0f };
+        ringGrad.Colors = new[]
+        {
+            new Color(1.0f, 0.96f, 0.84f, 0.0f),
+            new Color(1.0f, 0.96f, 0.84f, 0.0f),
+            new Color(1.0f, 0.98f, 0.92f, 0.72f),
+            new Color(0.86f, 0.96f, 1.0f, 0.36f),
+            new Color(0.80f, 0.95f, 1.0f, 0.0f)
+        };
+        var ringTex = new GradientTexture2D
+        {
+            Gradient = ringGrad,
+            Fill = GradientTexture2D.FillEnum.Radial,
+            FillFrom = new Vector2(0.5f, 0.5f),
+            FillTo = new Vector2(0.5f, 0.0f),
+            Width = 128,
+            Height = 64
+        };
+        _pedestalPulseRing = new TextureRect
+        {
+            Name = "PedestalPulseRing",
+            Texture = ringTex,
+            Material = addMat,
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.Scale,
+            Position = new Vector2(62f, 488f),
+            Size = new Vector2(376f, 92f),
+            PivotOffset = new Vector2(188f, 46f),
+            MouseFilter = MouseFilterEnum.Ignore
+        };
+        _pedestalVfxLayer.AddChild(_pedestalPulseRing);
+
+        // 2c. 10 hạt ánh sáng/cánh hoa/tia tốc độ bay lơ lửng (tự đổi hình dáng & màu theo từng nhân vật)
+        var moteGrad = new Gradient();
+        moteGrad.Offsets = new[] { 0.0f, 0.45f, 1.0f };
+        moteGrad.Colors = new[]
+        {
+            new Color(1.0f, 1.0f, 1.0f, 1.0f),
+            new Color(1.0f, 0.98f, 0.94f, 0.72f),
+            new Color(1.0f, 0.98f, 0.94f, 0.0f)
+        };
+        var moteTex = new GradientTexture2D
+        {
+            Gradient = moteGrad,
+            Fill = GradientTexture2D.FillEnum.Radial,
+            FillFrom = new Vector2(0.5f, 0.5f),
+            FillTo = new Vector2(0.5f, 0.0f),
+            Width = 24,
+            Height = 24
+        };
+
+        float[] moteXOffsets = { -152f, -114f, -72f, -34f, 6f, 42f, 80f, 118f, 152f, -12f };
+        float[] moteSizes = { 12f, 16f, 11f, 14f, 15f, 12f, 16f, 11f, 13f, 10f };
+        float[] moteHeights = { 290f, 360f, 250f, 410f, 330f, 270f, 380f, 240f, 320f, 350f };
+        float[] moteDurs = { 2.8f, 3.4f, 2.5f, 3.8f, 3.1f, 2.7f, 3.6f, 2.4f, 3.0f, 3.2f };
+
+        foreach (var pt in _pedestalParticleTweens) pt?.Kill();
+        _pedestalParticleTweens.Clear();
+        _pedestalMotes.Clear();
+
+        for (int i = 0; i < moteXOffsets.Length; i++)
+        {
+            float sz = moteSizes[i];
+            float startX = 250f + moteXOffsets[i] - sz * 0.5f;
+            float startY = 534f + (i % 3) * 14f;
+            float endY = startY - moteHeights[i];
+            float sway = (i % 2 == 0 ? 22f : -22f);
+            float dur = moteDurs[i];
+            float delay = i * 0.34f;
+
+            var mote = new TextureRect
+            {
+                Texture = moteTex,
+                Material = addMat,
+                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                StretchMode = TextureRect.StretchModeEnum.Scale,
+                MouseFilter = MouseFilterEnum.Ignore,
+                Position = new Vector2(startX, startY),
+                Size = new Vector2(sz, sz),
+                PivotOffset = new Vector2(sz * 0.5f, sz * 0.5f),
+                Modulate = new Color(1f, 1f, 1f, 0f)
+            };
+            _pedestalVfxLayer.AddChild(mote);
+            _pedestalMotes.Add(mote);
+
+            var mtw = CreateTween().SetLoops();
+            mtw.TweenInterval(delay);
+            mtw.TweenCallback(Callable.From(() =>
+            {
+                if (!IsInstanceValid(mote)) return;
+                mote.Position = new Vector2(startX, startY);
+                mote.Modulate = new Color(1f, 1f, 1f, 0f);
+            }));
+            mtw.TweenProperty(mote, "position:y", endY, dur)
+                .SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.Out);
+            mtw.Parallel().TweenProperty(mote, "position:x", startX + sway, dur * 0.5f)
+                .SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
+            mtw.Parallel().TweenProperty(mote, "modulate:a", 0.85f, dur * 0.28f)
+                .SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+            mtw.TweenProperty(mote, "modulate:a", 0.0f, dur * 0.35f)
+                .SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
+            _pedestalParticleTweens.Add(mtw);
+        }
+
+        // Nhịp thở ánh sáng hào quang bệ & luồng chiếu
         _pedestalGlowTween?.Kill();
         _pedestalGlowTween = CreateTween().SetLoops();
-        _pedestalGlowTween.TweenProperty(_pedestalAura, "modulate:a", 0.58f, 1.8f)
+        _pedestalGlowTween.TweenProperty(_pedestalAura, "modulate:a", 0.56f, 1.8f)
             .SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
-        _pedestalGlowTween.Parallel().TweenProperty(_pedestalAura, "scale", new Vector2(1.06f, 1.05f), 1.8f)
+        _pedestalGlowTween.Parallel().TweenProperty(_pedestalAura, "scale", new Vector2(1.07f, 1.06f), 1.8f)
             .SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
-        _pedestalGlowTween.Parallel().TweenProperty(_pedestal, "modulate", new Color(1.05f, 1.04f, 0.99f, 1f), 1.8f)
+        _pedestalGlowTween.Parallel().TweenProperty(_pedestalBeam, "modulate:a", 0.62f, 1.8f)
+            .SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
+        _pedestalGlowTween.Parallel().TweenProperty(_pedestal, "modulate", new Color(1.06f, 1.05f, 0.99f, 1f), 1.8f)
             .SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
         _pedestalGlowTween.TweenProperty(_pedestalAura, "modulate:a", 1.0f, 1.8f)
             .SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
         _pedestalGlowTween.Parallel().TweenProperty(_pedestalAura, "scale", Vector2.One, 1.8f)
             .SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
+        _pedestalGlowTween.Parallel().TweenProperty(_pedestalBeam, "modulate:a", 1.0f, 1.8f)
+            .SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
         _pedestalGlowTween.Parallel().TweenProperty(_pedestal, "modulate", Colors.White, 1.8f)
             .SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
+
+        // Nhịp lan tỏa vòng sáng mặt trống
+        _pedestalRingTween?.Kill();
+        _pedestalRingTween = CreateTween().SetLoops();
+        _pedestalRingTween.TweenCallback(Callable.From(() =>
+        {
+            if (!IsInstanceValid(_pedestalPulseRing)) return;
+            _pedestalPulseRing.Scale = new Vector2(0.72f, 0.72f);
+            _pedestalPulseRing.Modulate = new Color(1f, 1f, 1f, 0.85f);
+        }));
+        _pedestalRingTween.TweenProperty(_pedestalPulseRing, "scale", new Vector2(1.24f, 1.24f), 2.2f)
+            .SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+        _pedestalRingTween.Parallel().TweenProperty(_pedestalPulseRing, "modulate:a", 0.0f, 2.2f)
+            .SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
+        _pedestalRingTween.TweenInterval(0.35f);
+
+        int initCharId = _characters != null && _selectedCharIndex >= 0 && _selectedCharIndex < _characters.Length
+            ? _characters[_selectedCharIndex].Id
+            : 0;
+        bool initUnlocked = _characters != null && _selectedCharIndex >= 0 && _selectedCharIndex < _characters.Length
+            ? _characters[_selectedCharIndex].IsUnlocked
+            : true;
+        ApplyPedestalTheme(initCharId, initUnlocked);
+    }
+
+    /// <summary>
+    /// Đổi phong cách hiệu ứng bệ theo bản sắc riêng của từng nhân vật (6 chủ đề) hoặc tông trầm lạnh khi chưa mở khóa.
+    /// </summary>
+    private void ApplyPedestalTheme(int charId, bool isUnlocked)
+    {
+        if (!isUnlocked)
+        {
+            if (IsInstanceValid(_pedestal)) _pedestal.SelfModulate = new Color(0.62f, 0.68f, 0.78f, 1f);
+            if (IsInstanceValid(_pedestalAura))
+            {
+                _pedestalAura.Visible = true;
+                _pedestalAura.SelfModulate = new Color(0.36f, 0.52f, 0.70f, 0.42f);
+            }
+            if (IsInstanceValid(_pedestalBeam))
+            {
+                _pedestalBeam.Visible = true;
+                _pedestalBeam.SelfModulate = new Color(0.40f, 0.56f, 0.74f, 0.24f);
+            }
+            if (IsInstanceValid(_pedestalPulseRing)) _pedestalPulseRing.Visible = false;
+            foreach (var mote in _pedestalMotes)
+            {
+                if (IsInstanceValid(mote)) mote.Visible = false;
+            }
+            return;
+        }
+
+        var (coreCol, outerCol, particleCol) = CharacterUnlockShowcase.GetThemePalette(charId);
+
+        if (IsInstanceValid(_pedestal)) _pedestal.SelfModulate = Colors.White;
+        if (IsInstanceValid(_pedestalAura))
+        {
+            _pedestalAura.Visible = true;
+            _pedestalAura.SelfModulate = coreCol;
+        }
+        if (IsInstanceValid(_pedestalBeam))
+        {
+            _pedestalBeam.Visible = true;
+            _pedestalBeam.SelfModulate = outerCol;
+        }
+        if (IsInstanceValid(_pedestalPulseRing))
+        {
+            _pedestalPulseRing.Visible = true;
+            _pedestalPulseRing.SelfModulate = coreCol;
+        }
+
+        // Hình dáng hạt đặc trưng từng nhân vật:
+        // Bé Ba (2): cánh hoa xoay nhẹ; Cậu Năm (3): tia chớp dọc; Ông Chín (5): tinh thể băng xoay 45°; còn lại: hạt tròn sáng
+        for (int i = 0; i < _pedestalMotes.Count; i++)
+        {
+            var mote = _pedestalMotes[i];
+            if (!IsInstanceValid(mote)) continue;
+            mote.Visible = true;
+            mote.SelfModulate = (i % 2 == 0) ? particleCol : coreCol;
+            if (charId == 2)
+            {
+                mote.Scale = new Vector2(1.45f, 0.78f);
+                mote.Rotation = (i % 2 == 0) ? 0.45f : -0.45f;
+            }
+            else if (charId == 3)
+            {
+                mote.Scale = new Vector2(0.55f, 2.2f);
+                mote.Rotation = 0f;
+            }
+            else if (charId == 5)
+            {
+                mote.Scale = new Vector2(1.1f, 1.1f);
+                mote.Rotation = Mathf.Pi * 0.25f;
+            }
+            else
+            {
+                mote.Scale = Vector2.One;
+                mote.Rotation = 0f;
+            }
+        }
     }
 
     /// <summary>
@@ -2200,17 +2548,17 @@ public partial class CharacterScreen : Control
         };
         scrim.AddThemeStyleboxOverride("panel", new StyleBoxFlat
         {
-            BgColor = new Color(0.02f, 0.08f, 0.11f, 0.76f),
-            CornerRadiusBottomLeft = 8,
-            CornerRadiusBottomRight = 8,
-            CornerRadiusTopLeft = 6,
-            CornerRadiusTopRight = 6
+            BgColor = new Color(0.02f, 0.08f, 0.11f, 0.80f),
+            CornerRadiusBottomLeft = 9,
+            CornerRadiusBottomRight = 9,
+            CornerRadiusTopLeft = 7,
+            CornerRadiusTopRight = 7
         });
         scrim.SetAnchorsPreset(LayoutPreset.BottomWide);
-        scrim.OffsetLeft = 4f;
-        scrim.OffsetRight = -4f;
-        scrim.OffsetTop = -36f;
-        scrim.OffsetBottom = -4f;
+        scrim.OffsetLeft = 8f;
+        scrim.OffsetRight = -8f;
+        scrim.OffsetTop = -44f;
+        scrim.OffsetBottom = -8f;
         host.AddChild(scrim);
 
         var lbl = new Label
@@ -2219,13 +2567,15 @@ public partial class CharacterScreen : Control
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
             ClipText = true,
+            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
             MouseFilter = MouseFilterEnum.Ignore
         };
         lbl.SetAnchorsPreset(LayoutPreset.FullRect);
-        lbl.OffsetLeft = 6f;
-        lbl.OffsetRight = -6f;
+        lbl.OffsetLeft = 8f;
+        lbl.OffsetRight = -8f;
+        lbl.OffsetTop = 2f;
         if (_orcishFont != null) lbl.AddThemeFontOverride("font", _orcishFont);
-        lbl.AddThemeFontSizeOverride("font_size", 21);
+        lbl.AddThemeFontSizeOverride("font_size", skinName.Length >= 16 ? 18 : 21);
         lbl.AddThemeColorOverride("font_color", new Color(1f, 0.98f, 0.90f, 1f));
         lbl.AddThemeColorOverride("font_outline_color", new Color(0.02f, 0.06f, 0.08f, 0.96f));
         lbl.AddThemeConstantOverride("outline_size", 3);

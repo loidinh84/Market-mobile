@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
-[ext_resource type="FontFile" uid="uid://cjd25dmr5o11b" path="res://assets/fonts/FZ-Orcish.ttf" id="1_font"]
+[ext_resource type="FontFile" path="res://assets/fonts/Nunito-ExtraBold.ttf" id="1_font"]
+[ext_resource type="FontFile" path="res://assets/fonts/Nunito-SemiBold.ttf" id="font_nunito_body"]
 [ext_resource type="Script" path="res://scripts/UI/LobbySocialDrawer.cs" id="2_script"]
 [ext_resource type="Texture2D" uid="uid://cvlo6rthho87x" path="res://assets/sprites/icons/social/emotion.png" id="3_emotion"]
 [ext_resource type="Texture2D" path="res://assets/sprites/icons/chevron_left.svg" id="4_chevron"]
@@ -9,12 +10,11 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/icons/social/icon_social_add.png" id="7_friend_add"]
 [ext_resource type="Texture2D" path="res://assets/sprites/icons/social/icon_social_request.png" id="8_friend_req"]
 [ext_resource type="Texture2D" path="res://assets/sprites/icons/close_x.svg" id="10_close_x"]
-[ext_resource type="Texture2D" uid="uid://d3o17nvdv4s5h" path="res://assets/sprites/icons/social/btn_chat_collapse.png" id="11_close_popup"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_close_normal.png" id="12_close_normal"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_close_pressed.png" id="13_close_pressed"]
 [ext_resource type="Texture2D" uid="uid://de35823ipppck" path="res://assets/sprites/icons/social/chat_panel.png" id="14_chat_panel"]
-[ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_cancel_active.png" id="15_cancel_active"]
-[ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_cancel_disabled.png" id="16_cancel_disabled"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/inventory_ui/tabs_buttons/btn_badge_red.png" id="15_cancel_active"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/avarta_modal_profile/modal_ui/btn_cancel.png" id="16_cancel_disabled"]
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_modal_close_normal"]
 texture = ExtResource("12_close_normal")
@@ -23,17 +23,17 @@ texture = ExtResource("12_close_normal")
 texture = ExtResource("13_close_pressed")
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_header_bar"]
-content_margin_left = 22.0
-content_margin_top = 14.0
-content_margin_right = 22.0
-content_margin_bottom = 14.0
+content_margin_left = 20.0
+content_margin_top = 12.0
+content_margin_right = 20.0
+content_margin_bottom = 12.0
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_left_col_bg"]
-content_margin_left = 14.0
+content_margin_left = 16.0
 content_margin_top = 16.0
 content_margin_right = 14.0
 content_margin_bottom = 16.0
-bg_color = Color(0.04, 0.25, 0.25, 0.96)
+bg_color = Color(0.04, 0.25, 0.25, 0.98)
 border_width_right = 2
 border_color = Color(0.02, 0.14, 0.14, 0.9)
 
@@ -53,9 +53,9 @@ border_color = Color(0.72, 0.65, 0.52, 0.85)
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_line_edit"]
 content_margin_left = 20.0
-content_margin_top = 14.0
+content_margin_top = 12.0
 content_margin_right = 20.0
-content_margin_bottom = 9.0
+content_margin_bottom = 11.0
 bg_color = Color(1, 0.99, 0.96, 1)
 border_width_left = 2
 border_width_top = 2
@@ -68,17 +68,17 @@ corner_radius_bottom_right = 10
 corner_radius_bottom_left = 10
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_send_btn"]
-content_margin_left = 24.0
-content_margin_top = 14.0
-content_margin_right = 24.0
-content_margin_bottom = 8.0
+content_margin_left = 26.0
+content_margin_top = 12.0
+content_margin_right = 26.0
+content_margin_bottom = 12.0
 bg_color = Color(0.14, 0.56, 0.49, 1)
 border_width_bottom = 3
 border_color = Color(0.08, 0.38, 0.33, 1)
-corner_radius_top_left = 10
-corner_radius_top_right = 10
-corner_radius_bottom_right = 10
-corner_radius_bottom_left = 10
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_header_icon_btn"]
 content_margin_left = 10.0
@@ -114,9 +114,9 @@ corner_radius_bottom_left = 12
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_dropdown_item"]
 content_margin_left = 20.0
-content_margin_top = 16.0
+content_margin_top = 14.0
 content_margin_right = 20.0
-content_margin_bottom = 10.0
+content_margin_bottom = 12.0
 bg_color = Color(0.08, 0.31, 0.31, 0.9)
 corner_radius_top_left = 10
 corner_radius_top_right = 10
@@ -146,6 +146,39 @@ corner_radius_top_right = 13
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_flat_icon"]
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_collapse_tab_normal"]
+bg_color = Color(0.055, 0.32, 0.32, 0.98)
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.84, 0.72, 0.46, 0.78)
+corner_radius_top_right = 18
+corner_radius_bottom_right = 18
+shadow_color = Color(0, 0, 0, 0.3)
+shadow_size = 8
+shadow_offset = Vector2(3, 2)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_collapse_tab_hover"]
+bg_color = Color(0.08, 0.41, 0.4, 1)
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.95, 0.84, 0.54, 0.92)
+corner_radius_top_right = 18
+corner_radius_bottom_right = 18
+shadow_color = Color(0, 0, 0, 0.34)
+shadow_size = 8
+shadow_offset = Vector2(3, 2)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_collapse_tab_pressed"]
+bg_color = Color(0.035, 0.23, 0.23, 1)
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.72, 0.6, 0.38, 0.85)
+corner_radius_top_right = 18
+corner_radius_bottom_right = 18
+
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_modal_search"]
 content_margin_left = 22.0
 content_margin_top = 14.0
@@ -174,18 +207,26 @@ corner_radius_bottom_right = 14
 corner_radius_bottom_left = 14
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxFlat_danger_btn"]
-content_margin_left = 20.0
-content_margin_top = 10.0
-content_margin_right = 20.0
-content_margin_bottom = 8.0
+content_margin_left = 26.0
+content_margin_top = 13.0
+content_margin_right = 26.0
+content_margin_bottom = 12.0
 texture = ExtResource("15_cancel_active")
+texture_margin_left = 36.0
+texture_margin_top = 18.0
+texture_margin_right = 36.0
+texture_margin_bottom = 18.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_cancel_neutral"]
-content_margin_left = 20.0
-content_margin_top = 10.0
-content_margin_right = 20.0
-content_margin_bottom = 8.0
+content_margin_left = 24.0
+content_margin_top = 13.0
+content_margin_right = 24.0
+content_margin_bottom = 12.0
 texture = ExtResource("16_cancel_disabled")
+texture_margin_left = 32.0
+texture_margin_top = 20.0
+texture_margin_right = 32.0
+texture_margin_bottom = 20.0
 
 [node name="LobbySocialDrawer" type="Control"]
 visible = false
@@ -210,7 +251,10 @@ color = Color(0, 0, 0, 0.42)
 layout_mode = 1
 anchors_preset = 9
 anchor_bottom = 1.0
-offset_right = 920.0
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 980.0
+offset_bottom = 0.0
 grow_vertical = 2
 theme_override_styles/panel = SubResource("StyleBoxEmpty_flat_icon")
 
@@ -220,9 +264,9 @@ anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_left = -18.0
-offset_top = -48.0
-offset_right = 28.0
-offset_bottom = 12.0
+offset_top = -52.0
+offset_right = 18.0
+offset_bottom = 38.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
@@ -237,13 +281,16 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+offset_left = 0.0
 offset_top = 44.0
+offset_right = 0.0
+offset_bottom = 0.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_constants/separation = 0
 
 [node name="LeftThreadsCol" type="PanelContainer" parent="DrawerShell/BodyHBox"]
-custom_minimum_size = Vector2(104, 0)
+custom_minimum_size = Vector2(130, 0)
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_left_col_bg")
 
@@ -262,7 +309,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(1, 0.96, 0.85, 1)
 theme_override_fonts/font = ExtResource("1_font")
-theme_override_font_sizes/font_size = 34
+theme_override_font_sizes/font_size = 38
 text = "Tin Nhắn"
 vertical_alignment = 1
 
@@ -282,16 +329,16 @@ size_flags_horizontal = 3
 theme_override_constants/separation = 0
 
 [node name="HeaderPanel" type="PanelContainer" parent="DrawerShell/BodyHBox/ChatPanel"]
-custom_minimum_size = Vector2(0, 150)
+custom_minimum_size = Vector2(0, 144)
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxEmpty_header_bar")
 
 [node name="HBox" type="HBoxContainer" parent="DrawerShell/BodyHBox/ChatPanel/HeaderPanel"]
 layout_mode = 2
-theme_override_constants/separation = 14
+theme_override_constants/separation = 16
 
 [node name="ToggleStripWrap" type="Control" parent="DrawerShell/BodyHBox/ChatPanel/HeaderPanel/HBox"]
-custom_minimum_size = Vector2(56, 54)
+custom_minimum_size = Vector2(68, 66)
 layout_mode = 2
 size_flags_vertical = 4
 
@@ -315,10 +362,10 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -18.0
-offset_top = -18.0
-offset_right = 18.0
-offset_bottom = 18.0
+offset_left = -22.0
+offset_top = -22.0
+offset_right = 22.0
+offset_bottom = 22.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
@@ -349,7 +396,7 @@ horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="HeaderAvatarHost" type="Control" parent="DrawerShell/BodyHBox/ChatPanel/HeaderPanel/HBox"]
-custom_minimum_size = Vector2(52, 52)
+custom_minimum_size = Vector2(64, 64)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
@@ -359,13 +406,14 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(1, 0.98, 0.92, 1)
 theme_override_fonts/font = ExtResource("1_font")
-theme_override_font_sizes/font_size = 36
+theme_override_font_sizes/font_size = 33
 text = "Bạn Bè"
 vertical_alignment = 1
 clip_text = true
+text_overrun_behavior = 3
 
 [node name="MenuBtnWrap" type="Control" parent="DrawerShell/BodyHBox/ChatPanel/HeaderPanel/HBox"]
-custom_minimum_size = Vector2(56, 54)
+custom_minimum_size = Vector2(68, 66)
 layout_mode = 2
 size_flags_vertical = 4
 
@@ -389,10 +437,10 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -18.0
-offset_top = -18.0
-offset_right = 18.0
-offset_bottom = 18.0
+offset_left = -23.0
+offset_top = -23.0
+offset_right = 23.0
+offset_bottom = 23.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
@@ -425,10 +473,10 @@ vertical_alignment = 1
 [node name="MessagesArea" type="MarginContainer" parent="DrawerShell/BodyHBox/ChatPanel"]
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_constants/margin_left = 20
-theme_override_constants/margin_top = 14
-theme_override_constants/margin_right = 20
-theme_override_constants/margin_bottom = 12
+theme_override_constants/margin_left = 22
+theme_override_constants/margin_top = 22
+theme_override_constants/margin_right = 22
+theme_override_constants/margin_bottom = 14
 
 [node name="MessagesScroll" type="ScrollContainer" parent="DrawerShell/BodyHBox/ChatPanel/MessagesArea"]
 layout_mode = 2
@@ -437,7 +485,7 @@ horizontal_scroll_mode = 0
 [node name="MessagesVBox" type="VBoxContainer" parent="DrawerShell/BodyHBox/ChatPanel/MessagesArea/MessagesScroll"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 14
+theme_override_constants/separation = 18
 
 [node name="StickerTrayPanel" type="PanelContainer" parent="DrawerShell/BodyHBox/ChatPanel"]
 visible = false
@@ -510,27 +558,27 @@ theme_override_constants/v_separation = 12
 columns = 6
 
 [node name="InputPanel" type="PanelContainer" parent="DrawerShell/BodyHBox/ChatPanel"]
-custom_minimum_size = Vector2(0, 86)
+custom_minimum_size = Vector2(0, 104)
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_input_bar_bg")
 
 [node name="HBox" type="HBoxContainer" parent="DrawerShell/BodyHBox/ChatPanel/InputPanel"]
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 14
 
 [node name="ChatInput" type="LineEdit" parent="DrawerShell/BodyHBox/ChatPanel/InputPanel/HBox"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.18, 0.13, 0.11, 1)
 theme_override_colors/font_placeholder_color = Color(0.54, 0.47, 0.4, 0.85)
-theme_override_fonts/font = ExtResource("1_font")
-theme_override_font_sizes/font_size = 28
+theme_override_fonts/font = ExtResource("font_nunito_body")
+theme_override_font_sizes/font_size = 32
 theme_override_styles/normal = SubResource("StyleBoxFlat_line_edit")
 theme_override_styles/focus = SubResource("StyleBoxFlat_line_edit")
 placeholder_text = "Nhập tin nhắn..."
 
 [node name="EmojiBtn" type="TextureButton" parent="DrawerShell/BodyHBox/ChatPanel/InputPanel/HBox"]
-custom_minimum_size = Vector2(54, 54)
+custom_minimum_size = Vector2(72, 72)
 layout_mode = 2
 size_flags_vertical = 4
 focus_mode = 0
@@ -540,50 +588,67 @@ ignore_texture_size = true
 stretch_mode = 5
 
 [node name="SendBtn" type="Button" parent="DrawerShell/BodyHBox/ChatPanel/InputPanel/HBox"]
-custom_minimum_size = Vector2(134, 58)
+custom_minimum_size = Vector2(156, 72)
 layout_mode = 2
 size_flags_vertical = 4
 focus_mode = 0
 mouse_default_cursor_shape = 2
 theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_fonts/font = ExtResource("1_font")
-theme_override_font_sizes/font_size = 30
+theme_override_font_sizes/font_size = 33
 theme_override_styles/normal = SubResource("StyleBoxFlat_send_btn")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_send_btn")
 theme_override_styles/hover = SubResource("StyleBoxFlat_send_btn")
 text = "Gửi"
 
 [node name="CollapseBtn" type="Button" parent="DrawerShell"]
-show_behind_parent = true
 layout_mode = 1
 anchors_preset = 6
 anchor_left = 1.0
 anchor_top = 0.5
 anchor_right = 1.0
 anchor_bottom = 0.5
-offset_left = -8.0
-offset_top = -64.0
-offset_right = 76.0
-offset_bottom = 64.0
+offset_left = -2.0
+offset_top = -72.0
+offset_right = 36.0
+offset_bottom = 72.0
 grow_horizontal = 0
 grow_vertical = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
-theme_override_styles/normal = SubResource("StyleBoxEmpty_flat_icon")
-theme_override_styles/pressed = SubResource("StyleBoxEmpty_flat_icon")
-theme_override_styles/hover = SubResource("StyleBoxEmpty_flat_icon")
-theme_override_styles/focus = SubResource("StyleBoxEmpty_flat_icon")
-flat = true
+theme_override_styles/normal = SubResource("StyleBoxFlat_collapse_tab_normal")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_collapse_tab_pressed")
+theme_override_styles/hover = SubResource("StyleBoxFlat_collapse_tab_hover")
+theme_override_styles/focus = SubResource("StyleBoxFlat_collapse_tab_normal")
+
+[node name="SeamAccent" type="ColorRect" parent="DrawerShell/CollapseBtn"]
+layout_mode = 1
+anchors_preset = 9
+anchor_bottom = 1.0
+offset_left = 0.0
+offset_top = 18.0
+offset_right = 2.0
+offset_bottom = -18.0
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.92, 0.82, 0.56, 0.28)
 
 [node name="ChevronIcon" type="TextureRect" parent="DrawerShell/CollapseBtn"]
+modulate = Color(0.99, 0.94, 0.78, 0.98)
 layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -12.0
+offset_top = -13.0
+offset_right = 12.0
+offset_bottom = 13.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-texture = ExtResource("11_close_popup")
+texture = ExtResource("4_chevron")
 expand_mode = 1
 stretch_mode = 5
 
@@ -603,10 +668,10 @@ layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -318.0
-offset_top = 196.0
+offset_left = -326.0
+offset_top = 192.0
 offset_right = -14.0
-offset_bottom = 415.0
+offset_bottom = 426.0
 grow_horizontal = 0
 theme_override_styles/panel = SubResource("StyleBoxFlat_dropdown_bg")
 
@@ -615,13 +680,13 @@ layout_mode = 2
 theme_override_constants/separation = 8
 
 [node name="BtnMenuFriends" type="Button" parent="DrawerShell/MenuDropdown/VBox"]
-custom_minimum_size = Vector2(0, 58)
+custom_minimum_size = Vector2(0, 64)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
 theme_override_colors/font_color = Color(1, 0.97, 0.92, 1)
 theme_override_fonts/font = ExtResource("1_font")
-theme_override_font_sizes/font_size = 26
+theme_override_font_sizes/font_size = 28
 theme_override_styles/normal = SubResource("StyleBoxFlat_dropdown_item")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_dropdown_item")
 theme_override_styles/hover = SubResource("StyleBoxFlat_dropdown_item")
@@ -631,13 +696,13 @@ alignment = 0
 expand_icon = true
 
 [node name="BtnMenuAddFriend" type="Button" parent="DrawerShell/MenuDropdown/VBox"]
-custom_minimum_size = Vector2(0, 58)
+custom_minimum_size = Vector2(0, 64)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
 theme_override_colors/font_color = Color(1, 0.97, 0.92, 1)
 theme_override_fonts/font = ExtResource("1_font")
-theme_override_font_sizes/font_size = 26
+theme_override_font_sizes/font_size = 28
 theme_override_styles/normal = SubResource("StyleBoxFlat_dropdown_item")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_dropdown_item")
 theme_override_styles/hover = SubResource("StyleBoxFlat_dropdown_item")
@@ -647,13 +712,13 @@ alignment = 0
 expand_icon = true
 
 [node name="BtnMenuRequests" type="Button" parent="DrawerShell/MenuDropdown/VBox"]
-custom_minimum_size = Vector2(0, 58)
+custom_minimum_size = Vector2(0, 64)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
 theme_override_colors/font_color = Color(1, 0.92, 0.65, 1)
 theme_override_fonts/font = ExtResource("1_font")
-theme_override_font_sizes/font_size = 26
+theme_override_font_sizes/font_size = 28
 theme_override_styles/normal = SubResource("StyleBoxFlat_dropdown_item")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_dropdown_item")
 theme_override_styles/hover = SubResource("StyleBoxFlat_dropdown_item")
@@ -690,7 +755,7 @@ grow_vertical = 2
 mouse_filter = 2
 
 [node name="DialogBox" type="PanelContainer" parent="SocialModal/Center"]
-custom_minimum_size = Vector2(860, 650)
+custom_minimum_size = Vector2(960, 720)
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_modal_box")
 
@@ -699,7 +764,7 @@ layout_mode = 2
 theme_override_constants/separation = 0
 
 [node name="HeaderPanel" type="PanelContainer" parent="SocialModal/Center/DialogBox/VBox"]
-custom_minimum_size = Vector2(0, 78)
+custom_minimum_size = Vector2(0, 86)
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_modal_header")
 
@@ -744,13 +809,13 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(1, 0.97, 0.9, 1)
 theme_override_fonts/font = ExtResource("1_font")
-theme_override_font_sizes/font_size = 38
+theme_override_font_sizes/font_size = 42
 text = "Bạn Bè"
 horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="CloseModalBtn" type="Button" parent="SocialModal/Center/DialogBox/VBox/HeaderPanel/HBox"]
-custom_minimum_size = Vector2(52, 52)
+custom_minimum_size = Vector2(62, 62)
 layout_mode = 2
 size_flags_vertical = 4
 focus_mode = 0
@@ -782,7 +847,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.18, 0.13, 0.11, 1)
 theme_override_colors/font_placeholder_color = Color(0.54, 0.47, 0.4, 0.85)
-theme_override_fonts/font = ExtResource("1_font")
+theme_override_fonts/font = ExtResource("font_nunito_body")
 theme_override_font_sizes/font_size = 34
 theme_override_styles/normal = SubResource("StyleBoxFlat_modal_search")
 theme_override_styles/focus = SubResource("StyleBoxFlat_modal_search")
@@ -839,16 +904,16 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="ConfirmBox" type="PanelContainer" parent="ConfirmDeleteOverlay/Center"]
-custom_minimum_size = Vector2(660, 290)
+custom_minimum_size = Vector2(740, 330)
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_modal_box")
 
 [node name="Margin" type="MarginContainer" parent="ConfirmDeleteOverlay/Center/ConfirmBox"]
 layout_mode = 2
-theme_override_constants/margin_left = 34
-theme_override_constants/margin_top = 30
-theme_override_constants/margin_right = 34
-theme_override_constants/margin_bottom = 30
+theme_override_constants/margin_left = 36
+theme_override_constants/margin_top = 32
+theme_override_constants/margin_right = 36
+theme_override_constants/margin_bottom = 32
 
 [node name="VBox" type="VBoxContainer" parent="ConfirmDeleteOverlay/Center/ConfirmBox/Margin"]
 layout_mode = 2
@@ -859,18 +924,18 @@ alignment = 1
 layout_mode = 2
 theme_override_colors/font_color = Color(0.2, 0.14, 0.11, 1)
 theme_override_fonts/font = ExtResource("1_font")
-theme_override_font_sizes/font_size = 36
+theme_override_font_sizes/font_size = 38
 text = "Xóa bạn này khỏi danh sách?"
 horizontal_alignment = 1
 autowrap_mode = 3
 
 [node name="BtnsHBox" type="HBoxContainer" parent="ConfirmDeleteOverlay/Center/ConfirmBox/Margin/VBox"]
 layout_mode = 2
-theme_override_constants/separation = 26
+theme_override_constants/separation = 28
 alignment = 1
 
 [node name="CancelBtn" type="Button" parent="ConfirmDeleteOverlay/Center/ConfirmBox/Margin/VBox/BtnsHBox"]
-custom_minimum_size = Vector2(190, 66)
+custom_minimum_size = Vector2(228, 76)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
@@ -883,7 +948,7 @@ theme_override_styles/hover = SubResource("StyleBoxTexture_cancel_neutral")
 text = "Hủy"
 
 [node name="ConfirmBtn" type="Button" parent="ConfirmDeleteOverlay/Center/ConfirmBox/Margin/VBox/BtnsHBox"]
-custom_minimum_size = Vector2(190, 66)
+custom_minimum_size = Vector2(228, 76)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2

@@ -43,7 +43,7 @@ enabled=PackedStringArray("res://addons/market_notifications/plugin.cfg")
 
 [gui]
 
-theme/custom_font="uid://cjd25dmr5o11b"
+theme/custom_font="res://assets/fonts/Nunito-Bold.ttf"
 
 [input_devices]
 
