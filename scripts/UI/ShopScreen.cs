@@ -955,7 +955,7 @@ public partial class ShopScreen : Control
 			{
 				var emptyLabel = new Label
 				{
-					Text = "Chưa có sạp hàng nào đang mở — bấm 'Đăng trao đổi' phía trên để mở sạp đầu tiên!\n(Hoặc kéo xuống để làm mới)",
+					Text = "Chưa có sạp hàng nào đang mở — bấm 'Đăng trao đổi' phía trên để mở sạp đầu tiên!",
 					HorizontalAlignment = HorizontalAlignment.Center,
 					AutowrapMode = TextServer.AutowrapMode.WordSmart,
 					CustomMinimumSize = new Vector2(820, 120),

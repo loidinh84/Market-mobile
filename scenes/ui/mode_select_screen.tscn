@@ -251,20 +251,18 @@ corner_radius_bottom_right = 8
 corner_radius_bottom_left = 8
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_toast"]
-content_margin_left = 26.0
-content_margin_top = 12.0
-content_margin_right = 26.0
-content_margin_bottom = 12.0
-bg_color = Color(0.11, 0.56, 0.32, 0.96)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.55, 1, 0.72, 0.95)
-corner_radius_top_left = 8
-corner_radius_top_right = 8
-corner_radius_bottom_right = 8
-corner_radius_bottom_left = 8
+content_margin_left = 34.0
+content_margin_top = 14.0
+content_margin_right = 34.0
+content_margin_bottom = 14.0
+bg_color = Color(0.04, 0.22, 0.18, 0.86)
+corner_radius_top_left = 24
+corner_radius_top_right = 24
+corner_radius_bottom_right = 24
+corner_radius_bottom_left = 24
+shadow_color = Color(0, 0, 0, 0.28)
+shadow_size = 10
+shadow_offset = Vector2(0, 4)
 
 [node name="ModeSelectScreen" type="Control"]
 layout_mode = 3
@@ -322,7 +320,7 @@ text = "Chọn Chế Độ & Bản Đồ"
 vertical_alignment = 1
 
 [node name="RulesBtn" type="Button" parent="SafeMargin/RootVBox/HeaderRow"]
-custom_minimum_size = Vector2(128, 48)
+custom_minimum_size = Vector2(156, 62)
 layout_mode = 2
 size_flags_vertical = 4
 focus_mode = 0
@@ -345,7 +343,7 @@ theme_override_constants/separation = 9
 alignment = 1
 
 [node name="HelpBadge" type="PanelContainer" parent="SafeMargin/RootVBox/HeaderRow/RulesBtn/Content"]
-custom_minimum_size = Vector2(34, 34)
+custom_minimum_size = Vector2(38, 38)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
@@ -358,7 +356,7 @@ theme_override_colors/font_color = Color(1, 0.92, 0.58, 1)
 theme_override_colors/font_outline_color = Color(0.1, 0.04, 0.2, 0.92)
 theme_override_constants/outline_size = 3
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 24
+theme_override_font_sizes/font_size = 26
 text = "?"
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -370,7 +368,7 @@ theme_override_colors/font_color = Color(1, 0.95, 0.82, 0.96)
 theme_override_colors/font_outline_color = Color(0.08, 0.03, 0.16, 0.92)
 theme_override_constants/outline_size = 4
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 25
+theme_override_font_sizes/font_size = 28
 text = "Thể lệ"
 vertical_alignment = 1
 
@@ -706,7 +704,7 @@ theme_override_colors/font_color = Color(0.45, 0.96, 0.72, 1)
 theme_override_colors/font_outline_color = Color(0.1, 0.03, 0.14, 0.9)
 theme_override_constants/outline_size = 4
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 34
+theme_override_font_sizes/font_size = 36
 text = "Ngọc Bích"
 vertical_alignment = 1
 
@@ -718,7 +716,7 @@ theme_override_colors/font_color = Color(1, 0.92, 0.68, 0.96)
 theme_override_colors/font_outline_color = Color(0.12, 0.03, 0.16, 0.88)
 theme_override_constants/outline_size = 3
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 20
+theme_override_font_sizes/font_size = 23
 text = "· Mùa 1 · Còn 24 ngày"
 horizontal_alignment = 2
 vertical_alignment = 1
@@ -737,7 +735,7 @@ theme_override_colors/font_color = Color(1, 0.96, 0.86, 1)
 theme_override_colors/font_outline_color = Color(0.08, 0.02, 0.04, 0.85)
 theme_override_constants/outline_size = 3
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 21
+theme_override_font_sizes/font_size = 24
 text = "1,850 / 2,000 RP"
 
 [node name="RpNextLabel" type="Label" parent="SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/RankInfoCard/ContentMargin/Row/InfoVBox/RpBlock/RpTextRow"]
@@ -747,12 +745,12 @@ theme_override_colors/font_color = Color(0.98, 0.82, 0.48, 0.96)
 theme_override_colors/font_outline_color = Color(0.08, 0.02, 0.04, 0.8)
 theme_override_constants/outline_size = 2
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 19
+theme_override_font_sizes/font_size = 22
 text = "Còn 150 RP lên Kim Cương"
 horizontal_alignment = 2
 
 [node name="RpBar" type="ProgressBar" parent="SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/RankInfoCard/ContentMargin/Row/InfoVBox/RpBlock"]
-custom_minimum_size = Vector2(0, 17)
+custom_minimum_size = Vector2(0, 20)
 layout_mode = 2
 theme_override_styles/background = SubResource("StyleBoxFlat_rp_bg")
 theme_override_styles/fill = SubResource("StyleBoxFlat_rp_fill")
@@ -782,7 +780,7 @@ theme_override_colors/font_color = Color(0.98, 0.94, 0.86, 0.98)
 theme_override_colors/font_outline_color = Color(0.1, 0.03, 0.14, 0.86)
 theme_override_constants/outline_size = 3
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 20
+theme_override_font_sizes/font_size = 23
 text = "Cao nhất: Thách Đấu"
 vertical_alignment = 1
 
@@ -805,7 +803,7 @@ theme_override_colors/font_color = Color(0.98, 0.94, 0.86, 0.98)
 theme_override_colors/font_outline_color = Color(0.1, 0.03, 0.14, 0.86)
 theme_override_constants/outline_size = 3
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 20
+theme_override_font_sizes/font_size = 23
 text = "Thắng: 69% (48 trận)"
 vertical_alignment = 1
 
@@ -861,7 +859,7 @@ theme_override_colors/font_color = Color(1, 0.89, 0.56, 1)
 theme_override_colors/font_outline_color = Color(0.12, 0.03, 0.03, 0.9)
 theme_override_constants/outline_size = 3
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 21
 text = "Thưởng mùa"
 horizontal_alignment = 1
 
@@ -1036,73 +1034,73 @@ theme_override_font_sizes/font_size = 24
 text = "Ghế người xem:"
 
 [node name="BtnSpec0" type="Button" parent="SafeMargin/RootVBox/MainSplit/RightCol/DynamicArea/CustomOptionsPanel/Margin/VBox/Row1/SpecGroup"]
-custom_minimum_size = Vector2(90, 42)
+custom_minimum_size = Vector2(90, 52)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 23
+theme_override_font_sizes/font_size = 25
 theme_override_styles/normal = SubResource("StyleBoxFlat_pill")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_pill")
 theme_override_styles/hover = SubResource("StyleBoxFlat_pill")
 text = "Không"
 
 [node name="BtnSpec2" type="Button" parent="SafeMargin/RootVBox/MainSplit/RightCol/DynamicArea/CustomOptionsPanel/Margin/VBox/Row1/SpecGroup"]
-custom_minimum_size = Vector2(90, 42)
+custom_minimum_size = Vector2(90, 52)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 23
+theme_override_font_sizes/font_size = 25
 theme_override_styles/normal = SubResource("StyleBoxFlat_pill")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_pill")
 theme_override_styles/hover = SubResource("StyleBoxFlat_pill")
 text = "2 ghế"
 
 [node name="BtnSpec4" type="Button" parent="SafeMargin/RootVBox/MainSplit/RightCol/DynamicArea/CustomOptionsPanel/Margin/VBox/Row1/SpecGroup"]
-custom_minimum_size = Vector2(90, 42)
+custom_minimum_size = Vector2(90, 52)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 23
+theme_override_font_sizes/font_size = 25
 theme_override_styles/normal = SubResource("StyleBoxFlat_pill")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_pill")
 theme_override_styles/hover = SubResource("StyleBoxFlat_pill")
 text = "4 ghế"
 
 [node name="BtnInviteFriends" type="Button" parent="SafeMargin/RootVBox/MainSplit/RightCol/DynamicArea/CustomOptionsPanel/Margin/VBox/Row1"]
-custom_minimum_size = Vector2(114, 42)
+custom_minimum_size = Vector2(114, 52)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
 theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 23
+theme_override_font_sizes/font_size = 25
 theme_override_styles/normal = SubResource("StyleBoxFlat_invite_btn")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_invite_btn")
 theme_override_styles/hover = SubResource("StyleBoxFlat_invite_btn")
 text = "Mời bạn"
 
 [node name="BtnConsumableToggle" type="Button" parent="SafeMargin/RootVBox/MainSplit/RightCol/DynamicArea/CustomOptionsPanel/Margin/VBox/Row1"]
-custom_minimum_size = Vector2(168, 42)
+custom_minimum_size = Vector2(168, 52)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 23
+theme_override_font_sizes/font_size = 25
 theme_override_styles/normal = SubResource("StyleBoxFlat_pill")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_pill")
 theme_override_styles/hover = SubResource("StyleBoxFlat_pill")
 text = "Vật phẩm: Bật"
 
 [node name="BtnPrivacyToggle" type="Button" parent="SafeMargin/RootVBox/MainSplit/RightCol/DynamicArea/CustomOptionsPanel/Margin/VBox/Row1"]
-custom_minimum_size = Vector2(198, 42)
+custom_minimum_size = Vector2(198, 52)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 23
+theme_override_font_sizes/font_size = 25
 theme_override_styles/normal = SubResource("StyleBoxFlat_pill")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_pill")
 theme_override_styles/hover = SubResource("StyleBoxFlat_pill")
@@ -1125,60 +1123,60 @@ theme_override_font_sizes/font_size = 24
 text = "Thời gian:"
 
 [node name="BtnTime3" type="Button" parent="SafeMargin/RootVBox/MainSplit/RightCol/DynamicArea/CustomOptionsPanel/Margin/VBox/Row2/TimeGroup"]
-custom_minimum_size = Vector2(90, 42)
+custom_minimum_size = Vector2(90, 52)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 23
+theme_override_font_sizes/font_size = 25
 theme_override_styles/normal = SubResource("StyleBoxFlat_pill")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_pill")
 theme_override_styles/hover = SubResource("StyleBoxFlat_pill")
 text = "3p"
 
 [node name="BtnTime5" type="Button" parent="SafeMargin/RootVBox/MainSplit/RightCol/DynamicArea/CustomOptionsPanel/Margin/VBox/Row2/TimeGroup"]
-custom_minimum_size = Vector2(90, 42)
+custom_minimum_size = Vector2(90, 52)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 23
+theme_override_font_sizes/font_size = 25
 theme_override_styles/normal = SubResource("StyleBoxFlat_pill")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_pill")
 theme_override_styles/hover = SubResource("StyleBoxFlat_pill")
 text = "5p"
 
 [node name="BtnTime7" type="Button" parent="SafeMargin/RootVBox/MainSplit/RightCol/DynamicArea/CustomOptionsPanel/Margin/VBox/Row2/TimeGroup"]
-custom_minimum_size = Vector2(90, 42)
+custom_minimum_size = Vector2(90, 52)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 23
+theme_override_font_sizes/font_size = 25
 theme_override_styles/normal = SubResource("StyleBoxFlat_pill")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_pill")
 theme_override_styles/hover = SubResource("StyleBoxFlat_pill")
 text = "7p"
 
 [node name="BtnTimeUnlimited" type="Button" parent="SafeMargin/RootVBox/MainSplit/RightCol/DynamicArea/CustomOptionsPanel/Margin/VBox/Row2/TimeGroup"]
-custom_minimum_size = Vector2(174, 42)
+custom_minimum_size = Vector2(174, 52)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 23
+theme_override_font_sizes/font_size = 25
 theme_override_styles/normal = SubResource("StyleBoxFlat_pill")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_pill")
 theme_override_styles/hover = SubResource("StyleBoxFlat_pill")
 text = "Không giới hạn"
 
 [node name="TimeInput" type="LineEdit" parent="SafeMargin/RootVBox/MainSplit/RightCol/DynamicArea/CustomOptionsPanel/Margin/VBox/Row2/TimeGroup"]
-custom_minimum_size = Vector2(118, 42)
+custom_minimum_size = Vector2(118, 52)
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.92, 0.5, 1)
 theme_override_colors/font_placeholder_color = Color(0.76, 0.72, 0.9, 0.75)
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 23
+theme_override_font_sizes/font_size = 25
 theme_override_styles/normal = SubResource("StyleBoxFlat_line_edit")
 theme_override_styles/focus = SubResource("StyleBoxFlat_line_edit")
 placeholder_text = "Tự nhập"
@@ -1203,60 +1201,60 @@ theme_override_font_sizes/font_size = 24
 text = "Củ cải Đỏ:"
 
 [node name="BtnRed0" type="Button" parent="SafeMargin/RootVBox/MainSplit/RightCol/DynamicArea/CustomOptionsPanel/Margin/VBox/Row3/RedGroup"]
-custom_minimum_size = Vector2(90, 42)
+custom_minimum_size = Vector2(90, 52)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 23
+theme_override_font_sizes/font_size = 25
 theme_override_styles/normal = SubResource("StyleBoxFlat_pill")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_pill")
 theme_override_styles/hover = SubResource("StyleBoxFlat_pill")
 text = "0"
 
 [node name="BtnRed3" type="Button" parent="SafeMargin/RootVBox/MainSplit/RightCol/DynamicArea/CustomOptionsPanel/Margin/VBox/Row3/RedGroup"]
-custom_minimum_size = Vector2(90, 42)
+custom_minimum_size = Vector2(90, 52)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 23
+theme_override_font_sizes/font_size = 25
 theme_override_styles/normal = SubResource("StyleBoxFlat_pill")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_pill")
 theme_override_styles/hover = SubResource("StyleBoxFlat_pill")
 text = "3"
 
 [node name="BtnRed6" type="Button" parent="SafeMargin/RootVBox/MainSplit/RightCol/DynamicArea/CustomOptionsPanel/Margin/VBox/Row3/RedGroup"]
-custom_minimum_size = Vector2(90, 42)
+custom_minimum_size = Vector2(90, 52)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 23
+theme_override_font_sizes/font_size = 25
 theme_override_styles/normal = SubResource("StyleBoxFlat_pill")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_pill")
 theme_override_styles/hover = SubResource("StyleBoxFlat_pill")
 text = "6"
 
 [node name="BtnRedUnlimited" type="Button" parent="SafeMargin/RootVBox/MainSplit/RightCol/DynamicArea/CustomOptionsPanel/Margin/VBox/Row3/RedGroup"]
-custom_minimum_size = Vector2(174, 42)
+custom_minimum_size = Vector2(174, 52)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 23
+theme_override_font_sizes/font_size = 25
 theme_override_styles/normal = SubResource("StyleBoxFlat_pill")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_pill")
 theme_override_styles/hover = SubResource("StyleBoxFlat_pill")
 text = "Không giới hạn"
 
 [node name="RedInput" type="LineEdit" parent="SafeMargin/RootVBox/MainSplit/RightCol/DynamicArea/CustomOptionsPanel/Margin/VBox/Row3/RedGroup"]
-custom_minimum_size = Vector2(118, 42)
+custom_minimum_size = Vector2(118, 52)
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.92, 0.5, 1)
 theme_override_colors/font_placeholder_color = Color(0.76, 0.72, 0.9, 0.75)
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 23
+theme_override_font_sizes/font_size = 25
 theme_override_styles/normal = SubResource("StyleBoxFlat_line_edit")
 theme_override_styles/focus = SubResource("StyleBoxFlat_line_edit")
 placeholder_text = "Tự nhập"
@@ -1281,60 +1279,60 @@ theme_override_font_sizes/font_size = 24
 text = "Củ cải Trắng:"
 
 [node name="BtnWhite0" type="Button" parent="SafeMargin/RootVBox/MainSplit/RightCol/DynamicArea/CustomOptionsPanel/Margin/VBox/Row4/WhiteGroup"]
-custom_minimum_size = Vector2(90, 42)
+custom_minimum_size = Vector2(90, 52)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 23
+theme_override_font_sizes/font_size = 25
 theme_override_styles/normal = SubResource("StyleBoxFlat_pill")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_pill")
 theme_override_styles/hover = SubResource("StyleBoxFlat_pill")
 text = "0"
 
 [node name="BtnWhite2" type="Button" parent="SafeMargin/RootVBox/MainSplit/RightCol/DynamicArea/CustomOptionsPanel/Margin/VBox/Row4/WhiteGroup"]
-custom_minimum_size = Vector2(90, 42)
+custom_minimum_size = Vector2(90, 52)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 23
+theme_override_font_sizes/font_size = 25
 theme_override_styles/normal = SubResource("StyleBoxFlat_pill")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_pill")
 theme_override_styles/hover = SubResource("StyleBoxFlat_pill")
 text = "2"
 
 [node name="BtnWhite4" type="Button" parent="SafeMargin/RootVBox/MainSplit/RightCol/DynamicArea/CustomOptionsPanel/Margin/VBox/Row4/WhiteGroup"]
-custom_minimum_size = Vector2(90, 42)
+custom_minimum_size = Vector2(90, 52)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 23
+theme_override_font_sizes/font_size = 25
 theme_override_styles/normal = SubResource("StyleBoxFlat_pill")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_pill")
 theme_override_styles/hover = SubResource("StyleBoxFlat_pill")
 text = "4"
 
 [node name="BtnWhiteUnlimited" type="Button" parent="SafeMargin/RootVBox/MainSplit/RightCol/DynamicArea/CustomOptionsPanel/Margin/VBox/Row4/WhiteGroup"]
-custom_minimum_size = Vector2(174, 42)
+custom_minimum_size = Vector2(174, 52)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 23
+theme_override_font_sizes/font_size = 25
 theme_override_styles/normal = SubResource("StyleBoxFlat_pill")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_pill")
 theme_override_styles/hover = SubResource("StyleBoxFlat_pill")
 text = "Không giới hạn"
 
 [node name="WhiteInput" type="LineEdit" parent="SafeMargin/RootVBox/MainSplit/RightCol/DynamicArea/CustomOptionsPanel/Margin/VBox/Row4/WhiteGroup"]
-custom_minimum_size = Vector2(118, 42)
+custom_minimum_size = Vector2(118, 52)
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.92, 0.5, 1)
 theme_override_colors/font_placeholder_color = Color(0.76, 0.72, 0.9, 0.75)
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 23
+theme_override_font_sizes/font_size = 25
 theme_override_styles/normal = SubResource("StyleBoxFlat_line_edit")
 theme_override_styles/focus = SubResource("StyleBoxFlat_line_edit")
 placeholder_text = "Tự nhập"
@@ -1537,7 +1535,7 @@ layout_mode = 2
 size_flags_vertical = 3
 theme_override_colors/font_color = Color(0.24, 0.13, 0.06, 1)
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 26
+theme_override_font_sizes/font_size = 28
 text = "• Không trừ điểm Rank"
 autowrap_mode = 3
 
@@ -1563,15 +1561,15 @@ theme_override_styles/focus = SubResource("StyleBoxTexture_confirm_active")
 text = "Đã hiểu"
 
 [node name="CloseBtn" type="Button" parent="RulesModal/Center/DialogBox"]
-custom_minimum_size = Vector2(56, 56)
+custom_minimum_size = Vector2(68, 68)
 layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -80.0
-offset_top = 24.0
-offset_right = -24.0
-offset_bottom = 80.0
+offset_left = -88.0
+offset_top = 18.0
+offset_right = -20.0
+offset_bottom = 86.0
 grow_horizontal = 0
 focus_mode = 0
 mouse_default_cursor_shape = 2
@@ -1635,7 +1633,7 @@ theme_override_font_sizes/font_size = 38
 text = "Mời Bạn Vào Phòng Custom"
 
 [node name="CloseBtn" type="Button" parent="InviteModal/Center/DialogBox/Margin/VBox/Header"]
-custom_minimum_size = Vector2(54, 54)
+custom_minimum_size = Vector2(66, 66)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
@@ -1804,7 +1802,7 @@ theme_override_styles/panel = SubResource("StyleBoxFlat_season_pill")
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.92, 0.68, 1)
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 21
+theme_override_font_sizes/font_size = 24
 text = "Còn 24 ngày kết thúc mùa"
 vertical_alignment = 1
 
@@ -1879,15 +1877,15 @@ theme_override_styles/focus = SubResource("StyleBoxTexture_cancel_active")
 text = "Đóng"
 
 [node name="CloseBtn" type="Button" parent="SeasonRewardModal/Center/DialogBox"]
-custom_minimum_size = Vector2(56, 56)
+custom_minimum_size = Vector2(68, 68)
 layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -80.0
-offset_top = 24.0
-offset_right = -24.0
-offset_bottom = 80.0
+offset_left = -88.0
+offset_top = 18.0
+offset_right = -20.0
+offset_bottom = 86.0
 grow_horizontal = 0
 focus_mode = 0
 mouse_default_cursor_shape = 2

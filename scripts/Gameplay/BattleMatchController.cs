@@ -182,6 +182,7 @@ public partial class BattleMatchController : Node
 
 	// Thống kê cuối trận & KPI cân bằng playtest
 	private int _unitsDeployedCount = 0;
+	private int _enemyUnitsDeployedCount = 0;
 	private int _enemiesDefeatedCount = 0;
 	private int _alliesDefeatedCount = 0;
 	private int _totalGoldEarned = 0;
@@ -676,6 +677,7 @@ public partial class BattleMatchController : Node
 		_enemyTurretCd = 0f;
 		_enemySpawnTimer = 2.8f;
 		_unitsDeployedCount = 0;
+		_enemyUnitsDeployedCount = 0;
 		_deployedCountByPlayerId.Clear();
 		_enemiesDefeatedCount = 0;
 		_alliesDefeatedCount = 0;
@@ -888,6 +890,7 @@ public partial class BattleMatchController : Node
 			BotDifficulty.Medium => 0.96f,
 			_ => 0.85f
 		};
+		_enemyUnitsDeployedCount++;
 		SpawnUnit(defaults[chosenIdx], isAlly: false, aiStatMult);
 	}
 
@@ -2158,7 +2161,7 @@ public partial class BattleMatchController : Node
 
 		if (IsOnlinePvp)
 		{
-			BuildAndStoreMatchSummary(
+			var summaryData = BuildAndStoreMatchSummary(
 				victory,
 				elapsedSec,
 				defaultCoins,
@@ -2166,7 +2169,8 @@ public partial class BattleMatchController : Node
 				defaultExp,
 				defaultRp,
 				matchId: _realtime.ActiveMatchId,
-				playType: currentPlayType);
+				playType: currentPlayType,
+				isDraw: isDraw);
 			if (!skipFinishReport)
 			{
 				int? winnerTeam = isDraw
@@ -2177,14 +2181,15 @@ public partial class BattleMatchController : Node
 					// Gửi ngay ảnh chụp cuối (0 HP) để các máy Client khớp tức thì rồi báo cáo kết quả chuẩn lên server
 					SendHostStateSync();
 				}
-				_realtime.SendBattleFinishReport(winnerTeam, resultStr, authoritative: IsPvpHost);
+				object summaryPayload = BuildServerSummaryPayload(summaryData, _realtime.ActiveYourTeam);
+				_realtime.SendBattleFinishReport(winnerTeam, resultStr, authoritative: IsPvpHost, summary: summaryPayload);
 			}
 		}
 		else if (_data != null && _data.IsOnlineSession && ApiClient.Instance != null && !string.IsNullOrWhiteSpace(_data.ActiveServerMatchId))
 		{
 			string matchId = _data.ActiveServerMatchId;
 			_data.ActiveServerMatchId = string.Empty;
-			BuildAndStoreMatchSummary(
+			var summaryData = BuildAndStoreMatchSummary(
 				victory,
 				elapsedSec,
 				defaultCoins,
@@ -2192,9 +2197,11 @@ public partial class BattleMatchController : Node
 				defaultExp,
 				defaultRp,
 				matchId: matchId,
-				playType: currentPlayType);
+				playType: currentPlayType,
+				isDraw: isDraw);
+			object summaryPayload = BuildServerSummaryPayload(summaryData, selfTeam: 1);
 			// Gửi kết quả qua Autoload PlayerDataManager để không bị hủy khi người chơi bấm Tiếp tục chuyển sang MatchSummaryScreen
-			_ = _data.SubmitBotMatchFinishAsync(matchId, resultStr);
+			_ = _data.SubmitBotMatchFinishAsync(matchId, resultStr, summaryPayload);
 		}
 		else
 		{
@@ -2209,14 +2216,54 @@ public partial class BattleMatchController : Node
 					eDelta,
 					rpDelta,
 					matchId: string.Empty,
-					playType: currentPlayType);
+					playType: currentPlayType,
+					isDraw: isDraw);
 			}
 		}
 
 		_hud?.ShowMatchResult(victory);
 	}
 
-	private void BuildAndStoreMatchSummary(
+	private static object BuildServerSummaryPayload(MatchSummaryData summary, int selfTeam)
+	{
+		if (summary == null) return null;
+		int team1Hp = selfTeam == 1 ? summary.AllyBaseHpPercent : summary.EnemyBaseHpPercent;
+		int team2Hp = selfTeam == 1 ? summary.EnemyBaseHpPercent : summary.AllyBaseHpPercent;
+		var allRows = new List<object>();
+		if (summary.AllyRows != null)
+		{
+			foreach (var r in summary.AllyRows) allRows.Add(ToSummaryRowPayload(r));
+		}
+		if (summary.EnemyRows != null)
+		{
+			foreach (var r in summary.EnemyRows) allRows.Add(ToSummaryRowPayload(r));
+		}
+		return new
+		{
+			team1BaseHpPercent = Mathf.Clamp(team1Hp, 0, 100),
+			team2BaseHpPercent = Mathf.Clamp(team2Hp, 0, 100),
+			durationSeconds = Mathf.Max(1, summary.DurationSeconds),
+			rows = allRows
+		};
+	}
+
+	private static object ToSummaryRowPayload(MatchSummaryPlayerRow r) => new
+	{
+		playerId = r.PlayerId ?? string.Empty,
+		displayName = r.DisplayName ?? "Thương lái",
+		level = Mathf.Max(1, r.Level),
+		avatarStyleIndex = r.AvatarStyleIndex,
+		team = r.Team == 2 ? 2 : 1,
+		unitsDeployed = Mathf.Max(0, r.UnitsDeployed),
+		kills = Mathf.Max(0, r.Kills),
+		damage = Mathf.Max(0, r.Damage),
+		marketLevel = Mathf.Clamp(r.MarketLevel, 1, 5),
+		rankPointsDelta = r.RankPointsDelta,
+		isMvp = r.IsMvp,
+		isSvp = r.IsSvp
+	};
+
+	private MatchSummaryData BuildAndStoreMatchSummary(
 		bool victory,
 		int durationSec,
 		int coinsDelta,
@@ -2224,9 +2271,10 @@ public partial class BattleMatchController : Node
 		int expDelta,
 		int rpDelta,
 		string matchId = "",
-		PlayMatchType? playType = null)
+		PlayMatchType? playType = null,
+		bool isDraw = false)
 	{
-		if (_data == null) return;
+		if (_data == null) return null;
 
 		PlayMatchType effectivePlayType = playType
 			?? (IsOnlinePvp ? _realtime.ActivePlayType : _data.SelectedPlayType);
@@ -2284,6 +2332,7 @@ public partial class BattleMatchController : Node
 				Level = selfLevel,
 				AvatarStyleIndex = selfAvatar,
 				Team = myTeam,
+				UnitsDeployed = _unitsDeployedCount,
 				Kills = selfKills,
 				Damage = selfDmg,
 				MarketLevel = _marketLevel,
@@ -2300,6 +2349,7 @@ public partial class BattleMatchController : Node
 				var mate = remoteAllies[i];
 				int k = i == remoteAllies.Count - 1 ? remAllyKills : remAllyKills / remoteAllies.Count;
 				int d = i == remoteAllies.Count - 1 ? remAllyDmg : remAllyDmg / remoteAllies.Count;
+				int mateDeployed = !string.IsNullOrEmpty(mate.Id) && _deployedCountByPlayerId.TryGetValue(mate.Id, out int mc) ? mc : 0;
 				allyRows.Add(new MatchSummaryPlayerRow
 				{
 					PlayerId = mate.Id ?? string.Empty,
@@ -2307,6 +2357,7 @@ public partial class BattleMatchController : Node
 					Level = Mathf.Max(1, mate.Level),
 					AvatarStyleIndex = PlayerAvatarCatalog.ClampIndex(mate.AvatarStyleIndex),
 					Team = myTeam,
+					UnitsDeployed = mateDeployed,
 					Kills = k,
 					Damage = d,
 					MarketLevel = _marketLevel,
@@ -2338,6 +2389,7 @@ public partial class BattleMatchController : Node
 				remainingEnemyKills = Mathf.Max(0, remainingEnemyKills - k);
 				remainingEnemyDmg = Mathf.Max(0, remainingEnemyDmg - d);
 
+				int oppDeployed = !string.IsNullOrEmpty(opp.Id) && _deployedCountByPlayerId.TryGetValue(opp.Id, out int od) ? od : 0;
 				enemyRows.Add(new MatchSummaryPlayerRow
 				{
 					PlayerId = opp.Id ?? string.Empty,
@@ -2345,6 +2397,7 @@ public partial class BattleMatchController : Node
 					Level = Mathf.Max(1, opp.Level),
 					AvatarStyleIndex = PlayerAvatarCatalog.ClampIndex(opp.AvatarStyleIndex),
 					Team = oppTeam,
+					UnitsDeployed = oppDeployed,
 					Kills = k,
 					Damage = d,
 					MarketLevel = _enemyMarketLevel,
@@ -2364,6 +2417,7 @@ public partial class BattleMatchController : Node
 				Level = selfLevel,
 				AvatarStyleIndex = selfAvatar,
 				Team = myTeam,
+				UnitsDeployed = _unitsDeployedCount,
 				Kills = _enemiesDefeatedCount,
 				Damage = teamAllyDmg,
 				MarketLevel = _marketLevel,
@@ -2375,10 +2429,11 @@ public partial class BattleMatchController : Node
 			{
 				allyRows.Add(new MatchSummaryPlayerRow
 				{
-					DisplayName = effectivePlayType == PlayMatchType.Bot ? "Bot Đồng Đội" : "Đồng đội",
+					DisplayName = effectivePlayType == PlayMatchType.Bot ? GameCatalog.GetActiveBotAllyName() : "Đồng đội",
 					Level = Mathf.Max(1, selfLevel - 1),
-					AvatarStyleIndex = 2,
+					AvatarStyleIndex = effectivePlayType == PlayMatchType.Bot ? GameCatalog.GetActiveBotAllyAvatar() : 2,
 					Team = myTeam,
+					UnitsDeployed = Mathf.Max(0, _unitsDeployedCount / 2),
 					Kills = Mathf.Max(0, _enemiesDefeatedCount / 2),
 					Damage = Mathf.Max(0, teamAllyDmg / 2),
 					MarketLevel = _marketLevel,
@@ -2393,10 +2448,11 @@ public partial class BattleMatchController : Node
 		{
 			enemyRows.Add(new MatchSummaryPlayerRow
 			{
-				DisplayName = effectivePlayType == PlayMatchType.Bot ? "Bot Tiểu Thương #1" : "Ba Tèo",
+				DisplayName = effectivePlayType == PlayMatchType.Bot ? GameCatalog.GetActiveBotEnemyName(0) : "Ba Tèo",
 				Level = Mathf.Max(1, selfLevel - 1),
-				AvatarStyleIndex = 1,
+				AvatarStyleIndex = effectivePlayType == PlayMatchType.Bot ? GameCatalog.GetActiveBotEnemyAvatar(0) : 1,
 				Team = oppTeam,
+				UnitsDeployed = _enemyUnitsDeployedCount,
 				Kills = _alliesDefeatedCount,
 				Damage = _totalEnemyDamageDealt,
 				MarketLevel = _enemyMarketLevel,
@@ -2408,10 +2464,11 @@ public partial class BattleMatchController : Node
 			{
 				enemyRows.Add(new MatchSummaryPlayerRow
 				{
-					DisplayName = effectivePlayType == PlayMatchType.Bot ? "Bot Tiểu Thương #2" : "Chị Tư Sạp Rau",
+					DisplayName = effectivePlayType == PlayMatchType.Bot ? GameCatalog.GetActiveBotEnemyName(1) : "Chị Tư Sạp Rau",
 					Level = Mathf.Max(1, selfLevel - 2),
-					AvatarStyleIndex = 3,
+					AvatarStyleIndex = effectivePlayType == PlayMatchType.Bot ? GameCatalog.GetActiveBotEnemyAvatar(1) : 3,
 					Team = oppTeam,
+					UnitsDeployed = Mathf.Max(0, _enemyUnitsDeployedCount / 2),
 					Kills = Mathf.Max(0, _alliesDefeatedCount / 2),
 					Damage = Mathf.Max(0, _totalEnemyDamageDealt / 2),
 					MarketLevel = _enemyMarketLevel,
@@ -2441,12 +2498,24 @@ public partial class BattleMatchController : Node
 		}
 		if (bestLose != null) bestLose.IsSvp = true;
 
+		string activeMapId = IsOnlinePvp ? _realtime?.ActiveMapId : _data?.SelectedMapId;
+		var mapMeta = GameCatalog.FindMap(activeMapId);
+		int allyHpPct = _allyMaxHp > 0 ? Mathf.Clamp(Mathf.RoundToInt(100f * _allyHp / _allyMaxHp), 0, 100) : 0;
+		int enemyHpPct = _enemyMaxHp > 0 ? Mathf.Clamp(Mathf.RoundToInt(100f * _enemyHp / _enemyMaxHp), 0, 100) : 0;
+
 		var summary = new MatchSummaryData
 		{
 			MatchId = matchId ?? string.Empty,
 			Victory = victory,
+			IsDraw = isDraw,
+			IsRanked = effectivePlayType == PlayMatchType.Ranked,
 			IsOnlinePvp = IsOnlinePvp,
+			HasDetailedStats = true,
 			TeamModeLabel = modeText,
+			MapName = mapMeta?.Name ?? "Chợ đầu mối",
+			PlayTypeLabel = GameCatalog.GetPlayTypeShortLabel(effectivePlayType),
+			AllyBaseHpPercent = allyHpPct,
+			EnemyBaseHpPercent = enemyHpPct,
 			DurationSeconds = Mathf.Max(1, durationSec),
 			SelfRow = allyRows[0],
 			OpponentRow = enemyRows[0],
@@ -2464,6 +2533,7 @@ public partial class BattleMatchController : Node
 		};
 
 		_data.SetLastMatchSummary(summary);
+		return summary;
 	}
 
 	private void OpenMatchSummaryScreen()

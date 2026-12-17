@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Text.Json;
 using Godot;
@@ -452,6 +453,54 @@ public static class GameCatalog
 		BotDifficulty.Medium => "Vừa",
 		_ => "Dễ"
 	};
+
+	// Tên đấu máy ngẫu nhiên lấy cảm hứng từ dàn tiểu thương trong game (không dùng "Bot #1 / Bot #2")
+	private static readonly string[] BotTraderNamePool =
+	{
+		"Bà Bảy Đầu Chợ",
+		"Chú Tư Bán Cá",
+		"Bé Ba Bán Hoa",
+		"Cậu Năm Shipper",
+		"Tý Chuột Lanh Lợi",
+		"Ông Chín Bán Kem",
+		"Cô Sáu Sạp Rau",
+		"Dì Tám Hàng Chè",
+		"Anh Hai Xe Đẩy",
+		"Chị Bảy Cá Kho",
+		"Bác Ba Miệt Vườn",
+		"Út Nhỏ Trái Cây"
+	};
+
+	private static string _activeBotAllyName = "Bé Ba Bán Hoa";
+	private static string _activeBotEnemy1Name = "Chú Tư Bán Cá";
+	private static string _activeBotEnemy2Name = "Ông Chín Bán Kem";
+	private static int _activeBotAllyAvatar = 2;
+	private static int _activeBotEnemy1Avatar = 1;
+	private static int _activeBotEnemy2Avatar = 3;
+
+	public static void RollBotParticipantsForMatch()
+	{
+		var pool = new List<string>(BotTraderNamePool);
+		var rng = new System.Random();
+		string PopRandom()
+		{
+			int idx = rng.Next(pool.Count);
+			string picked = pool[idx];
+			pool.RemoveAt(idx);
+			return picked;
+		}
+		_activeBotAllyName = PopRandom();
+		_activeBotEnemy1Name = PopRandom();
+		_activeBotEnemy2Name = PopRandom();
+		_activeBotAllyAvatar = rng.Next(0, PlayerAvatarCatalog.Count);
+		_activeBotEnemy1Avatar = rng.Next(0, PlayerAvatarCatalog.Count);
+		_activeBotEnemy2Avatar = rng.Next(0, PlayerAvatarCatalog.Count);
+	}
+
+	public static string GetActiveBotAllyName() => _activeBotAllyName;
+	public static string GetActiveBotEnemyName(int index) => index == 0 ? _activeBotEnemy1Name : _activeBotEnemy2Name;
+	public static int GetActiveBotAllyAvatar() => _activeBotAllyAvatar;
+	public static int GetActiveBotEnemyAvatar(int index) => index == 0 ? _activeBotEnemy1Avatar : _activeBotEnemy2Avatar;
 
 	public static ConsumableItemMeta FindConsumable(string itemId)
 	{

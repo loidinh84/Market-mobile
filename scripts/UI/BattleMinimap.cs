@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using MarketMobile.Utils;
 
 namespace MarketMobile.UI;
 
@@ -14,6 +15,9 @@ public partial class BattleMinimap : Control
 {
 	public event Action<Vector2> WorldPositionRequested;
 
+	public Vector2 AllyBasePos => _allyBasePos;
+	public Vector2 EnemyBasePos => _enemyBasePos;
+
 	private Rect2 _worldBounds = new(0, 0, 3840, 2304);
 	private Vector2 _allyBasePos = new(820, 1152);
 	private Vector2 _enemyBasePos = new(3020, 1152);
@@ -23,11 +27,24 @@ public partial class BattleMinimap : Control
 	private readonly List<Vector2> _allyUnits = new();
 	private readonly List<Vector2> _enemyUnits = new();
 	private bool _isDragging = false;
+	private int _activeTouchIndex = -1;
+	private Vector2 _pingLocalPos;
+	private float _pingTimer = 0f;
+	private const float PingDuration = 0.36f;
 
 	public override void _Ready()
 	{
 		MouseFilter = MouseFilterEnum.Stop;
 		ClipContents = true;
+	}
+
+	public override void _Process(double delta)
+	{
+		if (_pingTimer > 0f)
+		{
+			_pingTimer = Mathf.Max(0f, _pingTimer - (float)delta);
+			QueueRedraw();
+		}
 	}
 
 	public void ConfigureBounds(Rect2 worldBounds, Vector2 allyBasePos, Vector2 enemyBasePos, Vector2 midFlagPos)
@@ -70,6 +87,7 @@ public partial class BattleMinimap : Control
 				_isDragging = mb.Pressed;
 				if (mb.Pressed)
 				{
+					TriggerTapPing(mb.Position);
 					EmitWorldTarget(mb.Position);
 				}
 				AcceptEvent();
@@ -81,19 +99,42 @@ public partial class BattleMinimap : Control
 				break;
 
 			case InputEventScreenTouch st:
-				_isDragging = st.Pressed;
 				if (st.Pressed)
 				{
-					EmitWorldTarget(st.Position);
+					if (_activeTouchIndex < 0)
+					{
+						_activeTouchIndex = st.Index;
+						_isDragging = true;
+						MobileUiHelper.HapticLight();
+						TriggerTapPing(st.Position);
+						EmitWorldTarget(st.Position);
+					}
+				}
+				else if (st.Index == _activeTouchIndex)
+				{
+					_activeTouchIndex = -1;
+					_isDragging = false;
 				}
 				AcceptEvent();
 				break;
 
 			case InputEventScreenDrag sd:
-				EmitWorldTarget(sd.Position);
+				if (sd.Index == _activeTouchIndex)
+				{
+					EmitWorldTarget(sd.Position);
+				}
 				AcceptEvent();
 				break;
 		}
+	}
+
+	private void TriggerTapPing(Vector2 localPos)
+	{
+		_pingLocalPos = new Vector2(
+			Mathf.Clamp(localPos.X, 4f, Mathf.Max(4f, Size.X - 4f)),
+			Mathf.Clamp(localPos.Y, 4f, Mathf.Max(4f, Size.Y - 4f)));
+		_pingTimer = PingDuration;
+		QueueRedraw();
 	}
 
 	private void EmitWorldTarget(Vector2 localPos)
@@ -143,50 +184,59 @@ public partial class BattleMinimap : Control
 			< 0 => new Color(1.0f, 0.36f, 0.34f, 1f),
 			_ => new Color(1.0f, 0.88f, 0.32f, 1f)
 		};
-		DrawCircle(midPt, 5.5f, new Color(0.14f, 0.08f, 0.04f, 0.9f));
-		DrawCircle(midPt, 4.0f, flagCol);
+		DrawCircle(midPt, 6.5f, new Color(0.14f, 0.08f, 0.04f, 0.92f));
+		DrawCircle(midPt, 4.8f, flagCol);
 
 		// 5. Biểu tượng 2 Nhà Chợ (Chợ Ta Xanh bên trái, Chợ Địch Đỏ bên phải — đúng phong cách Figma)
 		DrawBaseHouseIcon(WorldToMini(_allyBasePos), new Color(0.22f, 0.68f, 1.0f, 1f));
 		DrawBaseHouseIcon(WorldToMini(_enemyBasePos), new Color(0.98f, 0.30f, 0.28f, 1f));
 
-		// 6. Chấm tiểu thương 2 đội theo thời gian thực
+		// 6. Chấm tiểu thương 2 đội theo thời gian thực (tăng kích thước cho dễ nhìn trên màn hình điện thoại)
 		for (int i = 0; i < _allyUnits.Count; i++)
 		{
 			Vector2 p = WorldToMini(_allyUnits[i]);
-			DrawCircle(p, 4.0f, new Color(0.08f, 0.18f, 0.32f, 0.95f));
-			DrawCircle(p, 2.8f, new Color(0.32f, 0.84f, 1.0f, 1f));
+			DrawCircle(p, 5.0f, new Color(0.08f, 0.18f, 0.32f, 0.95f));
+			DrawCircle(p, 3.6f, new Color(0.32f, 0.84f, 1.0f, 1f));
 		}
 
 		for (int i = 0; i < _enemyUnits.Count; i++)
 		{
 			Vector2 p = WorldToMini(_enemyUnits[i]);
-			DrawCircle(p, 4.0f, new Color(0.32f, 0.06f, 0.06f, 0.95f));
-			DrawCircle(p, 2.8f, new Color(1.0f, 0.34f, 0.30f, 1f));
+			DrawCircle(p, 5.0f, new Color(0.32f, 0.06f, 0.06f, 0.95f));
+			DrawCircle(p, 3.6f, new Color(1.0f, 0.34f, 0.30f, 1f));
 		}
 
 		// 7. Khung chữ nhật vùng nhìn hiện tại của BattleCamera
 		Vector2 camTL = WorldToMini(_cameraViewRect.Position);
 		Vector2 camBR = WorldToMini(_cameraViewRect.End);
 		Rect2 camRect = new Rect2(camTL, (camBR - camTL).Max(new Vector2(12f, 10f)));
-		DrawRect(camRect, new Color(1f, 0.92f, 0.42f, 0.14f), filled: true);
-		DrawRect(camRect, new Color(1f, 0.94f, 0.50f, 0.95f), filled: false, width: 2f);
+		DrawRect(camRect, new Color(1f, 0.92f, 0.42f, 0.16f), filled: true);
+		DrawRect(camRect, new Color(1f, 0.94f, 0.50f, 0.98f), filled: false, width: 2.6f);
+
+		// 8. Vòng sáng phản hồi tại vị trí người chơi vừa chạm
+		if (_pingTimer > 0f)
+		{
+			float t = 1f - (_pingTimer / PingDuration);
+			float radius = Mathf.Lerp(5f, 22f, t);
+			float alpha = (1f - t) * 0.92f;
+			DrawArc(_pingLocalPos, radius, 0f, Mathf.Tau, 24, new Color(1f, 0.95f, 0.52f, alpha), 2.4f, antialiased: true);
+		}
 	}
 
 	private void DrawBaseHouseIcon(Vector2 center, Color color)
 	{
 		// Vẽ biểu tượng ngôi nhà nhỏ (thân + mái nhọn) dễ nhận diện ngay trên minimap
-		var body = new Rect2(center.X - 7f, center.Y - 3f, 14f, 11f);
+		var body = new Rect2(center.X - 9f, center.Y - 4f, 18f, 14f);
 		DrawRect(body, color, filled: true);
-		DrawRect(body, new Color(0.12f, 0.08f, 0.05f, 0.95f), filled: false, width: 1.5f);
+		DrawRect(body, new Color(0.12f, 0.08f, 0.05f, 0.95f), filled: false, width: 2.0f);
 
 		Vector2[] roof =
 		{
-			new(center.X - 10f, center.Y - 2f),
-			new(center.X, center.Y - 11f),
-			new(center.X + 10f, center.Y - 2f)
+			new(center.X - 12f, center.Y - 3f),
+			new(center.X, center.Y - 13f),
+			new(center.X + 12f, center.Y - 3f)
 		};
 		DrawColoredPolygon(roof, color.Lightened(0.18f));
-		DrawPolyline(new[] { roof[0], roof[1], roof[2], roof[0] }, new Color(0.12f, 0.08f, 0.05f, 0.95f), 1.5f);
+		DrawPolyline(new[] { roof[0], roof[1], roof[2], roof[0] }, new Color(0.12f, 0.08f, 0.05f, 0.95f), 2.0f);
 	}
 }

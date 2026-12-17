@@ -83,6 +83,8 @@ public partial class MatchFoundOverlay : Control
 	private float _elapsed = 0f;
 	private float _bambooAnimElapsed = 0f;
 	private int _lastBambooFrame = -1;
+	private int _lastUrgentCountdownSec = -1;
+	private float _readyBtnPulseTime = 0f;
 	private Tween _doorTween;
 
 	public override void _Ready()
@@ -179,6 +181,30 @@ public partial class MatchFoundOverlay : Control
 			_timerLabel.AddThemeColorOverride("font_color", sec <= 3
 				? new Color(1f, 0.45f, 0.36f, 1f)
 				: new Color(1f, 0.98f, 0.92f, 1f));
+
+			if (sec <= 3 && sec > 0 && sec != _lastUrgentCountdownSec && !_selfReady)
+			{
+				_lastUrgentCountdownSec = sec;
+				MobileUiHelper.HapticLight();
+				_timerLabel.PivotOffset = _timerLabel.Size * 0.5f;
+				_timerLabel.Scale = new Vector2(1.24f, 1.24f);
+				var pulse = _timerLabel.CreateTween();
+				pulse.TweenProperty(_timerLabel, "scale", Vector2.One, 0.24f)
+					.SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+			}
+		}
+
+		if (_readyBtn != null && !_selfReady && !_readyBtn.Disabled && !_readyBtn.IsPressed())
+		{
+			_readyBtnPulseTime += dt * 4.2f;
+			float wave = 0.5f + 0.5f * Mathf.Sin(_readyBtnPulseTime);
+			_readyBtn.PivotOffset = _readyBtn.Size * 0.5f;
+			float sc = 1.0f + 0.032f * wave;
+			_readyBtn.Scale = new Vector2(sc, sc);
+		}
+		else if (_readyBtn != null && (_selfReady || _readyBtn.Disabled) && _readyBtn.Scale != Vector2.One)
+		{
+			_readyBtn.Scale = Vector2.One;
 		}
 
 		if (_isOnlineMode)
@@ -223,6 +249,9 @@ public partial class MatchFoundOverlay : Control
 		_elapsed = 0f;
 		_selfReady = false;
 		_isActive = true;
+		_lastUrgentCountdownSec = -1;
+		_readyBtnPulseTime = 0f;
+		MobileUiHelper.HapticHeavy();
 
 		var map = GameCatalog.FindMap(_mapId);
 		bool isRanked = _playType == PlayMatchType.Ranked;
@@ -279,6 +308,9 @@ public partial class MatchFoundOverlay : Control
 		_elapsed = 0f;
 		_selfReady = false;
 		_isActive = true;
+		_lastUrgentCountdownSec = -1;
+		_readyBtnPulseTime = 0f;
+		MobileUiHelper.HapticHeavy();
 
 		var map = GameCatalog.FindMap(_mapId);
 		bool isRanked = _playType == PlayMatchType.Ranked;
@@ -562,6 +594,11 @@ public partial class MatchFoundOverlay : Control
 			return;
 		}
 
+		if (_playType == PlayMatchType.Bot)
+		{
+			GameCatalog.RollBotParticipantsForMatch();
+		}
+
 		// Slot 0: Bạn (bên trái)
 		var selfSlot = CreatePlayerBarWidget("Bạn", isLeftSide: true, barW, barH, defaultRankBadgeTex, autoReadyAt: 0f,
 			avatarTex: PlayerAvatarCatalog.GetTexture(data?.AvatarStyleIndex ?? 0));
@@ -570,24 +607,27 @@ public partial class MatchFoundOverlay : Control
 
 		if (isDuo)
 		{
-			string mateName = _playType == PlayMatchType.Bot ? "Bot Đồng Đội" : "Đồng đội";
+			string mateName = _playType == PlayMatchType.Bot ? GameCatalog.GetActiveBotAllyName() : "Đồng đội";
 			var mateSlot = CreatePlayerBarWidget(mateName, isLeftSide: true, barW, barH, defaultRankBadgeTex,
-				autoReadyAt: _playType == PlayMatchType.Bot ? 0.55f : 1.05f);
+				autoReadyAt: _playType == PlayMatchType.Bot ? 0.55f : 1.05f,
+				avatarTex: _playType == PlayMatchType.Bot ? PlayerAvatarCatalog.GetTexture(GameCatalog.GetActiveBotAllyAvatar()) : null);
 			_leftTeamVBox?.AddChild(mateSlot.Root);
 			_slots.Add(mateSlot);
 		}
 
-		string opp1Name = _playType == PlayMatchType.Bot ? "Bot #1" : "Đối thủ 1";
+		string opp1Name = _playType == PlayMatchType.Bot ? GameCatalog.GetActiveBotEnemyName(0) : "Đối thủ 1";
 		var opp1Slot = CreatePlayerBarWidget(opp1Name, isLeftSide: false, barW, barH, defaultRankBadgeTex,
-			autoReadyAt: _playType == PlayMatchType.Bot ? 0.45f : 0.85f);
+			autoReadyAt: _playType == PlayMatchType.Bot ? 0.45f : 0.85f,
+			avatarTex: _playType == PlayMatchType.Bot ? PlayerAvatarCatalog.GetTexture(GameCatalog.GetActiveBotEnemyAvatar(0)) : null);
 		_rightTeamVBox?.AddChild(opp1Slot.Root);
 		_slots.Add(opp1Slot);
 
 		if (isDuo)
 		{
-			string opp2Name = _playType == PlayMatchType.Bot ? "Bot #2" : "Đối thủ 2";
+			string opp2Name = _playType == PlayMatchType.Bot ? GameCatalog.GetActiveBotEnemyName(1) : "Đối thủ 2";
 			var opp2Slot = CreatePlayerBarWidget(opp2Name, isLeftSide: false, barW, barH, defaultRankBadgeTex,
-				autoReadyAt: _playType == PlayMatchType.Bot ? 0.80f : 1.55f);
+				autoReadyAt: _playType == PlayMatchType.Bot ? 0.80f : 1.55f,
+				avatarTex: _playType == PlayMatchType.Bot ? PlayerAvatarCatalog.GetTexture(GameCatalog.GetActiveBotEnemyAvatar(1)) : null);
 			_rightTeamVBox?.AddChild(opp2Slot.Root);
 			_slots.Add(opp2Slot);
 		}
@@ -727,7 +767,7 @@ public partial class MatchFoundOverlay : Control
 			MouseFilter = MouseFilterEnum.Ignore
 		};
 		if (OrcishFont != null) nameLbl.AddThemeFontOverride("font", OrcishFont);
-		nameLbl.AddThemeFontSizeOverride("font_size", barH > 130f ? 32 : 25);
+		nameLbl.AddThemeFontSizeOverride("font_size", barH > 130f ? 34 : 28);
 		nameLbl.AddThemeColorOverride("font_color", new Color(1f, 0.99f, 0.95f, 1f));
 		nameLbl.AddThemeColorOverride("font_outline_color", new Color(0.03f, 0.12f, 0.12f, 0.92f));
 		nameLbl.AddThemeConstantOverride("outline_size", 4);
@@ -741,7 +781,7 @@ public partial class MatchFoundOverlay : Control
 			MouseFilter = MouseFilterEnum.Ignore
 		};
 		if (OrcishFont != null) statusLbl.AddThemeFontOverride("font", OrcishFont);
-		statusLbl.AddThemeFontSizeOverride("font_size", barH > 130f ? 24 : 19);
+		statusLbl.AddThemeFontSizeOverride("font_size", barH > 130f ? 27 : 23);
 		statusLbl.AddThemeColorOverride("font_color", new Color(0.92f, 0.94f, 0.88f, 0.92f));
 		statusLbl.AddThemeColorOverride("font_outline_color", new Color(0.03f, 0.12f, 0.12f, 0.85f));
 		statusLbl.AddThemeConstantOverride("outline_size", 3);
@@ -775,6 +815,7 @@ public partial class MatchFoundOverlay : Control
 	{
 		if (!_isActive || _selfReady) return;
 		_selfReady = true;
+		MobileUiHelper.HapticMedium();
 
 		if (_isOnlineMode)
 		{

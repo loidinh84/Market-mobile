@@ -416,12 +416,12 @@ public partial class PlayerDataManager : Node
         }
     }
 
-    public async Task SubmitBotMatchFinishAsync(string matchId, string resultStr)
+    public async Task SubmitBotMatchFinishAsync(string matchId, string resultStr, object summary = null)
     {
         var api = ApiClient.Instance;
         if (api == null || string.IsNullOrWhiteSpace(matchId)) return;
 
-        var res = await api.FinishMatchAsync(matchId, resultStr);
+        var res = await api.FinishMatchAsync(matchId, resultStr, summary);
         if (!IsInstanceValid(this)) return;
 
         if (res.Success && res.Data != null)

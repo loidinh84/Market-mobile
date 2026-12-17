@@ -40,6 +40,7 @@ public partial class ModeSelectScreen : Control
 	private static readonly Texture2D TexIconCoin = GD.Load<Texture2D>("res://assets/sprites/icons/coin.png");
 	private static readonly Texture2D TexIconRau = GD.Load<Texture2D>("res://assets/sprites/icons/rau.png");
 	private static readonly Texture2D TexIconTicket = GD.Load<Texture2D>("res://assets/sprites/icons/ticket.png");
+	private static readonly Texture2D TexBtnSeasonMedal = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/btn_season_rewards.png");
 	private static readonly Shader ShaderShineSweep = GD.Load<Shader>("res://assets/shaders/ui_shine_sweep.gdshader");
 
 	private PlayerDataManager _data;
@@ -238,35 +239,66 @@ public partial class ModeSelectScreen : Control
 		_backBtn = GetNodeOrNull<BaseButton>("SafeMargin/RootVBox/HeaderRow/BackBtn");
 		_rulesBtn = GetNodeOrNull<Button>("SafeMargin/RootVBox/HeaderRow/RulesBtn");
 
-		// Nút BXH Mùa trên thanh tiêu đề để mọi cấp độ đều xem được bảng xếp hạng & mốc thưởng
+		// Nút BXH Mùa trên thanh tiêu đề đồng bộ hoàn toàn phong cách phẳng gọn gàng với nút ? Thể lệ kế bên,
+		// dùng đúng huy hiệu cúp vàng btn_season_rewards.png (không kéo méo hình chữ nhật)
 		var headerRow = GetNodeOrNull<HBoxContainer>("SafeMargin/RootVBox/HeaderRow");
 		if (headerRow != null && _rulesBtn != null)
 		{
 			var lbBtn = new Button
 			{
 				Name = "HeaderLeaderboardBtn",
-				Text = "BXH Mùa",
-				CustomMinimumSize = new Vector2(158, 52),
+				Flat = true,
+				CustomMinimumSize = new Vector2(174, 58),
+				SizeFlagsVertical = SizeFlags.ShrinkCenter,
 				FocusMode = FocusModeEnum.None,
 				MouseDefaultCursorShape = CursorShape.PointingHand
 			};
-			var rulesFont = _rulesBtn.GetThemeFont("font");
-			if (rulesFont != null) lbBtn.AddThemeFontOverride("font", rulesFont);
-			lbBtn.AddThemeFontSizeOverride("font_size", 24);
-			lbBtn.AddThemeColorOverride("font_color", new Color(1f, 0.94f, 0.72f, 1f));
-			var lbStyle = new StyleBoxFlat
+			var empty = new StyleBoxEmpty();
+			lbBtn.AddThemeStyleboxOverride("normal", empty);
+			lbBtn.AddThemeStyleboxOverride("hover", empty);
+			lbBtn.AddThemeStyleboxOverride("pressed", empty);
+			lbBtn.AddThemeStyleboxOverride("focus", empty);
+
+			var content = new HBoxContainer
 			{
-				BgColor = new Color(0.56f, 0.36f, 0.08f, 0.94f),
-				BorderWidthLeft = 2, BorderWidthTop = 2, BorderWidthRight = 2, BorderWidthBottom = 2,
-				BorderColor = new Color(1f, 0.84f, 0.38f, 0.95f),
-				CornerRadiusTopLeft = 12, CornerRadiusTopRight = 12, CornerRadiusBottomRight = 12, CornerRadiusBottomLeft = 12,
-				ContentMarginLeft = 16, ContentMarginRight = 16, ContentMarginTop = 6, ContentMarginBottom = 6
+				Alignment = BoxContainer.AlignmentMode.Center,
+				MouseFilter = MouseFilterEnum.Ignore
 			};
-			lbBtn.AddThemeStyleboxOverride("normal", lbStyle);
-			lbBtn.AddThemeStyleboxOverride("hover", lbStyle);
-			lbBtn.AddThemeStyleboxOverride("pressed", lbStyle);
-			lbBtn.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
-			lbBtn.Pressed += OpenSeasonRewardModal;
+			content.SetAnchorsPreset(LayoutPreset.FullRect);
+			content.AddThemeConstantOverride("separation", 9);
+			lbBtn.AddChild(content);
+
+			if (TexBtnSeasonMedal != null)
+			{
+				content.AddChild(new TextureRect
+				{
+					Texture = TexBtnSeasonMedal,
+					CustomMinimumSize = new Vector2(40, 40),
+					SizeFlagsVertical = SizeFlags.ShrinkCenter,
+					ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+					StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+					MouseFilter = MouseFilterEnum.Ignore
+				});
+			}
+
+			var lbl = new Label
+			{
+				Text = "BXH Mùa",
+				VerticalAlignment = VerticalAlignment.Center,
+				MouseFilter = MouseFilterEnum.Ignore
+			};
+			if (OrcishFont != null) lbl.AddThemeFontOverride("font", OrcishFont);
+			lbl.AddThemeFontSizeOverride("font_size", 28);
+			lbl.AddThemeColorOverride("font_color", new Color(1f, 0.95f, 0.82f, 0.96f));
+			lbl.AddThemeColorOverride("font_outline_color", new Color(0.08f, 0.03f, 0.16f, 0.92f));
+			lbl.AddThemeConstantOverride("outline_size", 4);
+			content.AddChild(lbl);
+
+			lbBtn.Pressed += () =>
+			{
+				MobileUiHelper.HapticLight();
+				OpenSeasonRewardModal();
+			};
 			headerRow.AddChild(lbBtn);
 			headerRow.MoveChild(lbBtn, _rulesBtn.GetIndex());
 		}
@@ -366,8 +398,12 @@ public partial class ModeSelectScreen : Control
 				Vector4 safe = MarketMobile.Utils.MobileUiHelper.GetSafeAreaMargins(this);
 				int extraLeft = Mathf.RoundToInt(MarketMobile.Utils.MobileUiHelper.ComputeExtraInset(safe.X, builtInMargin: 44f, extraGap: 6f, maxExtra: 80f));
 				int extraRight = Mathf.RoundToInt(MarketMobile.Utils.MobileUiHelper.ComputeExtraInset(safe.Z, builtInMargin: 44f, extraGap: 6f, maxExtra: 80f));
+				int extraTop = Mathf.RoundToInt(MarketMobile.Utils.MobileUiHelper.ComputeExtraInset(safe.Y, builtInMargin: 24f, extraGap: 4f, maxExtra: 24f));
+				int extraBottom = Mathf.RoundToInt(MarketMobile.Utils.MobileUiHelper.ComputeExtraInset(safe.W, builtInMargin: 26f, extraGap: 6f, maxExtra: 32f));
 				safeMargin.AddThemeConstantOverride("margin_left", 44 + extraLeft);
 				safeMargin.AddThemeConstantOverride("margin_right", 44 + extraRight);
+				safeMargin.AddThemeConstantOverride("margin_top", 24 + extraTop);
+				safeMargin.AddThemeConstantOverride("margin_bottom", 26 + extraBottom);
 			}
 			ApplyModeSafeArea();
 			MarketMobile.Utils.MobileUiHelper.WatchSafeArea(this, ApplyModeSafeArea);
@@ -419,6 +455,9 @@ public partial class ModeSelectScreen : Control
 		StyleScrollbar(_mapsScroll);
 		StyleScrollbar(_inviteScroll);
 		StyleScrollbar(_seasonRewardScroll);
+		MobileUiHelper.AttachElasticOverscroll(_mapsScroll);
+		MobileUiHelper.AttachElasticOverscroll(_inviteScroll);
+		MobileUiHelper.AttachElasticOverscroll(_seasonRewardScroll, onPullRefresh: () => LoadSeasonLeaderboardAsync());
 		WireSignals();
 
 		if (_toastBanner != null) _toastBanner.Visible = false;
@@ -451,6 +490,7 @@ public partial class ModeSelectScreen : Control
 		if (_data != null)
 		{
 			_data.SeasonRewardsChanged -= OnSeasonRewardsChanged;
+			_data.RedDotSettingChanged -= OnRedDotSettingChanged;
 		}
 		_rankCardTween?.Kill();
 		_bgTransitionTween?.Kill();
@@ -600,38 +640,7 @@ public partial class ModeSelectScreen : Control
 
 	private static void StyleScrollbar(ScrollContainer scroll)
 	{
-		var vScroll = scroll?.GetVScrollBar();
-		if (vScroll == null) return;
-
-		vScroll.CustomMinimumSize = new Vector2(10, 0);
-		var track = new StyleBoxFlat
-		{
-			BgColor = new Color(0.08f, 0.04f, 0.16f, 0.85f),
-			CornerRadiusTopLeft = 4,
-			CornerRadiusTopRight = 4,
-			CornerRadiusBottomRight = 4,
-			CornerRadiusBottomLeft = 4
-		};
-		var grabber = new StyleBoxFlat
-		{
-			BgColor = new Color(0.85f, 0.68f, 0.24f, 0.85f),
-			CornerRadiusTopLeft = 4,
-			CornerRadiusTopRight = 4,
-			CornerRadiusBottomRight = 4,
-			CornerRadiusBottomLeft = 4
-		};
-		var grabberHover = new StyleBoxFlat
-		{
-			BgColor = new Color(1.0f, 0.84f, 0.36f, 1f),
-			CornerRadiusTopLeft = 4,
-			CornerRadiusTopRight = 4,
-			CornerRadiusBottomRight = 4,
-			CornerRadiusBottomLeft = 4
-		};
-		vScroll.AddThemeStyleboxOverride("scroll", track);
-		vScroll.AddThemeStyleboxOverride("grabber", grabber);
-		vScroll.AddThemeStyleboxOverride("grabber_highlight", grabberHover);
-		vScroll.AddThemeStyleboxOverride("grabber_pressed", grabberHover);
+		MobileUiHelper.AttachAutoHideSmoothScrollbar(scroll);
 	}
 
 	private void WireSignals()
@@ -663,11 +672,16 @@ public partial class ModeSelectScreen : Control
 			int val = GameCatalog.AllowedSpectatorPresets[i];
 			if (_specBtns[i] != null) _specBtns[i].Pressed += () =>
 			{
+				MobileUiHelper.HapticLight();
 				_draftSpectators = val;
 				RefreshAllUI(animateTabs: false);
 			};
 		}
-		if (_inviteFriendsBtn != null) _inviteFriendsBtn.Pressed += OpenInviteModal;
+		if (_inviteFriendsBtn != null) _inviteFriendsBtn.Pressed += () =>
+		{
+			MobileUiHelper.HapticLight();
+			OpenInviteModal();
+		};
 
 		// Thời gian (3p, 5p, 7p, Không giới hạn=0, Input 1..99)
 		int[] timeValues = { 3, 5, 7, 0 };
@@ -676,6 +690,7 @@ public partial class ModeSelectScreen : Control
 			int val = timeValues[i];
 			if (_timeBtns[i] != null) _timeBtns[i].Pressed += () =>
 			{
+				MobileUiHelper.HapticLight();
 				_editingTimeCustom = false;
 				_draftMinutes = val;
 				ClearInput(_timeInput);
@@ -691,6 +706,7 @@ public partial class ModeSelectScreen : Control
 			int val = redValues[i];
 			if (_redRadishBtns[i] != null) _redRadishBtns[i].Pressed += () =>
 			{
+				MobileUiHelper.HapticLight();
 				_editingRedCustom = false;
 				_draftRedRadish = val;
 				ClearInput(_redInput);
@@ -706,6 +722,7 @@ public partial class ModeSelectScreen : Control
 			int val = whiteValues[i];
 			if (_whiteRadishBtns[i] != null) _whiteRadishBtns[i].Pressed += () =>
 			{
+				MobileUiHelper.HapticLight();
 				_editingWhiteCustom = false;
 				_draftWhiteRadish = val;
 				ClearInput(_whiteInput);
@@ -716,11 +733,21 @@ public partial class ModeSelectScreen : Control
 
 		if (_consumableToggleBtn != null)
 		{
-			_consumableToggleBtn.Pressed += () => { _draftAllowConsumables = !_draftAllowConsumables; RefreshAllUI(animateTabs: false); };
+			_consumableToggleBtn.Pressed += () =>
+			{
+				MobileUiHelper.HapticLight();
+				_draftAllowConsumables = !_draftAllowConsumables;
+				RefreshAllUI(animateTabs: false);
+			};
 		}
 		if (_privacyToggleBtn != null)
 		{
-			_privacyToggleBtn.Pressed += () => { _draftIsPrivate = !_draftIsPrivate; RefreshAllUI(animateTabs: false); };
+			_privacyToggleBtn.Pressed += () =>
+			{
+				MobileUiHelper.HapticLight();
+				_draftIsPrivate = !_draftIsPrivate;
+				RefreshAllUI(animateTabs: false);
+			};
 		}
 
 		if (_rulesCloseBtn != null) _rulesCloseBtn.Pressed += CloseRulesModal;
@@ -731,7 +758,11 @@ public partial class ModeSelectScreen : Control
 			int idx = i;
 			if (_rulesTabBtns[i] != null)
 			{
-				_rulesTabBtns[i].Pressed += () => SwitchRulesTab((PlayMatchType)idx);
+				_rulesTabBtns[i].Pressed += () =>
+				{
+					MobileUiHelper.HapticLight();
+					SwitchRulesTab((PlayMatchType)idx);
+				};
 			}
 		}
 
@@ -739,7 +770,11 @@ public partial class ModeSelectScreen : Control
 		if (_inviteDoneBtn != null) _inviteDoneBtn.Pressed += CloseInviteModal;
 		WireBackdropClick(_inviteBackdrop, CloseInviteModal);
 
-		if (_seasonRewardBtn != null) _seasonRewardBtn.Pressed += OpenSeasonRewardModal;
+		if (_seasonRewardBtn != null) _seasonRewardBtn.Pressed += () =>
+		{
+			MobileUiHelper.HapticLight();
+			OpenSeasonRewardModal();
+		};
 		if (_seasonRewardCloseBtn != null) _seasonRewardCloseBtn.Pressed += CloseSeasonRewardModal;
 		if (_seasonRewardOkBtn != null) _seasonRewardOkBtn.Pressed += CloseSeasonRewardModal;
 		if (_seasonRewardClaimAllBtn != null) _seasonRewardClaimAllBtn.Pressed += OnClaimAllSeasonRewards;
@@ -748,6 +783,7 @@ public partial class ModeSelectScreen : Control
 		if (_data != null)
 		{
 			_data.SeasonRewardsChanged += OnSeasonRewardsChanged;
+			_data.RedDotSettingChanged += OnRedDotSettingChanged;
 		}
 	}
 
@@ -872,12 +908,14 @@ public partial class ModeSelectScreen : Control
 	{
 		if (playType == PlayMatchType.Ranked && (_data == null || !_data.IsRankedUnlocked))
 		{
+			MobileUiHelper.HapticHeavy();
 			ShakeControl(_tabRanked);
 			RattleLockIcon(_rankLockIcon);
 			ShowToast($"Chỉ mở khi bạn đạt Level {PlayerDataManager.RankRequiredLevel}!");
 			return;
 		}
 
+		MobileUiHelper.HapticLight();
 		_draftPlayType = playType;
 
 		var curMap = GameCatalog.FindMap(_draftMapId);
@@ -898,12 +936,14 @@ public partial class ModeSelectScreen : Control
 
 	private void SelectTeamMode(TeamMode mode)
 	{
+		MobileUiHelper.HapticLight();
 		_draftTeamMode = mode;
 		RefreshAllUI(animateTabs: false);
 	}
 
 	private void SelectBotDifficulty(BotDifficulty diff)
 	{
+		MobileUiHelper.HapticLight();
 		_draftBotDiff = diff;
 		RefreshAllUI(animateTabs: false);
 	}
@@ -1275,21 +1315,31 @@ public partial class ModeSelectScreen : Control
 	private void UpdateSeasonRewardBadge(bool delayPulse = false)
 	{
 		int claimable = _data != null ? _data.GetClaimableSeasonRewardCount() : 0;
+		bool allowRedDot = _data == null || _data.ShowRedDotReminders;
 		bool hasClaimable = claimable > 0;
+		bool showBadge = hasClaimable && allowRedDot;
 
 		_rewardBtnShineMat?.SetShaderParameter("shine_strength", hasClaimable ? 0.18f : 0.0f);
 
 		if (_seasonRewardBadge == null) return;
-		_seasonRewardBadge.Visible = hasClaimable;
+		_seasonRewardBadge.Visible = showBadge;
 		if (_seasonRewardBadgeLabel != null)
 		{
 			_seasonRewardBadgeLabel.Text = claimable.ToString();
 		}
 
 		_rewardBadgePulseTween?.Kill();
-		if (hasClaimable && !delayPulse)
+		if (showBadge && !delayPulse)
 		{
 			StartRewardBadgePulseLoop();
+		}
+	}
+
+	private void OnRedDotSettingChanged(bool _)
+	{
+		if (_draftPlayType == PlayMatchType.Ranked)
+		{
+			UpdateSeasonRewardBadge();
 		}
 	}
 
@@ -1475,7 +1525,7 @@ public partial class ModeSelectScreen : Control
 				MouseFilter = MouseFilterEnum.Ignore
 			};
 			rpReqLbl.AddThemeFontOverride("font", OrcishFont);
-			rpReqLbl.AddThemeFontSizeOverride("font_size", 19);
+			rpReqLbl.AddThemeFontSizeOverride("font_size", 21);
 			rpReqLbl.AddThemeColorOverride("font_color", new Color(0.46f, 0.28f, 0.14f, 0.92f));
 			titleCol.AddChild(rpReqLbl);
 
@@ -1502,12 +1552,12 @@ public partial class ModeSelectScreen : Control
 
 			var actionBtn = new Button
 			{
-				CustomMinimumSize = new Vector2(154, 48),
+				CustomMinimumSize = new Vector2(160, 54),
 				SizeFlagsVertical = SizeFlags.ShrinkCenter,
 				FocusMode = FocusModeEnum.None
 			};
 			actionBtn.AddThemeFontOverride("font", OrcishFont);
-			actionBtn.AddThemeFontSizeOverride("font_size", 22);
+			actionBtn.AddThemeFontSizeOverride("font_size", 24);
 
 			if (canClaim)
 			{
@@ -1579,7 +1629,7 @@ public partial class ModeSelectScreen : Control
 					ClipText = true
 				};
 				nameLbl.AddThemeFontOverride("font", OrcishFont);
-				nameLbl.AddThemeFontSizeOverride("font_size", 23);
+				nameLbl.AddThemeFontSizeOverride("font_size", 25);
 				nameLbl.AddThemeColorOverride("font_color", new Color(0.20f, 0.14f, 0.10f, 1f));
 				lbRow.AddChild(nameLbl);
 
@@ -1590,7 +1640,7 @@ public partial class ModeSelectScreen : Control
 					HorizontalAlignment = HorizontalAlignment.Right
 				};
 				rpLbl.AddThemeFontOverride("font", OrcishFont);
-				rpLbl.AddThemeFontSizeOverride("font_size", 21);
+				rpLbl.AddThemeFontSizeOverride("font_size", 23);
 				rpLbl.AddThemeColorOverride("font_color", new Color(0.28f, 0.22f, 0.16f, 0.92f));
 				lbRow.AddChild(rpLbl);
 
@@ -1649,7 +1699,9 @@ public partial class ModeSelectScreen : Control
 
 	private void OnClaimSingleSeasonReward(int rankIndex)
 	{
+		if (MobileUiHelper.WasScrollDraggedRecently) return;
 		if (_data == null || _isClaimingSeasonReward) return;
+		MobileUiHelper.HapticMedium();
 
 		if (_data.IsOnlineSession && ApiClient.Instance != null)
 		{
@@ -1667,6 +1719,7 @@ public partial class ModeSelectScreen : Control
 	private void OnClaimAllSeasonRewards()
 	{
 		if (_data == null || _isClaimingSeasonReward) return;
+		MobileUiHelper.HapticMedium();
 
 		if (_data.IsOnlineSession && ApiClient.Instance != null)
 		{
@@ -1957,12 +2010,15 @@ public partial class ModeSelectScreen : Control
 
 	private void OnMapClicked(MapMeta map, Control cardPanel)
 	{
+		if (MobileUiHelper.WasScrollDraggedRecently) return;
 		if (map.IsComingSoon)
 		{
+			MobileUiHelper.HapticHeavy();
 			ShakeControl(cardPanel);
 			ShowToast("Bản đồ này sắp ra mắt ở bản cập nhật tới!");
 			return;
 		}
+		MobileUiHelper.HapticLight();
 		_draftMapId = map.Id;
 		RefreshAllUI(animateTabs: false);
 	}
@@ -2196,6 +2252,7 @@ public partial class ModeSelectScreen : Control
 		if (backdrop == null || onClose == null) return;
 		backdrop.GuiInput += (@event) =>
 		{
+			if (MobileUiHelper.WasKeyboardDismissedThisFrame) return;
 			bool isClick = @event is InputEventMouseButton mb && mb.Pressed && mb.ButtonIndex == MouseButton.Left;
 			bool isTouch = @event is InputEventScreenTouch st && st.Pressed;
 			if (isClick || isTouch)
@@ -2307,17 +2364,17 @@ public partial class ModeSelectScreen : Control
 				MouseFilter = MouseFilterEnum.Ignore
 			};
 			subLbl.AddThemeFontOverride("font", OrcishFont);
-			subLbl.AddThemeFontSizeOverride("font_size", 20);
+			subLbl.AddThemeFontSizeOverride("font_size", 22);
 			infoVBox.AddChild(subLbl);
 
 			var actionBtn = new Button
 			{
-				CustomMinimumSize = new Vector2(158, 46),
+				CustomMinimumSize = new Vector2(164, 52),
 				SizeFlagsVertical = SizeFlags.ShrinkCenter,
 				FocusMode = FocusModeEnum.None
 			};
 			actionBtn.AddThemeFontOverride("font", OrcishFont);
-			actionBtn.AddThemeFontSizeOverride("font_size", 22);
+			actionBtn.AddThemeFontSizeOverride("font_size", 24);
 
 			var rowUi = new InviteRowUi
 			{
@@ -2398,13 +2455,16 @@ public partial class ModeSelectScreen : Control
 
 	private void OnFriendInviteClicked(FriendMeta friend)
 	{
+		if (MobileUiHelper.WasScrollDraggedRecently) return;
 		if (!friend.IsOnline)
 		{
+			MobileUiHelper.HapticLight();
 			ShowToast($"{friend.Name} đang ngoại tuyến.");
 			return;
 		}
 		if (friend.IsInMatch)
 		{
+			MobileUiHelper.HapticLight();
 			ShowToast($"{friend.Name} đang trong trận.");
 			return;
 		}
@@ -2414,6 +2474,8 @@ public partial class ModeSelectScreen : Control
 		{
 			return;
 		}
+
+		MobileUiHelper.HapticMedium();
 
 		bool firstInvite = _invitedFriendIds.Add(friend.Id);
 		_inviteCooldownEndSec[friend.Id] = now + InviteCooldownSeconds;
@@ -2508,10 +2570,13 @@ public partial class ModeSelectScreen : Control
 	{
 		if (_draftPlayType == PlayMatchType.Ranked && (_data == null || !_data.IsRankedUnlocked))
 		{
+			MobileUiHelper.HapticHeavy();
 			ShakeControl(_confirmBtn);
 			ShowToast($"Chỉ mở khi bạn đạt Level {PlayerDataManager.RankRequiredLevel}!");
 			return;
 		}
+
+		MobileUiHelper.HapticMedium();
 
 		_data?.SetMatchConfiguration(
 			_draftPlayType,

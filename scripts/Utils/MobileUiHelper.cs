@@ -89,9 +89,36 @@ public static class MobileUiHelper
 	/// </summary>
 	public static void HapticHeavy() => TriggerHaptic(45);
 
+	private const string UiPrefsPath = "user://ui_prefs.cfg";
+	private static bool? _hapticsEnabled;
+
+	/// <summary>
+	/// Bật/tắt rung phản hồi toàn game (lưu cục bộ trong user://ui_prefs.cfg).
+	/// </summary>
+	public static bool HapticsEnabled
+	{
+		get
+		{
+			if (_hapticsEnabled == null)
+			{
+				var cfg = new ConfigFile();
+				_hapticsEnabled = cfg.Load(UiPrefsPath) != Error.Ok || cfg.GetValue("feedback", "haptics", true).AsBool();
+			}
+			return _hapticsEnabled.Value;
+		}
+		set
+		{
+			_hapticsEnabled = value;
+			var cfg = new ConfigFile();
+			cfg.Load(UiPrefsPath);
+			cfg.SetValue("feedback", "haptics", value);
+			cfg.Save(UiPrefsPath);
+		}
+	}
+
 	private static void TriggerHaptic(int durationMs)
 	{
-		if (!IsMobilePlatform) return;
+		if (!IsMobilePlatform || !HapticsEnabled) return;
 		ulong now = Time.GetTicksMsec();
 		if (now >= _lastHapticMs && now - _lastHapticMs < 35) return;
 		_lastHapticMs = now;
@@ -226,6 +253,8 @@ public static class MobileUiHelper
 	private static readonly Texture2D TexConfirmFrame = GD.Load<Texture2D>("res://assets/sprites/ui/avarta_modal_profile/modal_ui/panel_modal_avatar_frame.png");
 	private static readonly Texture2D TexConfirmBanner = GD.Load<Texture2D>("res://assets/sprites/ui/inventory_ui/tabs_buttons/banner_detail_title.png");
 	private static readonly Texture2D TexConfirmGreenBtn = GD.Load<Texture2D>("res://assets/sprites/ui/inventory_ui/tabs_buttons/btn_open_gift.png");
+	private static readonly Texture2D TexCancelRedBtn = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/btn_cancel_active.png");
+	private static readonly Texture2D TexAmberWoodBtn = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/btn_modal_tab_active.png");
 
 	public static readonly string[] GameplayTips =
 	{
@@ -234,11 +263,151 @@ public static class MobileUiHelper
 		"Mẹo: Tý Chuột có thể ẩn nấp vào bụi cỏ để lén qua Quân Thủ Chợ và móc Tiền Lẻ!",
 		"Mẹo: Mang theo Trà Đá Hồi Sức hoặc Nước Mía Tăng Lực trong Túi đồ để lật kèo giao tranh!",
 		"Mẹo: Dùng Bùa X2 Doanh Thu trước trận để nhân đôi Vàng thưởng khi giành chiến thắng!",
-		"Mẹo: Kéo xuống để làm mới nhanh danh sách sạp Chợ phiên, Bạn bè và Lịch sử đấu!",
+		"Mẹo: Chiếm giữ Cờ Sạp Trung Tâm giúp tăng +20% tốc độ hồi Củ Cải cho toàn đội!",
 		"Mẹo: Ở tab Nhân vật, bạn có thể vuốt ngang trực tiếp trên sân khấu để đổi tiểu thương nhanh!",
 		"Mẹo: Nâng cấp Sát thương & Máu cho nhân vật chủ lực trước khi vào đấu Xếp hạng!",
 		"Mẹo: Điểm danh đủ 14 ngày liên tiếp ngoài Sảnh để nhận rương quà mốc Ngày 7 và Ngày 14!",
 		"Mẹo: Rút Rương May Mắn tích điểm bảo hiểm — mở càng nhiều càng nhanh chạm mốc thưởng lớn!"
+	};
+
+	/// <summary>
+	/// Tạo dải nền mờ tan hai đầu (không khung viền cứng) chuyên dùng cho dòng Mẹo / Gợi ý nổi nhẹ,
+	/// chừa khoảng thở rộng cả 4 phía quanh chữ để không bao giờ bị sát cạnh trên/dưới.
+	/// </summary>
+	public static Control CreateSoftScrimBanner(string name, out Label label, int fontSize = 24, float padX = 78f, float padY = 18f)
+	{
+		var host = new Control
+		{
+			Name = name,
+			MouseFilter = Control.MouseFilterEnum.Ignore
+		};
+
+		var grad = new Gradient
+		{
+			Offsets = new[] { 0.0f, 0.14f, 0.86f, 1.0f },
+			Colors = new[]
+			{
+				new Color(0.02f, 0.09f, 0.13f, 0.0f),
+				new Color(0.02f, 0.09f, 0.13f, 0.62f),
+				new Color(0.02f, 0.09f, 0.13f, 0.62f),
+				new Color(0.02f, 0.09f, 0.13f, 0.0f)
+			}
+		};
+		var gradTex = new GradientTexture2D
+		{
+			Gradient = grad,
+			FillFrom = new Vector2(0f, 0.5f),
+			FillTo = new Vector2(1f, 0.5f),
+			Width = 256,
+			Height = 8
+		};
+
+		var scrim = new TextureRect
+		{
+			Texture = gradTex,
+			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+			StretchMode = TextureRect.StretchModeEnum.Scale,
+			MouseFilter = Control.MouseFilterEnum.Ignore
+		};
+		scrim.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+		host.AddChild(scrim);
+
+		label = new Label
+		{
+			HorizontalAlignment = HorizontalAlignment.Center,
+			VerticalAlignment = VerticalAlignment.Center,
+			AutowrapMode = TextServer.AutowrapMode.WordSmart,
+			MouseFilter = Control.MouseFilterEnum.Ignore
+		};
+		label.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+		label.OffsetLeft = padX;
+		label.OffsetRight = -padX;
+		label.OffsetTop = padY;
+		label.OffsetBottom = -padY;
+		if (SharedOrcishFont != null) label.AddThemeFontOverride("font", SharedOrcishFont);
+		label.AddThemeFontSizeOverride("font_size", fontSize);
+		label.AddThemeColorOverride("font_color", new Color(1f, 0.96f, 0.86f, 0.96f));
+		label.AddThemeColorOverride("font_outline_color", new Color(0.01f, 0.06f, 0.09f, 0.90f));
+		label.AddThemeConstantOverride("outline_size", 4);
+		host.AddChild(label);
+
+		return host;
+	}
+
+	/// <summary>
+	/// Làm mịn thanh cuộn (bo tròn mảnh, có khoảng cách thoáng với viền) và tự động ẩn khi không lướt,
+	/// chỉ hiện mượt lúc người chơi đang cuộn/kéo rồi tan dần sau ~0.85 giây.
+	/// </summary>
+	public static void AttachAutoHideSmoothScrollbar(ScrollContainer scroll)
+	{
+		if (scroll == null || !GodotObject.IsInstanceValid(scroll)) return;
+
+		StyleSmoothScrollBar(scroll.GetVScrollBar(), isVertical: true);
+		StyleSmoothScrollBar(scroll.GetHScrollBar(), isVertical: false);
+
+		if (scroll.GetNodeOrNull("AutoHideScrollbarController") != null) return;
+		var ctrl = new AutoHideScrollbarController { Name = "AutoHideScrollbarController" };
+		ctrl.Configure(scroll);
+		scroll.AddChild(ctrl);
+	}
+
+	private static void StyleSmoothScrollBar(ScrollBar bar, bool isVertical)
+	{
+		if (bar == null || !GodotObject.IsInstanceValid(bar)) return;
+		bar.CustomMinimumSize = isVertical ? new Vector2(12f, 0f) : new Vector2(0f, 12f);
+
+		var emptyTrack = new StyleBoxEmpty
+		{
+			ContentMarginLeft = isVertical ? 4f : 0f,
+			ContentMarginRight = isVertical ? 2f : 0f,
+			ContentMarginTop = isVertical ? 4f : 4f,
+			ContentMarginBottom = isVertical ? 4f : 2f
+		};
+
+		StyleBoxFlat MakeGrabber(Color col) => new()
+		{
+			BgColor = col,
+			CornerRadiusTopLeft = 4,
+			CornerRadiusTopRight = 4,
+			CornerRadiusBottomRight = 4,
+			CornerRadiusBottomLeft = 4,
+			BorderWidthLeft = isVertical ? 3 : 0,
+			BorderWidthRight = isVertical ? 3 : 0,
+			BorderWidthTop = isVertical ? 0 : 3,
+			BorderWidthBottom = isVertical ? 0 : 3,
+			BorderColor = Colors.Transparent
+		};
+
+		var normal = MakeGrabber(new Color(0.95f, 0.84f, 0.46f, 0.68f));
+		var active = MakeGrabber(new Color(1.00f, 0.90f, 0.56f, 0.92f));
+		bar.AddThemeStyleboxOverride("scroll", emptyTrack);
+		bar.AddThemeStyleboxOverride("scroll_focus", emptyTrack);
+		bar.AddThemeStyleboxOverride("grabber", normal);
+		bar.AddThemeStyleboxOverride("grabber_highlight", active);
+		bar.AddThemeStyleboxOverride("grabber_pressed", active);
+	}
+
+	/// <summary>
+	/// Tạo nền kính mờ bo tròn mềm (không viền vàng cứng mặc định) kèm padding thoáng cho toast/thông báo nổi.
+	/// </summary>
+	public static StyleBoxFlat CreateSoftFrostedStyle(Color? bgTint = null, float padH = 34f, float padV = 14f, int radius = 24) => new()
+	{
+		BgColor = bgTint ?? new Color(0.03f, 0.12f, 0.16f, 0.82f),
+		BorderWidthLeft = 0,
+		BorderWidthTop = 0,
+		BorderWidthRight = 0,
+		BorderWidthBottom = 0,
+		CornerRadiusTopLeft = radius,
+		CornerRadiusTopRight = radius,
+		CornerRadiusBottomRight = radius,
+		CornerRadiusBottomLeft = radius,
+		ContentMarginLeft = padH,
+		ContentMarginTop = padV,
+		ContentMarginRight = padH,
+		ContentMarginBottom = padV,
+		ShadowColor = new Color(0f, 0f, 0f, 0.28f),
+		ShadowSize = 10,
+		ShadowOffset = new Vector2(0f, 4f)
 	};
 
 	public static string GetGameplayTip(int index)
@@ -256,6 +425,7 @@ public static class MobileUiHelper
 	public static void AttachElasticOverscroll(ScrollContainer scroll, float maxPull = 104f, Func<Task> onPullRefresh = null)
 	{
 		if (scroll == null) return;
+		AttachAutoHideSmoothScrollbar(scroll);
 		if (scroll.GetNodeOrNull<ElasticOverscrollController>("ElasticOverscrollController") is ElasticOverscrollController existing)
 		{
 			if (onPullRefresh != null) existing.SetPullRefreshCallback(onPullRefresh);
@@ -771,23 +941,7 @@ public static class MobileUiHelper
 				SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
 				MouseFilter = Control.MouseFilterEnum.Ignore
 			};
-			iconBadge.AddThemeStyleboxOverride("panel", new StyleBoxFlat
-			{
-				BgColor = new Color(0.03f, 0.15f, 0.19f, 0.92f),
-				BorderWidthLeft = 2,
-				BorderWidthTop = 2,
-				BorderWidthRight = 2,
-				BorderWidthBottom = 2,
-				BorderColor = new Color(0.96f, 0.80f, 0.36f, 0.85f),
-				CornerRadiusTopLeft = 18,
-				CornerRadiusTopRight = 18,
-				CornerRadiusBottomRight = 18,
-				CornerRadiusBottomLeft = 18,
-				ContentMarginLeft = 10,
-				ContentMarginTop = 10,
-				ContentMarginRight = 10,
-				ContentMarginBottom = 10
-			});
+			iconBadge.AddThemeStyleboxOverride("panel", CreateSoftFrostedStyle(new Color(0.02f, 0.12f, 0.16f, 0.72f), padH: 10f, padV: 10f, radius: 18));
 			var iconTex = new TextureRect
 			{
 				Texture = icon,
@@ -846,19 +1000,16 @@ public static class MobileUiHelper
 		cancelBtn.AddThemeColorOverride("font_color", new Color(1f, 0.97f, 0.94f, 1f));
 		cancelBtn.AddThemeColorOverride("font_outline_color", new Color(0.28f, 0.04f, 0.04f, 0.98f));
 		cancelBtn.AddThemeConstantOverride("outline_size", 4);
-		var cancelStyle = new StyleBoxFlat
-		{
-			BgColor = new Color(0.66f, 0.17f, 0.19f, 0.98f),
-			BorderWidthLeft = 2,
-			BorderWidthTop = 2,
-			BorderWidthRight = 2,
-			BorderWidthBottom = 2,
-			BorderColor = new Color(1f, 0.78f, 0.62f, 0.92f),
-			CornerRadiusTopLeft = 16,
-			CornerRadiusTopRight = 16,
-			CornerRadiusBottomRight = 16,
-			CornerRadiusBottomLeft = 16
-		};
+		StyleBox cancelStyle = TexCancelRedBtn != null
+			? new StyleBoxTexture
+			{
+				Texture = TexCancelRedBtn,
+				TextureMarginLeft = 26,
+				TextureMarginTop = 12,
+				TextureMarginRight = 26,
+				TextureMarginBottom = 12
+			}
+			: CreateSoftFrostedStyle(new Color(0.58f, 0.15f, 0.17f, 0.94f), padH: 20f, padV: 10f, radius: 18);
 		cancelBtn.AddThemeStyleboxOverride("normal", cancelStyle);
 		cancelBtn.AddThemeStyleboxOverride("hover", cancelStyle);
 		cancelBtn.AddThemeStyleboxOverride("pressed", cancelStyle);
@@ -993,14 +1144,10 @@ internal sealed partial class HoldRepeatController : Node
 
 internal sealed partial class ElasticOverscrollController : Node
 {
-	private static readonly Font PullOrcishFont = GD.Load<Font>("res://assets/fonts/FZ-Orcish.ttf");
-
 	private ScrollContainer _scroll;
 	private Control _content;
 	private float _maxPull = 104f;
 	private Func<Task> _onPullRefresh;
-	private PanelContainer _refreshPill;
-	private Label _refreshLabel;
 	private bool _isRefreshing = false;
 	private bool _crossedRefreshThreshold = false;
 
@@ -1034,109 +1181,21 @@ internal sealed partial class ElasticOverscrollController : Node
 		_onPullRefresh = onPullRefresh;
 	}
 
-	private void EnsureRefreshPill()
+	private void TrackSilentPullRefreshThreshold()
 	{
-		if (_refreshPill != null && IsInstanceValid(_refreshPill)) return;
-		if (!IsInstanceValid(_scroll) || _scroll.GetParent() is not Control parentCtrl) return;
-
-		_refreshPill = new PanelContainer
+		if (_onPullRefresh == null || _isRefreshing) return;
+		if (_overscrollY >= RefreshTriggerPullPx && _pointerActive)
 		{
-			Name = "PullRefreshIndicator",
-			Visible = false,
-			MouseFilter = Control.MouseFilterEnum.Ignore
-		};
-		_refreshPill.AddThemeStyleboxOverride("panel", new StyleBoxFlat
-		{
-			BgColor = new Color(0.03f, 0.16f, 0.21f, 0.94f),
-			BorderWidthLeft = 2,
-			BorderWidthTop = 2,
-			BorderWidthRight = 2,
-			BorderWidthBottom = 2,
-			BorderColor = new Color(0.96f, 0.80f, 0.36f, 0.88f),
-			CornerRadiusTopLeft = 20,
-			CornerRadiusTopRight = 20,
-			CornerRadiusBottomRight = 20,
-			CornerRadiusBottomLeft = 20,
-			ContentMarginLeft = 20,
-			ContentMarginTop = 7,
-			ContentMarginRight = 20,
-			ContentMarginBottom = 7
-		});
-
-		_refreshLabel = new Label
-		{
-			Text = "↓ Kéo xuống để làm mới",
-			HorizontalAlignment = HorizontalAlignment.Center,
-			VerticalAlignment = VerticalAlignment.Center,
-			MouseFilter = Control.MouseFilterEnum.Ignore
-		};
-		if (PullOrcishFont != null) _refreshLabel.AddThemeFontOverride("font", PullOrcishFont);
-		_refreshLabel.AddThemeFontSizeOverride("font_size", 23);
-		_refreshLabel.AddThemeColorOverride("font_color", new Color(0.92f, 0.98f, 0.96f, 1f));
-		_refreshPill.AddChild(_refreshLabel);
-		parentCtrl.AddChild(_refreshPill);
-	}
-
-	private void UpdateRefreshIndicatorVisual()
-	{
-		if (_onPullRefresh == null) return;
-		if (_isRefreshing)
-		{
-			EnsureRefreshPill();
-			if (_refreshPill == null || !IsInstanceValid(_refreshPill)) return;
-			_refreshPill.Visible = true;
-			_refreshPill.Modulate = Colors.White;
-			if (_refreshLabel != null)
-			{
-				_refreshLabel.Text = "↻ Đang tải lại dữ liệu...";
-				_refreshLabel.AddThemeColorOverride("font_color", new Color(1f, 0.90f, 0.48f, 1f));
-			}
-			PositionRefreshPill(14f);
-			return;
-		}
-
-		if (_overscrollY > 20f && _pointerActive)
-		{
-			EnsureRefreshPill();
-			if (_refreshPill == null || !IsInstanceValid(_refreshPill)) return;
-
-			bool ready = _overscrollY >= RefreshTriggerPullPx;
-			if (ready && !_crossedRefreshThreshold)
+			if (!_crossedRefreshThreshold)
 			{
 				_crossedRefreshThreshold = true;
 				MobileUiHelper.HapticLight();
 			}
-			else if (!ready)
-			{
-				_crossedRefreshThreshold = false;
-			}
-
-			_refreshPill.Visible = true;
-			float alpha = Mathf.Clamp((_overscrollY - 20f) / 36f, 0f, 1f);
-			_refreshPill.Modulate = new Color(1f, 1f, 1f, alpha);
-			if (_refreshLabel != null)
-			{
-				_refreshLabel.Text = ready ? "↻ Thả tay để làm mới!" : "↓ Kéo xuống để làm mới";
-				_refreshLabel.AddThemeColorOverride("font_color", ready
-					? new Color(1f, 0.92f, 0.46f, 1f)
-					: new Color(0.86f, 0.96f, 0.95f, 0.95f));
-			}
-			PositionRefreshPill(Mathf.Min(18f, _overscrollY * 0.25f));
 		}
-		else if (_refreshPill != null && IsInstanceValid(_refreshPill) && _refreshPill.Visible)
+		else if (_overscrollY < RefreshTriggerPullPx * 0.8f)
 		{
-			_refreshPill.Visible = false;
 			_crossedRefreshThreshold = false;
 		}
-	}
-
-	private void PositionRefreshPill(float yOffset)
-	{
-		if (_refreshPill == null || !IsInstanceValid(_refreshPill) || !IsInstanceValid(_scroll)) return;
-		Vector2 pillSize = _refreshPill.GetCombinedMinimumSize();
-		float cx = _scroll.Position.X + (_scroll.Size.X - pillSize.X) * 0.5f;
-		float topY = _scroll.Position.Y + yOffset;
-		_refreshPill.Position = new Vector2(cx, topY);
 	}
 
 	private async Task TriggerPullRefreshAsync()
@@ -1144,15 +1203,10 @@ internal sealed partial class ElasticOverscrollController : Node
 		if (_isRefreshing || _onPullRefresh == null) return;
 		_isRefreshing = true;
 		MobileUiHelper.HapticMedium();
-		UpdateRefreshIndicatorVisual();
 		try
 		{
 			var task = _onPullRefresh();
 			if (task != null) await task;
-			if (IsInstanceValid(this) && IsInsideTree())
-			{
-				await ToSignal(GetTree().CreateTimer(0.32f), SceneTreeTimer.SignalName.Timeout);
-			}
 		}
 		catch (Exception ex)
 		{
@@ -1162,10 +1216,6 @@ internal sealed partial class ElasticOverscrollController : Node
 		{
 			_isRefreshing = false;
 			_crossedRefreshThreshold = false;
-			if (IsInstanceValid(_refreshPill))
-			{
-				_refreshPill.Visible = false;
-			}
 		}
 	}
 
@@ -1484,7 +1534,7 @@ internal sealed partial class ElasticOverscrollController : Node
 			_appliedNonZeroOffset = false;
 		}
 
-		UpdateRefreshIndicatorVisual();
+		TrackSilentPullRefreshThreshold();
 	}
 }
 
@@ -1522,40 +1572,8 @@ internal sealed partial class GlobalMobileUxController : Node
 		_netLayer = new CanvasLayer { Name = "GlobalNetworkStatusLayer", Layer = 130 };
 		root.AddChild(_netLayer);
 
-		_netOfflineStyle = new StyleBoxFlat
-		{
-			BgColor = new Color(0.58f, 0.14f, 0.14f, 0.96f),
-			BorderWidthLeft = 2,
-			BorderWidthTop = 2,
-			BorderWidthRight = 2,
-			BorderWidthBottom = 2,
-			BorderColor = new Color(1f, 0.76f, 0.42f, 0.95f),
-			CornerRadiusTopLeft = 16,
-			CornerRadiusTopRight = 16,
-			CornerRadiusBottomRight = 16,
-			CornerRadiusBottomLeft = 16,
-			ContentMarginLeft = 20,
-			ContentMarginTop = 10,
-			ContentMarginRight = 14,
-			ContentMarginBottom = 10
-		};
-		_netOnlineStyle = new StyleBoxFlat
-		{
-			BgColor = new Color(0.10f, 0.44f, 0.24f, 0.96f),
-			BorderWidthLeft = 2,
-			BorderWidthTop = 2,
-			BorderWidthRight = 2,
-			BorderWidthBottom = 2,
-			BorderColor = new Color(0.68f, 1f, 0.76f, 0.95f),
-			CornerRadiusTopLeft = 16,
-			CornerRadiusTopRight = 16,
-			CornerRadiusBottomRight = 16,
-			CornerRadiusBottomLeft = 16,
-			ContentMarginLeft = 22,
-			ContentMarginTop = 10,
-			ContentMarginRight = 22,
-			ContentMarginBottom = 10
-		};
+		_netOfflineStyle = MobileUiHelper.CreateSoftFrostedStyle(new Color(0.42f, 0.10f, 0.12f, 0.88f), padH: 28f, padV: 12f, radius: 24);
+		_netOnlineStyle = MobileUiHelper.CreateSoftFrostedStyle(new Color(0.08f, 0.34f, 0.20f, 0.88f), padH: 28f, padV: 12f, radius: 24);
 
 		_netBanner = new PanelContainer
 		{
@@ -1564,15 +1582,15 @@ internal sealed partial class GlobalMobileUxController : Node
 			MouseFilter = Control.MouseFilterEnum.Stop
 		};
 		_netBanner.SetAnchorsPreset(Control.LayoutPreset.CenterTop);
-		_netBanner.OffsetLeft = -420f;
-		_netBanner.OffsetRight = 420f;
-		_netBanner.OffsetTop = 16f;
-		_netBanner.OffsetBottom = 78f;
+		_netBanner.OffsetLeft = -440f;
+		_netBanner.OffsetRight = 440f;
+		_netBanner.OffsetTop = 18f;
+		_netBanner.OffsetBottom = 84f;
 		_netBanner.AddThemeStyleboxOverride("panel", _netOfflineStyle);
 		_netLayer.AddChild(_netBanner);
 
 		var hbox = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-		hbox.AddThemeConstantOverride("separation", 14);
+		hbox.AddThemeConstantOverride("separation", 16);
 		_netBanner.AddChild(hbox);
 
 		_netLabel = new Label
@@ -1580,33 +1598,40 @@ internal sealed partial class GlobalMobileUxController : Node
 			SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
 			HorizontalAlignment = HorizontalAlignment.Left,
 			VerticalAlignment = VerticalAlignment.Center,
-			Text = "⚠ Mất kết nối máy chủ — kiểm tra mạng rồi thử lại"
+			Text = "Mất kết nối máy chủ — kiểm tra mạng rồi thử lại"
 		};
 		if (BannerFont != null) _netLabel.AddThemeFontOverride("font", BannerFont);
 		_netLabel.AddThemeFontSizeOverride("font_size", 24);
 		_netLabel.AddThemeColorOverride("font_color", new Color(1f, 0.98f, 0.94f, 1f));
+		_netLabel.AddThemeColorOverride("font_outline_color", new Color(0.08f, 0.02f, 0.02f, 0.86f));
+		_netLabel.AddThemeConstantOverride("outline_size", 3);
 		hbox.AddChild(_netLabel);
 
 		_netRetryBtn = new Button
 		{
 			Text = "Thử lại",
-			CustomMinimumSize = new Vector2(126, 44),
+			CustomMinimumSize = new Vector2(132, 46),
 			FocusMode = Control.FocusModeEnum.None,
 			MouseDefaultCursorShape = Control.CursorShape.PointingHand
 		};
 		if (BannerFont != null) _netRetryBtn.AddThemeFontOverride("font", BannerFont);
 		_netRetryBtn.AddThemeFontSizeOverride("font_size", 23);
-		_netRetryBtn.AddThemeColorOverride("font_color", new Color(0.20f, 0.10f, 0.02f, 1f));
-		var retryStyle = new StyleBoxFlat
-		{
-			BgColor = new Color(1f, 0.84f, 0.34f, 1f),
-			CornerRadiusTopLeft = 10,
-			CornerRadiusTopRight = 10,
-			CornerRadiusBottomRight = 10,
-			CornerRadiusBottomLeft = 10,
-			ContentMarginLeft = 12,
-			ContentMarginRight = 12
-		};
+		_netRetryBtn.AddThemeColorOverride("font_color", new Color(1f, 0.98f, 0.90f, 1f));
+		_netRetryBtn.AddThemeColorOverride("font_outline_color", new Color(0.28f, 0.12f, 0.02f, 0.95f));
+		_netRetryBtn.AddThemeConstantOverride("outline_size", 4);
+		var retryTex = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/btn_modal_tab_active.png");
+		StyleBox retryStyle = retryTex != null
+			? new StyleBoxTexture
+			{
+				Texture = retryTex,
+				TextureMarginLeft = 28,
+				TextureMarginTop = 14,
+				TextureMarginRight = 28,
+				TextureMarginBottom = 14,
+				ContentMarginLeft = 14,
+				ContentMarginRight = 14
+			}
+			: MobileUiHelper.CreateSoftFrostedStyle(new Color(0.84f, 0.56f, 0.14f, 0.95f), padH: 14f, padV: 6f, radius: 14);
 		_netRetryBtn.AddThemeStyleboxOverride("normal", retryStyle);
 		_netRetryBtn.AddThemeStyleboxOverride("hover", retryStyle);
 		_netRetryBtn.AddThemeStyleboxOverride("pressed", retryStyle);
@@ -1626,7 +1651,7 @@ internal sealed partial class GlobalMobileUxController : Node
 		if (_netLabel != null)
 		{
 			_netLabel.HorizontalAlignment = HorizontalAlignment.Left;
-			_netLabel.Text = "⚠ Mất kết nối máy chủ — kiểm tra mạng rồi thử lại";
+			_netLabel.Text = "Mất kết nối máy chủ — kiểm tra mạng rồi thử lại";
 		}
 		if (_netRetryBtn != null)
 		{
@@ -1896,5 +1921,94 @@ internal sealed partial class KeyboardAvoidanceController : Node
 		}
 		_currentShift = 0f;
 		_hasCapturedBase = false;
+	}
+}
+
+internal sealed partial class AutoHideScrollbarController : Node
+{
+	private ScrollContainer _scroll;
+	private ScrollBar _vBar;
+	private ScrollBar _hBar;
+	private int _lastScrollV = int.MinValue;
+	private int _lastScrollH = int.MinValue;
+	private float _hideCountdown = 0f;
+	private float _currentAlpha = 0f;
+
+	public void Configure(ScrollContainer scroll)
+	{
+		_scroll = scroll;
+	}
+
+	public override void _Ready()
+	{
+		if (!IsInstanceValid(_scroll)) return;
+		_vBar = _scroll.GetVScrollBar();
+		_hBar = _scroll.GetHScrollBar();
+		_lastScrollV = _scroll.ScrollVertical;
+		_lastScrollH = _scroll.ScrollHorizontal;
+		ApplyAlpha(0f);
+	}
+
+	public override void _Input(InputEvent @event)
+	{
+		if (!IsInstanceValid(_scroll) || !_scroll.IsVisibleInTree()) return;
+		bool isScrollGesture = @event is InputEventScreenDrag
+			|| (@event is InputEventMouseButton mb && (mb.ButtonIndex == MouseButton.WheelUp || mb.ButtonIndex == MouseButton.WheelDown))
+			|| (@event is InputEventMouseMotion mm && (mm.ButtonMask & MouseButtonMask.Left) != 0);
+		if (!isScrollGesture) return;
+
+		Vector2 vpPos = @event switch
+		{
+			InputEventScreenDrag sd => sd.Position,
+			InputEventMouseButton m => m.Position,
+			InputEventMouseMotion mo => mo.Position,
+			_ => Vector2.Zero
+		};
+		Vector2 localPos = _scroll.GetGlobalTransformWithCanvas().AffineInverse() * vpPos;
+		if (new Rect2(Vector2.Zero, _scroll.Size).HasPoint(localPos))
+		{
+			RevealTemporarily();
+		}
+	}
+
+	public override void _Process(double delta)
+	{
+		if (!IsInstanceValid(_scroll) || !_scroll.IsVisibleInTree())
+		{
+			if (_currentAlpha > 0.001f) ApplyAlpha(0f);
+			return;
+		}
+
+		if (_scroll.ScrollVertical != _lastScrollV || _scroll.ScrollHorizontal != _lastScrollH)
+		{
+			_lastScrollV = _scroll.ScrollVertical;
+			_lastScrollH = _scroll.ScrollHorizontal;
+			RevealTemporarily();
+		}
+
+		float dt = (float)delta;
+		if (_hideCountdown > 0f)
+		{
+			_hideCountdown = Mathf.Max(0f, _hideCountdown - dt);
+			float nextA = Mathf.MoveToward(_currentAlpha, 1f, dt * 8.0f);
+			if (!Mathf.IsEqualApprox(nextA, _currentAlpha)) ApplyAlpha(nextA);
+		}
+		else if (_currentAlpha > 0.001f)
+		{
+			float nextA = Mathf.MoveToward(_currentAlpha, 0f, dt * 2.4f);
+			ApplyAlpha(nextA);
+		}
+	}
+
+	private void RevealTemporarily()
+	{
+		_hideCountdown = 0.85f;
+	}
+
+	private void ApplyAlpha(float alpha)
+	{
+		_currentAlpha = alpha;
+		if (IsInstanceValid(_vBar)) _vBar.Modulate = new Color(1f, 1f, 1f, alpha);
+		if (IsInstanceValid(_hBar)) _hBar.Modulate = new Color(1f, 1f, 1f, alpha);
 	}
 }
