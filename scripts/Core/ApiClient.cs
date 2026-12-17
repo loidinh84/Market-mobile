@@ -39,6 +39,7 @@ public sealed class PlayerProfileDto
 	public string PlayerCode { get; set; }
 	public string DisplayName { get; set; }
 	public int AvatarStyleIndex { get; set; }
+	public int AvatarFrameIndex { get; set; }
 	public int Level { get; set; }
 	public int Exp { get; set; }
 	public int ExpToNextLevel { get; set; }
@@ -230,6 +231,7 @@ public sealed class PublicProfileDataDto
 	public string PlayerCode { get; set; }
 	public string DisplayName { get; set; }
 	public int AvatarStyleIndex { get; set; }
+	public int AvatarFrameIndex { get; set; }
 	public int Level { get; set; }
 	public bool IsOnline { get; set; }
 	public bool IsInMatch { get; set; }
@@ -624,6 +626,7 @@ public sealed class FinishMatchResultDto
 public sealed class UpdateAvatarResultDto
 {
 	public int AvatarStyleIndex { get; set; }
+	public int AvatarFrameIndex { get; set; }
 }
 
 public sealed class GiftcodeRewardDto
@@ -1213,9 +1216,12 @@ public partial class ApiClient : Node
 		return SendAuthorizedAsync<RenameResultDto>(HttpMethod.Patch, "/api/player/name", new { displayName });
 	}
 
-	public Task<ApiResult<UpdateAvatarResultDto>> UpdateAvatarAsync(int avatarStyleIndex)
+	public Task<ApiResult<UpdateAvatarResultDto>> UpdateAvatarAsync(int avatarStyleIndex, int? avatarFrameIndex = null)
 	{
-		return SendAuthorizedAsync<UpdateAvatarResultDto>(HttpMethod.Patch, "/api/player/avatar", new { avatarStyleIndex });
+		object payload = avatarFrameIndex.HasValue
+			? new { avatarStyleIndex, avatarFrameIndex = avatarFrameIndex.Value }
+			: new { avatarStyleIndex };
+		return SendAuthorizedAsync<UpdateAvatarResultDto>(HttpMethod.Patch, "/api/player/avatar", payload);
 	}
 
 	public Task<ApiResult<RedeemGiftcodeResultDto>> RedeemGiftcodeAsync(string code)

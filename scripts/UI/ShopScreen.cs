@@ -89,7 +89,7 @@ public partial class ShopScreen : Control
 	private StyleBoxTexture _pillGoldStyle;
 	private StyleBoxTexture _pillCabbageStyle;
 	private StyleBoxTexture _pillOwnedStyle;
-	private StyleBoxFlat _pillCancelRedStyle;
+	private StyleBox _pillCancelRedStyle;
 
 	private Texture2D _goldIconTexture;
 	private Texture2D _rauIconTexture;
@@ -169,9 +169,9 @@ public partial class ShopScreen : Control
 	private static int _rememberedTabIndex = 0;
 
 	private readonly Dictionary<Control, Vector2> _modalBaseScales = new();
-	private StyleBoxFlat _iconBadgeGoldStyle;
-	private StyleBoxFlat _iconBadgeRauStyle;
-	private StyleBoxFlat _iconBadgeOwnedStyle;
+	private StyleBox _iconBadgeGoldStyle;
+	private StyleBox _iconBadgeRauStyle;
+	private StyleBox _iconBadgeOwnedStyle;
 	private ShopTab _currentTab = ShopTab.Characters;
 	private ShopEntry _pendingEntry;
 	private int _pendingQuantity = 1;
@@ -287,8 +287,8 @@ public partial class ShopScreen : Control
 
 		_goldIconTexture = GD.Load<Texture2D>("res://assets/sprites/icons/coin.png");
 		_rauIconTexture = GD.Load<Texture2D>("res://assets/sprites/icons/rau.png");
-		_shopCoinIconTex = GD.Load<Texture2D>("res://assets/sprites/ui/shop_ui/icons/icon_coin_small.png") ?? _goldIconTexture;
-		// Đồng bộ hoàn toàn icon Rau với thanh Rau tích lũy ở góc trên (rau.png)
+		// Dùng trực tiếp icon coin.png & rau.png tự do (không khung bọc) đồng bộ với thanh tài nguyên trên cùng
+		_shopCoinIconTex = _goldIconTexture;
 		_shopCabbageIconTex = _rauIconTexture;
 		_shopCheckIconTex = GD.Load<Texture2D>("res://assets/sprites/ui/shop_ui/icons/icon_check_owned.png");
 		_lockIconTexture = GD.Load<Texture2D>("res://assets/sprites/ui/character_ui/icons/icon_slot_lock.png");
@@ -376,35 +376,29 @@ public partial class ShopScreen : Control
 			"res://assets/sprites/ui/shop_ui/icon_frames/frame_icon_purple.png",
 			contentLeft: 22, contentTop: 22, contentRight: 22, contentBottom: 22);
 
+		// Thiết kế nút giá tương phản cao:
+		// - Mua bằng Vàng (icon vàng sáng) → nền Xanh Ngọc Đậm viền vàng kim (btn_badge_teal)
+		// - Mua bằng Rau (icon xanh tươi)  → nền Hổ Phách Đồng ấm viền vàng (btn_badge_amber)
 		_pillGoldStyle = CreateTextureStyle(
-			"res://assets/sprites/ui/shop_ui/ribbons_buttons/btn_price_gold.png",
-			texMarginLeft: 26, texMarginTop: 18, texMarginRight: 26, texMarginBottom: 18);
-		_pillGoldStyle.ModulateColor = new Color(0.95f, 0.87f, 0.78f, 1f);
+			"res://assets/sprites/ui/inventory_ui/tabs_buttons/btn_badge_teal.png",
+			texMarginLeft: 34, texMarginTop: 16, texMarginRight: 34, texMarginBottom: 16);
+		_pillGoldStyle.ModulateColor = new Color(0.84f, 0.94f, 1.0f, 1f);
 		_pillCabbageStyle = CreateTextureStyle(
-			"res://assets/sprites/ui/shop_ui/ribbons_buttons/btn_price_cabbage.png",
-			texMarginLeft: 26, texMarginTop: 18, texMarginRight: 26, texMarginBottom: 18);
-		_pillCabbageStyle.ModulateColor = new Color(0.84f, 0.90f, 0.84f, 1f);
+			"res://assets/sprites/ui/inventory_ui/tabs_buttons/btn_badge_amber.png",
+			texMarginLeft: 34, texMarginTop: 16, texMarginRight: 34, texMarginBottom: 16);
+		_pillCabbageStyle.ModulateColor = new Color(0.92f, 0.84f, 0.78f, 1f);
 		_pillOwnedStyle = CreateTextureStyle(
 			"res://assets/sprites/ui/shop_ui/ribbons_buttons/badge_owned_bg.png",
 			texMarginLeft: 26, texMarginTop: 18, texMarginRight: 26, texMarginBottom: 18);
 
-		_iconBadgeGoldStyle = CreateIconBadgeStyle(new Color(0.22f, 0.10f, 0.02f, 0.94f), new Color(1f, 0.94f, 0.66f, 0.92f));
-		_iconBadgeRauStyle = CreateIconBadgeStyle(new Color(0.03f, 0.18f, 0.11f, 0.94f), new Color(0.80f, 1f, 0.82f, 0.90f));
-		_iconBadgeOwnedStyle = CreateIconBadgeStyle(new Color(0.03f, 0.16f, 0.21f, 0.90f), new Color(0.95f, 0.88f, 0.62f, 0.86f));
+		var emptyBadge = new StyleBoxEmpty();
+		_iconBadgeGoldStyle = emptyBadge;
+		_iconBadgeRauStyle = emptyBadge;
+		_iconBadgeOwnedStyle = emptyBadge;
 
-		_pillCancelRedStyle = new StyleBoxFlat
-		{
-			BgColor = new Color(0.74f, 0.20f, 0.22f, 1f),
-			BorderColor = new Color(1f, 0.80f, 0.62f, 0.95f),
-			BorderWidthLeft = 2,
-			BorderWidthTop = 2,
-			BorderWidthRight = 2,
-			BorderWidthBottom = 2,
-			CornerRadiusTopLeft = 14,
-			CornerRadiusTopRight = 14,
-			CornerRadiusBottomRight = 14,
-			CornerRadiusBottomLeft = 14
-		};
+		_pillCancelRedStyle = CreateTextureStyle(
+			"res://assets/sprites/ui/inventory_ui/tabs_buttons/btn_badge_red.png",
+			texMarginLeft: 34, texMarginTop: 16, texMarginRight: 34, texMarginBottom: 16);
 	}
 
 	private static StyleBoxTexture CreateTextureStyle(
@@ -427,24 +421,6 @@ public partial class ShopScreen : Control
 		TextureMarginTop = texMarginTop,
 		TextureMarginRight = texMarginRight,
 		TextureMarginBottom = texMarginBottom
-	};
-
-	private static StyleBoxFlat CreateIconBadgeStyle(Color bg, Color border) => new()
-	{
-		BgColor = bg,
-		BorderColor = border,
-		BorderWidthLeft = 2,
-		BorderWidthTop = 2,
-		BorderWidthRight = 2,
-		BorderWidthBottom = 2,
-		CornerRadiusTopLeft = 24,
-		CornerRadiusTopRight = 24,
-		CornerRadiusBottomRight = 24,
-		CornerRadiusBottomLeft = 24,
-		ContentMarginLeft = 4,
-		ContentMarginTop = 4,
-		ContentMarginRight = 4,
-		ContentMarginBottom = 4
 	};
 
 	private static StyleBoxFlat CreatePillStyle(Color bg, Color border) => new()
@@ -489,14 +465,13 @@ public partial class ShopScreen : Control
 
 		if (GameCatalog.IsSkinsFeatureLocked && _tabButtons[(int)ShopTab.Skins] is Button skinsTabBtn)
 		{
-			var tabLockTex = GD.Load<Texture2D>("res://assets/sprites/ui/character_ui/icons/icon_slot_lock.png");
-			if (tabLockTex != null)
-			{
-				skinsTabBtn.Icon = tabLockTex;
-				skinsTabBtn.ExpandIcon = true;
-				skinsTabBtn.AddThemeConstantOverride("icon_max_width", 22);
-				skinsTabBtn.AddThemeConstantOverride("h_separation", 8);
-			}
+			skinsTabBtn.Icon = null;
+			MobileUiHelper.AttachFloatingLockBadge(
+				skinsTabBtn,
+				new Vector2(38f, 48f),
+				new Vector2(-2f, -12f),
+				rotation: -0.15f,
+				zIndex: 0);
 		}
 
 		_marketToolbar = GetNodeOrNull<Control>("ShopPanel/MainVBox/BodyMargin/BodyArea/MarketToolbarMargin");
@@ -1237,10 +1212,21 @@ public partial class ShopScreen : Control
 			tagLabel.Text = entry.Tag;
 		}
 
-		if (card.FindChild("LockIcon", true, false) is TextureRect lockIcon)
+		if (card.FindChild("LockIcon", true, false) is Control lockControl)
 		{
-			lockIcon.Visible = !isOwned && _lockIconTexture != null;
-			if (_lockIconTexture != null) lockIcon.Texture = _lockIconTexture;
+			lockControl.Visible = !isOwned && _lockIconTexture != null;
+			if (_lockIconTexture != null)
+			{
+				if (lockControl is TextureRect lockTexRect)
+				{
+					lockTexRect.Texture = _lockIconTexture;
+				}
+				else
+				{
+					if (lockControl.GetNodeOrNull<TextureRect>("Face") is TextureRect face) face.Texture = _lockIconTexture;
+					if (lockControl.GetNodeOrNull<TextureRect>("Shadow") is TextureRect shadow) shadow.Texture = _lockIconTexture;
+				}
+			}
 		}
 
 		if (card.FindChild("NameLabel", true, false) is Label nameLabel)
@@ -1518,10 +1504,16 @@ public partial class ShopScreen : Control
 
 		Color outlineColor = variant switch
 		{
-			ActionPillVariant.Cabbage => new Color(0.02f, 0.18f, 0.05f, 0.98f),
+			ActionPillVariant.Cabbage => new Color(0.24f, 0.10f, 0.02f, 0.98f),
 			ActionPillVariant.Owned => new Color(0.02f, 0.12f, 0.16f, 0.98f),
 			ActionPillVariant.CancelRed => new Color(0.28f, 0.02f, 0.02f, 0.98f),
-			_ => new Color(0.22f, 0.08f, 0.01f, 0.98f)
+			_ => new Color(0.02f, 0.14f, 0.20f, 0.98f)
+		};
+
+		Color labelColor = variant switch
+		{
+			ActionPillVariant.Gold => new Color(1f, 0.97f, 0.84f, 1f),
+			_ => new Color(1f, 0.99f, 0.96f, 1f)
 		};
 
 		if (pill.FindChild("IconBadge", true, false) is PanelContainer iconBadge)
@@ -1539,7 +1531,7 @@ public partial class ShopScreen : Control
 		if (pill.FindChild("CurrencyIcon", true, false) is TextureRect iconRect)
 		{
 			iconRect.Visible = currencyIcon != null;
-			int innerIcon = Mathf.Max(22, iconSize - 2);
+			int innerIcon = Mathf.Max(26, iconSize + 2);
 			iconRect.CustomMinimumSize = new Vector2(innerIcon, innerIcon);
 			if (currencyIcon != null) iconRect.Texture = currencyIcon;
 		}
@@ -1548,7 +1540,7 @@ public partial class ShopScreen : Control
 		{
 			priceLabel.Text = text;
 			priceLabel.AddThemeFontSizeOverride("font_size", fontSize);
-			priceLabel.AddThemeColorOverride("font_color", new Color(1f, 0.99f, 0.96f, 1f));
+			priceLabel.AddThemeColorOverride("font_color", labelColor);
 			priceLabel.AddThemeColorOverride("font_outline_color", outlineColor);
 			priceLabel.AddThemeConstantOverride("outline_size", 5);
 			priceLabel.AddThemeColorOverride("font_shadow_color", new Color(0f, 0f, 0f, 0.62f));
@@ -2507,18 +2499,8 @@ public partial class ShopScreen : Control
 
 	private void ShowToast(string message)
 	{
-		if (_toastBanner == null || _toastLabel == null || string.IsNullOrEmpty(message)) return;
-
-		_toastLabel.Text = message;
-		_toastBanner.Visible = true;
-		_toastBanner.Modulate = new Color(1, 1, 1, 0);
-
-		_toastTween?.Kill();
-		_toastTween = CreateTween();
-		_toastTween.TweenProperty(_toastBanner, "modulate:a", 1.0f, 0.18f);
-		_toastTween.TweenInterval(2.0f);
-		_toastTween.TweenProperty(_toastBanner, "modulate:a", 0.0f, 0.25f);
-		_toastTween.TweenCallback(Callable.From(() => _toastBanner.Visible = false));
+		if (_toastBanner != null) _toastBanner.Visible = false;
+		MobileUiHelper.ShowCenterToast(this, message);
 	}
 
 	private void AnimateModalOpen(Control modalRoot, Control dialogBox, ref Tween activeTween)

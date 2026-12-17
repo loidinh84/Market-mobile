@@ -37,6 +37,7 @@ public partial class PublicProfileModal : Control
 
 	// Header widgets
 	private TextureRect _avatarImg;
+	private TextureRect _avatarFrameOverlay;
 	private Panel _onlineDot;
 	private Label _nameLabel;
 	private Control _statusPillWrap;
@@ -163,6 +164,7 @@ public partial class PublicProfileModal : Control
 		{
 			_avatarImg.Texture = PlayerAvatarCatalog.GetTexture(PlayerAvatarCatalog.ClampIndex(fallbackAvatarStyleIndex));
 		}
+		ApplyHeaderAvatarFrame(0);
 		if (_onlineDot != null) _onlineDot.Visible = false;
 		if (_nameLabel != null)
 		{
@@ -303,6 +305,7 @@ public partial class PublicProfileModal : Control
 				PlayerCode = sample.DisplayCode,
 				DisplayName = sample.Name,
 				AvatarStyleIndex = sample.AvatarStyleIndex,
+				AvatarFrameIndex = sample.AvatarStyleIndex % PlayerAvatarFrameCatalog.UnlockedCount,
 				Level = Math.Max(1, sample.Level),
 				IsOnline = sample.IsOnline,
 				IsInMatch = sample.IsInMatch,
@@ -354,6 +357,7 @@ public partial class PublicProfileModal : Control
 				PlayerCode = data.PlayerId,
 				DisplayName = data.PlayerName,
 				AvatarStyleIndex = data.AvatarStyleIndex,
+				AvatarFrameIndex = data.AvatarFrameIndex,
 				Level = data.PlayerLevel,
 				IsOnline = true,
 				IsSelf = true,
@@ -409,6 +413,7 @@ public partial class PublicProfileModal : Control
 		{
 			_avatarImg.Texture = PlayerAvatarCatalog.GetTexture(PlayerAvatarCatalog.ClampIndex(dto.AvatarStyleIndex));
 		}
+		ApplyHeaderAvatarFrame(dto.AvatarFrameIndex);
 		if (_onlineDot != null)
 		{
 			_onlineDot.Visible = true;
@@ -725,6 +730,23 @@ public partial class PublicProfileModal : Control
 		return box;
 	}
 
+	private void ApplyHeaderAvatarFrame(int frameIndex)
+	{
+		int clamped = PlayerAvatarFrameCatalog.ClampIndex(frameIndex);
+		if (_avatarImg != null)
+		{
+			float inset = Mathf.Round(104f * PlayerAvatarFrameCatalog.GetInfo(clamped).InsetRatio);
+			_avatarImg.OffsetLeft = inset;
+			_avatarImg.OffsetTop = inset;
+			_avatarImg.OffsetRight = -inset;
+			_avatarImg.OffsetBottom = -inset;
+		}
+		if (_avatarFrameOverlay != null)
+		{
+			PlayerAvatarFrameCatalog.ApplyFrame(_avatarFrameOverlay, clamped);
+		}
+	}
+
 	private void RebuildCharactersSection(PublicProfileDataDto dto)
 	{
 		if (_charactersSectionBody == null) return;
@@ -748,37 +770,72 @@ public partial class PublicProfileModal : Control
 		}
 
 		var allDefaults = PlayerDataManager.CreateDefaultCharacters();
-		if (_charactersCountLabel != null)
-		{
-			_charactersCountLabel.Text = $"Sở hữu {ownedMap.Count}/{allDefaults.Length}";
-		}
-
-		var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-		row.AddThemeConstantOverride("separation", 18);
-		_charactersSectionBody.AddChild(row);
-
+		var ownedList = new List<(CharacterProfile Profile, PublicProfileCharacterDto Owned)>();
 		foreach (var ch in allDefaults)
 		{
-			bool owned = ownedMap.TryGetValue(ch.Id, out var ownedInfo);
-			bool isEquipped = owned && dto.SelectedCharacterId.HasValue && dto.SelectedCharacterId.Value == ch.Id;
+			if (ownedMap.TryGetValue(ch.Id, out var ownedInfo))
+			{
+				ownedList.Add((ch, ownedInfo));
+			}
+		}
+
+		if (_charactersCountLabel != null)
+		{
+			_charactersCountLabel.Text = $"Sở hữu: {ownedList.Count}";
+		}
+
+		if (ownedList.Count == 0)
+		{
+			var emptyLbl = new Label
+			{
+				Text = "Chưa sở hữu nhân vật nào.",
+				HorizontalAlignment = HorizontalAlignment.Center,
+				VerticalAlignment = VerticalAlignment.Center,
+				CustomMinimumSize = new Vector2(0, 120),
+				SizeFlagsHorizontal = SizeFlags.ExpandFill
+			};
+			if (BodyFont != null) emptyLbl.AddThemeFontOverride("font", BodyFont);
+			emptyLbl.AddThemeFontSizeOverride("font_size", 24);
+			emptyLbl.AddThemeColorOverride("font_color", new Color(0.76f, 0.86f, 0.88f, 0.82f));
+			_charactersSectionBody.AddChild(emptyLbl);
+			return;
+		}
+
+		var charScroll = new ScrollContainer
+		{
+			CustomMinimumSize = new Vector2(0, 184),
+			SizeFlagsHorizontal = SizeFlags.ExpandFill,
+			VerticalScrollMode = ScrollContainer.ScrollMode.Disabled,
+			HorizontalScrollMode = ScrollContainer.ScrollMode.Auto
+		};
+		_charactersSectionBody.AddChild(charScroll);
+
+		var row = new HBoxContainer
+		{
+			Alignment = BoxContainer.AlignmentMode.Begin,
+			SizeFlagsVertical = SizeFlags.ShrinkCenter
+		};
+		row.AddThemeConstantOverride("separation", 18);
+		charScroll.AddChild(row);
+
+		foreach (var item in ownedList)
+		{
+			var ch = item.Profile;
+			var ownedInfo = item.Owned;
 
 			var card = new PanelContainer
 			{
-				CustomMinimumSize = new Vector2(156, 178),
+				CustomMinimumSize = new Vector2(158, 178),
 				MouseFilter = MouseFilterEnum.Stop
 			};
 			card.AddThemeStyleboxOverride("panel", new StyleBoxFlat
 			{
-				BgColor = isEquipped
-					? new Color(0.18f, 0.28f, 0.22f, 0.95f)
-					: (owned ? new Color(0.05f, 0.20f, 0.26f, 0.92f) : new Color(0.04f, 0.11f, 0.15f, 0.65f)),
-				BorderColor = isEquipped
-					? new Color(1f, 0.86f, 0.36f, 0.98f)
-					: (owned ? new Color(0.78f, 0.68f, 0.40f, 0.62f) : new Color(0.36f, 0.46f, 0.50f, 0.32f)),
-				BorderWidthLeft = isEquipped ? 3 : 2,
-				BorderWidthTop = isEquipped ? 3 : 2,
-				BorderWidthRight = isEquipped ? 3 : 2,
-				BorderWidthBottom = isEquipped ? 3 : 2,
+				BgColor = new Color(0.05f, 0.20f, 0.26f, 0.92f),
+				BorderColor = new Color(0.84f, 0.72f, 0.42f, 0.68f),
+				BorderWidthLeft = 2,
+				BorderWidthTop = 2,
+				BorderWidthRight = 2,
+				BorderWidthBottom = 2,
 				CornerRadiusTopLeft = 14,
 				CornerRadiusTopRight = 14,
 				CornerRadiusBottomRight = 14,
@@ -801,7 +858,6 @@ public partial class PublicProfileModal : Control
 				ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
 				StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
 				SizeFlagsHorizontal = SizeFlags.ShrinkCenter,
-				Modulate = owned ? Colors.White : new Color(0.42f, 0.46f, 0.52f, 0.48f),
 				MouseFilter = MouseFilterEnum.Ignore
 			};
 			vb.AddChild(img);
@@ -811,31 +867,28 @@ public partial class PublicProfileModal : Control
 				Text = ch.Name,
 				HorizontalAlignment = HorizontalAlignment.Center,
 				TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
-				CustomMinimumSize = new Vector2(132, 0),
+				CustomMinimumSize = new Vector2(134, 0),
 				MouseFilter = MouseFilterEnum.Ignore
 			};
 			if (BodyFont != null) nameLbl.AddThemeFontOverride("font", BodyFont);
 			nameLbl.AddThemeFontSizeOverride("font_size", 21);
-			nameLbl.AddThemeColorOverride("font_color", owned ? new Color(1f, 0.96f, 0.84f, 1f) : new Color(0.62f, 0.70f, 0.74f, 0.62f));
+			nameLbl.AddThemeColorOverride("font_color", new Color(1f, 0.96f, 0.84f, 1f));
 			vb.AddChild(nameLbl);
 
-			string statusStr = isEquipped ? "Đang chọn" : (owned ? ch.Role : "Chưa mở");
 			var tagLbl = new Label
 			{
-				Text = statusStr,
+				Text = ch.Role,
 				HorizontalAlignment = HorizontalAlignment.Center,
 				MouseFilter = MouseFilterEnum.Ignore
 			};
 			if (BodyFont != null) tagLbl.AddThemeFontOverride("font", BodyFont);
 			tagLbl.AddThemeFontSizeOverride("font_size", 18);
-			tagLbl.AddThemeColorOverride("font_color", isEquipped
-				? new Color(1f, 0.88f, 0.36f, 1f)
-				: (owned ? new Color(0.56f, 0.92f, 0.82f, 0.92f) : new Color(0.54f, 0.60f, 0.64f, 0.56f)));
+			tagLbl.AddThemeColorOverride("font_color", new Color(0.56f, 0.92f, 0.82f, 0.92f));
 			vb.AddChild(tagLbl);
 
-			string tipDesc = owned && ownedInfo != null
+			string tipDesc = ownedInfo != null
 				? $"Vai trò: {ch.Role} · Nâng cấp: +{ownedInfo.DamageLevel} Sát thương · +{ownedInfo.HealthLevel} Máu · +{ownedInfo.DefenseLevel} Giáp"
-				: $"Vai trò: {ch.Role} · Chưa sở hữu";
+				: $"Vai trò: {ch.Role}";
 			MobileUiHelper.AttachHoldTooltip(card, ch.Name, tipDesc);
 			row.AddChild(card);
 		}
@@ -1349,18 +1402,16 @@ public partial class PublicProfileModal : Control
 		_avatarImg.OffsetRight = -8f;
 		_avatarImg.OffsetBottom = -8f;
 
-		if (TexAvatarGoldFrame != null)
+		_avatarFrameOverlay = new TextureRect
 		{
-			var avFrame = new TextureRect
-			{
-				Texture = TexAvatarGoldFrame,
-				ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-				StretchMode = TextureRect.StretchModeEnum.Scale,
-				MouseFilter = MouseFilterEnum.Ignore
-			};
-			avWrap.AddChild(avFrame);
-			avFrame.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-		}
+			Texture = TexAvatarGoldFrame,
+			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+			StretchMode = TextureRect.StretchModeEnum.Scale,
+			MouseFilter = MouseFilterEnum.Ignore
+		};
+		avWrap.AddChild(_avatarFrameOverlay);
+		_avatarFrameOverlay.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+		PlayerAvatarFrameCatalog.ApplyFrame(_avatarFrameOverlay, 0);
 
 		_onlineDot = new Panel
 		{

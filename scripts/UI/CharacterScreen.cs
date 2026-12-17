@@ -73,6 +73,11 @@ public partial class CharacterScreen : Control
     private int _stageSwipeTouchIndex = -1;
     private Vector2 _stageSwipeStartPos;
     private Tween _stageSlideTween;
+    private Tween _selectHeroAnimTween;
+    private Control _selectHeroFxLayer;
+    private Vector2 _selectHeroOrigPos;
+    private Vector2 _selectHeroOrigScale;
+    private bool _hasSelectHeroOrigTransform = false;
 
     // Responsive layout nodes
     private Node2D _characterDisplay;
@@ -107,6 +112,9 @@ public partial class CharacterScreen : Control
     private StyleBox _defaultBtnStyle;
     private StyleBox _confirmBtnStyle;
     private StyleBox _cancelModeBtnStyle;
+    private Button _selectCharBtn;
+    private StyleBox _selectBtnStyle;
+    private StyleBox _selectedBtnStyle;
 
     private CharacterProfile[] _characters;
     private PlayerDataManager _data;
@@ -121,7 +129,8 @@ public partial class CharacterScreen : Control
     // Avatar list nodes (tự mở rộng theo đúng số nhân vật trong PlayerDataManager, hiện tại 5 nhân vật)
     private readonly List<PanelContainer> _avatarCards = new();
     private readonly List<TextureRect> _avatarIcons = new();
-    private readonly List<TextureRect> _avatarLocks = new();
+    private readonly List<Control> _avatarLocks = new();
+    private readonly List<TextureRect> _avatarSelectedChecks = new();
     private readonly List<Button> _avatarButtons = new();
     private StyleBox _styleAvatarActive;
     private StyleBox _styleAvatarNormal;
@@ -145,7 +154,7 @@ public partial class CharacterScreen : Control
         public SkinItemMeta Meta { get; init; }
         public PanelContainer Card { get; init; }
         public TextureRect Icon { get; init; }
-        public TextureRect LockIcon { get; init; }
+        public Control LockIcon { get; init; }
     }
 
     private PanelContainer _cardOutfit;
@@ -310,6 +319,7 @@ public partial class CharacterScreen : Control
                 : _data.EquippedShopSkinId;
             _data.CurrenciesChanged += OnSharedCurrenciesChanged;
             _data.InventoryChanged += OnSharedInventoryChanged;
+            _data.SelectedCharacterChanged += OnSharedSelectedCharacterChanged;
             _data.RedDotSettingChanged += OnRedDotSettingChanged;
         }
         else
@@ -419,6 +429,7 @@ public partial class CharacterScreen : Control
         // Wire up signals
         if (_upgradeBtn != null) _upgradeBtn.Pressed += OnUpgradeBtnPressed;
         if (_resetUpgradeBtn != null) _resetUpgradeBtn.Pressed += UndoLastUpgrade;
+        SetupSelectCharacterActionRow();
 
         // Gắn tính năng nhấp nhả hoặc đè nút 3 giây để tăng liên tục với tần suất kiểm soát được
         if (_btnUpgradeDamage != null)
@@ -463,14 +474,13 @@ public partial class CharacterScreen : Control
             _tabSkins.Pressed += () => SwitchSubTab(1);
             if (GameCatalog.IsSkinsFeatureLocked)
             {
-                var lockTex = GD.Load<Texture2D>("res://assets/sprites/ui/character_ui/icons/icon_slot_lock.png");
-                if (lockTex != null)
-                {
-                    _tabSkins.Icon = lockTex;
-                    _tabSkins.ExpandIcon = true;
-                    _tabSkins.AddThemeConstantOverride("icon_max_width", 22);
-                    _tabSkins.AddThemeConstantOverride("h_separation", 8);
-                }
+                _tabSkins.Icon = null;
+                MobileUiHelper.AttachFloatingLockBadge(
+                    _tabSkins,
+                    new Vector2(38f, 48f),
+                    new Vector2(10f, -12f),
+                    rotation: -0.15f,
+                    zIndex: 0);
             }
         }
 
@@ -693,7 +703,12 @@ public partial class CharacterScreen : Control
         {
             _cardHat.TooltipText = $"{hatMeta.Name} — {hatMeta.Summary}";
             AddSkinCardNameOverlay(_cardHat, hatMeta.Name);
-            _skinCards.Add(new SkinCardWidget { Meta = hatMeta, Card = _cardHat, Icon = _hatTexture, LockIcon = _lockIcon });
+            if (_lockIcon != null) _lockIcon.Visible = false;
+            var hatLockLayer = _cardHat.GetNodeOrNull<Control>("LockLayer");
+            Control hatFloatingLock = hatLockLayer != null
+                ? MobileUiHelper.AttachFloatingLockBadge(hatLockLayer, new Vector2(42f, 54f), new Vector2(-12f, -12f))
+                : MobileUiHelper.AttachFloatingLockBadge(_cardHat, new Vector2(42f, 54f), new Vector2(-12f, -12f));
+            _skinCards.Add(new SkinCardWidget { Meta = hatMeta, Card = _cardHat, Icon = _hatTexture, LockIcon = hatFloatingLock });
             if (_btnHat != null) _btnHat.Pressed += () => OnSkinCardClicked(hatMeta);
         }
 
@@ -710,7 +725,13 @@ public partial class CharacterScreen : Control
                 extraCard.TooltipText = $"{skinMeta.Name} — {skinMeta.Summary}";
 
                 var iconRect = extraCard.GetNodeOrNull<TextureRect>("HatContent/HatTexture");
-                var lockRect = extraCard.GetNodeOrNull<TextureRect>("LockLayer/LockIcon");
+                var legacyLockRect = extraCard.GetNodeOrNull<TextureRect>("LockLayer/LockIcon");
+                if (legacyLockRect != null) legacyLockRect.Visible = false;
+                var extraLockLayer = extraCard.GetNodeOrNull<Control>("LockLayer");
+                Control extraFloatingLock = extraLockLayer?.GetNodeOrNull<Control>("FloatingLockBadge")
+                    ?? (extraLockLayer != null
+                        ? MobileUiHelper.AttachFloatingLockBadge(extraLockLayer, new Vector2(42f, 54f), new Vector2(-12f, -12f))
+                        : MobileUiHelper.AttachFloatingLockBadge(extraCard, new Vector2(42f, 54f), new Vector2(-12f, -12f)));
                 var btn = extraCard.GetNodeOrNull<Button>("HatBtn");
 
                 if (iconRect != null && !string.IsNullOrEmpty(skinMeta.IconPath))
@@ -734,7 +755,7 @@ public partial class CharacterScreen : Control
                     Meta = skinMeta,
                     Card = extraCard,
                     Icon = iconRect,
-                    LockIcon = lockRect
+                    LockIcon = extraFloatingLock
                 });
             }
         }
@@ -813,12 +834,455 @@ public partial class CharacterScreen : Control
         }
     }
 
+    private void SetupSelectCharacterActionRow()
+    {
+        if (_upgradeBtn == null) return;
+        var bodyVBox = _upgradeBtn.GetParent() as VBoxContainer;
+        if (bodyVBox == null) return;
+
+        var selectTex = GD.Load<Texture2D>("res://assets/sprites/ui/inventory_ui/tabs_buttons/btn_open_gift.png");
+        if (selectTex != null)
+        {
+            _selectBtnStyle = new StyleBoxTexture
+            {
+                Texture = selectTex,
+                TextureMarginLeft = 42,
+                TextureMarginTop = 16,
+                TextureMarginRight = 42,
+                TextureMarginBottom = 16,
+                ContentMarginLeft = 24,
+                ContentMarginRight = 24,
+                ContentMarginTop = 12,
+                ContentMarginBottom = 11
+            };
+        }
+
+        var selectedTex = GD.Load<Texture2D>("res://assets/sprites/ui/inventory_ui/tabs_buttons/btn_badge_teal.png");
+        if (selectedTex != null)
+        {
+            _selectedBtnStyle = new StyleBoxTexture
+            {
+                Texture = selectedTex,
+                TextureMarginLeft = 36,
+                TextureMarginTop = 16,
+                TextureMarginRight = 36,
+                TextureMarginBottom = 16,
+                ContentMarginLeft = 24,
+                ContentMarginRight = 24,
+                ContentMarginTop = 12,
+                ContentMarginBottom = 11,
+                ModulateColor = new Color(0.76f, 0.86f, 0.86f, 0.88f)
+            };
+        }
+
+        int btnIdx = _upgradeBtn.GetIndex();
+        var actionRow = new HBoxContainer
+        {
+            Name = "ActionButtonsRow",
+            Alignment = BoxContainer.AlignmentMode.Center,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill
+        };
+        actionRow.AddThemeConstantOverride("separation", 18);
+
+        bodyVBox.RemoveChild(_upgradeBtn);
+        bodyVBox.AddChild(actionRow);
+        bodyVBox.MoveChild(actionRow, btnIdx);
+
+        _selectCharBtn = new Button
+        {
+            Name = "SelectCharBtn",
+            Text = "Chọn",
+            CustomMinimumSize = new Vector2(236, 86),
+            SizeFlagsVertical = SizeFlags.ShrinkCenter,
+            FocusMode = FocusModeEnum.None,
+            MouseDefaultCursorShape = CursorShape.PointingHand
+        };
+        if (_orcishFont != null) _selectCharBtn.AddThemeFontOverride("font", _orcishFont);
+        _selectCharBtn.AddThemeFontSizeOverride("font_size", 34);
+        _selectCharBtn.AddThemeColorOverride("font_color", new Color(1f, 0.99f, 0.94f, 1f));
+        _selectCharBtn.AddThemeColorOverride("font_hover_color", Colors.White);
+        _selectCharBtn.AddThemeColorOverride("font_pressed_color", new Color(0.95f, 0.98f, 0.95f, 1f));
+        _selectCharBtn.AddThemeColorOverride("font_disabled_color", new Color(0.86f, 0.96f, 0.94f, 0.90f));
+        _selectCharBtn.AddThemeColorOverride("font_outline_color", new Color(0.06f, 0.24f, 0.12f, 0.95f));
+        _selectCharBtn.AddThemeConstantOverride("outline_size", 4);
+        _selectCharBtn.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+        _selectCharBtn.Pressed += OnSelectCharacterBtnPressed;
+
+        _upgradeBtn.CustomMinimumSize = new Vector2(286, 86);
+        _upgradeBtn.AddThemeFontSizeOverride("font_size", 36);
+
+        actionRow.AddChild(_selectCharBtn);
+        actionRow.AddChild(_upgradeBtn);
+    }
+
+    private void OnSelectCharacterBtnPressed()
+    {
+        if (_characters == null || _selectedCharIndex < 0 || _selectedCharIndex >= _characters.Length) return;
+        var ch = _characters[_selectedCharIndex];
+        if (ch == null || !ch.IsUnlocked) return;
+
+        bool isSearching = (RealtimeMatchClient.Instance?.ActiveCustomRoom?.IsSearching ?? false)
+            || (GetTree()?.CurrentScene is LobbyScreen lobby && lobby.IsAnySearchActive());
+        if (isSearching)
+        {
+            MobileUiHelper.HapticHeavy();
+            MobileUiHelper.ShowCenterToast(this, "Đang tìm trận — không thể đổi nhân vật lúc này!");
+            return;
+        }
+
+        if (_data != null)
+        {
+            if (_data.SelectedCharacterIndex == _selectedCharIndex) return;
+            _data.SetSelectedCharacter(_selectedCharIndex);
+        }
+
+        MobileUiHelper.HapticMedium();
+        PlayHeroSignatureSelectAnimation(ch.Id);
+
+        ApplyAvatarVisuals();
+        UpdateSelectCharacterButtonState();
+    }
+
+    private void StopHeroSignatureSelectAnimation(bool restoreTransform = true)
+    {
+        if (_selectHeroAnimTween != null && _selectHeroAnimTween.IsValid())
+        {
+            _selectHeroAnimTween.Kill();
+        }
+        _selectHeroAnimTween = null;
+
+        if (restoreTransform && _hasSelectHeroOrigTransform && _characterDisplay != null && IsInstanceValid(_characterDisplay))
+        {
+            _characterDisplay.Position = _selectHeroOrigPos;
+            _characterDisplay.Rotation = 0f;
+            _characterDisplay.Scale = _selectHeroOrigScale;
+        }
+        _hasSelectHeroOrigTransform = false;
+
+        if (_selectHeroFxLayer != null && IsInstanceValid(_selectHeroFxLayer))
+        {
+            foreach (Node child in _selectHeroFxLayer.GetChildren())
+            {
+                child.QueueFree();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Mỗi nhân vật có hoạt ảnh đặc trưng riêng khi bấm nút "Chọn" (kèm hiệu ứng ánh sáng/hạt quanh bệ),
+    /// thay vì chỉ phóng to thu nhỏ đơn điệu.
+    /// </summary>
+    private void PlayHeroSignatureSelectAnimation(int characterId)
+    {
+        if (_characterDisplay == null || !IsInstanceValid(_characterDisplay)) return;
+        StopHeroSignatureSelectAnimation(restoreTransform: true);
+
+        _selectHeroOrigPos = _characterDisplay.Position;
+        _selectHeroOrigScale = _characterDisplay.Scale;
+        _hasSelectHeroOrigTransform = true;
+
+        var pos0 = _selectHeroOrigPos;
+        var scl0 = _selectHeroOrigScale;
+        var baseMod = _characterDisplay.Modulate;
+
+        if (_selectHeroFxLayer == null || !IsInstanceValid(_selectHeroFxLayer))
+        {
+            _selectHeroFxLayer = new Control
+            {
+                Name = "SelectHeroFxLayer",
+                MouseFilter = MouseFilterEnum.Ignore
+            };
+            AddChild(_selectHeroFxLayer);
+            _selectHeroFxLayer.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        }
+
+        // Tâm chân nhân vật trên bệ để phát sóng/hạt VFX
+        Vector2 pedestalCenter = _pedestal != null
+            ? _pedestal.Position + new Vector2(_pedestal.Size.X * 0.5f, _pedestal.Size.Y * 0.44f)
+            : pos0 + new Vector2(0f, 160f);
+
+        var tw = CreateTween();
+        _selectHeroAnimTween = tw;
+
+        switch (characterId)
+        {
+            case 0: // Bà Bảy: Lấy đà ngả nhẹ rồi vung nồi đập chấn động sóng vàng-ngọc + bùng tia sáng
+            {
+                tw.TweenProperty(_characterDisplay, "rotation", Mathf.DegToRad(-7f), 0.11f).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+                tw.Parallel().TweenProperty(_characterDisplay, "scale", new Vector2(scl0.X * 1.04f, scl0.Y * 0.94f), 0.11f);
+                tw.Parallel().TweenProperty(_characterDisplay, "position:y", pos0.Y + 12f, 0.11f);
+
+                tw.TweenProperty(_characterDisplay, "rotation", Mathf.DegToRad(6f), 0.10f).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+                tw.Parallel().TweenProperty(_characterDisplay, "scale", new Vector2(scl0.X * 0.96f, scl0.Y * 1.07f), 0.10f);
+                tw.Parallel().TweenProperty(_characterDisplay, "position:y", pos0.Y - 26f, 0.10f);
+                tw.TweenCallback(Callable.From(() =>
+                {
+                    SpawnSelectShockwaveRing(pedestalCenter, new Color(1.0f, 0.86f, 0.36f, 0.92f), 260f, 0.44f);
+                    SpawnSelectBurstParticles(pedestalCenter - new Vector2(0, 60f), new Color(1f, 0.92f, 0.52f, 1f), new Color(0.55f, 0.98f, 0.72f, 1f), 14, riseSpeed: 120f);
+                }));
+
+                tw.TweenProperty(_characterDisplay, "rotation", 0f, 0.22f).SetTrans(Tween.TransitionType.Elastic).SetEase(Tween.EaseType.Out);
+                tw.Parallel().TweenProperty(_characterDisplay, "scale", scl0, 0.22f).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+                tw.Parallel().TweenProperty(_characterDisplay, "position", pos0, 0.20f).SetTrans(Tween.TransitionType.Bounce).SetEase(Tween.EaseType.Out);
+                break;
+            }
+            case 1: // Chú Tư Bán Cá (Đỡ đòn): Dậm chân khóa khiên vững bàn thạch + vòng chắn xanh thép
+            {
+                tw.TweenProperty(_characterDisplay, "position:y", pos0.Y - 28f, 0.12f).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+                tw.Parallel().TweenProperty(_characterDisplay, "scale", new Vector2(scl0.X * 0.95f, scl0.Y * 1.05f), 0.12f);
+
+                tw.TweenProperty(_characterDisplay, "position:y", pos0.Y + 14f, 0.09f).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.In);
+                tw.Parallel().TweenProperty(_characterDisplay, "scale", new Vector2(scl0.X * 1.09f, scl0.Y * 0.91f), 0.09f);
+                tw.TweenCallback(Callable.From(() =>
+                {
+                    SpawnSelectShockwaveRing(pedestalCenter, new Color(0.42f, 0.84f, 1.0f, 0.96f), 300f, 0.48f);
+                    SpawnSelectShockwaveRing(pedestalCenter, new Color(0.84f, 0.95f, 1.0f, 0.85f), 210f, 0.34f);
+                    SpawnSelectBurstParticles(pedestalCenter - new Vector2(0, 40f), new Color(0.46f, 0.88f, 1f, 1f), new Color(0.92f, 0.98f, 1f, 1f), 12, riseSpeed: 90f);
+                }));
+
+                tw.TweenProperty(_characterDisplay, "position", pos0, 0.24f).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+                tw.Parallel().TweenProperty(_characterDisplay, "scale", scl0, 0.24f).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+                break;
+            }
+            case 2: // Bé Ba Bán Hoa (Xạ thủ): Nhún nhảy uyển chuyển nghiêng mình tung mưa cánh hoa đào
+            {
+                tw.TweenProperty(_characterDisplay, "position:y", pos0.Y - 34f, 0.14f).SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.Out);
+                tw.Parallel().TweenProperty(_characterDisplay, "rotation", Mathf.DegToRad(-9f), 0.14f);
+                tw.TweenCallback(Callable.From(() =>
+                {
+                    SpawnSelectShockwaveRing(pedestalCenter, new Color(1.0f, 0.60f, 0.78f, 0.88f), 250f, 0.46f);
+                    SpawnSelectBurstParticles(pos0 - new Vector2(0, 20f), new Color(1.0f, 0.56f, 0.76f, 1f), new Color(1.0f, 0.86f, 0.62f, 1f), 18, riseSpeed: 150f);
+                }));
+
+                tw.TweenProperty(_characterDisplay, "position:y", pos0.Y - 12f, 0.14f).SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
+                tw.Parallel().TweenProperty(_characterDisplay, "rotation", Mathf.DegToRad(8f), 0.14f);
+
+                tw.TweenProperty(_characterDisplay, "position", pos0, 0.20f).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+                tw.Parallel().TweenProperty(_characterDisplay, "rotation", 0f, 0.20f).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+                break;
+            }
+            case 3: // Cậu Năm Shipper (Sát thủ - Vào số 3!): Lướt tia chớp ngang hỏa tốc kèm dư ảnh cam-vàng
+            {
+                tw.TweenProperty(_characterDisplay, "position:x", pos0.X - 44f, 0.08f).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
+                tw.Parallel().TweenProperty(_characterDisplay, "rotation", Mathf.DegToRad(-10f), 0.08f);
+                tw.Parallel().TweenProperty(_characterDisplay, "modulate", new Color(1.22f, 0.94f, 0.72f, 0.82f), 0.08f);
+                tw.TweenCallback(Callable.From(() =>
+                {
+                    SpawnSelectSpeedStreaks(pos0, new Color(1.0f, 0.56f, 0.16f, 0.92f), new Color(1.0f, 0.90f, 0.42f, 0.95f));
+                }));
+
+                tw.TweenProperty(_characterDisplay, "position:x", pos0.X + 38f, 0.09f).SetTrans(Tween.TransitionType.Expo).SetEase(Tween.EaseType.Out);
+                tw.Parallel().TweenProperty(_characterDisplay, "rotation", Mathf.DegToRad(11f), 0.09f);
+                tw.Parallel().TweenProperty(_characterDisplay, "scale", new Vector2(scl0.X * 1.07f, scl0.Y * 0.95f), 0.09f);
+                tw.TweenCallback(Callable.From(() =>
+                {
+                    SpawnSelectShockwaveRing(pedestalCenter, new Color(1.0f, 0.62f, 0.20f, 0.94f), 280f, 0.36f);
+                    SpawnSelectBurstParticles(pos0, new Color(1.0f, 0.64f, 0.18f, 1f), new Color(1.0f, 0.94f, 0.48f, 1f), 14, riseSpeed: 80f);
+                }));
+
+                tw.TweenProperty(_characterDisplay, "position", pos0, 0.18f).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+                tw.Parallel().TweenProperty(_characterDisplay, "rotation", 0f, 0.18f);
+                tw.Parallel().TweenProperty(_characterDisplay, "scale", scl0, 0.18f);
+                tw.Parallel().TweenProperty(_characterDisplay, "modulate", baseMod, 0.18f);
+                break;
+            }
+            case 4: // Tý Chuột (Cướp bóc): Nhảy kép lanh lẹ né trái-phải + tung tia vàng lá lấp lánh
+            {
+                tw.TweenProperty(_characterDisplay, "position", pos0 + new Vector2(-24f, -38f), 0.10f).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+                tw.Parallel().TweenProperty(_characterDisplay, "rotation", Mathf.DegToRad(-12f), 0.10f);
+
+                tw.TweenProperty(_characterDisplay, "position", pos0 + new Vector2(22f, -26f), 0.11f).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.InOut);
+                tw.Parallel().TweenProperty(_characterDisplay, "rotation", Mathf.DegToRad(11f), 0.11f);
+                tw.TweenCallback(Callable.From(() =>
+                {
+                    SpawnSelectShockwaveRing(pedestalCenter, new Color(0.45f, 0.98f, 0.64f, 0.90f), 240f, 0.38f);
+                    SpawnSelectBurstParticles(pos0 - new Vector2(0, 10f), new Color(1.0f, 0.88f, 0.28f, 1f), new Color(0.46f, 0.98f, 0.66f, 1f), 16, riseSpeed: 135f);
+                }));
+
+                tw.TweenProperty(_characterDisplay, "position", pos0 + new Vector2(0f, 8f), 0.08f).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
+                tw.Parallel().TweenProperty(_characterDisplay, "scale", new Vector2(scl0.X * 1.07f, scl0.Y * 0.92f), 0.08f);
+                tw.Parallel().TweenProperty(_characterDisplay, "rotation", 0f, 0.08f);
+
+                tw.TweenProperty(_characterDisplay, "position", pos0, 0.16f).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+                tw.Parallel().TweenProperty(_characterDisplay, "scale", scl0, 0.16f).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+                break;
+            }
+            default: // Ông Chín Bán Kem (Khống chế - Băng giá): Nhấc nhẹ thanh thoát + lóe sáng băng lam & bão bông tuyết
+            {
+                tw.TweenProperty(_characterDisplay, "position:y", pos0.Y - 24f, 0.16f).SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.Out);
+                tw.Parallel().TweenProperty(_characterDisplay, "rotation", Mathf.DegToRad(-5f), 0.16f);
+                tw.Parallel().TweenProperty(_characterDisplay, "modulate", new Color(0.84f, 1.12f, 1.24f, 1f), 0.16f);
+                tw.TweenCallback(Callable.From(() =>
+                {
+                    SpawnSelectShockwaveRing(pedestalCenter, new Color(0.54f, 0.92f, 1.0f, 0.95f), 290f, 0.48f);
+                    SpawnSelectShockwaveRing(pedestalCenter, new Color(0.88f, 0.98f, 1.0f, 0.85f), 190f, 0.34f);
+                    SpawnSelectBurstParticles(pos0 - new Vector2(0, 30f), new Color(0.58f, 0.94f, 1.0f, 1f), new Color(0.95f, 0.99f, 1.0f, 1f), 18, riseSpeed: 110f);
+                }));
+
+                tw.TweenProperty(_characterDisplay, "position", pos0, 0.24f).SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
+                tw.Parallel().TweenProperty(_characterDisplay, "rotation", 0f, 0.24f);
+                tw.Parallel().TweenProperty(_characterDisplay, "modulate", baseMod, 0.26f);
+                break;
+            }
+        }
+
+        tw.TweenCallback(Callable.From(() =>
+        {
+            _hasSelectHeroOrigTransform = false;
+            _selectHeroAnimTween = null;
+        }));
+    }
+
+    private void SpawnSelectShockwaveRing(Vector2 center, Color ringColor, float endWidth, float duration)
+    {
+        if (_selectHeroFxLayer == null || !IsInstanceValid(_selectHeroFxLayer)) return;
+        float startW = 64f;
+        float startH = 22f;
+        float endH = endWidth * 0.32f;
+
+        var ring = new Panel
+        {
+            MouseFilter = MouseFilterEnum.Ignore,
+            Size = new Vector2(startW, startH),
+            Position = center - new Vector2(startW * 0.5f, startH * 0.5f),
+            Modulate = new Color(1f, 1f, 1f, 0.95f)
+        };
+        ring.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+        {
+            BgColor = new Color(ringColor.R, ringColor.G, ringColor.B, 0.16f),
+            BorderColor = ringColor,
+            BorderWidthLeft = 4,
+            BorderWidthTop = 3,
+            BorderWidthRight = 4,
+            BorderWidthBottom = 3,
+            CornerRadiusTopLeft = 180,
+            CornerRadiusTopRight = 180,
+            CornerRadiusBottomRight = 180,
+            CornerRadiusBottomLeft = 180
+        });
+        _selectHeroFxLayer.AddChild(ring);
+
+        var tw = ring.CreateTween().SetParallel(true);
+        tw.TweenProperty(ring, "size", new Vector2(endWidth, endH), duration).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+        tw.TweenProperty(ring, "position", center - new Vector2(endWidth * 0.5f, endH * 0.5f), duration).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+        tw.TweenProperty(ring, "modulate:a", 0f, duration).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
+        tw.Chain().TweenCallback(Callable.From(() => { if (IsInstanceValid(ring)) ring.QueueFree(); }));
+    }
+
+    private void SpawnSelectBurstParticles(Vector2 origin, Color colA, Color colB, int count, float riseSpeed)
+    {
+        if (_selectHeroFxLayer == null || !IsInstanceValid(_selectHeroFxLayer)) return;
+        var rng = new RandomNumberGenerator();
+        rng.Randomize();
+
+        for (int i = 0; i < count; i++)
+        {
+            float sz = rng.RandfRange(10f, 18f);
+            Color c = (i % 2 == 0) ? colA : colB;
+            var dot = new Panel
+            {
+                MouseFilter = MouseFilterEnum.Ignore,
+                Size = new Vector2(sz, sz),
+                PivotOffset = new Vector2(sz * 0.5f, sz * 0.5f),
+                Position = origin + new Vector2(rng.RandfRange(-36f, 36f), rng.RandfRange(-28f, 28f)),
+                Rotation = rng.RandfRange(0f, Mathf.Tau)
+            };
+            dot.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+            {
+                BgColor = c,
+                CornerRadiusTopLeft = (i % 3 == 0) ? 2 : 12,
+                CornerRadiusTopRight = (i % 3 == 0) ? 2 : 12,
+                CornerRadiusBottomRight = (i % 3 == 0) ? 2 : 12,
+                CornerRadiusBottomLeft = (i % 3 == 0) ? 2 : 12
+            });
+            _selectHeroFxLayer.AddChild(dot);
+
+            float angle = rng.RandfRange(0f, Mathf.Tau);
+            float dist = rng.RandfRange(70f, 165f);
+            Vector2 targetPos = dot.Position + new Vector2(Mathf.Cos(angle) * dist, Mathf.Sin(angle) * dist * 0.65f - riseSpeed);
+            float dur = rng.RandfRange(0.36f, 0.58f);
+
+            var tw = dot.CreateTween().SetParallel(true);
+            tw.TweenProperty(dot, "position", targetPos, dur).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+            tw.TweenProperty(dot, "rotation", dot.Rotation + rng.RandfRange(-3f, 3f), dur);
+            tw.TweenProperty(dot, "scale", new Vector2(0.25f, 0.25f), dur).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
+            tw.TweenProperty(dot, "modulate:a", 0f, dur).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
+            tw.Chain().TweenCallback(Callable.From(() => { if (IsInstanceValid(dot)) dot.QueueFree(); }));
+        }
+    }
+
+    private void SpawnSelectSpeedStreaks(Vector2 center, Color colA, Color colB)
+    {
+        if (_selectHeroFxLayer == null || !IsInstanceValid(_selectHeroFxLayer)) return;
+        float[] yOffsets = { -110f, -45f, 20f, 85f };
+        for (int i = 0; i < yOffsets.Length; i++)
+        {
+            var streak = new ColorRect
+            {
+                MouseFilter = MouseFilterEnum.Ignore,
+                Color = (i % 2 == 0) ? colA : colB,
+                Size = new Vector2(150f + i * 24f, 6f),
+                Position = new Vector2(center.X - 180f, center.Y + yOffsets[i])
+            };
+            _selectHeroFxLayer.AddChild(streak);
+            var tw = streak.CreateTween().SetParallel(true);
+            tw.TweenProperty(streak, "position:x", center.X + 160f, 0.24f).SetTrans(Tween.TransitionType.Expo).SetEase(Tween.EaseType.Out);
+            tw.TweenProperty(streak, "modulate:a", 0f, 0.26f).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
+            tw.Chain().TweenCallback(Callable.From(() => { if (IsInstanceValid(streak)) streak.QueueFree(); }));
+        }
+    }
+
+    private void OnSharedSelectedCharacterChanged(int index)
+    {
+        if (!IsInstanceValid(this) || !IsInsideTree()) return;
+        ApplyAvatarVisuals();
+        UpdateSelectCharacterButtonState();
+    }
+
+    private void UpdateSelectCharacterButtonState()
+    {
+        if (_selectCharBtn == null) return;
+
+        bool hasChar = _characters != null && _selectedCharIndex >= 0 && _selectedCharIndex < _characters.Length;
+        var ch = hasChar ? _characters[_selectedCharIndex] : null;
+        bool showSelect = !_isUpgradeMode && ch != null && ch.IsUnlocked;
+
+        _selectCharBtn.Visible = showSelect;
+        if (_upgradeBtn != null)
+        {
+            _upgradeBtn.CustomMinimumSize = showSelect ? new Vector2(286, 86) : new Vector2(356, 90);
+        }
+        if (!showSelect) return;
+
+        int equippedIdx = _data?.SelectedCharacterIndex ?? 0;
+        bool isAlreadySelected = equippedIdx == _selectedCharIndex;
+
+        _selectCharBtn.Text = isAlreadySelected ? "Đã chọn" : "Chọn";
+        _selectCharBtn.Disabled = isAlreadySelected;
+        _selectCharBtn.MouseDefaultCursorShape = isAlreadySelected ? CursorShape.Arrow : CursorShape.PointingHand;
+
+        StyleBox st = isAlreadySelected ? (_selectedBtnStyle ?? _defaultBtnStyle) : (_selectBtnStyle ?? _defaultBtnStyle);
+        if (st != null)
+        {
+            _selectCharBtn.AddThemeStyleboxOverride("normal", st);
+            _selectCharBtn.AddThemeStyleboxOverride("hover", st);
+            _selectCharBtn.AddThemeStyleboxOverride("pressed", st);
+            _selectCharBtn.AddThemeStyleboxOverride("disabled", st);
+        }
+        _selectCharBtn.AddThemeColorOverride("font_outline_color", isAlreadySelected
+            ? new Color(0.03f, 0.16f, 0.20f, 0.92f)
+            : new Color(0.06f, 0.24f, 0.12f, 0.95f));
+    }
+
     private void SetupAvatarsAndLockedOverlay()
     {
         _avatarCards.Clear();
         _avatarIcons.Clear();
         _avatarLocks.Clear();
+        _avatarSelectedChecks.Clear();
         _avatarButtons.Clear();
+
+        var checkIconTex = GD.Load<Texture2D>("res://assets/sprites/ui/shop_ui/icons/icon_check_owned.png");
 
         int totalChars = _characters?.Length ?? 0;
         var templateCard = _avatarList?.GetNodeOrNull<PanelContainer>("Avatar4")
@@ -841,22 +1305,63 @@ public partial class CharacterScreen : Control
             _avatarCards.Add(card);
             if (card != null)
             {
-                card.ClipContents = true;
+                card.ClipContents = false;
                 var icon = card.GetNodeOrNull<TextureRect>("AvatarIcon");
-                var lockIcon = card.GetNodeOrNull<TextureRect>("LockCenter/LockIcon");
+                var legacyLockCenter = card.GetNodeOrNull<Control>("LockCenter");
+                if (legacyLockCenter != null) legacyLockCenter.Visible = false;
                 var btn = card.GetNodeOrNull<Button>("AvatarBtn");
                 if (icon != null)
                 {
                     icon.ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize;
                     icon.StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered;
                 }
-                if (lockIcon != null)
-                {
-                    lockIcon.CustomMinimumSize = new Vector2(36, 46);
-                }
+                var floatingLock = MobileUiHelper.AttachFloatingLockBadge(
+                    card,
+                    new Vector2(32f, 42f),
+                    new Vector2(-9f, -11f),
+                    rotation: -0.15f,
+                    zIndex: 0);
                 _avatarIcons.Add(icon);
-                _avatarLocks.Add(lockIcon);
+                _avatarLocks.Add(floatingLock);
                 _avatarButtons.Add(btn);
+
+                TextureRect checkBadge = null;
+                if (checkIconTex != null)
+                {
+                    var badgeLayer = card.GetNodeOrNull<Control>("FloatingLockLayer");
+                    if (badgeLayer == null)
+                    {
+                        badgeLayer = new Control
+                        {
+                            Name = "FloatingLockLayer",
+                            ClipContents = false,
+                            MouseFilter = MouseFilterEnum.Ignore
+                        };
+                        card.AddChild(badgeLayer);
+                    }
+                    var existingCheck = badgeLayer.GetNodeOrNull<TextureRect>("SelectedCheckBadge");
+                    if (existingCheck != null)
+                    {
+                        badgeLayer.RemoveChild(existingCheck);
+                        existingCheck.QueueFree();
+                    }
+                    checkBadge = new TextureRect
+                    {
+                        Name = "SelectedCheckBadge",
+                        Texture = checkIconTex,
+                        ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                        StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                        Visible = false,
+                        MouseFilter = MouseFilterEnum.Ignore
+                    };
+                    badgeLayer.AddChild(checkBadge);
+                    checkBadge.SetAnchorsPreset(LayoutPreset.BottomRight);
+                    checkBadge.OffsetLeft = -24f;
+                    checkBadge.OffsetTop = -24f;
+                    checkBadge.OffsetRight = 6f;
+                    checkBadge.OffsetBottom = 6f;
+                }
+                _avatarSelectedChecks.Add(checkBadge);
 
                 if (i == 0) _styleAvatarActive = card.GetThemeStylebox("panel");
                 if (i == 1) _styleAvatarNormal = card.GetThemeStylebox("panel");
@@ -870,6 +1375,7 @@ public partial class CharacterScreen : Control
             {
                 _avatarIcons.Add(null);
                 _avatarLocks.Add(null);
+                _avatarSelectedChecks.Add(null);
                 _avatarButtons.Add(null);
             }
         }
@@ -896,6 +1402,7 @@ public partial class CharacterScreen : Control
     private void SelectCharacter(int index, bool animate = true)
     {
         if (index < 0 || index >= _characters.Length) return;
+        StopHeroSignatureSelectAnimation(restoreTransform: true);
 
         // Reset các điểm nâng cấp chưa xác nhận của nhân vật trước
         if (_isUpgradeMode)
@@ -912,10 +1419,6 @@ public partial class CharacterScreen : Control
 
         _selectedCharIndex = index;
         var character = _characters[index];
-        if (character.IsUnlocked)
-        {
-            _data?.SetSelectedCharacter(index);
-        }
 
         // Cập nhật tên và vai trò
         if (_nameValueLabel != null) _nameValueLabel.Text = character.Name;
@@ -1002,6 +1505,7 @@ public partial class CharacterScreen : Control
     private void ApplyAvatarVisuals()
     {
         int count = Mathf.Min(_avatarCards.Count, _characters?.Length ?? 0);
+        int equippedIdx = _data?.SelectedCharacterIndex ?? 0;
         for (int i = 0; i < count; i++)
         {
             var card = _avatarCards[i];
@@ -1016,6 +1520,11 @@ public partial class CharacterScreen : Control
                 lockIcon.Visible = !_characters[i].IsUnlocked;
             }
 
+            if (i < _avatarSelectedChecks.Count && _avatarSelectedChecks[i] != null)
+            {
+                _avatarSelectedChecks[i].Visible = _characters[i].IsUnlocked && i == equippedIdx;
+            }
+
             var avatarIcon = _avatarIcons[i];
             if (avatarIcon != null)
             {
@@ -1026,6 +1535,8 @@ public partial class CharacterScreen : Control
                     : new Color(0.45f, 0.45f, 0.55f, 0.8f);
             }
         }
+
+        UpdateSelectCharacterButtonState();
     }
 
     private void OnBuyCurrentCharacterClicked()
@@ -1655,12 +2166,14 @@ public partial class CharacterScreen : Control
         foreach (var pt in _pedestalParticleTweens) pt?.Kill();
         _pedestalParticleTweens.Clear();
         _stageSlideTween?.Kill();
+        StopHeroSignatureSelectAnimation(restoreTransform: false);
         _quickBuyTween?.Kill();
         _failModalTween?.Kill();
         if (_data != null)
         {
             _data.CurrenciesChanged -= OnSharedCurrenciesChanged;
             _data.InventoryChanged -= OnSharedInventoryChanged;
+            _data.SelectedCharacterChanged -= OnSharedSelectedCharacterChanged;
             _data.RedDotSettingChanged -= OnRedDotSettingChanged;
         }
         if (GetViewport() != null)
@@ -1802,6 +2315,7 @@ public partial class CharacterScreen : Control
         {
             ResetAllCumulativeBonuses();
         }
+        UpdateSelectCharacterButtonState();
     }
 
     private void SetUpgradeButtonsState(bool enabled)
@@ -1960,11 +2474,13 @@ public partial class CharacterScreen : Control
         }
 
         UpdateUpgradeBreadcrumbDot();
+        UpdateSelectCharacterButtonState();
     }
 
     private void OnRedDotSettingChanged(bool enabled)
     {
         UpdateUpgradeBreadcrumbDot();
+        UpdateSelectCharacterButtonState();
     }
 
     private void UpdateUpgradeBreadcrumbDot()

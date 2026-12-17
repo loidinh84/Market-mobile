@@ -129,6 +129,7 @@ public partial class SettingsModal : Control
 
 		if (_volumeSlider != null)
 		{
+			MobileUiHelper.StyleVolumeSlider(_volumeSlider);
 			_volumeSlider.ValueChanged += OnVolumeChanged;
 		}
 

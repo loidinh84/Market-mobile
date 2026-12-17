@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Godot;
 using MarketMobile.Core;
@@ -18,6 +19,14 @@ public partial class LobbySocialDrawer : Control
 {
 	[Signal]
 	public delegate void PreviewUpdatedEventHandler();
+
+	[Signal]
+	public delegate void JoinRoomCodeRequestedEventHandler(string roomCode);
+
+	private static readonly Regex RxBracketRoomInvite = new(@"\[Phòng\s*#?([A-Za-z0-9]{6})\]\s*(.*)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+	private static readonly Regex RxKeywordRoomInvite = new(@"(?:phòng|phong|mã\s*phòng|ma\s*phong|mã|ma|room)\s*[:#-]?\s*([A-Za-z0-9]{6})\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+	private static readonly Regex RxBareSixDigits = new(@"^\s*(\d{6})\s*$", RegexOptions.Compiled);
+	private Button _shareRoomBtn;
 
 	private enum SocialModalMode
 	{
@@ -293,6 +302,7 @@ public partial class LobbySocialDrawer : Control
 		_chatInput = GetNodeOrNull<LineEdit>("DrawerShell/BodyHBox/ChatPanel/InputPanel/HBox/ChatInput");
 		_emojiBtn = GetNodeOrNull<TextureButton>("DrawerShell/BodyHBox/ChatPanel/InputPanel/HBox/EmojiBtn");
 		_sendBtn = GetNodeOrNull<Button>("DrawerShell/BodyHBox/ChatPanel/InputPanel/HBox/SendBtn");
+		BuildShareRoomQuickButton();
 
 		_dropdownBackdrop = GetNodeOrNull<Control>("DrawerShell/MenuDropdownBackdrop");
 		_menuDropdown = GetNodeOrNull<Control>("DrawerShell/MenuDropdown");
@@ -1141,6 +1151,35 @@ public partial class LobbySocialDrawer : Control
 		return (l1, l2, GetTotalUnreadAndRequests());
 	}
 
+	/// <summary>
+	/// Bản xem trước Chat dùng trong trang Phòng Chờ: ưu tiên hiển thị 2 tin nhắn mới nhất của kênh Tổ đội;
+	/// nếu tổ đội chưa nhắn gì sẽ hiển thị lời nhắc gọn + tin nhắn mới nhất gần đây.
+	/// </summary>
+	public (string Line1, string Line2, int TotalUnread) GetRoomPreviewSnapshot()
+	{
+		if (_threads.TryGetValue(TeamThreadId, out var teamThread) && teamThread.Messages.Count > 0)
+		{
+			var msgs = teamThread.Messages;
+			string FormatTeam(ChatEntry m) => $"[Tổ đội] {(m.IsSelf ? "Bạn" : m.Sender)}: {(string.IsNullOrWhiteSpace(m.Text) && !string.IsNullOrWhiteSpace(m.StickerId) ? "[Nhãn dán]" : m.Text)}";
+			if (msgs.Count >= 2)
+			{
+				return (FormatTeam(msgs[^2]), FormatTeam(msgs[^1]), teamThread.UnreadCount > 0 ? teamThread.UnreadCount : GetTotalUnreadAndRequests());
+			}
+			string latestOther = _recentFeed.Count >= 1
+				? $"{_recentFeed[^1].ChannelTag} {_recentFeed[^1].Sender}: {_recentFeed[^1].Text}"
+				: "";
+			string teamLine = FormatTeam(msgs[^1]);
+			return (string.IsNullOrEmpty(latestOther) ? "Nhấn để trò chuyện cùng tổ đội..." : latestOther, teamLine, teamThread.UnreadCount > 0 ? teamThread.UnreadCount : GetTotalUnreadAndRequests());
+		}
+
+		var baseSnap = GetPreviewSnapshot();
+		if (string.IsNullOrEmpty(baseSnap.Line1) && string.IsNullOrEmpty(baseSnap.Line2))
+		{
+			return ("[Tổ đội] Chưa có tin nhắn nào", "Nhấn để mở Chat tổ đội...", baseSnap.TotalUnread);
+		}
+		return (baseSnap.Line1, baseSnap.Line2, baseSnap.TotalUnread);
+	}
+
 	private int GetTotalUnreadAndRequests()
 	{
 		int count = _requests.Count;
@@ -1538,6 +1577,7 @@ public partial class LobbySocialDrawer : Control
 		UpdateBadges();
 		RebuildLeftThreadsColumn();
 		RefreshActiveChatConversation();
+		UpdateShareRoomButtonVisibility();
 	}
 
 	private void UpdateBadges()
@@ -2094,6 +2134,129 @@ public partial class LobbySocialDrawer : Control
 		};
 		bubble.AddThemeStyleboxOverride("panel", msg.IsSelf ? _bubbleSelfTeal : _bubbleOtherLight);
 		string safeText = msg.Text ?? string.Empty;
+
+		if (TryExtractRoomInvite(safeText, out string roomCode, out string detailLine, out string plainNote))
+		{
+			bubble.MouseFilter = MouseFilterEnum.Pass;
+			var cardVBox = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+			cardVBox.AddThemeConstantOverride("separation", 10);
+			bubble.AddChild(cardVBox);
+
+			if (!string.IsNullOrWhiteSpace(plainNote))
+			{
+				var noteLbl = new Label
+				{
+					Text = plainNote,
+					AutowrapMode = TextServer.AutowrapMode.WordSmart,
+					CustomMinimumSize = new Vector2(Mathf.Min(500, plainNote.Length * 17 + 40), 0),
+					MouseFilter = MouseFilterEnum.Ignore
+				};
+				noteLbl.AddThemeFontOverride("font", BodyFont);
+				noteLbl.AddThemeFontSizeOverride("font_size", 30);
+				noteLbl.AddThemeColorOverride("font_color", msg.IsSelf ? Colors.White : new Color(0.18f, 0.13f, 0.11f, 1f));
+				cardVBox.AddChild(noteLbl);
+			}
+
+			var inviteCard = new PanelContainer
+			{
+				CustomMinimumSize = new Vector2(468f, 0f),
+				MouseFilter = MouseFilterEnum.Stop,
+				MouseDefaultCursorShape = CursorShape.PointingHand
+			};
+			inviteCard.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+			{
+				BgColor = new Color(0.03f, 0.14f, 0.19f, 0.96f),
+				BorderColor = new Color(0.96f, 0.80f, 0.36f, 0.88f),
+				BorderWidthLeft = 2, BorderWidthTop = 2, BorderWidthRight = 2, BorderWidthBottom = 2,
+				CornerRadiusTopLeft = 14, CornerRadiusTopRight = 14, CornerRadiusBottomRight = 14, CornerRadiusBottomLeft = 14,
+				ContentMarginLeft = 16f, ContentMarginRight = 14f, ContentMarginTop = 12f, ContentMarginBottom = 12f
+			});
+
+			string capturedCode = roomCode;
+			void JoinThisRoom()
+			{
+				MobileUiHelper.HapticMedium();
+				CloseDrawer();
+				EmitSignal(SignalName.JoinRoomCodeRequested, capturedCode);
+			}
+
+			inviteCard.GuiInput += @event =>
+			{
+				if (IsPointerPress(@event))
+				{
+					inviteCard.AcceptEvent();
+					JoinThisRoom();
+				}
+			};
+
+			var cardRow = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+			cardRow.AddThemeConstantOverride("separation", 14);
+			inviteCard.AddChild(cardRow);
+
+			var infoCol = new VBoxContainer
+			{
+				SizeFlagsHorizontal = SizeFlags.ExpandFill,
+				SizeFlagsVertical = SizeFlags.ShrinkCenter,
+				MouseFilter = MouseFilterEnum.Ignore
+			};
+			infoCol.AddThemeConstantOverride("separation", 4);
+			cardRow.AddChild(infoCol);
+
+			var codeLbl = new Label
+			{
+				Text = $"Phòng #{roomCode}",
+				MouseFilter = MouseFilterEnum.Ignore
+			};
+			if (MobileUiHelper.DisplayFont != null) codeLbl.AddThemeFontOverride("font", MobileUiHelper.DisplayFont);
+			codeLbl.AddThemeFontSizeOverride("font_size", 27);
+			codeLbl.AddThemeColorOverride("font_color", new Color(0.48f, 0.98f, 0.78f, 1f));
+			infoCol.AddChild(codeLbl);
+
+			var subLbl = new Label
+			{
+				Text = string.IsNullOrWhiteSpace(detailLine) ? "Bấm để tham gia phòng đấu" : detailLine,
+				AutowrapMode = TextServer.AutowrapMode.WordSmart,
+				MouseFilter = MouseFilterEnum.Ignore
+			};
+			subLbl.AddThemeFontOverride("font", BodyFont);
+			subLbl.AddThemeFontSizeOverride("font_size", 22);
+			subLbl.AddThemeColorOverride("font_color", new Color(0.95f, 0.92f, 0.78f, 0.94f));
+			infoCol.AddChild(subLbl);
+
+			var joinBtn = new Button
+			{
+				Text = "Vào ngay",
+				CustomMinimumSize = new Vector2(152f, 52f),
+				SizeFlagsVertical = SizeFlags.ShrinkCenter,
+				FocusMode = FocusModeEnum.None,
+				MouseDefaultCursorShape = CursorShape.PointingHand
+			};
+			if (MobileUiHelper.DisplayFont != null) joinBtn.AddThemeFontOverride("font", MobileUiHelper.DisplayFont);
+			joinBtn.AddThemeFontSizeOverride("font_size", 23);
+			joinBtn.AddThemeColorOverride("font_color", new Color(1f, 0.99f, 0.94f, 1f));
+			joinBtn.AddThemeColorOverride("font_outline_color", new Color(0.05f, 0.24f, 0.08f, 0.95f));
+			joinBtn.AddThemeConstantOverride("outline_size", 3);
+			var greenTex = GD.Load<Texture2D>("res://assets/sprites/ui/inventory_ui/tabs_buttons/btn_open_gift.png");
+			StyleBox joinStyle = greenTex != null
+				? new StyleBoxTexture
+				{
+					Texture = greenTex,
+					TextureMarginLeft = 28f, TextureMarginRight = 28f, TextureMarginTop = 12f, TextureMarginBottom = 12f,
+					ContentMarginLeft = 14f, ContentMarginRight = 14f, ContentMarginTop = 6f, ContentMarginBottom = 6f
+				}
+				: MobileUiHelper.CreateSoftFrostedStyle(new Color(0.16f, 0.64f, 0.36f, 0.96f), padH: 14f, padV: 6f, radius: 12);
+			joinBtn.AddThemeStyleboxOverride("normal", joinStyle);
+			joinBtn.AddThemeStyleboxOverride("hover", joinStyle);
+			joinBtn.AddThemeStyleboxOverride("pressed", joinStyle);
+			joinBtn.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+			joinBtn.Pressed += JoinThisRoom;
+			UIButtonHelper.AttachBounceEffect(joinBtn, pressedScale: 0.94f);
+			cardRow.AddChild(joinBtn);
+
+			cardVBox.AddChild(inviteCard);
+			return bubble;
+		}
+
 		var textLbl = new Label
 		{
 			Text = safeText,
@@ -2106,6 +2269,117 @@ public partial class LobbySocialDrawer : Control
 		textLbl.AddThemeColorOverride("font_color", msg.IsSelf ? Colors.White : new Color(0.18f, 0.13f, 0.11f, 1f));
 		bubble.AddChild(textLbl);
 		return bubble;
+	}
+
+	private static bool TryExtractRoomInvite(string rawText, out string roomCode, out string detailLine, out string plainNote)
+	{
+		roomCode = string.Empty;
+		detailLine = string.Empty;
+		plainNote = string.Empty;
+		if (string.IsNullOrWhiteSpace(rawText)) return false;
+
+		var mBracket = RxBracketRoomInvite.Match(rawText);
+		if (mBracket.Success)
+		{
+			roomCode = mBracket.Groups[1].Value.ToUpperInvariant();
+			detailLine = mBracket.Groups[2].Value.Trim();
+			return true;
+		}
+
+		var mBare = RxBareSixDigits.Match(rawText);
+		if (mBare.Success)
+		{
+			roomCode = mBare.Groups[1].Value;
+			detailLine = "Chạm để tham gia phòng ngay!";
+			return true;
+		}
+
+		var mKey = RxKeywordRoomInvite.Match(rawText);
+		if (mKey.Success)
+		{
+			roomCode = mKey.Groups[1].Value.ToUpperInvariant();
+			plainNote = rawText.Trim();
+			detailLine = "Chạm để tham gia phòng ngay!";
+			return true;
+		}
+
+		return false;
+	}
+
+	private void BuildShareRoomQuickButton()
+	{
+		if (_chatInput == null || _shareRoomBtn != null) return;
+		var hbox = _chatInput.GetParent();
+		if (hbox == null) return;
+
+		_shareRoomBtn = new Button
+		{
+			Name = "ShareRoomQuickBtn",
+			Text = "Gửi phòng",
+			Visible = false,
+			CustomMinimumSize = new Vector2(142f, 56f),
+			SizeFlagsVertical = SizeFlags.ShrinkCenter,
+			FocusMode = FocusModeEnum.None,
+			MouseDefaultCursorShape = CursorShape.PointingHand
+		};
+		if (MobileUiHelper.DisplayFont != null) _shareRoomBtn.AddThemeFontOverride("font", MobileUiHelper.DisplayFont);
+		_shareRoomBtn.AddThemeFontSizeOverride("font_size", 22);
+		_shareRoomBtn.AddThemeColorOverride("font_color", new Color(1f, 0.99f, 0.92f, 1f));
+		_shareRoomBtn.AddThemeColorOverride("font_outline_color", new Color(0.32f, 0.14f, 0.02f, 0.94f));
+		_shareRoomBtn.AddThemeConstantOverride("outline_size", 3);
+		var amberTex = GD.Load<Texture2D>("res://assets/sprites/ui/inventory_ui/tabs_buttons/btn_badge_amber.png");
+		StyleBox st = amberTex != null
+			? new StyleBoxTexture
+			{
+				Texture = amberTex,
+				TextureMarginLeft = 26f, TextureMarginRight = 26f, TextureMarginTop = 12f, TextureMarginBottom = 12f,
+				ContentMarginLeft = 14f, ContentMarginRight = 14f, ContentMarginTop = 6f, ContentMarginBottom = 6f
+			}
+			: MobileUiHelper.CreateSoftFrostedStyle(new Color(0.76f, 0.48f, 0.12f, 0.96f), padH: 14f, padV: 6f, radius: 12);
+		_shareRoomBtn.AddThemeStyleboxOverride("normal", st);
+		_shareRoomBtn.AddThemeStyleboxOverride("hover", st);
+		_shareRoomBtn.AddThemeStyleboxOverride("pressed", st);
+		_shareRoomBtn.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+		_shareRoomBtn.Pressed += OnShareActiveRoomToCurrentThread;
+		UIButtonHelper.AttachBounceEffect(_shareRoomBtn, pressedScale: 0.94f);
+		hbox.AddChild(_shareRoomBtn);
+		if (_emojiBtn != null)
+		{
+			hbox.MoveChild(_shareRoomBtn, _emojiBtn.GetIndex());
+		}
+		UpdateShareRoomButtonVisibility();
+	}
+
+	private void UpdateShareRoomButtonVisibility()
+	{
+		if (_shareRoomBtn == null) return;
+		var activeRoom = RealtimeMatchClient.Instance?.ActiveCustomRoom;
+		bool hasRoom = activeRoom != null && !string.IsNullOrWhiteSpace(activeRoom.RoomCode);
+		bool canShareHere = hasRoom && _activeThreadId != TeamThreadId && _activeThreadId != FriendsChannelId;
+		_shareRoomBtn.Visible = canShareHere;
+	}
+
+	private void OnShareActiveRoomToCurrentThread()
+	{
+		var room = RealtimeMatchClient.Instance?.ActiveCustomRoom;
+		if (room == null || string.IsNullOrWhiteSpace(room.RoomCode)) return;
+		if (room.IsSearching)
+		{
+			MobileUiHelper.ShowCenterToast(this, "Đang tìm trận — hãy hủy tìm trước!");
+			return;
+		}
+		MobileUiHelper.HapticMedium();
+
+		var map = GameCatalog.FindMap(room.MapId);
+		string modeTxt = string.Equals(room.TeamMode, "2v2", StringComparison.OrdinalIgnoreCase) ? "2 VS 2" : "1 VS 1";
+		string inviteMsg = $"[Phòng #{room.RoomCode}] Mời đấu {modeTxt} · {map?.Name ?? "Chợ Đầu Mối"}!";
+
+		if (IsOnlineFriendsMode())
+		{
+			_ = SendMessageOnlineAsync(_activeThreadId, text: inviteMsg);
+			return;
+		}
+		AppendChatMessage(_activeThreadId, "Bạn", inviteMsg, isSelf: true);
 	}
 
 	private Texture2D GetThreadActionIcon(bool isPin)
@@ -2617,6 +2891,7 @@ public partial class LobbySocialDrawer : Control
 		if (!IsInstanceValid(this) || !IsInsideTree() || !IsOnlineFriendsMode()) return;
 		_activeTeamRoomCode = string.Empty;
 		DisbandPartyConversation();
+		UpdateShareRoomButtonVisibility();
 	}
 
 	private void OnRealtimeWorldChatMessageReceived(RealtimeChannelChatEventDto evt)

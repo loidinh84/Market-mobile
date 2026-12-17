@@ -119,9 +119,6 @@ public partial class PreMatchPrepScreen : Control
 	private float _elapsed = 0f;
 	private float _othersLockAt = 4.2f;
 	private int _lastUrgentPrepSec = -1;
-	private PanelContainer _prepToastPanel;
-	private Label _prepToastLabel;
-	private Tween _prepToastTween;
 
 	public override void _Ready()
 	{
@@ -338,38 +335,7 @@ public partial class PreMatchPrepScreen : Control
 
 	private void ShowPrepToast(string message)
 	{
-		if (_prepToastPanel == null)
-		{
-			_prepToastPanel = new PanelContainer
-			{
-				Name = "PrepToastBanner",
-				MouseFilter = MouseFilterEnum.Ignore
-			};
-			_prepToastPanel.SetAnchorsPreset(LayoutPreset.CenterTop);
-			_prepToastPanel.OffsetLeft = -400f;
-			_prepToastPanel.OffsetRight = 400f;
-			_prepToastPanel.OffsetTop = 124f;
-			_prepToastPanel.OffsetBottom = 188f;
-			_prepToastPanel.AddThemeStyleboxOverride("panel", MobileUiHelper.CreateSoftFrostedStyle(new Color(0.03f, 0.12f, 0.16f, 0.84f), padH: 36f, padV: 14f, radius: 26));
-			_prepToastLabel = MakeOutlinedLabel(string.Empty, new Color(1f, 0.96f, 0.84f, 1f), 25, expandFill: true, clip: false);
-			_prepToastLabel.HorizontalAlignment = HorizontalAlignment.Center;
-			_prepToastPanel.AddChild(_prepToastLabel);
-			AddChild(_prepToastPanel);
-		}
-
-		_prepToastLabel.Text = message;
-		_prepToastPanel.Visible = true;
-		_prepToastPanel.Modulate = new Color(1f, 1f, 1f, 0f);
-		_prepToastPanel.MoveToFront();
-		_prepToastTween?.Kill();
-		_prepToastTween = CreateTween();
-		_prepToastTween.TweenProperty(_prepToastPanel, "modulate:a", 1f, 0.14f);
-		_prepToastTween.TweenInterval(1.9f);
-		_prepToastTween.TweenProperty(_prepToastPanel, "modulate:a", 0f, 0.24f);
-		_prepToastTween.TweenCallback(Callable.From(() =>
-		{
-			if (IsInstanceValid(_prepToastPanel)) _prepToastPanel.Visible = false;
-		}));
+		MobileUiHelper.ShowCenterToast(this, message, 1.95f);
 	}
 
 	public override void _Process(double delta)
