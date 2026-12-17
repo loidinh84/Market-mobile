@@ -56,6 +56,19 @@ public static class CharacterVisualCatalog
 			BattleOffset = new Vector2(0f, 2f),
 			HasCustomVisual = true
 		},
+		[3] = new CharacterVisualSpec
+		{
+			CharacterId = 3,
+			SpriteFramesPath = "res://resources/sprite_frames/cau_nam_frames.tres",
+			PortraitPath = "res://assets/sprites/icons/avatar_cau_nam.png",
+			StageIdleFramesPath = null, // Dùng trực tiếp ảnh IdleFront.png 1024x1024 gốc để sắc nét tuyệt đối trên Sảnh & Tab Nhân vật
+			StageIdleTexturePath = "res://assets/sprites/characters/CauNamShipper/IdleFront.png",
+			StageIdleScaleRatioVsMrs7 = 1.01f, // Ảnh gốc 1024x1024 khớp tỉ lệ 1:1 với Bà Bảy & Ông Chín
+			NativeFacesRight = true,
+			ScaleRatioVsMrs7 = 2.02f, // Khung 512px (cao ~466px) * 0.404 = ~188px khớp tuyệt đối với Bà Bảy & Bé Ba
+			BattleOffset = new Vector2(0f, 2f),
+			HasCustomVisual = true
+		},
 		[4] = new CharacterVisualSpec
 		{
 			CharacterId = 4,

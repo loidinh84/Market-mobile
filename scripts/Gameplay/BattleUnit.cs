@@ -45,6 +45,7 @@ public partial class BattleUnit : Node2D
 	public int UnitLevel { get; private set; } = 1;
 	public bool IsRanged { get; private set; }
 	public bool IsCryoController { get; private set; }
+	public bool IsAssassin { get; private set; }
 	public bool IsLooter { get; private set; }
 	public LooterPhase CurrentLooterPhase { get; private set; } = LooterPhase.None;
 	public int CarriedLootCash { get; private set; } = 0;
@@ -64,6 +65,7 @@ public partial class BattleUnit : Node2D
 	public bool IsFrozen => _freezeTimer > 0.01f;
 	public bool IsSlowed => _slowTimer > 0.01f;
 	public bool IsWeakened => _weakenTimer > 0.01f;
+	public bool IsInKillRush => _killRushTimer > 0.01f;
 	public bool HasBonusCashMark => _bonusCashTimer > 0.01f;
 	public float FreezeDurationAccumulated { get; private set; }
 
@@ -128,6 +130,10 @@ public partial class BattleUnit : Node2D
 	private float _hasteTimer = 0f;
 	private float _hastePct = 0f;
 
+	private float _killRushTimer = 0f;
+	private float _killRushMoveBonusPct = 0f;
+	private float _killRushAtkBonusPct = 0f;
+
 	private float _bonusCashTimer = 0f;
 	private float _bonusCashPct = 0f;
 
@@ -153,20 +159,20 @@ public partial class BattleUnit : Node2D
 
 		string role = profile?.Role ?? "Cận chiến";
 		IsCryoController = role.Contains("Khống chế", StringComparison.OrdinalIgnoreCase) || CharacterId == 5;
+		IsAssassin = role.Contains("Sát thủ", StringComparison.OrdinalIgnoreCase) || CharacterId == 3;
 		IsRanged = role.Contains("Xạ thủ", StringComparison.OrdinalIgnoreCase) || IsCryoController;
 		IsLooter = role.Contains("Cướp bóc", StringComparison.OrdinalIgnoreCase) || CharacterId == 4;
 		bool isTank = role.Contains("Đỡ đòn", StringComparison.OrdinalIgnoreCase);
-		bool isAssassin = role.Contains("Sát thủ", StringComparison.OrdinalIgnoreCase);
 
 		MaxHp = Mathf.Max(60, Mathf.RoundToInt((profile?.Health ?? 250) * statMultiplier));
 		CurrentHp = MaxHp;
 		BaseDamage = Mathf.Max(8, Mathf.RoundToInt((profile?.Damage ?? 15) * statMultiplier));
 		Defense = profile?.Defense ?? 15;
 
-		MoveSpeed = IsLooter ? LooterUnitConfig.SneakMoveSpeed : (IsCryoController ? CryoUnitConfig.MoveSpeed : (isAssassin ? 215f : (isTank ? 122f : (IsRanged ? 142f : 156f))));
-		AttackRange = IsCryoController ? CryoUnitConfig.AttackRange : (IsRanged ? 285f : (isTank ? 96f : 104f));
-		AttackInterval = IsCryoController ? CryoUnitConfig.AttackInterval : (isAssassin ? 0.72f : (IsRanged ? 1.05f : 0.92f));
-		KillGoldReward = IsLooter ? 22 : (IsCryoController ? CryoUnitConfig.KillGoldReward : (isTank || isAssassin ? 25 : (IsRanged ? 22 : 16)));
+		MoveSpeed = IsLooter ? LooterUnitConfig.SneakMoveSpeed : (IsCryoController ? CryoUnitConfig.MoveSpeed : (IsAssassin ? AssassinUnitConfig.BaseMoveSpeed : (isTank ? 122f : (IsRanged ? 142f : 156f))));
+		AttackRange = IsCryoController ? CryoUnitConfig.AttackRange : (IsAssassin ? AssassinUnitConfig.AttackRange : (IsRanged ? 285f : (isTank ? 96f : 104f)));
+		AttackInterval = IsCryoController ? CryoUnitConfig.AttackInterval : (IsAssassin ? AssassinUnitConfig.AttackInterval : (IsRanged ? 1.05f : 0.92f));
+		KillGoldReward = IsLooter ? 22 : (IsCryoController ? CryoUnitConfig.KillGoldReward : (IsAssassin ? AssassinUnitConfig.KillGoldReward : (isTank ? 25 : (IsRanged ? 22 : 16))));
 
 		if (IsLooter)
 		{
@@ -513,6 +519,23 @@ public partial class BattleUnit : Node2D
 		_hasteTimer = Mathf.Max(_hasteTimer, duration);
 	}
 
+	/// <summary>
+	/// Nội tại "Vào số 3!" của Cậu Năm Shipper: sau khi hạ gục 1 kẻ địch sẽ tăng tốc chạy và tốc đánh trong 2 giây.
+	/// </summary>
+	public void TriggerKillRush(float duration, float moveBonusPct, float atkBonusPct)
+	{
+		if (IsDead || duration <= 0f) return;
+		_killRushTimer = Mathf.Max(_killRushTimer, duration);
+		_killRushMoveBonusPct = Mathf.Max(_killRushMoveBonusPct, Mathf.Clamp(moveBonusPct, 0f, 0.75f));
+		_killRushAtkBonusPct = Mathf.Max(_killRushAtkBonusPct, Mathf.Clamp(atkBonusPct, 0f, 0.75f));
+		if (_sprite != null)
+		{
+			_sprite.SpeedScale = AssassinUnitConfig.KillRushAnimSpeedScale;
+			_sprite.SelfModulate = new Color(1.22f, 1.06f, 0.86f, 1f);
+			_hitFlashTimer = 0.16f;
+		}
+	}
+
 	public void CleanseNegativeEffects()
 	{
 		if (IsDead) return;
@@ -589,6 +612,21 @@ public partial class BattleUnit : Node2D
 			if (_hasteTimer <= 0.001f) _hastePct = 0f;
 		}
 
+		if (_killRushTimer > 0f)
+		{
+			_killRushTimer = Mathf.Max(0f, _killRushTimer - dt);
+			if (_killRushTimer <= 0.001f)
+			{
+				_killRushMoveBonusPct = 0f;
+				_killRushAtkBonusPct = 0f;
+				if (_sprite != null) _sprite.SpeedScale = 1.0f;
+			}
+			else if (_sprite != null)
+			{
+				_sprite.SpeedScale = AssassinUnitConfig.KillRushAnimSpeedScale;
+			}
+		}
+
 		if (_bonusCashTimer > 0f)
 		{
 			_bonusCashTimer = Mathf.Max(0f, _bonusCashTimer - dt);
@@ -653,7 +691,7 @@ public partial class BattleUnit : Node2D
 			}
 		}
 		if (_weakenBadgeIcon != null) _weakenBadgeIcon.Visible = IsWeakened || _dotTimer > 0.01f;
-		if (_hasteBadgeIcon != null) _hasteBadgeIcon.Visible = _hasteTimer > 0.01f;
+		if (_hasteBadgeIcon != null) _hasteBadgeIcon.Visible = _hasteTimer > 0.01f || IsInKillRush;
 		if (_vipBadgeIcon != null) _vipBadgeIcon.Visible = HasBonusCashMark;
 		if (_stealthBadgeIcon != null) _stealthBadgeIcon.Visible = IsStealthed;
 		if (_lootBadgeIcon != null) _lootBadgeIcon.Visible = IsLooter && CarriedLootCash > 0 && CurrentLooterPhase == LooterPhase.EscapingHome;
@@ -728,7 +766,8 @@ public partial class BattleUnit : Node2D
 		if (IsFrozen) return;
 
 		float slowFactor = 1f - (_slowTimer > 0.01f ? _slowPct : 0f);
-		float hasteFactor = 1f + (_hasteTimer > 0.01f ? _hastePct : 0f);
+		float hasteFactor = (1f + (_hasteTimer > 0.01f ? _hastePct : 0f))
+			* (1f + (IsInKillRush ? _killRushAtkBonusPct : 0f));
 		float weakenAtkFactor = 1f - (_weakenTimer > 0.01f ? _weakenPct : 0f);
 
 		if (_attackCooldown > 0f)
@@ -782,7 +821,9 @@ public partial class BattleUnit : Node2D
 			}
 
 			float dir = IsAlly ? 1f : -1f;
-			float speedMult = moveSpeedMult * slowFactor * (1f + (_hasteTimer > 0.01f ? _hastePct * 0.45f : 0f));
+			float speedMult = moveSpeedMult * slowFactor
+				* (1f + (_hasteTimer > 0.01f ? _hastePct * 0.45f : 0f))
+				* (1f + (IsInKillRush ? _killRushMoveBonusPct : 0f));
 			float nextX = GlobalPosition.X + dir * MoveSpeed * speedMult * dt;
 			float nextY = Mathf.MoveToward(GlobalPosition.Y, _laneY, 90f * dt);
 			GlobalPosition = new Vector2(nextX, nextY);
@@ -1263,7 +1304,11 @@ public partial class BattleUnit : Node2D
 		if (_statusIconRow != null) _statusIconRow.Visible = false;
 		if (_iceShellSprite != null) _iceShellSprite.Visible = false;
 		if (_statusOverlay != null) _statusOverlay.Visible = false;
-		if (_sprite != null) _sprite.Material = null;
+		if (_sprite != null)
+		{
+			_sprite.Material = null;
+			_sprite.SpeedScale = 1.0f;
+		}
 		if (_statusMat != null)
 		{
 			_statusMat.SetShaderParameter("freeze_progress", 0f);

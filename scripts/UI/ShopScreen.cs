@@ -781,7 +781,9 @@ public partial class ShopScreen : Control
 						? "Vai trò Cướp bóc (tối đa 1 trên sân): móc bụi cỏ trốn đi rón rén mép cỏ né Quân Thủ Chợ, móc Tiền Lẻ & rút đạn Rổ Hàng rồi ôm bát chạy về nộp ví."
 						: ch.Role.Contains("Khống chế", StringComparison.OrdinalIgnoreCase)
 							? "Vai trò Khống chế tầm trung: ném que kem lạnh làm chậm kẻ địch và tích đủ 4 tầng để Đóng Băng cứng tuyến đầu, mở đường cho đồng đội dồn sát thương."
-							: $"Vai trò {ch.Role}. Mở khóa để chọn ra trận và nâng cấp chỉ số tại mục Nhân vật.";
+							: ch.Role.Contains("Sát thủ", StringComparison.OrdinalIgnoreCase)
+								? "Vai trò Sát thủ cận chiến: tốc chạy khởi đầu ngang đội hình; mỗi khi hạ gục 1 địch sẽ kích hoạt 'Vào số 3!' (+40% tốc chạy & +35% tốc đánh trong 2s) để càn quét liên hoàn."
+								: $"Vai trò {ch.Role}. Mở khóa để chọn ra trận và nâng cấp chỉ số tại mục Nhân vật.";
 					list.Add(new ShopEntry
 					{
 						Id = $"char_{ch.Id}",
