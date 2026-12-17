@@ -3199,41 +3199,7 @@ public partial class BattleHud : CanvasLayer
 
 	private static void StylePauseSlider(HSlider slider)
 	{
-		var track = MakeFlatBox(new Color(0.36f, 0.22f, 0.10f, 0.30f), Colors.Transparent, 0, 8, 0, 6);
-		var fill = MakeFlatBox(new Color(0.93f, 0.62f, 0.16f, 1f), Colors.Transparent, 0, 8, 0, 6);
-		slider.AddThemeStyleboxOverride("slider", track);
-		slider.AddThemeStyleboxOverride("grabber_area", fill);
-		slider.AddThemeStyleboxOverride("grabber_area_highlight", fill);
-		slider.AddThemeStyleboxOverride("focus", EmptyStyle);
-		var knob = CreateSliderKnobTexture(34);
-		slider.AddThemeIconOverride("grabber", knob);
-		slider.AddThemeIconOverride("grabber_highlight", knob);
-		slider.AddThemeIconOverride("grabber_disabled", knob);
-	}
-
-	private static Texture2D _sliderKnobTex;
-
-	private static Texture2D CreateSliderKnobTexture(int size)
-	{
-		if (_sliderKnobTex != null) return _sliderKnobTex;
-		var img = Image.CreateEmpty(size, size, false, Image.Format.Rgba8);
-		float r = size * 0.5f;
-		var rim = new Color(0.55f, 0.30f, 0.06f, 1f);
-		var body = new Color(1f, 0.86f, 0.42f, 1f);
-		for (int y = 0; y < size; y++)
-		{
-			for (int x = 0; x < size; x++)
-			{
-				float d = new Vector2(x + 0.5f - r, y + 0.5f - r).Length();
-				float a = Mathf.Clamp(r - d, 0f, 1f);
-				if (a <= 0f) { img.SetPixel(x, y, Colors.Transparent); continue; }
-				Color c = d > r - 3.5f ? rim : body.Lerp(new Color(1f, 0.96f, 0.78f, 1f), Mathf.Clamp(1f - (y / (float)size) * 1.6f, 0f, 1f) * 0.6f);
-				c.A = a;
-				img.SetPixel(x, y, c);
-			}
-		}
-		_sliderKnobTex = ImageTexture.CreateFromImage(img);
-		return _sliderKnobTex;
+		MobileUiHelper.StyleVolumeSlider(slider);
 	}
 
 	private void SyncPauseSettingsControls()

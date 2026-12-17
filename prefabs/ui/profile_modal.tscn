@@ -359,15 +359,15 @@ anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_left = 112.0
-offset_top = 236.0
+offset_top = 248.0
 offset_right = -112.0
-offset_bottom = -84.0
+offset_bottom = -86.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_constants/separation = 32
 
 [node name="ScrollColumn" type="Control" parent="Center/DialogFrame/Body"]
-custom_minimum_size = Vector2(456, 664)
+custom_minimum_size = Vector2(456, 650)
 layout_mode = 2
 size_flags_vertical = 4
 
@@ -650,7 +650,7 @@ horizontal_alignment = 1
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 4
-theme_override_constants/separation = 20
+theme_override_constants/separation = 18
 
 [node name="RenameCard" type="PanelContainer" parent="Center/DialogFrame/Body/InfoColumn"]
 layout_mode = 2
@@ -786,7 +786,7 @@ theme_override_styles/panel = SubResource("StyleBoxFlat_info_card")
 
 [node name="StatsVBox" type="VBoxContainer" parent="Center/DialogFrame/Body/InfoColumn/StatsCard"]
 layout_mode = 2
-theme_override_constants/separation = 16
+theme_override_constants/separation = 14
 
 [node name="SectionTitle" type="Label" parent="Center/DialogFrame/Body/InfoColumn/StatsCard/StatsVBox"]
 layout_mode = 2
@@ -802,7 +802,7 @@ theme_override_constants/v_separation = 16
 columns = 2
 
 [node name="MatchesStat" type="PanelContainer" parent="Center/DialogFrame/Body/InfoColumn/StatsCard/StatsVBox/StatsGrid"]
-custom_minimum_size = Vector2(0, 140)
+custom_minimum_size = Vector2(0, 134)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_styles/panel = SubResource("StyleBoxFlat_stat_tile")
@@ -843,7 +843,7 @@ theme_override_font_sizes/font_size = 38
 text = "48 trận"
 
 [node name="WinRateStat" type="PanelContainer" parent="Center/DialogFrame/Body/InfoColumn/StatsCard/StatsVBox/StatsGrid"]
-custom_minimum_size = Vector2(0, 140)
+custom_minimum_size = Vector2(0, 134)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_styles/panel = SubResource("StyleBoxFlat_stat_tile")
@@ -884,7 +884,7 @@ theme_override_font_sizes/font_size = 38
 text = "68.8%"
 
 [node name="HeroesStat" type="PanelContainer" parent="Center/DialogFrame/Body/InfoColumn/StatsCard/StatsVBox/StatsGrid"]
-custom_minimum_size = Vector2(0, 140)
+custom_minimum_size = Vector2(0, 134)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_styles/panel = SubResource("StyleBoxFlat_stat_tile")
@@ -925,7 +925,7 @@ theme_override_font_sizes/font_size = 38
 text = "2/4"
 
 [node name="SkinsStat" type="PanelContainer" parent="Center/DialogFrame/Body/InfoColumn/StatsCard/StatsVBox/StatsGrid"]
-custom_minimum_size = Vector2(0, 140)
+custom_minimum_size = Vector2(0, 134)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_styles/panel = SubResource("StyleBoxFlat_stat_tile")
@@ -1046,8 +1046,8 @@ theme_override_colors/font_color = Color(1, 0.99, 0.94, 1)
 theme_override_colors/font_outline_color = Color(0.32, 0.14, 0.02, 0.96)
 theme_override_constants/outline_size = 5
 theme_override_fonts/font = ExtResource("6_font")
-theme_override_font_sizes/font_size = 42
-text = "Chọn ảnh đại diện"
+theme_override_font_sizes/font_size = 40
+text = "Ảnh & Khung đại diện"
 horizontal_alignment = 1
 vertical_alignment = 1
 

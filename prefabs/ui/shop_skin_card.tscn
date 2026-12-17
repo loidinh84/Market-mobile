@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://cxu8ae1tuef1t"]
 
 [ext_resource type="Texture2D" uid="uid://2xluolj4bpjd" path="res://assets/sprites/icons/hat_pink.png" id="1_skin"]
-[ext_resource type="Texture2D" path="res://assets/sprites/ui/shop_ui/icons/icon_lock_shop.png" id="2_locked"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/character_ui/icons/icon_slot_lock.png" id="2_locked"]
 [ext_resource type="PackedScene" uid="uid://cdr7dhulrq3ux" path="res://prefabs/ui/shop_price_button.tscn" id="3_pricebtn"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/shop_ui/cards/card_shop_item_square.png" id="4_card_bg"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/shop_ui/tabs/tag_item_category.png" id="5_tag_bg"]
@@ -75,17 +75,42 @@ text = "Phụ kiện"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="LockIcon" type="TextureRect" parent="CardRoot" unique_id=508510117]
+[node name="LockIcon" type="Control" parent="CardRoot" unique_id=508510117]
 visible = false
 layout_mode = 1
-anchors_preset = 1
-anchor_left = 1.0
+anchors_preset = 0
+offset_left = -12.0
+offset_top = -12.0
+offset_right = 40.0
+offset_bottom = 54.0
+rotation = -0.15
+pivot_offset = Vector2(26, 33)
+mouse_filter = 2
+
+[node name="Shadow" type="TextureRect" parent="CardRoot/LockIcon"]
+modulate = Color(0.02, 0.01, 0.05, 0.56)
+layout_mode = 1
+anchors_preset = 15
 anchor_right = 1.0
-offset_left = -64.0
-offset_top = 24.0
-offset_right = -24.0
-offset_bottom = 74.0
-grow_horizontal = 0
+anchor_bottom = 1.0
+offset_left = 4.0
+offset_top = 6.0
+offset_right = 4.0
+offset_bottom = 6.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("2_locked")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Face" type="TextureRect" parent="CardRoot/LockIcon"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 mouse_filter = 2
 texture = ExtResource("2_locked")
 expand_mode = 1

@@ -142,6 +142,7 @@ public partial class PlayerDataManager : Node
     public int EffectiveGachaPityLimit { get; private set; } = GachaPityLimit;
     public int EffectiveRankRequiredLevel { get; private set; } = RankRequiredLevel;
     public int AvatarStyleIndex { get; private set; } = 0;
+    public int AvatarFrameIndex { get; private set; } = 0;
     public int PlayerLevel { get; private set; } = 12;
     public int PlayerExp { get; private set; } = 1450;
     public int PlayerExpToNextLevel => 500 + PlayerLevel * 125;
@@ -369,6 +370,7 @@ public partial class PlayerDataManager : Node
         public string PlayerName { get; set; } = DefaultPlayerName;
         public string PlayerId { get; set; } = DefaultPlayerId;
         public int AvatarStyleIndex { get; set; } = 0;
+        public int AvatarFrameIndex { get; set; } = 0;
         public int PlayerLevel { get; set; } = 12;
         public int PlayerExp { get; set; } = 1450;
         public int CurrentSeasonRankIndex { get; set; } = 3;
@@ -553,6 +555,7 @@ public partial class PlayerDataManager : Node
         PlayerName = DefaultPlayerName;
         PlayerId = DefaultPlayerId;
         AvatarStyleIndex = 0;
+        AvatarFrameIndex = 0;
         PlayerLevel = 12;
         PlayerExp = 1450;
         CurrentSeasonRankIndex = 3;
@@ -616,8 +619,8 @@ public partial class PlayerDataManager : Node
     {
         new CharacterProfile { Id = 0, Name = "Bà Bảy", Role = "Cận chiến", Damage = 15, Health = 250, Defense = 20, Price = 0, IsUnlocked = true, Tint = Colors.White, RedRadishCost = 3, WhiteRadishCost = 0, DeployCooldownSeconds = 2.0f },
         new CharacterProfile { Id = 1, Name = "Chú Tư Bán Cá", Role = "Đỡ đòn", Damage = 10, Health = 420, Defense = 40, Price = 2500, Currency = CurrencyType.Gold, AltPrice = 200, AltCurrency = CurrencyType.Rau, IsUnlocked = false, Tint = new Color(0.9f, 0.95f, 1.0f), RedRadishCost = 0, WhiteRadishCost = 2, DeployCooldownSeconds = 3.5f },
-        new CharacterProfile { Id = 2, Name = "Bé Ba Bán Hoa", Role = "Xạ thủ", Damage = 35, Health = 180, Defense = 15, Price = 5000, Currency = CurrencyType.Gold, IsUnlocked = false, Tint = new Color(1.0f, 0.9f, 0.95f), RedRadishCost = 3, WhiteRadishCost = 2, DeployCooldownSeconds = 5.0f },
-        new CharacterProfile { Id = 3, Name = "Cậu Năm Shipper", Role = "Sát thủ", Damage = 45, Health = 210, Defense = 10, Price = 500, Currency = CurrencyType.Rau, IsUnlocked = false, Tint = new Color(0.95f, 1.0f, 0.9f), RedRadishCost = 4, WhiteRadishCost = 3, DeployCooldownSeconds = 6.0f },
+        new CharacterProfile { Id = 2, Name = "Bé Ba Bán Hoa", Role = "Xạ thủ", Damage = 35, Health = 180, Defense = 15, Price = 5000, Currency = CurrencyType.Gold, IsUnlocked = false, Tint = Colors.White, RedRadishCost = 3, WhiteRadishCost = 2, DeployCooldownSeconds = 5.0f },
+        new CharacterProfile { Id = 3, Name = "Cậu Năm Shipper", Role = "Sát thủ", Damage = 45, Health = 210, Defense = 10, Price = 500, Currency = CurrencyType.Rau, IsUnlocked = false, Tint = Colors.White, RedRadishCost = 4, WhiteRadishCost = 3, DeployCooldownSeconds = 6.0f },
         new CharacterProfile { Id = 4, Name = "Tý Chuột", Role = "Cướp bóc", Damage = 18, Health = 175, Defense = 10, Price = 3500, Currency = CurrencyType.Gold, AltPrice = 250, AltCurrency = CurrencyType.Rau, IsUnlocked = false, Tint = Colors.White, RedRadishCost = 2, WhiteRadishCost = 2, DeployCooldownSeconds = 7.5f },
         new CharacterProfile { Id = 5, Name = "Ông Chín Bán Kem", Role = "Khống chế", Damage = 22, Health = 230, Defense = 18, Price = 4200, Currency = CurrencyType.Gold, AltPrice = 300, AltCurrency = CurrencyType.Rau, IsUnlocked = false, Tint = Colors.White, RedRadishCost = 2, WhiteRadishCost = 3, DeployCooldownSeconds = 5.5f },
     };
@@ -1557,16 +1560,32 @@ public partial class PlayerDataManager : Node
 
     public void SetAvatarStyle(int styleIndex)
     {
-        int clamped = PlayerAvatarCatalog.ClampIndex(styleIndex);
-        if (AvatarStyleIndex == clamped) return;
+        SetAvatarAndFrame(styleIndex, AvatarFrameIndex);
+    }
 
-        AvatarStyleIndex = clamped;
+    public void SetAvatarFrame(int frameIndex)
+    {
+        SetAvatarAndFrame(AvatarStyleIndex, frameIndex);
+    }
+
+    public void SetAvatarAndFrame(int styleIndex, int frameIndex)
+    {
+        int clampedStyle = PlayerAvatarCatalog.ClampIndex(styleIndex);
+        int clampedFrame = PlayerAvatarFrameCatalog.ClampIndex(frameIndex);
+        if (!PlayerAvatarFrameCatalog.IsUnlocked(clampedFrame))
+        {
+            clampedFrame = PlayerAvatarFrameCatalog.IsUnlocked(AvatarFrameIndex) ? AvatarFrameIndex : 0;
+        }
+        if (AvatarStyleIndex == clampedStyle && AvatarFrameIndex == clampedFrame) return;
+
+        AvatarStyleIndex = clampedStyle;
+        AvatarFrameIndex = clampedFrame;
         SaveToDisk();
         EmitSignal(SignalName.ProfileChanged, PlayerName, AvatarStyleIndex);
 
         if (IsOnlineSession && ApiClient.Instance != null)
         {
-            _ = ApiClient.Instance.UpdateAvatarAsync(clamped);
+            _ = ApiClient.Instance.UpdateAvatarAsync(clampedStyle, clampedFrame);
         }
     }
 
@@ -2934,6 +2953,7 @@ public partial class PlayerDataManager : Node
         PlayerId = !string.IsNullOrWhiteSpace(p.PlayerCode) ? p.PlayerCode.Trim() : DefaultPlayerId;
         PlayerName = !string.IsNullOrWhiteSpace(p.DisplayName) ? p.DisplayName.Trim() : DefaultPlayerName;
         AvatarStyleIndex = PlayerAvatarCatalog.ClampIndex(p.AvatarStyleIndex);
+        AvatarFrameIndex = PlayerAvatarFrameCatalog.ClampIndex(p.AvatarFrameIndex);
         PlayerLevel = Mathf.Max(1, p.Level);
         PlayerExp = Mathf.Max(0, p.Exp);
         Coins = (int)Math.Clamp(p.Coins, 0L, int.MaxValue);
@@ -3118,6 +3138,7 @@ public partial class PlayerDataManager : Node
                 PlayerName = PlayerName,
                 PlayerId = PlayerId,
                 AvatarStyleIndex = AvatarStyleIndex,
+                AvatarFrameIndex = AvatarFrameIndex,
                 PlayerLevel = PlayerLevel,
                 PlayerExp = PlayerExp,
                 CurrentSeasonRankIndex = CurrentSeasonRankIndex,
@@ -3221,6 +3242,7 @@ public partial class PlayerDataManager : Node
                 PlayerId = dto.PlayerId.Trim();
             }
             AvatarStyleIndex = PlayerAvatarCatalog.ClampIndex(dto.AvatarStyleIndex);
+            AvatarFrameIndex = PlayerAvatarFrameCatalog.ClampIndex(dto.AvatarFrameIndex);
             PlayerLevel = Mathf.Max(1, dto.PlayerLevel);
             PlayerExp = Mathf.Max(0, dto.PlayerExp);
             CurrentSeasonRankIndex = Mathf.Clamp(dto.CurrentSeasonRankIndex, 0, 6);

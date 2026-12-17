@@ -13,8 +13,13 @@ public partial class CoinBar : PanelContainer
     [Export] public int InitialCoins { get; set; } = 123456;
     [Export] public bool ShowAddButton { get; set; } = false;
     [Export] public Texture2D CurrencyIcon { get; set; }
-    [Export] public Vector2 IconSize { get; set; } = new(42f, 42f);
+    [Export] public Vector2 IconSize { get; set; } = new(76f, 76f);
+    [Export] public float PillLeftOffset { get; set; } = -1f;
 
+    private Control _pillBg;
+    private Control _hbox;
+    private Control _iconOverlay;
+    private TextureRect _iconShadowRect;
     private TextureRect _iconRect;
     private Label _coinNumber;
     private Button _addCoinBtn;
@@ -46,16 +51,17 @@ public partial class CoinBar : PanelContainer
         _pulseTween?.Kill();
         _pulseTween = CreateTween().SetParallel(true);
 
-        if (_iconRect != null && IsInstanceValid(_iconRect))
+        var bounceTarget = _iconOverlay ?? _iconRect;
+        if (bounceTarget != null && IsInstanceValid(bounceTarget))
         {
-            _iconRect.PivotOffset = _iconRect.Size * 0.5f;
-            _iconRect.Scale = new Vector2(1.26f, 1.26f);
-            _pulseTween.TweenProperty(_iconRect, "scale", Vector2.One, 0.28f)
+            bounceTarget.PivotOffset = bounceTarget.Size * 0.5f;
+            bounceTarget.Scale = new Vector2(1.14f, 1.14f);
+            _pulseTween.TweenProperty(bounceTarget, "scale", Vector2.One, 0.26f)
                 .SetTrans(Tween.TransitionType.Back)
                 .SetEase(Tween.EaseType.Out);
         }
 
-        Modulate = new Color(1.16f, 1.14f, 1.04f, 1f);
+        Modulate = new Color(1.12f, 1.10f, 1.03f, 1f);
         _pulseTween.TweenProperty(this, "modulate", Colors.White, 0.30f)
             .SetTrans(Tween.TransitionType.Quad)
             .SetEase(Tween.EaseType.Out);
@@ -63,14 +69,41 @@ public partial class CoinBar : PanelContainer
 
     public override void _Ready()
     {
-        _iconRect = GetNodeOrNull<TextureRect>("HBox/CoinIcon");
-        _coinNumber = GetNodeOrNull<Label>("HBox/CoinNumber");
-        _addCoinBtn = GetNodeOrNull<Button>("HBox/AddCoinBtn");
+        _pillBg = GetNodeOrNull<Control>("Root/PillBg");
+        _hbox = GetNodeOrNull<Control>("Root/HBox");
+        _iconOverlay = GetNodeOrNull<Control>("Root/IconOverlay");
+        _iconShadowRect = GetNodeOrNull<TextureRect>("Root/IconOverlay/CoinIconShadow");
+        _iconRect = GetNodeOrNull<TextureRect>("Root/IconOverlay/CoinIcon")
+            ?? GetNodeOrNull<TextureRect>("HBox/CoinIcon");
+        _coinNumber = GetNodeOrNull<Label>("Root/HBox/CoinNumber")
+            ?? GetNodeOrNull<Label>("HBox/CoinNumber");
+        _addCoinBtn = GetNodeOrNull<Button>("Root/HBox/AddCoinBtn")
+            ?? GetNodeOrNull<Button>("HBox/AddCoinBtn");
 
         if (_iconRect != null)
         {
-            if (CurrencyIcon != null) _iconRect.Texture = CurrencyIcon;
-            _iconRect.CustomMinimumSize = IconSize;
+            if (CurrencyIcon != null)
+            {
+                _iconRect.Texture = CurrencyIcon;
+                if (_iconShadowRect != null) _iconShadowRect.Texture = CurrencyIcon;
+            }
+            if (_iconOverlay == null)
+            {
+                _iconRect.CustomMinimumSize = IconSize;
+            }
+        }
+
+        // Thu ngắn cạnh trái khung số khi dùng icon Rau (dáng nghiêng) để khung không bị lòi ra sau thân lá
+        if (_pillBg != null)
+        {
+            string iconPath = (CurrencyIcon?.ResourcePath ?? _iconRect?.Texture?.ResourcePath ?? string.Empty).ToLowerInvariant();
+            bool isRauIcon = iconPath.Contains("rau") || Name.ToString().Contains("Rau", System.StringComparison.OrdinalIgnoreCase) || Name.ToString().Contains("Gem", System.StringComparison.OrdinalIgnoreCase);
+            float targetLeft = PillLeftOffset >= 0f ? PillLeftOffset : (isRauIcon ? 54f : 38f);
+            _pillBg.OffsetLeft = targetLeft;
+            if (_hbox != null)
+            {
+                _hbox.OffsetLeft = isRauIcon ? 90f : 84f;
+            }
         }
 
         if (_addCoinBtn != null)
@@ -142,11 +175,12 @@ public partial class CoinBar : PanelContainer
         _coinTween.TweenProperty(_coinNumber, "modulate", Colors.White, 0.42f)
             .SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
 
-        if (gained && _iconRect != null && IsInstanceValid(_iconRect))
+        var bounceTarget = _iconOverlay ?? _iconRect;
+        if (gained && bounceTarget != null && IsInstanceValid(bounceTarget))
         {
-            _iconRect.PivotOffset = _iconRect.Size * 0.5f;
-            _iconRect.Scale = new Vector2(1.22f, 1.22f);
-            _coinTween.TweenProperty(_iconRect, "scale", Vector2.One, 0.34f)
+            bounceTarget.PivotOffset = bounceTarget.Size * 0.5f;
+            bounceTarget.Scale = new Vector2(1.12f, 1.12f);
+            _coinTween.TweenProperty(bounceTarget, "scale", Vector2.One, 0.30f)
                 .SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
         }
     }

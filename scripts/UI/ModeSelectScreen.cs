@@ -18,6 +18,15 @@ public partial class ModeSelectScreen : Control
 	[Signal]
 	public delegate void ClosedEventHandler();
 
+	[Signal]
+	public delegate void JoinRoomRequestedEventHandler();
+
+	[Signal]
+	public delegate void EnterRoomRequestedEventHandler();
+
+	[Signal]
+	public delegate void JoinRoomByCodeRequestedEventHandler(string roomCode);
+
 	private const float ActiveTabWidth = 358f;
 	private const float InactiveTabWidth = 345f;
 	private const double InviteCooldownSeconds = 5.0;
@@ -117,6 +126,8 @@ public partial class ModeSelectScreen : Control
 
 	// Footer
 	private Button _confirmBtn;
+	private PanelContainer _roomCodeBar;
+	private LineEdit _roomCodeInput;
 
 	// Rules Modal (góc trên phải, có 4 tab bên trong)
 	private Control _rulesModal;
@@ -389,8 +400,11 @@ public partial class ModeSelectScreen : Control
 		};
 		_whiteInput = GetNodeOrNull<LineEdit>($"{customRoot}/Row4/WhiteGroup/WhiteInput");
 
+		_confirmBtn = GetNodeOrNull<Button>("SafeMargin/RootVBox/FooterRow/ConfirmBtn");
+		BuildFooterRoomCodeBar();
+
 		var safeMargin = GetNodeOrNull<MarginContainer>("SafeMargin");
-		MarketMobile.Utils.MobileUiHelper.AttachKeyboardAvoidance(safeMargin, _timeInput, _redInput, _whiteInput);
+		MarketMobile.Utils.MobileUiHelper.AttachKeyboardAvoidance(safeMargin, _timeInput, _redInput, _whiteInput, _roomCodeInput);
 		if (safeMargin != null)
 		{
 			void ApplyModeSafeArea()
@@ -410,7 +424,7 @@ public partial class ModeSelectScreen : Control
 			MarketMobile.Utils.MobileUiHelper.WatchSafeArea(this, ApplyModeSafeArea);
 		}
 
-		_confirmBtn = GetNodeOrNull<Button>("SafeMargin/RootVBox/FooterRow/ConfirmBtn");
+		// _confirmBtn đã được khởi tạo ở trên cùng thanh nhập Mã phòng FooterRow
 
 		_rulesModal = GetNodeOrNull<Control>("RulesModal");
 		_rulesBackdrop = GetNodeOrNull<Control>("RulesModal/Backdrop");
@@ -849,6 +863,11 @@ public partial class ModeSelectScreen : Control
 	public void OpenWithFocus(string focusSection = "type", bool animate = true)
 	{
 		LoadDraftFromData();
+		if (_roomCodeInput != null)
+		{
+			_roomCodeInput.Text = string.Empty;
+			if (_roomCodeInput.HasFocus()) _roomCodeInput.ReleaseFocus();
+		}
 		Visible = true;
 		if (_isOverlayMode)
 		{
@@ -971,15 +990,12 @@ public partial class ModeSelectScreen : Control
 		RebuildMapsGrid();
 
 		if (_botOptionsRow != null) _botOptionsRow.Visible = _draftPlayType == PlayMatchType.Bot;
-		if (_customOptionsPanel != null) _customOptionsPanel.Visible = _draftPlayType == PlayMatchType.Custom;
+		// Cài đặt chi tiết phòng Tùy chỉnh đã được chuyển trực tiếp vào nút Cài đặt bên trong trang Phòng Chờ
+		if (_customOptionsPanel != null) _customOptionsPanel.Visible = false;
 
 		if (_draftPlayType == PlayMatchType.Bot)
 		{
 			UpdateBotDiffVisuals();
-		}
-		else if (_draftPlayType == PlayMatchType.Custom)
-		{
-			UpdateCustomOptionVisuals();
 		}
 
 		if (_confirmBtn != null)
@@ -2128,6 +2144,192 @@ public partial class ModeSelectScreen : Control
 		ApplyButtonStyle(_inviteFriendsBtn, _inviteBtnStyle, Colors.White);
 	}
 
+	private void BuildFooterRoomCodeBar()
+	{
+		var footerRow = GetNodeOrNull<HBoxContainer>("SafeMargin/RootVBox/FooterRow");
+		if (footerRow == null || _roomCodeBar != null) return;
+
+		footerRow.Alignment = BoxContainer.AlignmentMode.Begin;
+		footerRow.AddThemeConstantOverride("separation", 18);
+
+		_roomCodeBar = new PanelContainer
+		{
+			Name = "RoomCodeJoinBar",
+			CustomMinimumSize = new Vector2(0f, 80f),
+			SizeFlagsVertical = SizeFlags.ShrinkCenter
+		};
+		_roomCodeBar.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+		{
+			BgColor = new Color(0.02f, 0.12f, 0.18f, 0.88f),
+			BorderColor = new Color(0.95f, 0.82f, 0.42f, 0.56f),
+			BorderWidthLeft = 2, BorderWidthTop = 2, BorderWidthRight = 2, BorderWidthBottom = 2,
+			CornerRadiusTopLeft = 18, CornerRadiusTopRight = 18, CornerRadiusBottomRight = 18, CornerRadiusBottomLeft = 18,
+			ContentMarginLeft = 20f, ContentMarginRight = 14f, ContentMarginTop = 10f, ContentMarginBottom = 10f
+		});
+
+		var barRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+		barRow.AddThemeConstantOverride("separation", 12);
+		_roomCodeBar.AddChild(barRow);
+
+		var lbl = new Label
+		{
+			Text = "ID Phòng",
+			VerticalAlignment = VerticalAlignment.Center,
+			MouseFilter = MouseFilterEnum.Ignore
+		};
+		if (OrcishFont != null) lbl.AddThemeFontOverride("font", OrcishFont);
+		lbl.AddThemeFontSizeOverride("font_size", 26);
+		lbl.AddThemeColorOverride("font_color", new Color(1f, 0.93f, 0.64f, 1f));
+		lbl.AddThemeColorOverride("font_outline_color", new Color(0.04f, 0.10f, 0.16f, 0.92f));
+		lbl.AddThemeConstantOverride("outline_size", 4);
+		barRow.AddChild(lbl);
+
+		_roomCodeInput = new LineEdit
+		{
+			Name = "RoomCodeInput",
+			PlaceholderText = "VD: 482915",
+			CustomMinimumSize = new Vector2(226f, 58f),
+			SizeFlagsVertical = SizeFlags.ShrinkCenter,
+			MaxLength = 6,
+			VirtualKeyboardType = LineEdit.VirtualKeyboardTypeEnum.Number,
+			ClearButtonEnabled = true
+		};
+		if (OrcishFont != null) _roomCodeInput.AddThemeFontOverride("font", OrcishFont);
+		_roomCodeInput.AddThemeFontSizeOverride("font_size", 26);
+		_roomCodeInput.AddThemeColorOverride("font_color", new Color(1f, 0.98f, 0.90f, 1f));
+		_roomCodeInput.AddThemeColorOverride("font_placeholder_color", new Color(0.66f, 0.80f, 0.82f, 0.66f));
+		var inputNorm = new StyleBoxFlat
+		{
+			BgColor = new Color(0.02f, 0.09f, 0.14f, 0.94f),
+			BorderColor = new Color(0.54f, 0.82f, 0.78f, 0.56f),
+			BorderWidthLeft = 2, BorderWidthTop = 2, BorderWidthRight = 2, BorderWidthBottom = 2,
+			CornerRadiusTopLeft = 12, CornerRadiusTopRight = 12, CornerRadiusBottomRight = 12, CornerRadiusBottomLeft = 12,
+			ContentMarginLeft = 16f, ContentMarginRight = 12f, ContentMarginTop = 8f, ContentMarginBottom = 8f
+		};
+		var inputFocus = (StyleBoxFlat)inputNorm.Duplicate();
+		inputFocus.BorderColor = new Color(1f, 0.86f, 0.36f, 0.96f);
+		_roomCodeInput.AddThemeStyleboxOverride("normal", inputNorm);
+		_roomCodeInput.AddThemeStyleboxOverride("focus", inputFocus);
+		_roomCodeInput.TextChanged += raw =>
+		{
+			string digits = ExtractRoomDigits(raw, 6);
+			if (digits != raw)
+			{
+				int caret = _roomCodeInput.CaretColumn;
+				_roomCodeInput.Text = digits;
+				_roomCodeInput.CaretColumn = Mathf.Min(caret, digits.Length);
+			}
+		};
+		_roomCodeInput.TextSubmitted += _ => OnJoinByRoomCodePressed();
+		barRow.AddChild(_roomCodeInput);
+
+		Button MakeFooterRoomBtn(string text, string texPath, Vector2 size, Color outline)
+		{
+			var btn = new Button
+			{
+				Text = text,
+				CustomMinimumSize = size,
+				SizeFlagsVertical = SizeFlags.ShrinkCenter,
+				FocusMode = FocusModeEnum.None,
+				MouseDefaultCursorShape = CursorShape.PointingHand
+			};
+			if (OrcishFont != null) btn.AddThemeFontOverride("font", OrcishFont);
+			btn.AddThemeFontSizeOverride("font_size", 24);
+			btn.AddThemeColorOverride("font_color", new Color(1f, 0.99f, 0.94f, 1f));
+			btn.AddThemeColorOverride("font_outline_color", outline);
+			btn.AddThemeConstantOverride("outline_size", 4);
+			var tex = GD.Load<Texture2D>(texPath);
+			StyleBox st = tex != null
+				? new StyleBoxTexture
+				{
+					Texture = tex,
+					TextureMarginLeft = 34f, TextureMarginTop = 12f, TextureMarginRight = 34f, TextureMarginBottom = 12f,
+					ContentMarginLeft = 26f, ContentMarginRight = 26f, ContentMarginTop = 8f, ContentMarginBottom = 8f
+				}
+				: MobileUiHelper.CreateSoftFrostedStyle(new Color(0.10f, 0.42f, 0.48f, 0.96f), padH: 20f, padV: 8f, radius: 12);
+			btn.AddThemeStyleboxOverride("normal", st);
+			btn.AddThemeStyleboxOverride("hover", st);
+			btn.AddThemeStyleboxOverride("pressed", st);
+			btn.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+			return btn;
+		}
+
+		var pasteBtn = MakeFooterRoomBtn(
+			"Dán",
+			"res://assets/sprites/ui/inventory_ui/tabs_buttons/btn_badge_teal.png",
+			new Vector2(124f, 58f),
+			new Color(0.04f, 0.16f, 0.22f, 0.94f));
+		pasteBtn.Pressed += () =>
+		{
+			MobileUiHelper.HapticLight();
+			string clip = ExtractRoomDigits(DisplayServer.ClipboardGet(), 6);
+			if (string.IsNullOrEmpty(clip))
+			{
+				ShowToast("Bộ nhớ tạm chưa có mã số phòng nào!");
+				return;
+			}
+			_roomCodeInput.Text = clip;
+			ShowToast($"Đã dán mã phòng: {clip}");
+		};
+		barRow.AddChild(pasteBtn);
+
+		var joinBtn = MakeFooterRoomBtn(
+			"Vào phòng",
+			"res://assets/sprites/ui/inventory_ui/tabs_buttons/btn_badge_amber.png",
+			new Vector2(204f, 58f),
+			new Color(0.32f, 0.14f, 0.02f, 0.95f));
+		joinBtn.Pressed += OnJoinByRoomCodePressed;
+		barRow.AddChild(joinBtn);
+
+		var spacer = new Control
+		{
+			Name = "FooterSpacer",
+			SizeFlagsHorizontal = SizeFlags.ExpandFill,
+			MouseFilter = MouseFilterEnum.Ignore
+		};
+
+		footerRow.AddChild(_roomCodeBar);
+		footerRow.AddChild(spacer);
+		footerRow.MoveChild(_roomCodeBar, 0);
+		footerRow.MoveChild(spacer, 1);
+	}
+
+	private void OnJoinByRoomCodePressed()
+	{
+		if (_roomCodeInput != null && _roomCodeInput.HasFocus()) _roomCodeInput.ReleaseFocus();
+		string code = ExtractRoomDigits(_roomCodeInput?.Text, 6);
+		if (string.IsNullOrEmpty(code))
+		{
+			MobileUiHelper.HapticHeavy();
+			ShakeControl(_roomCodeBar);
+			ShowToast("Hãy nhập mã phòng 6 số trước!");
+			return;
+		}
+
+		MobileUiHelper.HapticMedium();
+		if (_isOverlayMode)
+		{
+			CloseScreen();
+			EmitSignal(SignalName.JoinRoomByCodeRequested, code);
+		}
+		else
+		{
+			RealtimeMatchClient.Instance?.SendCustomJoin(code);
+		}
+	}
+
+	private static string ExtractRoomDigits(string raw, int maxLen = 6)
+	{
+		if (string.IsNullOrEmpty(raw)) return string.Empty;
+		var buf = new char[Mathf.Min(raw.Length, maxLen)];
+		int n = 0;
+		for (int i = 0; i < raw.Length && n < maxLen; i++)
+		{
+			if (char.IsDigit(raw[i])) buf[n++] = raw[i];
+		}
+		return new string(buf, 0, n);
+	}
+
 	private void UpdateRowWithCustomInput(Button[] presetBtns, int[] presetValues, int currentValue, bool isCustomActive, LineEdit input)
 	{
 		for (int i = 0; i < presetBtns.Length; i++)
@@ -2639,6 +2841,7 @@ public partial class ModeSelectScreen : Control
 
 		EmitSignal(SignalName.SelectionConfirmed);
 		CloseScreen();
+		EmitSignal(SignalName.EnterRoomRequested);
 	}
 
 	public bool HandleBackRequest()
@@ -2696,36 +2899,8 @@ public partial class ModeSelectScreen : Control
 
 	private void ShowToast(string message)
 	{
-		if (_toastBanner == null || _toastLabel == null) return;
-		_toastLabel.Text = message;
-		_toastBanner.Visible = true;
-		_toastBanner.MoveToFront();
-
-		float targetRight = -32f;
-		float width = _toastBanner.CustomMinimumSize.X > 0 ? _toastBanner.CustomMinimumSize.X : 580f;
-		float startLeft = 20f;
-		float targetLeft = targetRight - width;
-
-		_toastBanner.OffsetLeft = startLeft;
-		_toastBanner.OffsetRight = startLeft + width;
-		_toastBanner.Modulate = new Color(1f, 1f, 1f, 0f);
-
-		_toastTween?.Kill();
-		_toastTween = _toastBanner.CreateTween();
-		_toastTween.TweenProperty(_toastBanner, "offset_left", targetLeft, 0.20f)
-			.SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
-		_toastTween.Parallel().TweenProperty(_toastBanner, "offset_right", targetRight, 0.20f)
-			.SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
-		_toastTween.Parallel().TweenProperty(_toastBanner, "modulate:a", 1f, 0.16f);
-
-		_toastTween.TweenInterval(2.3f);
-
-		_toastTween.TweenProperty(_toastBanner, "offset_left", startLeft, 0.20f)
-			.SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
-		_toastTween.Parallel().TweenProperty(_toastBanner, "offset_right", startLeft + width, 0.20f)
-			.SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
-		_toastTween.Parallel().TweenProperty(_toastBanner, "modulate:a", 0f, 0.20f);
-		_toastTween.TweenCallback(Callable.From(() => _toastBanner.Visible = false));
+		if (_toastBanner != null) _toastBanner.Visible = false;
+		MobileUiHelper.ShowCenterToast(this, message);
 	}
 
 	private void ShakeControl(Control target)

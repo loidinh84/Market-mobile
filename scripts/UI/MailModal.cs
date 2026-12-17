@@ -69,6 +69,7 @@ public partial class MailModal : Control
 	private Button _deleteSingleBtn;
 
 	private Label _footerCountLabel;
+	private Button _markAllReadBtn;
 	private Button _deleteReadBtn;
 	private Button _claimAllBtn;
 
@@ -79,6 +80,7 @@ public partial class MailModal : Control
 	private StyleBoxTexture _btnRedStyle;
 	private StyleBoxTexture _btnRedDisabledStyle;
 	private StyleBoxTexture _btnTealStyle;
+	private StyleBoxTexture _btnTealDisabledStyle;
 	private StyleBoxFlat _rowSelectedStyle;
 	private StyleBoxFlat _rowUnreadStyle;
 	private StyleBoxFlat _rowReadStyle;
@@ -154,6 +156,7 @@ public partial class MailModal : Control
 		_btnRedStyle = MakeTexStyle(TexBtnRed, 36, 18, 36, 18, 20, 11, 20, 11);
 		_btnRedDisabledStyle = MakeTexStyle(TexBtnRed, 36, 18, 36, 18, 20, 11, 20, 11, new Color(0.55f, 0.55f, 0.58f, 0.65f));
 		_btnTealStyle = MakeTexStyle(TexBtnTeal, 36, 18, 36, 18, 22, 11, 22, 11);
+		_btnTealDisabledStyle = MakeTexStyle(TexBtnTeal, 36, 18, 36, 18, 22, 11, 22, 11, new Color(0.55f, 0.58f, 0.60f, 0.65f));
 
 		_rowSelectedStyle = MakeFlatStyle(
 			new Color(0.11f, 0.42f, 0.40f, 0.96f),
@@ -299,6 +302,7 @@ public partial class MailModal : Control
 			{
 				MobileUiHelper.HapticLight();
 				_activeTab = (MailFilterTab)captured;
+				_selectedMailId = string.Empty;
 				RefreshAll();
 			};
 			_filterTabBtns[i] = tb;
@@ -489,9 +493,9 @@ public partial class MailModal : Control
 		_claimSingleBtn.Pressed += OnClaimSelectedPressed;
 		singleActions.AddChild(_claimSingleBtn);
 
-		// Thanh đáy: Thống kê + Xóa đã đọc + Nhận tất cả
+		// Thanh đáy: Thống kê + Đọc tất cả + Xóa đã đọc + Nhận tất cả
 		var footerRow = new HBoxContainer();
-		footerRow.AddThemeConstantOverride("separation", 16);
+		footerRow.AddThemeConstantOverride("separation", 14);
 		mainVBox.AddChild(footerRow);
 
 		_footerCountLabel = new Label
@@ -500,15 +504,19 @@ public partial class MailModal : Control
 			VerticalAlignment = VerticalAlignment.Center
 		};
 		_footerCountLabel.AddThemeFontOverride("font", BodyFont);
-		_footerCountLabel.AddThemeFontSizeOverride("font_size", 26);
+		_footerCountLabel.AddThemeFontSizeOverride("font_size", 25);
 		_footerCountLabel.AddThemeColorOverride("font_color", new Color(0.84f, 0.92f, 0.90f, 0.92f));
 		footerRow.AddChild(_footerCountLabel);
 
-		_deleteReadBtn = CreateStyledButton("Xóa đã đọc", _btnTealStyle, _btnRedDisabledStyle, 224f, 68f, 27);
+		_markAllReadBtn = CreateStyledButton("Đọc tất cả", _btnTealStyle, _btnTealDisabledStyle, 206f, 68f, 26);
+		_markAllReadBtn.Pressed += OnMarkAllReadPressed;
+		footerRow.AddChild(_markAllReadBtn);
+
+		_deleteReadBtn = CreateStyledButton("Xóa tất cả", _btnRedStyle, _btnRedDisabledStyle, 206f, 68f, 26);
 		_deleteReadBtn.Pressed += OnDeleteAllReadPressed;
 		footerRow.AddChild(_deleteReadBtn);
 
-		_claimAllBtn = CreateStyledButton("Nhận tất cả", _btnGreenStyle, _btnGreenDisabledStyle, 256f, 68f, 29);
+		_claimAllBtn = CreateStyledButton("Nhận tất cả", _btnGreenStyle, _btnGreenDisabledStyle, 240f, 68f, 28);
 		_claimAllBtn.Pressed += OnClaimAllPressed;
 		footerRow.AddChild(_claimAllBtn);
 
@@ -518,7 +526,34 @@ public partial class MailModal : Control
 	private void RefreshAll()
 	{
 		var allMails = MailInboxService.GetVisibleMails(_data);
-		int unreadCount = allMails.Count(m => m.NeedsAttention);
+
+		// Lọc danh sách theo tab đang chọn (Tab Chưa đọc lọc đúng thư chưa xem !IsRead)
+		var filtered = _activeTab switch
+		{
+			MailFilterTab.Unread => allMails.Where(m => !m.IsRead).ToList(),
+			MailFilterTab.System => allMails.Where(m => m.Category == MailCategory.System || m.Category == MailCategory.Event).ToList(),
+			MailFilterTab.Reward => allMails.Where(m => m.HasRewards).ToList(),
+			_ => allMails
+		};
+
+		// Chọn tự động thư đầu tiên nếu chưa chọn hoặc thư đang chọn đã bị xóa
+		if (filtered.Count == 0)
+		{
+			if (allMails.All(m => m.Id != _selectedMailId))
+			{
+				_selectedMailId = string.Empty;
+			}
+		}
+		else if (filtered.All(m => m.Id != _selectedMailId)
+			&& (_activeTab != MailFilterTab.Unread || allMails.All(m => m.Id != _selectedMailId)))
+		{
+			_selectedMailId = filtered[0].Id;
+			MailInboxService.MarkRead(_data, _selectedMailId);
+			EmitSignal(SignalName.InboxUpdated);
+		}
+
+		// Đếm lại số thư chưa đọc (!IsRead) và quà chưa nhận sau khi tự động mở thư đầu
+		int unreadCount = allMails.Count(m => !m.IsRead);
 		int unclaimedGiftCount = allMails.Count(m => m.HasUnclaimedRewards);
 
 		// Cập nhật nhãn & style 4 tab lọc
@@ -543,27 +578,6 @@ public partial class MailModal : Control
 			tb.AddThemeColorOverride("font_color", active ? new Color(1f, 0.99f, 0.92f, 1f) : new Color(0.84f, 0.92f, 0.90f, 0.92f));
 		}
 
-		// Lọc danh sách theo tab đang chọn
-		var filtered = _activeTab switch
-		{
-			MailFilterTab.Unread => allMails.Where(m => m.NeedsAttention).ToList(),
-			MailFilterTab.System => allMails.Where(m => m.Category == MailCategory.System || m.Category == MailCategory.Event).ToList(),
-			MailFilterTab.Reward => allMails.Where(m => m.HasRewards).ToList(),
-			_ => allMails
-		};
-
-		// Chọn tự động thư đầu tiên nếu thư đang chọn không còn trong danh sách
-		if (filtered.Count == 0)
-		{
-			_selectedMailId = string.Empty;
-		}
-		else if (filtered.All(m => m.Id != _selectedMailId))
-		{
-			_selectedMailId = filtered[0].Id;
-			MailInboxService.MarkRead(_data, _selectedMailId);
-			EmitSignal(SignalName.InboxUpdated);
-		}
-
 		// Dựng lại danh sách bên trái
 		foreach (Node child in _listVBox.GetChildren())
 		{
@@ -577,19 +591,28 @@ public partial class MailModal : Control
 			_listVBox.AddChild(BuildMailRow(mail, mail.Id == _selectedMailId));
 		}
 
-		// Cập nhật khung đọc thư bên phải
-		var selectedMail = filtered.FirstOrDefault(m => m.Id == _selectedMailId);
+		// Cập nhật khung đọc thư bên phải (vẫn giữ nội dung thư vừa bấm đọc ở tab Chưa đọc để người chơi xem xong)
+		var selectedMail = filtered.FirstOrDefault(m => m.Id == _selectedMailId)
+			?? allMails.FirstOrDefault(m => m.Id == _selectedMailId);
 		RefreshReader(selectedMail);
 
-		// Cập nhật thanh footer
+		// Cập nhật thanh footer — chỉ hiện những nút thực sự còn hành động để tránh dãy nút dài sọc
 		_footerCountLabel.Text = $"Hộp thư: {allMails.Count}/50  ·  Quà chưa nhận: {unclaimedGiftCount}";
+		if (_markAllReadBtn != null)
+		{
+			_markAllReadBtn.Visible = unreadCount > 0;
+			_markAllReadBtn.Disabled = unreadCount <= 0;
+		}
 		bool canDeleteRead = allMails.Any(m => m.IsRead && !m.HasUnclaimedRewards);
+		_deleteReadBtn.Visible = canDeleteRead;
 		_deleteReadBtn.Disabled = !canDeleteRead;
+		_claimAllBtn.Visible = unclaimedGiftCount > 0;
 		_claimAllBtn.Disabled = unclaimedGiftCount <= 0;
 	}
 
 	private Control BuildMailRow(MailEntry mail, bool isSelected)
 	{
+		bool isUnread = !mail.IsRead;
 		var card = new PanelContainer
 		{
 			SizeFlagsHorizontal = SizeFlags.ExpandFill,
@@ -598,13 +621,13 @@ public partial class MailModal : Control
 		};
 		card.AddThemeStyleboxOverride("panel", isSelected
 			? _rowSelectedStyle
-			: (mail.NeedsAttention ? _rowUnreadStyle : _rowReadStyle));
+			: (isUnread ? _rowUnreadStyle : _rowReadStyle));
 
 		var hbox = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
 		hbox.AddThemeConstantOverride("separation", 12);
 		card.AddChild(hbox);
 
-		// Icon phong bì + chấm đỏ nhỏ nếu chưa đọc / chưa nhận quà
+		// Icon phong bì + chấm đỏ nhỏ nếu chưa đọc
 		var iconWrap = new Control
 		{
 			CustomMinimumSize = new Vector2(54f, 54f),
@@ -618,13 +641,13 @@ public partial class MailModal : Control
 			Texture = TexMailIcon,
 			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
 			StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-			Modulate = mail.NeedsAttention ? Colors.White : new Color(0.70f, 0.78f, 0.78f, 0.72f),
+			Modulate = (isUnread || mail.HasUnclaimedRewards) ? Colors.White : new Color(0.70f, 0.78f, 0.78f, 0.72f),
 			MouseFilter = MouseFilterEnum.Ignore
 		};
 		iconTex.SetAnchorsPreset(LayoutPreset.FullRect);
 		iconWrap.AddChild(iconTex);
 
-		if (mail.NeedsAttention)
+		if (isUnread)
 		{
 			var dot = new Panel { MouseFilter = MouseFilterEnum.Ignore };
 			dot.SetAnchorsPreset(LayoutPreset.TopRight);
@@ -656,11 +679,11 @@ public partial class MailModal : Control
 			TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
 			MouseFilter = MouseFilterEnum.Ignore
 		};
-		title.AddThemeFontOverride("font", mail.NeedsAttention ? DisplayFont : BodyFont);
+		title.AddThemeFontOverride("font", isUnread ? DisplayFont : BodyFont);
 		title.AddThemeFontSizeOverride("font_size", 26);
-		title.AddThemeColorOverride("font_color", mail.NeedsAttention
+		title.AddThemeColorOverride("font_color", isUnread
 			? new Color(1f, 0.98f, 0.90f, 1f)
-			: new Color(0.80f, 0.88f, 0.87f, 0.82f));
+			: new Color(0.84f, 0.91f, 0.90f, 0.88f));
 		info.AddChild(title);
 
 		var subRow = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
@@ -764,12 +787,10 @@ public partial class MailModal : Control
 			}
 		}
 
-		_claimSingleBtn.Visible = mail.HasRewards;
-		if (mail.HasRewards)
-		{
-			_claimSingleBtn.Disabled = mail.IsClaimed;
-			_claimSingleBtn.Text = mail.IsClaimed ? "Đã nhận" : "Nhận Quà";
-		}
+		_claimSingleBtn.Visible = mail.HasUnclaimedRewards;
+		_claimSingleBtn.Disabled = !mail.HasUnclaimedRewards;
+		_claimSingleBtn.Text = "Nhận Quà";
+		_deleteSingleBtn.Visible = !mail.HasUnclaimedRewards;
 		_deleteSingleBtn.Disabled = mail.HasUnclaimedRewards;
 	}
 
@@ -887,10 +908,36 @@ public partial class MailModal : Control
 	private void OnDeleteSelectedPressed()
 	{
 		if (string.IsNullOrEmpty(_selectedMailId)) return;
-		if (MailInboxService.TryDeleteMail(_data, _selectedMailId))
+		var target = MailInboxService.GetVisibleMails(_data).FirstOrDefault(m => m.Id == _selectedMailId);
+		if (target == null || target.HasUnclaimedRewards) return;
+
+		string capturedId = target.Id;
+		string titlePreview = string.IsNullOrWhiteSpace(target.Title) ? "thư này" : $"\"{target.Title}\"";
+		MobileUiHelper.ShowConfirmDialog(
+			this,
+			"Xác nhận xóa thư",
+			$"Bạn có chắc muốn xóa {titlePreview} không?\nThư đã xóa sẽ không thể khôi phục.",
+			"Xóa thư",
+			() =>
+			{
+				if (!IsInstanceValid(this)) return;
+				if (MailInboxService.TryDeleteMail(_data, capturedId))
+				{
+					MobileUiHelper.HapticLight();
+					if (_selectedMailId == capturedId) _selectedMailId = string.Empty;
+					RefreshAll();
+					EmitSignal(SignalName.InboxUpdated);
+				}
+			},
+			"Hủy");
+	}
+
+	private void OnMarkAllReadPressed()
+	{
+		int marked = MailInboxService.MarkAllRead(_data);
+		if (marked > 0)
 		{
 			MobileUiHelper.HapticLight();
-			_selectedMailId = string.Empty;
 			RefreshAll();
 			EmitSignal(SignalName.InboxUpdated);
 		}
@@ -898,13 +945,33 @@ public partial class MailModal : Control
 
 	private void OnDeleteAllReadPressed()
 	{
-		int removed = MailInboxService.DeleteAllReadMails(_data);
-		if (removed > 0)
-		{
-			MobileUiHelper.HapticLight();
-			RefreshAll();
-			EmitSignal(SignalName.InboxUpdated);
-		}
+		var allMails = MailInboxService.GetVisibleMails(_data);
+		int deletableCount = allMails.Count(m => m.IsRead && !m.HasUnclaimedRewards);
+		if (deletableCount <= 0) return;
+
+		int protectedGiftCount = allMails.Count(m => m.HasUnclaimedRewards);
+		string confirmMsg = protectedGiftCount > 0
+			? $"Bạn có chắc muốn xóa tất cả {deletableCount} thư đã đọc?\n({protectedGiftCount} thư còn quà chưa nhận sẽ được giữ lại.)"
+			: $"Bạn có chắc muốn xóa tất cả {deletableCount} thư đã đọc không?\nThư đã xóa sẽ không thể khôi phục.";
+
+		MobileUiHelper.ShowConfirmDialog(
+			this,
+			"Xác nhận xóa tất cả",
+			confirmMsg,
+			"Xóa tất cả",
+			() =>
+			{
+				if (!IsInstanceValid(this)) return;
+				int removed = MailInboxService.DeleteAllReadMails(_data);
+				if (removed > 0)
+				{
+					MobileUiHelper.HapticLight();
+					_selectedMailId = string.Empty;
+					RefreshAll();
+					EmitSignal(SignalName.InboxUpdated);
+				}
+			},
+			"Hủy");
 	}
 
 	private static Button CreateStyledButton(string text, StyleBox normal, StyleBox disabled, float minW, float minH, int fontSize)

@@ -52,6 +52,7 @@ public partial class ProfileModal : Control
 	private Button _closeBtn;
 
 	// Left Scroll Column (Avatar + Name + EXP + Season Rank + Highest Rank)
+	private Panel _avatarFramePanel;
 	private TextureRect _avatarTexture;
 	private Button _scrollEditBtn;
 	private Label _scrollNameLabel;
@@ -78,7 +79,9 @@ public partial class ProfileModal : Control
 	private Label _statHeroesValue;
 	private Label _statSkinsValue;
 
-	// Avatar Picker Modal
+	// Avatar & Frame Picker Modal
+	private static readonly Texture2D TexPickerTabActive = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/btn_modal_tab_active.png");
+	private static readonly Texture2D TexPickerTabInactive = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/btn_modal_tab_inactive.png");
 	private Control _avatarPickerModal;
 	private Control _avatarPickerBackdrop;
 	private Control _avatarPickerFrame;
@@ -86,13 +89,27 @@ public partial class ProfileModal : Control
 	private Button _avatarPickerCancelBtn;
 	private Button _avatarPickerConfirmBtn;
 	private TextureRect _avatarPreviewTex;
+	private TextureRect _avatarPreviewFrameOverlay;
 	private Label _avatarPreviewPillLabel;
 	private Label _avatarPreviewNameLabel;
+	private Label _avatarPreviewFrameNameLabel;
+	private Label _avatarPreviewLockHintLabel;
 	private ScrollContainer _avatarScroll;
 	private GridContainer _avatarGrid;
+	private ScrollContainer _frameScroll;
+	private GridContainer _frameGrid;
+	private readonly Button[] _pickerTabBtns = new Button[2];
+	private StyleBoxTexture _pickerTabActiveStyle;
+	private StyleBoxTexture _pickerTabInactiveStyle;
+	private int _pickerActiveTab = 0;
 	private readonly Control[] _avatarSelectedBorders = new Control[PlayerAvatarCatalog.Count];
 	private readonly Control[] _avatarCheckBadges = new Control[PlayerAvatarCatalog.Count];
+	private readonly PanelContainer[] _frameTilePanels = new PanelContainer[PlayerAvatarFrameCatalog.Count];
+	private readonly TextureRect[] _frameTileAvatarImgs = new TextureRect[PlayerAvatarFrameCatalog.Count];
+	private readonly Control[] _frameCheckBadges = new Control[PlayerAvatarFrameCatalog.Count];
 	private int _draftAvatarIndex = 0;
+	private int _draftFrameIndex = 0;
+	private int _lastUnlockedDraftFrameIndex = 0;
 	private Tween _avatarPickerTween;
 
 	private readonly Texture2D[] _rankTextures = new Texture2D[7];
@@ -147,6 +164,7 @@ public partial class ProfileModal : Control
 		_closeBtn = GetNodeOrNull<Button>("Center/DialogFrame/CloseBtn");
 
 		// Left Scroll
+		_avatarFramePanel = GetNodeOrNull<Panel>("Center/DialogFrame/Body/ScrollColumn/ScrollContent/AvatarCenter/AvatarFrame");
 		_avatarTexture = GetNodeOrNull<TextureRect>("Center/DialogFrame/Body/ScrollColumn/ScrollContent/AvatarCenter/AvatarFrame/AvatarTexture");
 		_scrollEditBtn = GetNodeOrNull<Button>("Center/DialogFrame/Body/ScrollColumn/ScrollContent/AvatarCenter/AvatarFrame/EditPenBtn");
 		_scrollNameLabel = GetNodeOrNull<Label>("Center/DialogFrame/Body/ScrollColumn/ScrollContent/NameLabel");
@@ -184,6 +202,7 @@ public partial class ProfileModal : Control
 		_avatarPickerCancelBtn = GetNodeOrNull<Button>("AvatarPickerModal/Center/PickerFrame/FooterButtons/CancelBtn");
 		_avatarPickerConfirmBtn = GetNodeOrNull<Button>("AvatarPickerModal/Center/PickerFrame/FooterButtons/ConfirmBtn");
 		_avatarPreviewTex = GetNodeOrNull<TextureRect>("AvatarPickerModal/Center/PickerFrame/ContentRow/PreviewCard/PreviewVBox/PreviewFrameWrap/PreviewAvatarTex");
+		_avatarPreviewFrameOverlay = GetNodeOrNull<TextureRect>("AvatarPickerModal/Center/PickerFrame/ContentRow/PreviewCard/PreviewVBox/PreviewFrameWrap/PreviewFrameOverlay");
 		_avatarPreviewPillLabel = GetNodeOrNull<Label>("AvatarPickerModal/Center/PickerFrame/ContentRow/PreviewCard/PreviewVBox/SelectedPill/SelectedPillLabel");
 		_avatarPreviewNameLabel = GetNodeOrNull<Label>("AvatarPickerModal/Center/PickerFrame/ContentRow/PreviewCard/PreviewVBox/PreviewNameLabel");
 		_avatarScroll = GetNodeOrNull<ScrollContainer>("AvatarPickerModal/Center/PickerFrame/ContentRow/GridTray/AvatarScroll");
@@ -210,6 +229,12 @@ public partial class ProfileModal : Control
 		if (_saveNameBtn != null) _saveNameBtn.Pressed += OnSaveNamePressed;
 		if (_nameInput != null) _nameInput.TextSubmitted += (_) => OnSaveNamePressed();
 		if (_scrollEditBtn != null) _scrollEditBtn.Pressed += OpenAvatarPickerModal;
+		if (_avatarFramePanel != null)
+		{
+			_avatarFramePanel.MouseFilter = MouseFilterEnum.Stop;
+			_avatarFramePanel.MouseDefaultCursorShape = CursorShape.PointingHand;
+			_avatarFramePanel.GuiInput += OnAvatarFrameTapInput;
+		}
 		if (_currentRankBtn != null) _currentRankBtn.Pressed += OnCycleCurrentRankPreview;
 		if (_highestRankBtn != null) _highestRankBtn.Pressed += OnCycleHighestRankPreview;
 
@@ -220,6 +245,7 @@ public partial class ProfileModal : Control
 
 		ConfigureAvatarScrollBar();
 		BuildAvatarGrid();
+		BuildAvatarPickerTabsAndFrames();
 		BuildMatchHistoryUi();
 
 		_data = PlayerDataManager.Instance ?? GetNodeOrNull<PlayerDataManager>("/root/PlayerDataManager");
@@ -344,11 +370,22 @@ public partial class ProfileModal : Control
 		string playerName = _data?.PlayerName ?? "Nguyễn Văn A";
 		string playerId = _data?.PlayerId ?? "123467";
 		int avatarIdx = PlayerAvatarCatalog.ClampIndex(_data?.AvatarStyleIndex ?? 0);
+		int frameIdx = PlayerAvatarFrameCatalog.ClampIndex(_data?.AvatarFrameIndex ?? 0);
 
 		if (_avatarTexture != null)
 		{
 			var avTex = PlayerAvatarCatalog.GetTexture(avatarIdx);
 			if (avTex != null) _avatarTexture.Texture = avTex;
+			float inset = Mathf.Round(154f * PlayerAvatarFrameCatalog.GetInfo(frameIdx).InsetRatio);
+			_avatarTexture.OffsetLeft = inset;
+			_avatarTexture.OffsetTop = inset;
+			_avatarTexture.OffsetRight = -inset;
+			_avatarTexture.OffsetBottom = -inset;
+		}
+		if (_avatarFramePanel != null)
+		{
+			_avatarFramePanel.AddThemeStyleboxOverride("panel", new StyleBoxEmpty());
+			PlayerAvatarFrameCatalog.EnsureFrameOverlay(_avatarFramePanel, frameIdx, insertBefore: _scrollEditBtn);
 		}
 		if (_scrollNameLabel != null) _scrollNameLabel.Text = playerName;
 		if (_accountIdLabel != null) _accountIdLabel.Text = $"ID tài khoản: {playerId}";
@@ -422,8 +459,8 @@ public partial class ProfileModal : Control
 
 		if (_statMatchesValue != null) _statMatchesValue.Text = $"{totalMatches:N0} trận";
 		if (_statWinRateValue != null) _statWinRateValue.Text = $"{winRate:0.#}%";
-		if (_statHeroesValue != null) _statHeroesValue.Text = totalHeroes > 0 ? $"{unlockedHeroes}/{totalHeroes}" : "1/1";
-		if (_statSkinsValue != null) _statSkinsValue.Text = $"{unlockedSkins}/{totalSkins}";
+		if (_statHeroesValue != null) _statHeroesValue.Text = $"{Mathf.Max(0, unlockedHeroes)}";
+		if (_statSkinsValue != null) _statSkinsValue.Text = $"{Mathf.Max(0, unlockedSkins)}";
 	}
 
 	private void ApplyRankVisuals(int currentRankIndex, int points, int highestRankIndex)
@@ -560,14 +597,386 @@ public partial class ProfileModal : Control
 		}
 	}
 
+	private void OnAvatarFrameTapInput(InputEvent @event)
+	{
+		bool isTap = (@event is InputEventMouseButton mb && mb.Pressed && mb.ButtonIndex == MouseButton.Left)
+			|| (@event is InputEventScreenTouch st && st.Pressed);
+		if (isTap)
+		{
+			_avatarFramePanel?.AcceptEvent();
+			OpenAvatarPickerModal();
+		}
+	}
+
+	private void BuildAvatarPickerTabsAndFrames()
+	{
+		var contentRow = GetNodeOrNull<HBoxContainer>("AvatarPickerModal/Center/PickerFrame/ContentRow");
+		var gridTray = GetNodeOrNull<PanelContainer>("AvatarPickerModal/Center/PickerFrame/ContentRow/GridTray");
+		var previewVBox = GetNodeOrNull<VBoxContainer>("AvatarPickerModal/Center/PickerFrame/ContentRow/PreviewCard/PreviewVBox");
+
+		if (previewVBox != null && _avatarPreviewFrameNameLabel == null)
+		{
+			previewVBox.AddThemeConstantOverride("separation", 10);
+			var selectedPill = previewVBox.GetNodeOrNull<PanelContainer>("SelectedPill");
+			if (selectedPill != null)
+			{
+				selectedPill.CustomMinimumSize = new Vector2(236, 52);
+			}
+			if (_avatarPickerConfirmBtn != null)
+			{
+				var confirmNormal = _avatarPickerConfirmBtn.GetThemeStylebox("normal");
+				if (confirmNormal != null)
+				{
+					_avatarPickerConfirmBtn.AddThemeStyleboxOverride("disabled", confirmNormal);
+				}
+				_avatarPickerConfirmBtn.AddThemeColorOverride("font_disabled_color", new Color(0.92f, 0.94f, 0.96f, 0.90f));
+			}
+
+			_avatarPreviewFrameNameLabel = new Label
+			{
+				Name = "PreviewFrameNameLabel",
+				Text = "Khung: Cổ Điển",
+				HorizontalAlignment = HorizontalAlignment.Center,
+				AutowrapMode = TextServer.AutowrapMode.WordSmart
+			};
+			if (ProfileBodyFont != null) _avatarPreviewFrameNameLabel.AddThemeFontOverride("font", ProfileBodyFont);
+			_avatarPreviewFrameNameLabel.AddThemeFontSizeOverride("font_size", 23);
+			_avatarPreviewFrameNameLabel.AddThemeColorOverride("font_color", new Color(1f, 0.88f, 0.48f, 0.96f));
+			_avatarPreviewFrameNameLabel.AddThemeColorOverride("font_outline_color", new Color(0.02f, 0.14f, 0.18f, 0.90f));
+			_avatarPreviewFrameNameLabel.AddThemeConstantOverride("outline_size", 3);
+			previewVBox.AddChild(_avatarPreviewFrameNameLabel);
+
+			_avatarPreviewLockHintLabel = new Label
+			{
+				Name = "PreviewLockHintLabel",
+				Text = string.Empty,
+				Visible = false,
+				HorizontalAlignment = HorizontalAlignment.Center,
+				AutowrapMode = TextServer.AutowrapMode.WordSmart
+			};
+			if (ProfileBodyFont != null) _avatarPreviewLockHintLabel.AddThemeFontOverride("font", ProfileBodyFont);
+			_avatarPreviewLockHintLabel.AddThemeFontSizeOverride("font_size", 19);
+			_avatarPreviewLockHintLabel.AddThemeColorOverride("font_color", new Color(0.84f, 0.92f, 0.90f, 0.90f));
+			_avatarPreviewLockHintLabel.AddThemeColorOverride("font_outline_color", new Color(0.02f, 0.10f, 0.14f, 0.88f));
+			_avatarPreviewLockHintLabel.AddThemeConstantOverride("outline_size", 2);
+			previewVBox.AddChild(_avatarPreviewLockHintLabel);
+		}
+
+		if (contentRow == null || gridTray == null) return;
+
+		_pickerTabActiveStyle = TexPickerTabActive != null
+			? new StyleBoxTexture
+			{
+				Texture = TexPickerTabActive,
+				TextureMarginLeft = 22,
+				TextureMarginTop = 12,
+				TextureMarginRight = 22,
+				TextureMarginBottom = 12,
+				ContentMarginLeft = 22,
+				ContentMarginRight = 22,
+				ContentMarginTop = 8,
+				ContentMarginBottom = 8
+			}
+			: null;
+		_pickerTabInactiveStyle = TexPickerTabInactive != null
+			? new StyleBoxTexture
+			{
+				Texture = TexPickerTabInactive,
+				TextureMarginLeft = 22,
+				TextureMarginTop = 12,
+				TextureMarginRight = 22,
+				TextureMarginBottom = 12,
+				ContentMarginLeft = 22,
+				ContentMarginRight = 22,
+				ContentMarginTop = 8,
+				ContentMarginBottom = 8
+			}
+			: null;
+
+		var rightCol = new VBoxContainer
+		{
+			Name = "RightPickerColumn",
+			SizeFlagsHorizontal = SizeFlags.ExpandFill,
+			SizeFlagsVertical = SizeFlags.ExpandFill
+		};
+		rightCol.AddThemeConstantOverride("separation", 12);
+
+		int trayIdx = gridTray.GetIndex();
+		contentRow.RemoveChild(gridTray);
+		contentRow.AddChild(rightCol);
+		contentRow.MoveChild(rightCol, trayIdx);
+
+		var tabBar = new HBoxContainer
+		{
+			Name = "PickerTabBar",
+			Alignment = BoxContainer.AlignmentMode.Begin
+		};
+		tabBar.AddThemeConstantOverride("separation", 14);
+		rightCol.AddChild(tabBar);
+
+		string[] tabLabels = { "Ảnh đại diện", "Khung đại diện" };
+		for (int i = 0; i < 2; i++)
+		{
+			int tabIndex = i;
+			var tb = new Button
+			{
+				Text = tabLabels[i],
+				CustomMinimumSize = new Vector2(i == 0 ? 248 : 268, 56),
+				FocusMode = FocusModeEnum.None,
+				MouseDefaultCursorShape = CursorShape.PointingHand
+			};
+			if (ProfileOrcishFont != null) tb.AddThemeFontOverride("font", ProfileOrcishFont);
+			tb.AddThemeFontSizeOverride("font_size", 26);
+			tb.AddThemeColorOverride("font_outline_color", new Color(0.14f, 0.08f, 0.03f, 0.92f));
+			tb.AddThemeConstantOverride("outline_size", 3);
+			tb.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+			tb.Pressed += () => SelectAvatarPickerTab(tabIndex);
+			tabBar.AddChild(tb);
+			_pickerTabBtns[i] = tb;
+		}
+
+		gridTray.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+		gridTray.SizeFlagsVertical = SizeFlags.ExpandFill;
+		rightCol.AddChild(gridTray);
+
+		// Tạo lưới chọn Khung đại diện song song với _avatarScroll bên trong GridTray
+		_frameScroll = new ScrollContainer
+		{
+			Name = "FrameScroll",
+			Visible = false,
+			SizeFlagsHorizontal = SizeFlags.ExpandFill,
+			SizeFlagsVertical = SizeFlags.ExpandFill,
+			HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+			VerticalScrollMode = ScrollContainer.ScrollMode.Auto
+		};
+		gridTray.AddChild(_frameScroll);
+
+		var frameMargin = new MarginContainer
+		{
+			Name = "FrameMargin",
+			SizeFlagsHorizontal = SizeFlags.ExpandFill
+		};
+		frameMargin.AddThemeConstantOverride("margin_left", 14);
+		frameMargin.AddThemeConstantOverride("margin_top", 14);
+		frameMargin.AddThemeConstantOverride("margin_right", 22);
+		frameMargin.AddThemeConstantOverride("margin_bottom", 14);
+		_frameScroll.AddChild(frameMargin);
+
+		_frameGrid = new GridContainer
+		{
+			Name = "FrameGrid",
+			Columns = 3,
+			SizeFlagsHorizontal = SizeFlags.ExpandFill
+		};
+		_frameGrid.AddThemeConstantOverride("h_separation", 18);
+		_frameGrid.AddThemeConstantOverride("v_separation", 20);
+		frameMargin.AddChild(_frameGrid);
+
+		var checkIconTex = GD.Load<Texture2D>("res://assets/sprites/ui/avarta_modal_profile/modal_ui/icon_check_green.png");
+		var emptyStyle = new StyleBoxEmpty();
+
+		for (int i = 0; i < PlayerAvatarFrameCatalog.Count; i++)
+		{
+			int frameIndex = i;
+			var frameInfo = PlayerAvatarFrameCatalog.GetInfo(frameIndex);
+
+			var cardPanel = new PanelContainer
+			{
+				CustomMinimumSize = new Vector2(0, 212),
+				SizeFlagsHorizontal = SizeFlags.ExpandFill,
+				MouseFilter = MouseFilterEnum.Ignore
+			};
+			_frameTilePanels[frameIndex] = cardPanel;
+
+			var cardBtn = new Button
+			{
+				CustomMinimumSize = new Vector2(0, 212),
+				SizeFlagsHorizontal = SizeFlags.ExpandFill,
+				FocusMode = FocusModeEnum.None,
+				Flat = true,
+				MouseDefaultCursorShape = CursorShape.PointingHand
+			};
+			cardBtn.AddThemeStyleboxOverride("normal", emptyStyle);
+			cardBtn.AddThemeStyleboxOverride("hover", emptyStyle);
+			cardBtn.AddThemeStyleboxOverride("pressed", emptyStyle);
+			cardBtn.AddThemeStyleboxOverride("focus", emptyStyle);
+			cardBtn.Pressed += () => SelectDraftFrame(frameIndex);
+
+			cardBtn.AddChild(cardPanel);
+			cardPanel.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+
+			var vbox = new VBoxContainer
+			{
+				Alignment = BoxContainer.AlignmentMode.Center,
+				MouseFilter = MouseFilterEnum.Ignore
+			};
+			vbox.AddThemeConstantOverride("separation", 8);
+			cardPanel.AddChild(vbox);
+
+			var previewWrap = new Control
+			{
+				CustomMinimumSize = new Vector2(128, 128),
+				SizeFlagsHorizontal = SizeFlags.ShrinkCenter,
+				MouseFilter = MouseFilterEnum.Ignore
+			};
+			vbox.AddChild(previewWrap);
+
+			float inset = Mathf.Round(128f * frameInfo.InsetRatio);
+			var sampleAvatar = new TextureRect
+			{
+				Texture = PlayerAvatarCatalog.GetTexture(_draftAvatarIndex),
+				ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+				StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
+				Modulate = frameInfo.IsLocked ? new Color(0.74f, 0.78f, 0.84f, 0.90f) : Colors.White,
+				MouseFilter = MouseFilterEnum.Ignore
+			};
+			previewWrap.AddChild(sampleAvatar);
+			sampleAvatar.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+			sampleAvatar.OffsetLeft = inset;
+			sampleAvatar.OffsetTop = inset;
+			sampleAvatar.OffsetRight = -inset;
+			sampleAvatar.OffsetBottom = -inset;
+			_frameTileAvatarImgs[frameIndex] = sampleAvatar;
+
+			var sampleFrame = new TextureRect
+			{
+				MouseFilter = MouseFilterEnum.Ignore
+			};
+			previewWrap.AddChild(sampleFrame);
+			sampleFrame.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+			PlayerAvatarFrameCatalog.ApplyFrame(sampleFrame, frameIndex);
+
+			var lbl = new Label
+			{
+				Text = frameInfo.Name,
+				HorizontalAlignment = HorizontalAlignment.Center,
+				MouseFilter = MouseFilterEnum.Ignore
+			};
+			if (ProfileOrcishFont != null) lbl.AddThemeFontOverride("font", ProfileOrcishFont);
+			lbl.AddThemeFontSizeOverride("font_size", 23);
+			lbl.AddThemeColorOverride("font_color", frameInfo.IsLocked ? frameInfo.AccentColor : new Color(1f, 0.96f, 0.84f, 1f));
+			lbl.AddThemeColorOverride("font_outline_color", new Color(0.04f, 0.14f, 0.18f, 0.92f));
+			lbl.AddThemeConstantOverride("outline_size", 3);
+			vbox.AddChild(lbl);
+
+			if (!string.IsNullOrEmpty(frameInfo.CategoryTag))
+			{
+				var tagPill = new PanelContainer
+				{
+					MouseFilter = MouseFilterEnum.Ignore
+				};
+				tagPill.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+				{
+					BgColor = new Color(0.03f, 0.10f, 0.14f, 0.90f),
+					BorderColor = new Color(frameInfo.AccentColor.R, frameInfo.AccentColor.G, frameInfo.AccentColor.B, 0.82f),
+					BorderWidthLeft = 2,
+					BorderWidthTop = 2,
+					BorderWidthRight = 2,
+					BorderWidthBottom = 2,
+					CornerRadiusTopLeft = 10,
+					CornerRadiusTopRight = 10,
+					CornerRadiusBottomRight = 10,
+					CornerRadiusBottomLeft = 10,
+					ContentMarginLeft = 9,
+					ContentMarginRight = 9,
+					ContentMarginTop = 3,
+					ContentMarginBottom = 3
+				});
+				var tagLbl = new Label
+				{
+					Text = frameInfo.CategoryTag,
+					HorizontalAlignment = HorizontalAlignment.Center,
+					MouseFilter = MouseFilterEnum.Ignore
+				};
+				if (ProfileBodyFont != null) tagLbl.AddThemeFontOverride("font", ProfileBodyFont);
+				tagLbl.AddThemeFontSizeOverride("font_size", 15);
+				tagLbl.AddThemeColorOverride("font_color", frameInfo.AccentColor);
+				tagPill.AddChild(tagLbl);
+
+				cardBtn.AddChild(tagPill);
+				tagPill.SetAnchorsPreset(LayoutPreset.TopRight);
+				tagPill.GrowHorizontal = GrowDirection.Begin;
+				tagPill.OffsetRight = -8;
+				tagPill.OffsetTop = 7;
+			}
+
+			var checkBadge = new TextureRect
+			{
+				Texture = checkIconTex,
+				ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+				StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+				Visible = false,
+				MouseFilter = MouseFilterEnum.Ignore
+			};
+			cardBtn.AddChild(checkBadge);
+			checkBadge.SetAnchorsPreset(LayoutPreset.TopRight);
+			checkBadge.OffsetLeft = -42;
+			checkBadge.OffsetTop = 8;
+			checkBadge.OffsetRight = -8;
+			checkBadge.OffsetBottom = 42;
+			_frameCheckBadges[frameIndex] = checkBadge;
+
+			if (frameInfo.IsLocked)
+			{
+				MobileUiHelper.AttachFloatingLockBadge(
+					cardBtn,
+					new Vector2(36f, 46f),
+					new Vector2(-8f, -10f),
+					rotation: -0.15f,
+					zIndex: 0);
+			}
+
+			_frameGrid.AddChild(cardBtn);
+		}
+
+		MobileUiHelper.AttachAutoHideSmoothScrollbar(_frameScroll);
+		MobileUiHelper.AttachElasticOverscroll(_frameScroll);
+		SelectAvatarPickerTab(0);
+	}
+
+	private void SelectAvatarPickerTab(int tabIndex)
+	{
+		_pickerActiveTab = Mathf.Clamp(tabIndex, 0, 1);
+		if (_avatarScroll != null) _avatarScroll.Visible = _pickerActiveTab == 0;
+		if (_frameScroll != null) _frameScroll.Visible = _pickerActiveTab == 1;
+
+		// Nếu quay về tab Ảnh đại diện trong lúc đang xem thử khung bị khóa -> tự trả về khung hợp lệ gần nhất để bấm Xác nhận ngay
+		if (_pickerActiveTab == 0 && !PlayerAvatarFrameCatalog.IsUnlocked(_draftFrameIndex))
+		{
+			_draftFrameIndex = PlayerAvatarFrameCatalog.IsUnlocked(_lastUnlockedDraftFrameIndex)
+				? _lastUnlockedDraftFrameIndex
+				: 0;
+			UpdateAvatarPickerSelectionVisuals();
+		}
+
+		for (int i = 0; i < 2; i++)
+		{
+			var btn = _pickerTabBtns[i];
+			if (btn == null) continue;
+			bool active = i == _pickerActiveTab;
+			StyleBox st = active ? (_pickerTabActiveStyle as StyleBox) : (_pickerTabInactiveStyle as StyleBox);
+			if (st != null)
+			{
+				btn.AddThemeStyleboxOverride("normal", st);
+				btn.AddThemeStyleboxOverride("hover", st);
+				btn.AddThemeStyleboxOverride("pressed", st);
+			}
+			btn.AddThemeColorOverride("font_color", active ? new Color(1f, 0.98f, 0.90f, 1f) : new Color(0.84f, 0.90f, 0.88f, 0.86f));
+		}
+	}
+
 	private void OpenAvatarPickerModal()
 	{
 		if (_avatarPickerModal == null) return;
 
 		_draftAvatarIndex = PlayerAvatarCatalog.ClampIndex(_data?.AvatarStyleIndex ?? _draftAvatarIndex);
+		_draftFrameIndex = PlayerAvatarFrameCatalog.ClampIndex(_data?.AvatarFrameIndex ?? _draftFrameIndex);
+		_lastUnlockedDraftFrameIndex = PlayerAvatarFrameCatalog.IsUnlocked(_draftFrameIndex) ? _draftFrameIndex : 0;
+		SelectAvatarPickerTab(0);
 		UpdateAvatarPickerSelectionVisuals();
 
 		if (_avatarScroll != null) _avatarScroll.ScrollVertical = 0;
+		if (_frameScroll != null) _frameScroll.ScrollVertical = 0;
 
 		_avatarPickerModal.Visible = true;
 		_avatarPickerModal.MoveToFront();
@@ -624,22 +1033,70 @@ public partial class ProfileModal : Control
 		UpdateAvatarPickerSelectionVisuals();
 	}
 
+	private void SelectDraftFrame(int index)
+	{
+		_draftFrameIndex = PlayerAvatarFrameCatalog.ClampIndex(index);
+		if (PlayerAvatarFrameCatalog.IsUnlocked(_draftFrameIndex))
+		{
+			_lastUnlockedDraftFrameIndex = _draftFrameIndex;
+		}
+		UpdateAvatarPickerSelectionVisuals();
+	}
+
 	private void UpdateAvatarPickerSelectionVisuals()
 	{
-		int equippedIndex = PlayerAvatarCatalog.ClampIndex(_data?.AvatarStyleIndex ?? 0);
+		int equippedAvatar = PlayerAvatarCatalog.ClampIndex(_data?.AvatarStyleIndex ?? 0);
+		int equippedFrame = PlayerAvatarFrameCatalog.ClampIndex(_data?.AvatarFrameIndex ?? 0);
 		var info = PlayerAvatarCatalog.GetInfo(_draftAvatarIndex);
+		var frameInfo = PlayerAvatarFrameCatalog.GetInfo(_draftFrameIndex);
+		bool isFrameLocked = frameInfo.IsLocked;
+		var draftAvatarTex = PlayerAvatarCatalog.GetTexture(_draftAvatarIndex);
 
 		if (_avatarPreviewTex != null)
 		{
-			_avatarPreviewTex.Texture = PlayerAvatarCatalog.GetTexture(_draftAvatarIndex);
+			_avatarPreviewTex.Texture = draftAvatarTex;
+			float inset = Mathf.Round(236f * frameInfo.InsetRatio);
+			_avatarPreviewTex.OffsetLeft = inset;
+			_avatarPreviewTex.OffsetTop = inset;
+			_avatarPreviewTex.OffsetRight = -inset;
+			_avatarPreviewTex.OffsetBottom = -inset;
+		}
+		if (_avatarPreviewFrameOverlay != null)
+		{
+			PlayerAvatarFrameCatalog.ApplyFrame(_avatarPreviewFrameOverlay, _draftFrameIndex);
 		}
 		if (_avatarPreviewNameLabel != null)
 		{
 			_avatarPreviewNameLabel.Text = info.Name;
 		}
+		if (_avatarPreviewFrameNameLabel != null)
+		{
+			_avatarPreviewFrameNameLabel.Text = string.IsNullOrEmpty(frameInfo.CategoryTag)
+				? $"Khung: {frameInfo.Name}"
+				: $"Khung: {frameInfo.Name} · {frameInfo.CategoryTag}";
+			_avatarPreviewFrameNameLabel.AddThemeColorOverride(
+				"font_color",
+				isFrameLocked ? frameInfo.AccentColor : new Color(1f, 0.88f, 0.48f, 0.96f));
+		}
+		if (_avatarPreviewLockHintLabel != null)
+		{
+			_avatarPreviewLockHintLabel.Visible = isFrameLocked && !string.IsNullOrEmpty(frameInfo.UnlockHint);
+			_avatarPreviewLockHintLabel.Text = frameInfo.UnlockHint;
+		}
 		if (_avatarPreviewPillLabel != null)
 		{
-			_avatarPreviewPillLabel.Text = _draftAvatarIndex == equippedIndex ? "Đang chọn" : "Đang xem";
+			bool isCurrentEquipped = _draftAvatarIndex == equippedAvatar && _draftFrameIndex == equippedFrame;
+			_avatarPreviewPillLabel.Text = isFrameLocked
+				? "Chưa mở khóa"
+				: (isCurrentEquipped ? "Đang dùng" : "Xem trước");
+		}
+		if (_avatarPickerConfirmBtn != null)
+		{
+			_avatarPickerConfirmBtn.Disabled = isFrameLocked;
+			_avatarPickerConfirmBtn.Text = isFrameLocked ? "Chưa mở" : "Xác nhận";
+			_avatarPickerConfirmBtn.Modulate = isFrameLocked
+				? new Color(0.70f, 0.74f, 0.78f, 0.86f)
+				: Colors.White;
 		}
 
 		for (int i = 0; i < PlayerAvatarCatalog.Count; i++)
@@ -648,13 +1105,59 @@ public partial class ProfileModal : Control
 			if (_avatarSelectedBorders[i] != null) _avatarSelectedBorders[i].Visible = selected;
 			if (_avatarCheckBadges[i] != null) _avatarCheckBadges[i].Visible = selected;
 		}
+
+		for (int i = 0; i < PlayerAvatarFrameCatalog.Count; i++)
+		{
+			var tileInfo = PlayerAvatarFrameCatalog.GetInfo(i);
+			bool selected = i == _draftFrameIndex;
+			if (_frameTileAvatarImgs[i] != null && draftAvatarTex != null)
+			{
+				_frameTileAvatarImgs[i].Texture = draftAvatarTex;
+			}
+			if (_frameCheckBadges[i] != null) _frameCheckBadges[i].Visible = selected && !tileInfo.IsLocked;
+			if (_frameTilePanels[i] != null)
+			{
+				Color bgColor = selected
+					? (tileInfo.IsLocked ? new Color(0.08f, 0.22f, 0.28f, 0.96f) : new Color(0.11f, 0.30f, 0.32f, 0.96f))
+					: (tileInfo.IsLocked ? new Color(0.03f, 0.13f, 0.18f, 0.90f) : new Color(0.04f, 0.17f, 0.22f, 0.88f));
+				Color borderColor = selected
+					? (tileInfo.IsLocked ? tileInfo.AccentColor : new Color(1f, 0.86f, 0.36f, 0.98f))
+					: (tileInfo.IsLocked
+						? new Color(tileInfo.AccentColor.R, tileInfo.AccentColor.G, tileInfo.AccentColor.B, 0.42f)
+						: new Color(0.66f, 0.78f, 0.76f, 0.28f));
+
+				_frameTilePanels[i].AddThemeStyleboxOverride("panel", new StyleBoxFlat
+				{
+					BgColor = bgColor,
+					BorderColor = borderColor,
+					BorderWidthLeft = selected ? 3 : 2,
+					BorderWidthTop = selected ? 3 : 2,
+					BorderWidthRight = selected ? 3 : 2,
+					BorderWidthBottom = selected ? 3 : 2,
+					CornerRadiusTopLeft = 16,
+					CornerRadiusTopRight = 16,
+					CornerRadiusBottomRight = 16,
+					CornerRadiusBottomLeft = 16,
+					ContentMarginLeft = 10,
+					ContentMarginRight = 10,
+					ContentMarginTop = 26,
+					ContentMarginBottom = 10
+				});
+			}
+		}
 	}
 
 	private void OnConfirmAvatarSelection()
 	{
+		if (!PlayerAvatarFrameCatalog.IsUnlocked(_draftFrameIndex))
+		{
+			MobileUiHelper.HapticLight();
+			return;
+		}
+
 		if (_data != null)
 		{
-			_data.SetAvatarStyle(_draftAvatarIndex);
+			_data.SetAvatarAndFrame(_draftAvatarIndex, _draftFrameIndex);
 		}
 		else if (_avatarTexture != null)
 		{
@@ -811,30 +1314,55 @@ public partial class ProfileModal : Control
 		var statsVBox = GetNodeOrNull<VBoxContainer>("Center/DialogFrame/Body/InfoColumn/StatsCard/StatsVBox");
 		if (statsVBox != null)
 		{
-			var btnRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End };
+			var sectionTitle = statsVBox.GetNodeOrNull<Label>("SectionTitle");
+			var headerRow = new HBoxContainer
+			{
+				Name = "StatsHeaderRow",
+				SizeFlagsHorizontal = SizeFlags.ExpandFill
+			};
+			headerRow.AddThemeConstantOverride("separation", 16);
+
 			_matchHistoryBtn = new Button
 			{
 				Name = "MatchHistoryBtn",
 				Text = "Xem lịch sử đấu",
-				CustomMinimumSize = new Vector2(348, 76),
+				CustomMinimumSize = new Vector2(304, 62),
+				SizeFlagsVertical = SizeFlags.ShrinkCenter,
 				FocusMode = FocusModeEnum.None,
 				MouseDefaultCursorShape = CursorShape.PointingHand
 			};
 			if (ProfileOrcishFont != null) _matchHistoryBtn.AddThemeFontOverride("font", ProfileOrcishFont);
-			_matchHistoryBtn.AddThemeFontSizeOverride("font_size", 32);
+			_matchHistoryBtn.AddThemeFontSizeOverride("font_size", 27);
 			_matchHistoryBtn.AddThemeColorOverride("font_color", new Color(1f, 0.98f, 0.90f, 1f));
 			_matchHistoryBtn.AddThemeColorOverride("font_outline_color", new Color(0.06f, 0.22f, 0.10f, 0.96f));
 			_matchHistoryBtn.AddThemeConstantOverride("outline_size", 4);
-			var btnNormal = MakeTextureBox(TexHistBtnGreen, 42, 16, 26, 12, 26, 11);
-			var btnPressed = MakeTextureBox(TexHistBtnGreen, 42, 16, 26, 13, 26, 10, new Color(0.90f, 0.90f, 0.90f, 1f));
+			var btnNormal = MakeTextureBox(TexHistBtnGreen, 42, 16, 22, 10, 22, 9);
+			var btnPressed = MakeTextureBox(TexHistBtnGreen, 42, 16, 22, 11, 22, 8, new Color(0.90f, 0.90f, 0.90f, 1f));
 			_matchHistoryBtn.AddThemeStyleboxOverride("normal", btnNormal);
 			_matchHistoryBtn.AddThemeStyleboxOverride("hover", btnNormal);
 			_matchHistoryBtn.AddThemeStyleboxOverride("pressed", btnPressed);
 			_matchHistoryBtn.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
 			_matchHistoryBtn.Pressed += OpenMatchHistoryModal;
 			UIButtonHelper.AttachBounceEffect(_matchHistoryBtn);
-			btnRow.AddChild(_matchHistoryBtn);
-			statsVBox.AddChild(btnRow);
+
+			if (sectionTitle != null)
+			{
+				int titleIndex = sectionTitle.GetIndex();
+				statsVBox.RemoveChild(sectionTitle);
+				sectionTitle.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+				sectionTitle.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+				sectionTitle.VerticalAlignment = VerticalAlignment.Center;
+				headerRow.AddChild(sectionTitle);
+				headerRow.AddChild(_matchHistoryBtn);
+				statsVBox.AddChild(headerRow);
+				statsVBox.MoveChild(headerRow, titleIndex);
+			}
+			else
+			{
+				headerRow.Alignment = BoxContainer.AlignmentMode.End;
+				headerRow.AddChild(_matchHistoryBtn);
+				statsVBox.AddChild(headerRow);
+			}
 		}
 
 		_historyModal = new Control

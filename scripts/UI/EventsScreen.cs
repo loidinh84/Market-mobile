@@ -343,6 +343,14 @@ public partial class EventsScreen : Control
 	}
 
 	/// <summary>
+	/// Nhảy thẳng vào màn chi tiết sự kiện Chợ Xuân 2026 (Rương May Mắn) khi người chơi bấm trực tiếp từ ảnh sự kiện ngoài Sảnh.
+	/// </summary>
+	public void OpenSpringGachaEventDirect()
+	{
+		ShowGachaDetail(animate: true);
+	}
+
+	/// <summary>
 	/// Tạm dừng animation rương, ẩn các modal đang mở và đặt lại về danh sách poster khi rời tab Sự kiện.
 	/// </summary>
 	public void OnDeactivatedInShell()
@@ -2685,16 +2693,7 @@ public partial class EventsScreen : Control
 
 	private void ShowToast(string message)
 	{
-		if (_toastBanner == null || _toastLabel == null) return;
-		_toastLabel.Text = message;
-		_toastBanner.Visible = true;
-		_toastBanner.Modulate = new Color(1f, 1f, 1f, 0f);
-
-		_toastTween?.Kill();
-		_toastTween = _toastBanner.CreateTween();
-		_toastTween.TweenProperty(_toastBanner, "modulate:a", 1f, 0.16f);
-		_toastTween.TweenInterval(2.2f);
-		_toastTween.TweenProperty(_toastBanner, "modulate:a", 0f, 0.24f);
-		_toastTween.TweenCallback(Callable.From(() => _toastBanner.Visible = false));
+		if (_toastBanner != null) _toastBanner.Visible = false;
+		MobileUiHelper.ShowCenterToast(this, message);
 	}
 }

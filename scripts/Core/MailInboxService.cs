@@ -129,6 +129,12 @@ public static class MailInboxService
 			.ToList();
 	}
 
+	public static int GetUnreadCount(PlayerDataManager data)
+	{
+		EnsureLoaded(data);
+		return _mails.Count(m => !m.IsDeleted && !m.IsRead);
+	}
+
 	public static int GetUnreadOrUnclaimedCount(PlayerDataManager data)
 	{
 		EnsureLoaded(data);
@@ -148,6 +154,20 @@ public static class MailInboxService
 		if (mail == null || mail.IsRead) return;
 		mail.IsRead = true;
 		Save();
+	}
+
+	public static int MarkAllRead(PlayerDataManager data)
+	{
+		EnsureLoaded(data);
+		int count = 0;
+		foreach (var mail in _mails)
+		{
+			if (mail.IsDeleted || mail.IsRead) continue;
+			mail.IsRead = true;
+			count++;
+		}
+		if (count > 0) Save();
+		return count;
 	}
 
 	public static bool TryClaimMail(PlayerDataManager data, string mailId, out string rewardSummary)

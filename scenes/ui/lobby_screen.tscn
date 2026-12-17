@@ -7,12 +7,7 @@
 [ext_resource type="FontFile" path="res://assets/fonts/Nunito-ExtraBold.ttf" id="5_font"]
 [ext_resource type="Texture2D" uid="uid://cwr0mhh6ssmoj" path="res://assets/sprites/ui/banner_avatar_01.png" id="6_banner"]
 [ext_resource type="Texture2D" uid="uid://dai6lrwkwrs2w" path="res://assets/sprites/icons/social/chat.png" id="16_chat"]
-[ext_resource type="Texture2D" uid="uid://uclx23ccin4k" path="res://assets/sprites/ui/frames/mode_frame.png" id="17_mode_frame"]
-[ext_resource type="Texture2D" uid="uid://dwelvoakfja5o" path="res://assets/sprites/ui/frames/mode_map1.png" id="18_mode_map1"]
 [ext_resource type="SpriteFrames" uid="uid://eme5isxr5x2a" path="res://resources/sprite_frames/mrs_7_frames.tres" id="19_b8k5i"]
-[ext_resource type="Texture2D" uid="uid://cajiq13wffdbu" path="res://assets/sprites/ui/buttons/mode_1vs1.png" id="19_mode_1vs1"]
-[ext_resource type="Texture2D" uid="uid://cy0tpb827u41e" path="res://assets/sprites/ui/buttons/mode_style_play.png" id="20_mode_style_play"]
-[ext_resource type="Texture2D" uid="uid://b7b1fnuqrc3uk" path="res://assets/sprites/ui/buttons/btn_start.png" id="21_start_normal"]
 [ext_resource type="Texture2D" uid="uid://drq0me00hinxl" path="res://assets/sprites/ui/pen.png" id="23_pen"]
 [ext_resource type="Texture2D" uid="uid://cy8gr4eifo602" path="res://assets/sprites/icons/avatar_character.png" id="24_avatar"]
 [ext_resource type="Texture2D" uid="uid://c511besfwrxi3" path="res://assets/sprites/icons/icon_setting.png" id="25_setting"]
@@ -37,15 +32,15 @@ fill_from = Vector2(0.5, 0.5)
 fill_to = Vector2(0.98, 0.5)
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxFlat_hero_tag"]
-content_margin_left = 48.0
-content_margin_top = 15.0
-content_margin_right = 48.0
-content_margin_bottom = 8.0
+content_margin_left = 34.0
+content_margin_top = 10.0
+content_margin_right = 34.0
+content_margin_bottom = 6.0
 texture = ExtResource("201_hero_nameplate")
-texture_margin_left = 54.0
-texture_margin_top = 16.0
-texture_margin_right = 54.0
-texture_margin_bottom = 16.0
+texture_margin_left = 48.0
+texture_margin_top = 14.0
+texture_margin_right = 48.0
+texture_margin_bottom = 14.0
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_mapbtn"]
 
@@ -138,27 +133,27 @@ layout_mode = 1
 [node name="HeroStageAnchor" type="Control" parent="." unique_id=992542557]
 anchors_preset = 0
 offset_left = 926.0
-offset_top = 727.0
+offset_top = 736.0
 offset_right = 926.0
-offset_bottom = 727.0
+offset_bottom = 736.0
 mouse_filter = 2
 
 [node name="HeroShadow" type="TextureRect" parent="HeroStageAnchor" unique_id=1144182664]
 layout_mode = 0
-offset_left = -195.0
-offset_top = -34.0
-offset_right = 195.0
-offset_bottom = 34.0
+offset_left = -160.0
+offset_top = -28.0
+offset_right = 160.0
+offset_bottom = 28.0
 mouse_filter = 2
 texture = SubResource("GradientTexture2D_hero_shadow")
 expand_mode = 1
 
 [node name="HeroNameTag" type="PanelContainer" parent="HeroStageAnchor" unique_id=940541064]
 layout_mode = 0
-offset_left = -256.0
-offset_top = 34.0
-offset_right = 256.0
-offset_bottom = 112.0
+offset_left = -196.0
+offset_top = 24.0
+offset_right = 196.0
+offset_bottom = 84.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_hero_tag")
 
@@ -168,14 +163,14 @@ theme_override_colors/font_color = Color(1, 0.98, 0.9, 1)
 theme_override_colors/font_outline_color = Color(0.28, 0.12, 0.02, 0.96)
 theme_override_constants/outline_size = 4
 theme_override_fonts/font = ExtResource("5_font")
-theme_override_font_sizes/font_size = 36
+theme_override_font_sizes/font_size = 28
 text = "Bà Bảy · Chủ Sạp Rau"
 horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="CharacterDisplay" type="AnimatedSprite2D" parent="." unique_id=1984617458]
-position = Vector2(926, 441)
-scale = Vector2(0.66, 0.66)
+position = Vector2(926, 470)
+scale = Vector2(0.56, 0.56)
 sprite_frames = ExtResource("19_b8k5i")
 animation = &"walk"
 autoplay = "walk"
@@ -246,9 +241,9 @@ anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_left = -224.0
-offset_top = -754.0
+offset_top = -572.0
 offset_right = -26.0
-offset_bottom = -564.0
+offset_bottom = -382.0
 grow_horizontal = 0
 grow_vertical = 0
 theme_override_styles/panel = SubResource("StyleBoxFlat_daily_chest_card")
@@ -352,181 +347,10 @@ anchors_preset = 11
 anchor_left = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -486.0
+offset_left = -540.0
 grow_horizontal = 0
 grow_vertical = 2
 mouse_filter = 2
-
-[node name="ModeCard" type="Control" parent="RightColumn" unique_id=2000000003]
-custom_minimum_size = Vector2(452, 304)
-layout_mode = 1
-anchors_preset = 3
-anchor_left = 1.0
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = -478.0
-offset_top = -556.0
-offset_right = -26.0
-offset_bottom = -252.0
-grow_horizontal = 0
-grow_vertical = 0
-
-[node name="MapTexture" type="TextureRect" parent="RightColumn/ModeCard" unique_id=2000000004]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = 12.0
-offset_top = 10.0
-offset_right = -12.0
-offset_bottom = -84.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-texture = ExtResource("18_mode_map1")
-expand_mode = 1
-stretch_mode = 6
-
-[node name="MapBtn" type="Button" parent="RightColumn/ModeCard" unique_id=667344689]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = 12.0
-offset_top = 10.0
-offset_right = -12.0
-offset_bottom = -84.0
-grow_horizontal = 2
-grow_vertical = 2
-focus_mode = 0
-mouse_default_cursor_shape = 2
-theme_override_styles/normal = SubResource("StyleBoxEmpty_mapbtn")
-theme_override_styles/pressed = SubResource("StyleBoxEmpty_mapbtn")
-theme_override_styles/hover = SubResource("StyleBoxEmpty_mapbtn")
-theme_override_styles/focus = SubResource("StyleBoxEmpty_mapbtn")
-flat = true
-
-[node name="FrameTexture" type="TextureRect" parent="RightColumn/ModeCard" unique_id=2000000005]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-texture = ExtResource("17_mode_frame")
-expand_mode = 1
-
-[node name="ButtonsRow" type="Control" parent="RightColumn/ModeCard" unique_id=1222447645]
-layout_mode = 1
-anchors_preset = 12
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = 10.0
-offset_top = -82.0
-offset_right = -10.0
-offset_bottom = -10.0
-grow_horizontal = 2
-grow_vertical = 0
-
-[node name="Btn1vs1" type="TextureButton" parent="RightColumn/ModeCard/ButtonsRow" unique_id=2000000007]
-layout_mode = 0
-offset_left = 2.0
-offset_top = -2.0
-offset_right = 182.0
-offset_bottom = 70.0
-size_flags_horizontal = 3
-mouse_default_cursor_shape = 2
-texture_normal = ExtResource("19_mode_1vs1")
-ignore_texture_size = true
-stretch_mode = 0
-
-[node name="Label" type="Label" parent="RightColumn/ModeCard/ButtonsRow/Btn1vs1" unique_id=2000000008]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_top = 4.0
-grow_horizontal = 2
-grow_vertical = 2
-theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_colors/font_outline_color = Color(0, 0, 0, 0.45)
-theme_override_constants/outline_size = 4
-theme_override_fonts/font = ExtResource("5_font")
-theme_override_font_sizes/font_size = 44
-text = "1 VS 1"
-horizontal_alignment = 1
-vertical_alignment = 1
-
-[node name="BtnStyle" type="TextureButton" parent="RightColumn/ModeCard/ButtonsRow" unique_id=2000000009]
-layout_mode = 0
-offset_left = 186.0
-offset_top = -2.0
-offset_right = 430.0
-offset_bottom = 70.0
-size_flags_horizontal = 3
-size_flags_stretch_ratio = 1.38
-mouse_default_cursor_shape = 2
-texture_normal = ExtResource("20_mode_style_play")
-ignore_texture_size = true
-stretch_mode = 0
-
-[node name="Label" type="Label" parent="RightColumn/ModeCard/ButtonsRow/BtnStyle" unique_id=2000000010]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_top = 4.0
-grow_horizontal = 2
-grow_vertical = 2
-theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_colors/font_outline_color = Color(0, 0, 0, 0.45)
-theme_override_constants/outline_size = 4
-theme_override_fonts/font = ExtResource("5_font")
-theme_override_font_sizes/font_size = 46
-text = "Thường"
-horizontal_alignment = 1
-vertical_alignment = 1
-
-[node name="StartBtn" type="TextureButton" parent="RightColumn" unique_id=2000000011]
-custom_minimum_size = Vector2(456, 218)
-layout_mode = 1
-anchors_preset = 3
-anchor_left = 1.0
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = -482.0
-offset_top = -242.0
-offset_right = -26.0
-offset_bottom = -24.0
-grow_horizontal = 0
-grow_vertical = 0
-mouse_default_cursor_shape = 2
-texture_normal = ExtResource("21_start_normal")
-ignore_texture_size = true
-stretch_mode = 5
-
-[node name="Label" type="Label" parent="RightColumn/StartBtn" unique_id=2000000012]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = 64.0
-offset_top = 6.0
-offset_right = -20.0
-grow_horizontal = 2
-grow_vertical = 2
-theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_colors/font_outline_color = Color(0, 0, 0, 0.45)
-theme_override_constants/outline_size = 5
-theme_override_fonts/font = ExtResource("5_font")
-theme_override_font_sizes/font_size = 70
-text = "Bắt đầu!"
-horizontal_alignment = 1
-vertical_alignment = 1
 
 [node name="ChatPreviewBar" type="PanelContainer" parent="." unique_id=-1294967296]
 layout_mode = 1
