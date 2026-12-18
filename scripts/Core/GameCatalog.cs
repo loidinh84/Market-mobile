@@ -549,42 +549,24 @@ public static class GameCatalog
 	{
 		new()
 		{
-			Id = "capybara",
-			Name = "Capybara",
-			CoverPath = "res://assets/sprites/stickers/packs/capybara/capybara_01.png",
+			Id = "vit_non_la",
+			Name = "Vịt Nón Lá",
+			CoverPath = "res://assets/sprites/stickers/packs/vit_non_la/vit_non_la_01.png",
 			Items = BuildStickerPackItems(
-				"capybara", "capybara",
-				"Thả tim", "Sinh nhật", "Đánh đàn", "Vui sướng",
-				"Chào nha", "Kính hồng", "Siêu ngầu", "Trà sữa",
-				"Bánh quy", "Ăn kem", "Ôm dâu", "Burger",
-				"Ngủ ngon", "Bánh kem", "Cõng ếch", "Cười tít",
-				"Mũ ếch", "Bánh donut", "Dưa hấu", "Đeo kính",
-				"Làm việc", "Đọc sách", "Xếp sách", "Anh em"
+				"vit_non_la", "vit_non_la",
+				"Xin chào", "Thả tim", "Cười tít", "Cố lên!",
+				"Ngại quá", "Quá đỉnh", "Ngủ khò", "Hết tiền"
 			)
 		},
 		new()
 		{
-			Id = "duck",
-			Name = "Vịt Vàng",
-			CoverPath = "res://assets/sprites/stickers/packs/duck/duck_01.png",
+			Id = "cu_cai_cho",
+			Name = "Bé Củ Cải",
+			CoverPath = "res://assets/sprites/stickers/packs/cu_cai_cho/cu_cai_cho_01.png",
 			Items = BuildStickerPackItems(
-				"duck", "duck",
-				"Ôm tim", "Mũ ếch", "Xin chào", "Mũ hoa cúc",
-				"Hoa tulip", "Ngủ khò", "Kính tim", "Trà sữa",
-				"Áo mưa", "Vương miện", "Quàng khăn", "Ôm gấu",
-				"Nở trứng", "Mũ cói", "Hoa cúc", "Thư giãn",
-				"Phao bơi", "Hoan hô", "Đọc sách", "Nơ hồng"
-			)
-		},
-		new()
-		{
-			Id = "pochacco",
-			Name = "Pochacco",
-			CoverPath = "res://assets/sprites/stickers/packs/pochacco/pochacco_01.png",
-			Items = BuildStickerPackItems(
-				"pochacco", "pochacco",
-				"Ngơ ngác", "Dỏng tai", "Mơ màng",
-				"Tức giận", "Tặng tim", "Toát mồ hôi"
+				"cu_cai_cho", "cu_cai_cho",
+				"Đắt hàng!", "Chiến thôi!", "Cứu tui!", "Chốt đơn!",
+				"Ngon lành!", "Hú hồn!", "Cạn lời...", "Vô địch!"
 			)
 		}
 	};

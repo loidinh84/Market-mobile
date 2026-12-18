@@ -1,4 +1,4 @@
-﻿path,event_vi,seconds,hz,channels,peak_dbfs,sha256,decoded_pcm16_sha256
+path,event_vi,seconds,hz,channels,peak_dbfs,sha256,decoded_pcm16_sha256
 assets/audio/music/battle.ogg,Giữ chợ • Giao chiến,70.5883,32000,2,-2.02,2a209d85a04ff66816179491fec6cb9a30c355c42afc6f45a934c7373c460ed6,634a9d344693c0b969aa73040143f4cc5f8db809bb39fa97e0d087b4a76e8f58
 assets/audio/music/lobby.ogg,"Chợ lên đèn • Khởi động, đăng nhập và sảnh",76.8,32000,2,-1.59,f5ea90da63ae2468d778b9aac7485ed98bc4aeb962d02df5a158e1c9f6e3da9c,399f389505b25f7e81a11c7ba4457340977a0428be3f52c880916640d048bb2d
 assets/audio/music/prep.ogg,Sửa soạn • Chọn đội hình và tải trận,51.4286,32000,2,-2.15,439b053df1628bf8b66d42ea633d0aa0efbb6dff5574ac8a6251549fb30fb6c0,08f9e604716fe2c4a7165c4d1bf18c6039572de1458d0f2a7da8fe081d0f14a0
@@ -41,3 +41,9 @@ assets/audio/sfx/unlock.wav,Mở khóa nhân vật hoặc trang phục,2.12,3200
 assets/audio/sfx/upgrade.wav,Nâng cấp,0.837,32000,1,-5.05,23b0c478862a155958fc501cbe88c5b03760bf03e8f6e82c247748b96b0d9f43,d1faa8a04f01e08318e17d4b3dc1669dae356001712334c4621c940a517b24c6
 assets/audio/sfx/urgent.wav,90 giây cuối,1.16,32000,1,-5.05,8302c6286e1a640a00de271fd92bb1bf954661966c52da2cf949e6cd18ea4c39,5fd741733805ddbeccb2ee9a4e66ee5885197d534e739a34c4dba9586648837f
 assets/audio/sfx/victory.wav,Thắng trận,2.73,32000,1,-3.22,e210d1a1088df6ead289b11aa8e6b2d0466775ef3e83bffa597f1e0830e006c5,3ef246a2f7b89d89d476e1dbd96c82e35e8b92a28d633e7dfbbe675fa8e46287
+assets/audio/sfx/room_join.wav,Bạn bè vào phòng chờ,0.445,32000,1,-5.05,05793da5336232e1f7b8d1c61c7f9cc27ae0c9e7a1812bf4a4bc1cebe8100ecd,0bb9e3061de13be60c5e97d7cead38709ef3124cc9571486ede5a4c39f9fe868
+assets/audio/sfx/tab_switch.wav,Chuyển thẻ điều hướng,0.094,32000,1,-5.05,d0dd07b2f807f8d194f065e206417e69e92b969e41d8a13a9177faecde8b8d84,0a2279afb2616dac30ece70b95e3afc89528485e8628fb40d8bafef8fd089c9a
+assets/audio/sfx/modal_close.wav,Đóng cửa sổ và bảng phụ,0.165,32000,1,-5.05,c34ce352b17d26c8ed02d4b9a09f1ef7d30998f6e6906fe3eab5773aca60da52,e151ff27e0c668242bd5ff1aedd3c6b45daefafad95c9d31b34abaf03afda9d8
+assets/audio/sfx/copy_ok.wav,Sao chép và lưu cài đặt,0.248,32000,1,-5.05,9da9d657ee1e4bd9c452b65ae8a92f0ee083656639d416250e1dc559489ec4b0,fae4f407104edb16f4eec7e1280b736eb67bba5c58e667a0417b099a662a1e0d
+assets/audio/sfx/countdown_go.wav,Chốt đội hình vào trận,0.56,32000,1,-5.05,22804a76d6e43cca520ceb2841680babedd015f07b0651a56b658ff6649efdff,0793482bde2bdd0e7db14a37a7531ef43102acf0908c8ff60ea6acf2b22bc455
+assets/audio/sfx/slider_ping.wav,Nghe thử mức âm lượng hiệu ứng,0.135,32000,1,-5.05,e9980eb92f04ff130fafddc088f255da0734fcefd9865ffeb3dbd5b9ceec9db5,b6a0a998369aeb94558f6d49859fe26d9ac0ebe5db0951d4dc5a190913a76a54

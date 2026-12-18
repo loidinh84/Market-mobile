@@ -130,6 +130,7 @@ public partial class MailModal : Control
 	public void CloseModal()
 	{
 		if (!Visible) return;
+		AudioManager.Instance?.PlayModalCloseSfx();
 		_modalTween?.Kill();
 		_modalTween = CreateTween().SetParallel(true);
 		_modalTween.TweenProperty(this, "modulate:a", 0f, 0.14f);
@@ -263,6 +264,7 @@ public partial class MailModal : Control
 		closeBtn.AddThemeStyleboxOverride("hover", closeNormal);
 		closeBtn.AddThemeStyleboxOverride("pressed", closePressed);
 		closeBtn.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+		AudioManager.SuppressAutoClick(closeBtn);
 		closeBtn.Pressed += CloseModal;
 
 		// Nội dung bên trong modal
@@ -298,10 +300,13 @@ public partial class MailModal : Control
 			tb.AddThemeFontSizeOverride("font_size", 29);
 			tb.AddThemeColorOverride("font_outline_color", new Color(0.08f, 0.14f, 0.16f, 0.9f));
 			tb.AddThemeConstantOverride("outline_size", 3);
+			AudioManager.SuppressAutoClick(tb);
 			tb.Pressed += () =>
 			{
 				MobileUiHelper.HapticLight();
-				_activeTab = (MailFilterTab)captured;
+				var nextTab = (MailFilterTab)captured;
+				if (nextTab != _activeTab) AudioManager.Instance?.PlayTabSwitchSfx();
+				_activeTab = nextTab;
 				_selectedMailId = string.Empty;
 				RefreshAll();
 			};

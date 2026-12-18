@@ -401,8 +401,9 @@ public partial class CustomRoomModal : Control
 	public void CloseModal(bool notifyMinimize = true)
 	{
 		if (!Visible) return;
-		HideConfirmDialog();
-		HideSettingsOverlay();
+		AudioManager.Instance?.PlayModalCloseSfx();
+		HideConfirmDialog(playSfx: false);
+		HideSettingsOverlay(playSfx: false);
 		_modalTween?.Kill();
 
 		bool isJoinPopup = _joinPopupLayer != null && _joinPopupLayer.Visible;
@@ -603,6 +604,7 @@ public partial class CustomRoomModal : Control
 		titleBanner.AddChild(titleLbl);
 
 		var closeBtn = MakeCloseButton();
+		AudioManager.SuppressAutoClick(closeBtn);
 		closeBtn.Pressed += () =>
 		{
 			MobileUiHelper.HapticLight();
@@ -884,6 +886,7 @@ public partial class CustomRoomModal : Control
 		codeRow.AddChild(_roomCodeValueLabel);
 
 		_copyCodeBtn = MakeIconGameButton("Sao chép", TexIconCopy, TexBtnTeal, new Vector2(214f, 60f), 25, new Color(0.04f, 0.16f, 0.22f, 0.94f));
+		AudioManager.SuppressAutoClick(_copyCodeBtn);
 		_copyCodeBtn.Pressed += OnCopyRoomCodePressed;
 		codeRow.AddChild(_copyCodeBtn);
 
@@ -965,14 +968,17 @@ public partial class CustomRoomModal : Control
 
 		_switchTeamBtn = MakeGameButton("Đổi đội", TexBtnTeal, new Vector2(188f, 76f), 26, new Color(0.04f, 0.16f, 0.22f, 0.94f));
 		_switchTeamBtn.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+		AudioManager.SuppressAutoClick(_switchTeamBtn);
 		_switchTeamBtn.Pressed += () =>
 		{
 			MobileUiHelper.HapticLight();
 			if (IsSearchingAny)
 			{
+				AudioManager.Instance?.PlaySfx("error", -10f, 0f);
 				MobileUiHelper.ShowCenterToast(this, SearchBlockMessage);
 				return;
 			}
+			AudioManager.Instance?.PlayTabSwitchSfx();
 			RealtimeMatchClient.Instance?.SendCustomSwitchTeam();
 		};
 		bottomBar.AddChild(_switchTeamBtn);
@@ -994,7 +1000,7 @@ public partial class CustomRoomModal : Control
 		};
 		_roomChatPreviewBar.AddThemeStyleboxOverride(
 			"panel",
-			MakeTextureBox(TexChatPreviewFrame, 36, 30, 22, 12, 22, 12));
+			MakeTextureBox(TexChatPreviewFrame, 44, 44, 22, 12, 22, 12));
 		parent.AddChild(_roomChatPreviewBar);
 
 		var hbox = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
@@ -1126,10 +1132,10 @@ public partial class CustomRoomModal : Control
 			? new StyleBoxTexture
 			{
 				Texture = TexFriendDockFrame,
-				TextureMarginLeft = 72f,
-				TextureMarginRight = 72f,
-				TextureMarginTop = 72f,
-				TextureMarginBottom = 72f,
+				TextureMarginLeft = 88f,
+				TextureMarginRight = 88f,
+				TextureMarginTop = 88f,
+				TextureMarginBottom = 88f,
 				ContentMarginLeft = 24f,
 				ContentMarginRight = 24f,
 				ContentMarginTop = 24f,
@@ -1269,9 +1275,13 @@ public partial class CustomRoomModal : Control
 		_guestReadyBtn.Visible = false;
 		_guestReadyBtn.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
 		_guestReadyBtn.SizeFlagsVertical = SizeFlags.ShrinkEnd;
+		AudioManager.SuppressAutoClick(_guestReadyBtn);
 		_guestReadyBtn.Pressed += () =>
 		{
 			MobileUiHelper.HapticMedium();
+			bool wasReady = _guestReadyBtn.Text == "Hủy sẵn sàng";
+			if (wasReady) AudioManager.Instance?.PlayModalCloseSfx();
+			else AudioManager.Instance?.PlaySfx("ready", -10f, 0f);
 			RealtimeMatchClient.Instance?.SendCustomToggleReady();
 		};
 		dockCol.AddChild(_guestReadyBtn);
@@ -1338,7 +1348,8 @@ public partial class CustomRoomModal : Control
 		banner.AddChild(titleLbl);
 
 		var closeBtn = MakeCloseButton();
-		closeBtn.Pressed += HideSettingsOverlay;
+		AudioManager.SuppressAutoClick(closeBtn);
+		closeBtn.Pressed += () => HideSettingsOverlay();
 		shell.AddChild(closeBtn);
 
 		var content = new VBoxContainer();
@@ -1436,6 +1447,7 @@ public partial class CustomRoomModal : Control
 			if (i >= 0 && i < _setMapIds.Count)
 			{
 				MobileUiHelper.HapticLight();
+				AudioManager.Instance?.PlayTabSwitchSfx();
 				_editMapId = _setMapIds[i];
 			}
 		};
@@ -1493,6 +1505,7 @@ public partial class CustomRoomModal : Control
 		footerRow.AddChild(_setReadOnlyLabel);
 
 		_setSaveBtn = MakeGameButton("Lưu cài đặt", TexBtnGreen, new Vector2(316f, 68f), 28, new Color(0.05f, 0.24f, 0.08f, 0.95f));
+		AudioManager.SuppressAutoClick(_setSaveBtn);
 		_setSaveBtn.Pressed += OnSaveSettingsPressed;
 		footerRow.AddChild(_setSaveBtn);
 	}
@@ -1576,6 +1589,7 @@ public partial class CustomRoomModal : Control
 		body.AddChild(btns);
 
 		_confirmCancelBtn = MakeGameButton("Ở lại", TexBtnTeal, new Vector2(210f, 64f), 26, new Color(0.04f, 0.16f, 0.22f, 0.94f));
+		AudioManager.SuppressAutoClick(_confirmCancelBtn);
 		_confirmCancelBtn.Pressed += () =>
 		{
 			MobileUiHelper.HapticLight();
@@ -1588,7 +1602,7 @@ public partial class CustomRoomModal : Control
 		{
 			MobileUiHelper.HapticMedium();
 			var act = _pendingConfirmAction;
-			HideConfirmDialog();
+			HideConfirmDialog(playSfx: false);
 			act?.Invoke();
 		};
 		btns.AddChild(_confirmOkBtn);
@@ -1614,10 +1628,12 @@ public partial class CustomRoomModal : Control
 		_confirmOverlay.MoveToFront();
 	}
 
-	private void HideConfirmDialog()
+	private void HideConfirmDialog(bool playSfx = true)
 	{
+		bool wasVisible = _confirmOverlay != null && _confirmOverlay.Visible;
 		_pendingConfirmAction = null;
 		if (_confirmOverlay != null) _confirmOverlay.Visible = false;
+		if (wasVisible && playSfx) AudioManager.Instance?.PlayModalCloseSfx();
 		bool anyPrimaryVisible = (_joinPopupLayer != null && _joinPopupLayer.Visible)
 			|| (_roomPageLayer != null && _roomPageLayer.Visible);
 		if (!anyPrimaryVisible)
@@ -1651,9 +1667,13 @@ public partial class CustomRoomModal : Control
 		_settingsOverlay.MoveToFront();
 	}
 
-	private void HideSettingsOverlay()
+	private void HideSettingsOverlay(bool playSfx = true)
 	{
-		if (_settingsOverlay != null) _settingsOverlay.Visible = false;
+		if (_settingsOverlay != null && _settingsOverlay.Visible)
+		{
+			_settingsOverlay.Visible = false;
+			if (playSfx) AudioManager.Instance?.PlayModalCloseSfx();
+		}
 	}
 
 	private void SetSettingsEditable(bool isHost)
@@ -1698,10 +1718,12 @@ public partial class CustomRoomModal : Control
 	{
 		if (IsSearchingAny)
 		{
+			AudioManager.Instance?.PlaySfx("error", -10f, 0f);
 			MobileUiHelper.ShowCenterToast(this, SearchBlockMessage);
 			return;
 		}
 		MobileUiHelper.HapticMedium();
+		AudioManager.Instance?.PlayCopyOkSfx();
 		var data = PlayerDataManager.Instance;
 		data?.SetMatchConfiguration(
 			PlayMatchType.Custom,
@@ -1725,7 +1747,7 @@ public partial class CustomRoomModal : Control
 			["isPrivate"] = _editPrivate
 		};
 		RealtimeMatchClient.Instance?.SendCustomUpdateSettings(_editTeamMode, _editMapId, cfg);
-		HideSettingsOverlay();
+		HideSettingsOverlay(playSfx: false);
 		MobileUiHelper.ShowCenterToast(this, "Đã lưu cài đặt phòng!");
 	}
 
@@ -1772,6 +1794,7 @@ public partial class CustomRoomModal : Control
 		if (string.IsNullOrWhiteSpace(code)) return;
 		DisplayServer.ClipboardSet(code);
 		MobileUiHelper.HapticMedium();
+		AudioManager.Instance?.PlayCopyOkSfx();
 		MobileUiHelper.ShowCenterToast(this, $"Đã sao chép mã phòng {code}!");
 	}
 
@@ -1780,12 +1803,14 @@ public partial class CustomRoomModal : Control
 		if (_currentRoom == null || string.IsNullOrWhiteSpace(_currentRoom.RoomCode)) return;
 		if (IsSearchingAny)
 		{
+			AudioManager.Instance?.PlaySfx("error", -10f, 0f);
 			MobileUiHelper.ShowCenterToast(this, SearchBlockMessage);
 			return;
 		}
 		ulong now = Time.GetTicksMsec();
 		if (now - _lastWorldShareMs < 8000)
 		{
+			AudioManager.Instance?.PlaySfx("error", -10f, 0f);
 			MobileUiHelper.ShowCenterToast(this, "Vừa gửi lời mời lên Kênh Thế giới, đợi vài giây nhé!");
 			return;
 		}
@@ -1794,6 +1819,7 @@ public partial class CustomRoomModal : Control
 		var data = PlayerDataManager.Instance;
 		if (api == null || data == null || !data.IsOnlineSession)
 		{
+			AudioManager.Instance?.PlaySfx("error", -10f, 0f);
 			MobileUiHelper.ShowCenterToast(this, "Cần kết nối trực tuyến để gửi thẻ phòng!");
 			return;
 		}
@@ -1809,11 +1835,13 @@ public partial class CustomRoomModal : Control
 		if (!IsInstanceValid(this) || !IsInsideTree()) return;
 		if (res.Success)
 		{
+			AudioManager.Instance?.PlaySfx("message", -10f, 0f);
 			MobileUiHelper.ShowCenterToast(this, "Đã gửi thẻ mời phòng lên Kênh Thế giới!");
 		}
 		else
 		{
 			_lastWorldShareMs = 0;
+			AudioManager.Instance?.PlaySfx("error", -10f, 0f);
 			MobileUiHelper.ShowCenterToast(this, string.IsNullOrWhiteSpace(res.Message) ? "Không thể gửi lời mời lúc này!" : res.Message);
 		}
 	}
@@ -2443,6 +2471,7 @@ public partial class CustomRoomModal : Control
 		Color finalHeroTint)
 	{
 		if (stageBox == null || heroRect == null) return;
+		AudioManager.Instance?.PlayRoomJoinSfx();
 
 		// 1. Vòng hào quang lan tỏa trên bệ trống đồng khi bạn bè đáp xuống
 		var ring = new Panel { MouseFilter = MouseFilterEnum.Ignore };
@@ -3029,6 +3058,7 @@ public partial class CustomRoomModal : Control
 
 	private void ShakePrimaryButton()
 	{
+		AudioManager.Instance?.PlaySfx("error", -10f, 0f);
 		if (_primaryBigBtn == null) return;
 		float baseX = _primaryBigBtn.Position.X;
 		var tw = _primaryBigBtn.CreateTween();

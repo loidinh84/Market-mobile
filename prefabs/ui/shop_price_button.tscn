@@ -10,19 +10,19 @@ content_margin_top = 0.0
 content_margin_right = 0.0
 content_margin_bottom = 0.0
 texture = ExtResource("2_btn_gold")
-texture_margin_left = 34.0
-texture_margin_top = 16.0
-texture_margin_right = 34.0
-texture_margin_bottom = 16.0
+texture_margin_left = 38.0
+texture_margin_top = 0.0
+texture_margin_right = 38.0
+texture_margin_bottom = 0.0
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxFlat_icon_badge"]
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_hit"]
 
 [node name="ShopPriceButton" type="PanelContainer" unique_id=1929524269]
-custom_minimum_size = Vector2(146, 58)
+custom_minimum_size = Vector2(150, 66)
 offset_right = 166.0
-offset_bottom = 58.0
+offset_bottom = 66.0
 size_flags_horizontal = 4
 mouse_default_cursor_shape = 2
 theme_override_styles/panel = SubResource("StyleBoxTexture_pill")
@@ -30,15 +30,15 @@ theme_override_styles/panel = SubResource("StyleBoxTexture_pill")
 [node name="InnerMargin" type="MarginContainer" parent="." unique_id=785118126]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/margin_left = 12
-theme_override_constants/margin_top = 5
-theme_override_constants/margin_right = 14
-theme_override_constants/margin_bottom = 7
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 4
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 5
 
 [node name="ContentHBox" type="HBoxContainer" parent="InnerMargin" unique_id=530130917]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 6
 alignment = 1
 
 [node name="IconBadge" type="PanelContainer" parent="InnerMargin/ContentHBox"]

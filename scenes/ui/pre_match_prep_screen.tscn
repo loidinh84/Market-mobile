@@ -584,14 +584,16 @@ text = "Vật phẩm"
 layout_mode = 2
 theme_override_constants/separation = 14
 
-[node name="TeammateHost" type="CenterContainer" parent="ContentRoot/RightSquadPanel/SquadVBox/SquadBodyMargin/SquadBodyVBox"]
+[node name="TeammateHost" type="VBoxContainer" parent="ContentRoot/RightSquadPanel/SquadVBox/SquadBodyMargin/SquadBodyVBox"]
 layout_mode = 2
 size_flags_vertical = 3
+alignment = 1
 
 [node name="TeammateBadgePill" type="PanelContainer" parent="ContentRoot/RightSquadPanel/SquadVBox/SquadBodyMargin/SquadBodyVBox/TeammateHost"]
 visible = false
 custom_minimum_size = Vector2(360, 50)
 layout_mode = 2
+size_flags_horizontal = 4
 theme_override_styles/panel = SubResource("StyleBoxTexture_teammate_pill")
 
 [node name="TeammateBadgeLabel" type="Label" parent="ContentRoot/RightSquadPanel/SquadVBox/SquadBodyMargin/SquadBodyVBox/TeammateHost/TeammateBadgePill"]
@@ -605,8 +607,8 @@ vertical_alignment = 1
 
 [node name="TeammateDuoPanel" type="PanelContainer" parent="ContentRoot/RightSquadPanel/SquadVBox/SquadBodyMargin/SquadBodyVBox/TeammateHost"]
 visible = false
-custom_minimum_size = Vector2(740, 0)
 layout_mode = 2
+size_flags_horizontal = 3
 theme_override_styles/panel = SubResource("StyleBoxTexture_slot_tray")
 
 [node name="TeammatesHBox" type="HBoxContainer" parent="ContentRoot/RightSquadPanel/SquadVBox/SquadBodyMargin/SquadBodyVBox/TeammateHost/TeammateDuoPanel"]

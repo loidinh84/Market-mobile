@@ -1588,12 +1588,14 @@ public partial class BattleMatchController : Node
 		PruneDeadUnits(_allyUnits);
 		if (_allyUnits.Count >= MaxUnitsPerTeam)
 		{
+			AudioManager.Instance?.PlaySfx("error", -14f);
 			_hud?.ShowEventBanner($"Đã đạt giới hạn {MaxUnitsPerTeam} tiểu thương trên sân!", new Color(1f, 0.76f, 0.42f, 1f), 1.6f);
 			return;
 		}
 
 		if (IsLooterProfile(profile) && HasActiveLooterOnField(_allyUnits))
 		{
+			AudioManager.Instance?.PlaySfx("error", -14f);
 			if (_economy.GetRemainingCooldown(profile.Id) <= 0.02f)
 			{
 				_hud?.ShowEventBanner("Tý Chuột đang trên sân — chờ về Chợ hoặc bị hạ rồi gọi tiếp!", new Color(0.72f, 1f, 0.76f, 1f), 1.7f);
@@ -1876,8 +1878,11 @@ public partial class BattleMatchController : Node
 		switch (upgradeId)
 		{
 			case "garden":
-				if (_gardenLevel >= GardenCosts.Length) return;
-				if (!_economy.TrySpendMatchGold(GardenCosts[_gardenLevel])) return;
+				if (_gardenLevel >= GardenCosts.Length || !_economy.TrySpendMatchGold(GardenCosts[_gardenLevel]))
+				{
+					AudioManager.Instance?.PlaySfx("error", -14f);
+					return;
+				}
 				_gardenLevel++;
 				UpdateEconomyModifiers();
 				SpawnBoostFloatingText($"Vườn Củ Cải Lv.{_gardenLevel}", AllyBasePos + new Vector2(90, -210), new Color(0.58f, 1f, 0.56f, 1f));
@@ -1891,14 +1896,26 @@ public partial class BattleMatchController : Node
 			case "market":
 				if (_allyDefenseBranch == MarketDefenseBranchId.TomatoBase || _allyDefenseTier <= 0)
 				{
-					if (_economy.MatchGold < MarketDefenseCatalog.BranchUnlockCost) return;
+					if (_economy.MatchGold < MarketDefenseCatalog.BranchUnlockCost)
+					{
+						AudioManager.Instance?.PlaySfx("error", -14f);
+						return;
+					}
 					OpenDefenseBranchPicker();
 					return;
 				}
 				int maxBranchTier = MarketDefenseCatalog.GetMaxTier(_allyDefenseBranch);
-				if (_allyDefenseTier >= maxBranchTier) return;
+				if (_allyDefenseTier >= maxBranchTier)
+				{
+					AudioManager.Instance?.PlaySfx("error", -14f);
+					return;
+				}
 				int nextCost = MarketDefenseCatalog.GetNextUpgradeCost(_allyDefenseBranch, _allyDefenseTier);
-				if (!_economy.TrySpendMatchGold(nextCost)) return;
+				if (!_economy.TrySpendMatchGold(nextCost))
+				{
+					AudioManager.Instance?.PlaySfx("error", -14f);
+					return;
+				}
 
 				_allyDefenseTier++;
 				if (_allyDefenseTier >= 2 && _marketLevel < 3)
@@ -1920,8 +1937,11 @@ public partial class BattleMatchController : Node
 				break;
 
 			case "market_hp":
-				if (_marketHpLevel >= MarketHpCosts.Length) return;
-				if (!_economy.TrySpendMatchGold(MarketHpCosts[_marketHpLevel])) return;
+				if (_marketHpLevel >= MarketHpCosts.Length || !_economy.TrySpendMatchGold(MarketHpCosts[_marketHpLevel]))
+				{
+					AudioManager.Instance?.PlaySfx("error", -14f);
+					return;
+				}
 				_marketHpLevel++;
 				_allyMaxHp += 500;
 				_allyHp = Mathf.Min(_allyMaxHp, _allyHp + 500);
@@ -1936,8 +1956,11 @@ public partial class BattleMatchController : Node
 				break;
 
 			case "market_storage":
-				if (_marketStorageLevel >= MarketStorageCosts.Length) return;
-				if (!_economy.TrySpendMatchGold(MarketStorageCosts[_marketStorageLevel])) return;
+				if (_marketStorageLevel >= MarketStorageCosts.Length || !_economy.TrySpendMatchGold(MarketStorageCosts[_marketStorageLevel]))
+				{
+					AudioManager.Instance?.PlaySfx("error", -14f);
+					return;
+				}
 				_marketStorageLevel++;
 				var curStorageCfg = MarketDefenseCatalog.GetConfig(_allyDefenseBranch, _allyDefenseTier);
 				_allyDefenseAmmo = GetEffectiveAmmoCapacity(curStorageCfg, isAlly: true);
@@ -1952,8 +1975,11 @@ public partial class BattleMatchController : Node
 				break;
 
 			case "craft":
-				if (_craftLevel >= CraftCosts.Length) return;
-				if (!_economy.TrySpendMatchGold(CraftCosts[_craftLevel])) return;
+				if (_craftLevel >= CraftCosts.Length || !_economy.TrySpendMatchGold(CraftCosts[_craftLevel]))
+				{
+					AudioManager.Instance?.PlaySfx("error", -14f);
+					return;
+				}
 				_craftLevel++;
 				UpdateEconomyModifiers();
 				int newAllyLv = 1 + _craftLevel;
@@ -1975,8 +2001,11 @@ public partial class BattleMatchController : Node
 				break;
 
 			case "cash_booth":
-				if (_cashBoothLevel >= CashBoothCosts.Length) return;
-				if (!_economy.TrySpendMatchGold(CashBoothCosts[_cashBoothLevel])) return;
+				if (_cashBoothLevel >= CashBoothCosts.Length || !_economy.TrySpendMatchGold(CashBoothCosts[_cashBoothLevel]))
+				{
+					AudioManager.Instance?.PlaySfx("error", -14f);
+					return;
+				}
 				_cashBoothLevel++;
 				SpawnBoostFloatingText($"+15% Tiền lẻ", AllyBasePos + new Vector2(85, -215), new Color(1f, 0.92f, 0.42f, 1f));
 				_hud?.ShowEventBanner($"Quầy Tiền Lẻ Lv.{_cashBoothLevel} · +15% Tiền lẻ hạ địch & tự thu mỗi 4s", new Color(1f, 0.92f, 0.46f, 1f), 2.2f);
@@ -1987,8 +2016,11 @@ public partial class BattleMatchController : Node
 				break;
 
 			case "repair":
-				if (_quickRepairCooldown > 0.05f || _allyHp >= _allyMaxHp) return;
-				if (!_economy.TrySpendMatchGold(QuickRepairCost)) return;
+				if (_quickRepairCooldown > 0.05f || _allyHp >= _allyMaxHp || !_economy.TrySpendMatchGold(QuickRepairCost))
+				{
+					AudioManager.Instance?.PlaySfx("error", -14f);
+					return;
+				}
 				_quickRepairCooldown = QuickRepairCooldownSeconds;
 				int actualHealed = Mathf.Min(QuickRepairHealAmount, _allyMaxHp - _allyHp);
 				_allyHp = Mathf.Min(_allyMaxHp, _allyHp + QuickRepairHealAmount);
@@ -2002,8 +2034,11 @@ public partial class BattleMatchController : Node
 				break;
 
 			case "sale":
-				if (_defenseBurstCooldown > 0.05f || _allyBurstRemaining > 0.05f) return;
-				if (!_economy.TrySpendMatchGold(MarketDefenseCatalog.BurstSkillCost)) return;
+				if (_defenseBurstCooldown > 0.05f || _allyBurstRemaining > 0.05f || !_economy.TrySpendMatchGold(MarketDefenseCatalog.BurstSkillCost))
+				{
+					AudioManager.Instance?.PlaySfx("error", -14f);
+					return;
+				}
 				_defenseBurstCooldown = MarketDefenseCatalog.BurstSkillCooldown;
 				TriggerDefenseBurstSkill();
 				break;
@@ -2049,7 +2084,11 @@ public partial class BattleMatchController : Node
 
 		if (_matchEnded || _economy == null) return;
 		if (_allyDefenseBranch != MarketDefenseBranchId.TomatoBase && _allyDefenseTier > 0) return;
-		if (!_economy.TrySpendMatchGold(MarketDefenseCatalog.BranchUnlockCost)) return;
+		if (!_economy.TrySpendMatchGold(MarketDefenseCatalog.BranchUnlockCost))
+		{
+			AudioManager.Instance?.PlaySfx("error", -14f);
+			return;
+		}
 
 		_allyDefenseBranch = branchId;
 		_allyDefenseTier = 1;
@@ -2921,6 +2960,11 @@ public partial class BattleMatchController : Node
 			_hud?.FlashAllyBaseDamage();
 		}
 
+		if (!unlimitedFromHost && _matchElapsedSeconds < 0.5f && timeRem <= 90f && !_suddenDeathAnnounced)
+		{
+			// Vào lại trận PvP đang ở giai đoạn Giờ chợ tan: đánh dấu im lặng để không hú lại còi urgent.
+			_suddenDeathAnnounced = true;
+		}
 		if (!unlimitedFromHost && Mathf.Abs(_matchTimeRemaining - timeRem) > 0.15f)
 		{
 			_matchTimeRemaining = timeRem;

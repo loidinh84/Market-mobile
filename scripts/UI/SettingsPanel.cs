@@ -169,7 +169,8 @@ public partial class SettingsPanel : Control
 			int catIndex = i;
 			if (_filterButtons[i] != null)
 			{
-				_filterButtons[i].Pressed += () => SwitchCategory((BagCategory)catIndex);
+				AudioManager.SuppressAutoClick(_filterButtons[i]);
+				_filterButtons[i].Pressed += () => SwitchCategory((BagCategory)catIndex, playSfx: true);
 			}
 		}
 
@@ -297,8 +298,12 @@ public partial class SettingsPanel : Control
 		ContentMarginBottom = padY
 	};
 
-	private void SwitchCategory(BagCategory category)
+	private void SwitchCategory(BagCategory category, bool playSfx = false)
 	{
+		if (playSfx && category != _currentCategory)
+		{
+			AudioManager.Instance?.PlayTabSwitchSfx();
+		}
 		_currentCategory = category;
 		_rememberedCategory = category;
 		for (int i = 0; i < _filterButtons.Length; i++)
@@ -1076,6 +1081,7 @@ public partial class SettingsPanel : Control
 		}
 
 		// Bước 1: Fade nền + rung lắc túi quà như rương kho báu
+		AudioManager.Instance?.PlaySfx("chest", -10f, 0f);
 		_giftAnimTween = CreateTween();
 		if (_giftBackdrop != null)
 		{
@@ -1125,6 +1131,7 @@ public partial class SettingsPanel : Control
 		// Bước 3: Hiện bảng phần thưởng + bung từng thẻ quà
 		_giftAnimTween.TweenCallback(Callable.From(() =>
 		{
+			AudioManager.Instance?.PlaySfx("reward", -10f, 0f);
 			if (_chestStage != null) _chestStage.Visible = false;
 			if (_rewardDialog != null)
 			{

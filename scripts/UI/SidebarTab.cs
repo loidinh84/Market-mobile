@@ -1,4 +1,5 @@
 using Godot;
+using MarketMobile.Core;
 
 namespace MarketMobile.UI;
 
@@ -152,6 +153,7 @@ public partial class SidebarTab : Control
         if (_clickBtn != null)
         {
             _clickBtn.Pressed += OnClick;
+            AudioManager.SuppressAutoClick(_clickBtn);
             _clickBtn.ButtonDown += OnPressVisualDown;
             _clickBtn.ButtonUp += OnPressVisualUp;
             _clickBtn.MouseExited += OnPressVisualUp;

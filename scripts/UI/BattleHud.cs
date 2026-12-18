@@ -244,9 +244,12 @@ public partial class BattleHud : CanvasLayer
 	private HBoxContainer _defenseBranchCardsRow;
 	private Tween _defenseBranchTween;
 	private Control _pauseModal;
-	private HSlider _pauseVolumeSlider;
-	private Label _pauseVolumeValueLabel;
-	private Button _pauseSoundSwitch;
+	private HSlider _pauseBgmSlider;
+	private Label _pauseBgmValueLabel;
+	private Button _pauseBgmSwitch;
+	private HSlider _pauseSfxSlider;
+	private Label _pauseSfxValueLabel;
+	private Button _pauseSfxSwitch;
 	private Button _pauseHapticSwitch;
 	private bool _syncingPauseControls = false;
 	private Button _surrenderBtn;
@@ -1161,7 +1164,12 @@ public partial class BattleHud : CanvasLayer
 
 	private void SetActiveUpgradeTab(int tabIdx)
 	{
-		_activeUpgradeTab = Mathf.Clamp(tabIdx, 0, 1);
+		int next = Mathf.Clamp(tabIdx, 0, 1);
+		if (next != _activeUpgradeTab)
+		{
+			AudioManager.Instance?.PlayTabSwitchSfx();
+		}
+		_activeUpgradeTab = next;
 		RefreshUpgradeTabStyles();
 		RefreshUpgradeCardsForActiveTab();
 	}
@@ -1587,6 +1595,7 @@ public partial class BattleHud : CanvasLayer
 	{
 		if (_upgradeDrawer == null) return;
 		if (open && !_upgradeDrawerOpen) AudioManager.Instance?.PlaySfx("drawer", -10f, 0f);
+		else if (!open && _upgradeDrawerOpen) AudioManager.Instance?.PlayModalCloseSfx();
 		_upgradeDrawerOpen = open;
 		if (_upgradeDismissBackdrop != null && IsInstanceValid(_upgradeDismissBackdrop))
 		{
@@ -1634,6 +1643,7 @@ public partial class BattleHud : CanvasLayer
 		if (_pauseModal == null) return;
 		ResetSurrenderConfirmation();
 		if (show && !_pauseModal.Visible) AudioManager.Instance?.PlaySfx("pause", -10f, 0f);
+		else if (!show && _pauseModal.Visible) AudioManager.Instance?.PlayModalCloseSfx();
 		if (show) SyncPauseSettingsControls();
 		_pauseModal.Visible = show;
 	}
@@ -1912,6 +1922,7 @@ public partial class BattleHud : CanvasLayer
 			MobileUiHelper.HapticLight();
 			TogglePauseModal(true);
 		};
+		AudioManager.SuppressAutoClick(_settingsBtn);
 		UIButtonHelper.AttachBounceEffect(_settingsBtn, 0.90f);
 		cluster.AddChild(_settingsBtn);
 
@@ -2322,6 +2333,7 @@ public partial class BattleHud : CanvasLayer
 				MobileUiHelper.HapticLight();
 				SetActiveUpgradeTab(tabIdx);
 			};
+			AudioManager.SuppressAutoClick(tabBtn);
 			UIButtonHelper.AttachBounceEffect(tabBtn, 0.95f);
 			tabsRow.AddChild(tabBtn);
 			_upgradeTabBtns[t] = tabBtn;
@@ -2350,6 +2362,7 @@ public partial class BattleHud : CanvasLayer
 			MobileUiHelper.HapticLight();
 			ToggleUpgradeDrawer(false);
 		};
+		AudioManager.SuppressAutoClick(closeDrawerBtn);
 		UIButtonHelper.AttachBounceEffect(closeDrawerBtn, 0.90f);
 		_upgradeDrawer.AddChild(closeDrawerBtn);
 
@@ -2430,6 +2443,7 @@ public partial class BattleHud : CanvasLayer
 			MobileUiHelper.HapticLight();
 			ToggleUpgradeDrawer(!_upgradeDrawerOpen);
 		};
+		AudioManager.SuppressAutoClick(_upgradeToggleBtn);
 		rightCol.AddChild(_upgradeToggleBtn);
 
 		// 3 huy chương Vật phẩm phóng lớn (148x148) đứng thoáng trực tiếp
@@ -3043,6 +3057,7 @@ public partial class BattleHud : CanvasLayer
 			MobileUiHelper.HapticLight();
 			TogglePauseModal(false);
 		};
+		AudioManager.SuppressAutoClick(closeBtn);
 		UIButtonHelper.AttachBounceEffect(closeBtn, 0.90f);
 		modalWrap.AddChild(closeBtn);
 
@@ -3055,42 +3070,97 @@ public partial class BattleHud : CanvasLayer
 		col.AddThemeConstantOverride("separation", 22);
 		modalWrap.AddChild(col);
 
-		// 1) Âm lượng
-		var volRow = MakePauseSettingRow("Âm lượng", col);
-		_pauseVolumeSlider = new HSlider
+		// 1) Nhạc nền (slider + % + công tắc tắt/bật)
+		var bgmRow = MakePauseSettingRow("Nhạc nền", col, labelWidth: 168f, separation: 16);
+		_pauseBgmSlider = new HSlider
 		{
 			MinValue = 0,
 			MaxValue = 100,
 			Step = 1,
-			CustomMinimumSize = new Vector2(300, 44),
+			CustomMinimumSize = new Vector2(200, 44),
 			SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
 			SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
 			FocusMode = Control.FocusModeEnum.None
 		};
-		StylePauseSlider(_pauseVolumeSlider);
-		volRow.AddChild(_pauseVolumeSlider);
-		_pauseVolumeValueLabel = MakeLabel("80%", new Color(0.36f, 0.18f, 0.04f, 1f), 31, outline: 0);
-		_pauseVolumeValueLabel.CustomMinimumSize = new Vector2(84, 0);
-		_pauseVolumeValueLabel.HorizontalAlignment = HorizontalAlignment.Right;
-		volRow.AddChild(_pauseVolumeValueLabel);
-		_pauseVolumeSlider.ValueChanged += (double v) =>
+		StylePauseSlider(_pauseBgmSlider);
+		bgmRow.AddChild(_pauseBgmSlider);
+		_pauseBgmValueLabel = MakeLabel("80%", new Color(0.36f, 0.18f, 0.04f, 1f), 29, outline: 0);
+		_pauseBgmValueLabel.CustomMinimumSize = new Vector2(78, 0);
+		_pauseBgmValueLabel.HorizontalAlignment = HorizontalAlignment.Right;
+		bgmRow.AddChild(_pauseBgmValueLabel);
+		_pauseBgmSwitch = MakePauseSwitch(bgmRow, () =>
+		{
+			var am = AudioManager.Instance;
+			bool nextMuted = am != null ? !am.IsBgmMuted : !AudioServer.IsBusMute(0);
+			if (am != null) am.SetBgmMuted(nextMuted, save: true);
+			else AudioServer.SetBusMute(0, nextMuted);
+			SyncPauseSettingsControls();
+		}, addSpacer: false);
+		_pauseBgmSlider.ValueChanged += (double v) =>
 		{
 			if (_syncingPauseControls) return;
 			int pct = Mathf.RoundToInt((float)v);
-			_pauseVolumeValueLabel.Text = $"{pct}%";
-			AudioManager.Instance?.SetVolumePercent(pct);
-			SetPauseSwitchVisual(_pauseSoundSwitch, AudioManager.Instance == null ? pct > 0 : !AudioManager.Instance.IsMuted, animate: true);
+			_pauseBgmValueLabel.Text = $"{pct}%";
+			AudioManager.Instance?.SetBgmVolumePercent(pct, save: false);
+			SetPauseSwitchVisual(_pauseBgmSwitch, AudioManager.Instance == null ? pct > 0 : !AudioManager.Instance.IsBgmMuted, animate: true);
+		};
+		_pauseBgmSlider.DragEnded += (bool _) =>
+		{
+			AudioManager.Instance?.SaveCurrentSettings();
 		};
 
-		// 2) Âm thanh bật/tắt
-		var soundRow = MakePauseSettingRow("Âm thanh", col);
-		_pauseSoundSwitch = MakePauseSwitch(soundRow, () =>
+		// 2) Hiệu ứng (slider + % + công tắc tắt/bật)
+		var sfxRow = MakePauseSettingRow("Hiệu ứng", col, labelWidth: 168f, separation: 16);
+		_pauseSfxSlider = new HSlider
 		{
-			bool nowOn = AudioManager.Instance != null ? AudioManager.Instance.IsMuted : AudioServer.IsBusMute(0);
-			if (AudioManager.Instance != null) AudioManager.Instance.SetMuted(!nowOn);
-			else AudioServer.SetBusMute(0, !nowOn);
+			MinValue = 0,
+			MaxValue = 100,
+			Step = 1,
+			CustomMinimumSize = new Vector2(200, 44),
+			SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+			SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+			FocusMode = Control.FocusModeEnum.None
+		};
+		StylePauseSlider(_pauseSfxSlider);
+		sfxRow.AddChild(_pauseSfxSlider);
+		_pauseSfxValueLabel = MakeLabel("80%", new Color(0.36f, 0.18f, 0.04f, 1f), 29, outline: 0);
+		_pauseSfxValueLabel.CustomMinimumSize = new Vector2(78, 0);
+		_pauseSfxValueLabel.HorizontalAlignment = HorizontalAlignment.Right;
+		sfxRow.AddChild(_pauseSfxValueLabel);
+		_pauseSfxSwitch = MakePauseSwitch(sfxRow, () =>
+		{
+			var am = AudioManager.Instance;
+			bool nextMuted = am != null ? !am.IsSfxMuted : !AudioServer.IsBusMute(0);
+			if (am != null)
+			{
+				am.SetSfxMuted(nextMuted, save: true);
+				if (!am.IsSfxMuted) am.PlaySliderPing();
+			}
+			else
+			{
+				AudioServer.SetBusMute(0, nextMuted);
+			}
 			SyncPauseSettingsControls();
-		});
+		}, addSpacer: false);
+		AudioManager.SuppressAutoClick(_pauseSfxSwitch);
+		_pauseSfxSlider.ValueChanged += (double v) =>
+		{
+			if (_syncingPauseControls) return;
+			int pct = Mathf.RoundToInt((float)v);
+			_pauseSfxValueLabel.Text = $"{pct}%";
+			AudioManager.Instance?.SetSfxVolumePercent(pct, save: false);
+			SetPauseSwitchVisual(_pauseSfxSwitch, AudioManager.Instance == null ? pct > 0 : !AudioManager.Instance.IsSfxMuted, animate: true);
+		};
+		_pauseSfxSlider.DragEnded += (bool _) =>
+		{
+			var am = AudioManager.Instance;
+			if (am == null) return;
+			am.SaveCurrentSettings();
+			if (!am.IsSfxMuted && am.SfxVolumePercent > 0)
+			{
+				am.PlaySliderPing();
+			}
+		};
 
 		// 3) Rung phản hồi
 		var hapticRow = MakePauseSettingRow("Rung phản hồi", col);
@@ -3117,6 +3187,7 @@ public partial class BattleHud : CanvasLayer
 			MobileUiHelper.HapticLight();
 			TogglePauseModal(false);
 		});
+		AudioManager.SuppressAutoClick(resumeBtn);
 		resumeBtn.CustomMinimumSize = new Vector2(304, 84);
 		btnRow.AddChild(resumeBtn);
 
@@ -3142,26 +3213,29 @@ public partial class BattleHud : CanvasLayer
 		SyncPauseSettingsControls();
 	}
 
-	private static HBoxContainer MakePauseSettingRow(string labelText, VBoxContainer parent)
+	private static HBoxContainer MakePauseSettingRow(string labelText, VBoxContainer parent, float labelWidth = 240f, int separation = 22)
 	{
 		var rowPanel = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
 		rowPanel.AddThemeStyleboxOverride("panel", MakeFlatBox(new Color(0.52f, 0.34f, 0.16f, 0.12f), Colors.Transparent, 0, 18, 28, 14));
 		parent.AddChild(rowPanel);
 
 		var row = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(0, 62) };
-		row.AddThemeConstantOverride("separation", 22);
+		row.AddThemeConstantOverride("separation", separation);
 		rowPanel.AddChild(row);
 
-		var lbl = MakeLabel(labelText, new Color(0.30f, 0.15f, 0.05f, 1f), 32, outline: 0);
+		var lbl = MakeLabel(labelText, new Color(0.30f, 0.15f, 0.05f, 1f), labelWidth < 200f ? 30 : 32, outline: 0);
 		lbl.VerticalAlignment = VerticalAlignment.Center;
-		lbl.CustomMinimumSize = new Vector2(240, 0);
+		lbl.CustomMinimumSize = new Vector2(labelWidth, 0);
 		row.AddChild(lbl);
 		return row;
 	}
 
-	private Button MakePauseSwitch(HBoxContainer row, Action onToggle)
+	private Button MakePauseSwitch(HBoxContainer row, Action onToggle, bool addSpacer = true)
 	{
-		row.AddChild(new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore });
+		if (addSpacer)
+		{
+			row.AddChild(new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore });
+		}
 		var sw = new Button
 		{
 			CustomMinimumSize = new Vector2(112, 50),
@@ -3214,11 +3288,20 @@ public partial class BattleHud : CanvasLayer
 	{
 		_syncingPauseControls = true;
 		var am = AudioManager.Instance;
-		int vol = am?.VolumePercent ?? 80;
-		bool soundOn = am != null ? !am.IsMuted : !AudioServer.IsBusMute(0);
-		if (_pauseVolumeSlider != null) _pauseVolumeSlider.Value = vol;
-		if (_pauseVolumeValueLabel != null) _pauseVolumeValueLabel.Text = $"{vol}%";
-		SetPauseSwitchVisual(_pauseSoundSwitch, soundOn, animate: _pauseModal != null && _pauseModal.Visible);
+		int bgmVol = am?.BgmVolumePercent ?? 80;
+		bool bgmOn = am != null ? !am.IsBgmMuted : !AudioServer.IsBusMute(0);
+		int sfxVol = am?.SfxVolumePercent ?? 80;
+		bool sfxOn = am != null ? !am.IsSfxMuted : !AudioServer.IsBusMute(0);
+		bool animate = _pauseModal != null && _pauseModal.Visible;
+
+		if (_pauseBgmSlider != null) _pauseBgmSlider.SetValueNoSignal(bgmVol);
+		if (_pauseBgmValueLabel != null) _pauseBgmValueLabel.Text = $"{bgmVol}%";
+		SetPauseSwitchVisual(_pauseBgmSwitch, bgmOn, animate: animate);
+
+		if (_pauseSfxSlider != null) _pauseSfxSlider.SetValueNoSignal(sfxVol);
+		if (_pauseSfxValueLabel != null) _pauseSfxValueLabel.Text = $"{sfxVol}%";
+		SetPauseSwitchVisual(_pauseSfxSwitch, sfxOn, animate: animate);
+
 		SetPauseSwitchVisual(_pauseHapticSwitch, MobileUiHelper.HapticsEnabled, animate: false);
 		_syncingPauseControls = false;
 	}
