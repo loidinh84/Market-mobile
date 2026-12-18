@@ -177,6 +177,7 @@ public partial class RealtimeMatchClient : Node
 	private readonly ConcurrentQueue<(string Type, JsonElement Payload, long ServerTs)> _incomingQueue = new();
 	private readonly ConcurrentQueue<string> _queuedOutbound = new();
 	private readonly Queue<RealtimeBattleActionDto> _pendingBattleActions = new();
+	private string _pendingAutoInvitePlayerId = string.Empty;
 	private readonly SemaphoreSlim _sendLock = new(1, 1);
 
 	private ClientWebSocket _ws;
@@ -540,6 +541,11 @@ public partial class RealtimeMatchClient : Node
 			avatarFrameIndex,
 			avatarStyleIndex
 		});
+	}
+
+	public void QueueAutoInviteOnNextRoom(string targetPlayerId)
+	{
+		_pendingAutoInvitePlayerId = targetPlayerId?.Trim() ?? string.Empty;
 	}
 
 	public void SendCustomInvite(string targetPlayerId)
@@ -947,6 +953,14 @@ public partial class RealtimeMatchClient : Node
 				if (room?.CustomConfig != null)
 				{
 					ActiveCustomConfig = room.CustomConfig;
+				}
+				if (room != null && !string.IsNullOrWhiteSpace(SelfPlayerId)
+					&& string.Equals(room.HostId, SelfPlayerId, StringComparison.Ordinal)
+					&& !string.IsNullOrWhiteSpace(_pendingAutoInvitePlayerId))
+				{
+					string target = _pendingAutoInvitePlayerId;
+					SendCustomInvite(target);
+					_pendingAutoInvitePlayerId = string.Empty;
 				}
 				if (room != null) CustomRoomUpdated?.Invoke(room);
 				break;

@@ -332,6 +332,24 @@ public partial class LobbyScreen : Control
 				OnRealtimeCustomRoomUpdated(_realtime.ActiveCustomRoom);
 			}
 		}
+
+		if (_data != null && _data.TryConsumeDuoRematch(out var mateId, out var mateName, out var mapId, out var playType))
+		{
+			if (_realtime != null && _realtime.IsSocketConnected)
+			{
+				_realtime.QueueAutoInviteOnNextRoom(mateId);
+				_realtime.SendCustomCreate(
+					TeamMode.Duo2v2,
+					string.IsNullOrWhiteSpace(mapId) ? _data.SelectedMapId : mapId,
+					null,
+					playType);
+				ShowLobbyToast($"Đang tạo tổ đội 2v2 & mời {mateName}...");
+			}
+			else
+			{
+				ShowLobbyToast("Mất kết nối máy chủ, không thể mời tổ đội!");
+			}
+		}
 	}
 
 	public override void _Notification(int what)

@@ -283,6 +283,11 @@ public partial class PlayerDataManager : Node
             : DailyLoginCatalog.TotalDays;
 
     public bool IsRankedUnlocked => PlayerLevel >= EffectiveRankRequiredLevel;
+    public string PendingDuoRematchTeammateId { get; private set; } = string.Empty;
+    public string PendingDuoRematchTeammateName { get; private set; } = string.Empty;
+    public string PendingDuoRematchMapId { get; private set; } = string.Empty;
+    public PlayMatchType PendingDuoRematchPlayType { get; private set; } = PlayMatchType.Normal;
+
     public PlayMatchType SelectedPlayType { get; private set; } = PlayMatchType.Normal;
     public TeamMode SelectedTeamMode { get; private set; } = TeamMode.Solo1v1;
     public string SelectedMapId { get; private set; } = "map_cho_dau_moi";
@@ -550,12 +555,40 @@ public partial class PlayerDataManager : Node
         }
     }
 
+    public void QueueDuoRematch(string teammateId, string teammateName, string mapId, PlayMatchType playType)
+    {
+        PendingDuoRematchTeammateId = teammateId?.Trim() ?? string.Empty;
+        PendingDuoRematchTeammateName = teammateName?.Trim() ?? string.Empty;
+        PendingDuoRematchMapId = mapId?.Trim() ?? string.Empty;
+        PendingDuoRematchPlayType = playType;
+    }
+
+    public bool TryConsumeDuoRematch(out string teammateId, out string teammateName, out string mapId, out PlayMatchType playType)
+    {
+        teammateId = PendingDuoRematchTeammateId;
+        teammateName = PendingDuoRematchTeammateName;
+        mapId = PendingDuoRematchMapId;
+        playType = PendingDuoRematchPlayType;
+        ClearDuoRematch();
+        return !string.IsNullOrWhiteSpace(teammateId);
+    }
+
+    private void ClearDuoRematch()
+    {
+        PendingDuoRematchTeammateId = string.Empty;
+        PendingDuoRematchTeammateName = string.Empty;
+        PendingDuoRematchMapId = string.Empty;
+        PendingDuoRematchPlayType = PlayMatchType.Normal;
+    }
+
     private void InitializeDefaults()
     {
         PlayerName = DefaultPlayerName;
         PlayerId = DefaultPlayerId;
         AvatarStyleIndex = 0;
         AvatarFrameIndex = 0;
+        PlayerAvatarFrameCatalog.SetDynamicUnlockedFrames(Array.Empty<int>());
+        ClearDuoRematch();
         PlayerLevel = 12;
         PlayerExp = 1450;
         CurrentSeasonRankIndex = 3;
@@ -1556,6 +1589,15 @@ public partial class PlayerDataManager : Node
         SaveToDisk();
         EmitSignal(SignalName.ProfileChanged, PlayerName, AvatarStyleIndex);
         return true;
+    }
+
+    public void UnlockAvatarFramesFromServer(IEnumerable<int> frameIndices)
+    {
+        if (frameIndices == null) return;
+        foreach (int index in frameIndices)
+        {
+            PlayerAvatarFrameCatalog.UnlockDynamicFrame(index);
+        }
     }
 
     public void SetAvatarStyle(int styleIndex)
@@ -3075,6 +3117,8 @@ public partial class PlayerDataManager : Node
 
         // Đồng bộ quà nhận một lần từ server
         _redeemedGiftcodes.Clear();
+        const string framePrefix = "avatar_frame_unlock:";
+        var unlockedFrames = new List<int>();
         if (dto.OneTimeClaims != null)
         {
             var claims = new HashSet<string>(dto.OneTimeClaims, StringComparer.OrdinalIgnoreCase);
@@ -3086,12 +3130,20 @@ public partial class PlayerDataManager : Node
 
             foreach (string key in claims)
             {
-                if (key.StartsWith("giftcode:", StringComparison.OrdinalIgnoreCase) && key.Length > 9)
+                if (string.IsNullOrWhiteSpace(key)) continue;
+                if (key.StartsWith(framePrefix, StringComparison.OrdinalIgnoreCase)
+                    && int.TryParse(key.AsSpan(framePrefix.Length), out int frameIndex))
+                {
+                    unlockedFrames.Add(frameIndex);
+                }
+                else if (key.StartsWith("giftcode:", StringComparison.OrdinalIgnoreCase) && key.Length > 9)
                 {
                     _redeemedGiftcodes.Add(key.Substring(9).Trim().ToUpperInvariant());
                 }
             }
         }
+
+        PlayerAvatarFrameCatalog.SetDynamicUnlockedFrames(unlockedFrames);
 
         // Đồng bộ trạng thái đặt tên lần đầu & điểm danh 14 ngày từ server
         NeedsInitialNameSetup = dto.NeedsInitialNameSetup || PendingInitialNameSetup;

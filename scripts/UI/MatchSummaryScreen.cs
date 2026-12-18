@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
 using Godot;
 using MarketMobile.Core;
 using MarketMobile.Utils;
@@ -65,15 +67,18 @@ public partial class MatchSummaryScreen : Control
 	private Label _rankRewardAmountLabel;
 
 	private Button _homeBtn;
+	private Button _rematchDuoBtn;
 	private PanelContainer _matchStatusStrip;
 	private Label _allyBaseHpValLabel;
 	private Label _enemyBaseHpValLabel;
 	private Label _totalUnitsValLabel;
 
 	private bool _isHistoryMode = false;
+	private MatchSummaryData _currentSummary;
 	private MatchSummaryData _historySummaryOverride;
 	private Action _onHistoryBackCallback;
 	private readonly HashSet<string> _likedPlayerKeys = new(StringComparer.OrdinalIgnoreCase);
+	private readonly HashSet<string> _friendRequestedPlayerKeys = new(StringComparer.OrdinalIgnoreCase);
 	private string _likedMatchId = string.Empty;
 
 	/// <summary>
@@ -87,6 +92,7 @@ public partial class MatchSummaryScreen : Control
 		if (IsInsideTree() && _rowsVBox != null)
 		{
 			if (_homeBtn != null) _homeBtn.Text = "Quay lại";
+			if (_rematchDuoBtn != null) _rematchDuoBtn.Visible = false;
 			RenderSummary(_historySummaryOverride, animateEntry: true);
 		}
 	}
@@ -279,7 +285,7 @@ public partial class MatchSummaryScreen : Control
 			_colLikeHeaderSpacer = new Control
 			{
 				Name = "ColLikeSpacer",
-				CustomMinimumSize = new Vector2(56, 0),
+				CustomMinimumSize = new Vector2(106, 0),
 				Visible = false,
 				MouseFilter = MouseFilterEnum.Ignore
 			};
@@ -311,11 +317,62 @@ public partial class MatchSummaryScreen : Control
 		ConfigureCompactRewardSlot(_rankSlot, "Điểm Hạng (RP)", "Điểm tích lũy thăng bậc Xếp Hạng trong Mùa giải hiện tại.");
 
 		_homeBtn = GetNodeOrNull<Button>("ActionsRow/HomeBtn");
+		BuildRematchDuoButton();
+	}
+
+	private void BuildRematchDuoButton()
+	{
+		if (GetNodeOrNull<HBoxContainer>("ActionsRow") is not HBoxContainer actionsRow) return;
+
+		static StyleBoxFlat MakeRematchStyle(Color bg, Color border, int borderBottom = 4) => new()
+		{
+			BgColor = bg,
+			BorderColor = border,
+			BorderWidthLeft = 2,
+			BorderWidthTop = 2,
+			BorderWidthRight = 2,
+			BorderWidthBottom = borderBottom,
+			CornerRadiusTopLeft = 20,
+			CornerRadiusTopRight = 20,
+			CornerRadiusBottomRight = 20,
+			CornerRadiusBottomLeft = 20,
+			ContentMarginLeft = 32,
+			ContentMarginRight = 32,
+			ContentMarginTop = 12,
+			ContentMarginBottom = 12,
+			ShadowColor = new Color(0.05f, 0.04f, 0.02f, 0.42f),
+			ShadowSize = 6,
+			ShadowOffset = new Vector2(0, 3)
+		};
+
+		_rematchDuoBtn = new Button
+		{
+			Name = "RematchDuoBtn",
+			Text = "Chơi tiếp tổ đội",
+			CustomMinimumSize = new Vector2(332, 92),
+			FocusMode = FocusModeEnum.None,
+			MouseDefaultCursorShape = CursorShape.PointingHand,
+			Visible = false
+		};
+		if (OrcishFont != null) _rematchDuoBtn.AddThemeFontOverride("font", OrcishFont);
+		_rematchDuoBtn.AddThemeFontSizeOverride("font_size", 31);
+		_rematchDuoBtn.AddThemeColorOverride("font_color", new Color(1f, 0.99f, 0.94f, 1f));
+		_rematchDuoBtn.AddThemeColorOverride("font_hover_color", Colors.White);
+		_rematchDuoBtn.AddThemeColorOverride("font_pressed_color", new Color(1f, 0.95f, 0.82f, 1f));
+		_rematchDuoBtn.AddThemeColorOverride("font_outline_color", new Color(0.32f, 0.14f, 0.02f, 0.95f));
+		_rematchDuoBtn.AddThemeConstantOverride("outline_size", 5);
+		_rematchDuoBtn.AddThemeStyleboxOverride("normal", MakeRematchStyle(new Color(0.86f, 0.54f, 0.10f, 0.98f), new Color(1.0f, 0.86f, 0.42f, 0.96f)));
+		_rematchDuoBtn.AddThemeStyleboxOverride("hover", MakeRematchStyle(new Color(0.94f, 0.62f, 0.14f, 1f), new Color(1.0f, 0.92f, 0.56f, 1f)));
+		_rematchDuoBtn.AddThemeStyleboxOverride("pressed", MakeRematchStyle(new Color(0.72f, 0.42f, 0.06f, 0.98f), new Color(1.0f, 0.82f, 0.36f, 0.96f), borderBottom: 2));
+		_rematchDuoBtn.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+
+		actionsRow.AddChild(_rematchDuoBtn);
 	}
 
 	private void BindSignals()
 	{
 		if (_homeBtn != null) _homeBtn.Pressed += OnHomePressed;
+		if (_rematchDuoBtn != null) _rematchDuoBtn.Pressed += OnRematchDuoPressed;
 	}
 
 	private static void ConfigureCompactRewardSlot(Control slot, string title, string description)
@@ -347,11 +404,13 @@ public partial class MatchSummaryScreen : Control
 	private void RenderSummary(MatchSummaryData summary, bool animateEntry)
 	{
 		if (summary == null) return;
+		_currentSummary = summary;
 		string currentMatchId = summary.MatchId ?? string.Empty;
 		if (!string.Equals(_likedMatchId, currentMatchId, StringComparison.OrdinalIgnoreCase))
 		{
 			_likedMatchId = currentMatchId;
 			_likedPlayerKeys.Clear();
+			_friendRequestedPlayerKeys.Clear();
 		}
 		bool win = summary.Victory;
 
@@ -500,6 +559,10 @@ public partial class MatchSummaryScreen : Control
 		bool is2v2Rewards = _isCompactSummaryLayout
 			|| string.Equals(summary.TeamModeLabel, "2v2", StringComparison.OrdinalIgnoreCase)
 			|| string.Equals(summary.TeamModeLabel, "Duo2v2", StringComparison.OrdinalIgnoreCase);
+		if (_rematchDuoBtn != null)
+		{
+			_rematchDuoBtn.Visible = is2v2Rewards && !_isHistoryMode;
+		}
 		bool showPartyBonus = summary.PartyBonusApplied && is2v2Rewards;
 		if (_partyBonusBanner != null)
 		{
@@ -592,6 +655,10 @@ public partial class MatchSummaryScreen : Control
 		if (_homeBtn != null)
 		{
 			_homeBtn.CustomMinimumSize = isCompact ? new Vector2(300, 82) : new Vector2(316, 92);
+		}
+		if (_rematchDuoBtn != null)
+		{
+			_rematchDuoBtn.CustomMinimumSize = isCompact ? new Vector2(316, 82) : new Vector2(332, 92);
 		}
 		_applySafeAreaAction?.Invoke();
 	}
@@ -873,7 +940,7 @@ public partial class MatchSummaryScreen : Control
 			{
 				hbox.AddChild(new Control
 				{
-					CustomMinimumSize = new Vector2(56, 0),
+					CustomMinimumSize = new Vector2(106, 0),
 					MouseFilter = MouseFilterEnum.Ignore
 				});
 			}
@@ -933,11 +1000,13 @@ public partial class MatchSummaryScreen : Control
 
 	private Control BuildLikeActionCell(MatchSummaryPlayerRow row)
 	{
-		var wrap = new CenterContainer
+		var wrap = new HBoxContainer
 		{
-			CustomMinimumSize = new Vector2(56, 0),
-			SizeFlagsVertical = SizeFlags.ShrinkCenter
+			CustomMinimumSize = new Vector2(106, 0),
+			SizeFlagsVertical = SizeFlags.ShrinkCenter,
+			Alignment = BoxContainer.AlignmentMode.Center
 		};
+		wrap.AddThemeConstantOverride("separation", 6);
 
 		string likeKey = !string.IsNullOrWhiteSpace(row.PlayerId)
 			? row.PlayerId
@@ -948,7 +1017,7 @@ public partial class MatchSummaryScreen : Control
 		var likeBtn = new Button
 		{
 			Text = "👍",
-			CustomMinimumSize = new Vector2(48, 42),
+			CustomMinimumSize = new Vector2(46, 42),
 			SizeFlagsVertical = SizeFlags.ShrinkCenter,
 			FocusMode = FocusModeEnum.None,
 			MouseDefaultCursorShape = CursorShape.PointingHand
@@ -959,7 +1028,7 @@ public partial class MatchSummaryScreen : Control
 		likeBtn.AddThemeColorOverride("font_hover_color", new Color(1.0f, 0.94f, 0.72f, 1f));
 		likeBtn.AddThemeColorOverride("font_pressed_color", new Color(1.0f, 0.92f, 0.62f, 1f));
 
-		static StyleBoxFlat MakeLikeStyle(Color bg, Color border, int borderWidth = 1) => new()
+		static StyleBoxFlat MakeActionStyle(Color bg, Color border, int borderWidth = 1) => new()
 		{
 			BgColor = bg,
 			BorderColor = border,
@@ -977,13 +1046,13 @@ public partial class MatchSummaryScreen : Control
 			ContentMarginBottom = 2
 		};
 
-		likeBtn.AddThemeStyleboxOverride("normal", MakeLikeStyle(new Color(0.06f, 0.18f, 0.24f, 0.72f), new Color(0.74f, 0.88f, 0.92f, 0.42f)));
-		likeBtn.AddThemeStyleboxOverride("hover", MakeLikeStyle(new Color(0.12f, 0.28f, 0.34f, 0.86f), new Color(1.0f, 0.86f, 0.42f, 0.78f)));
-		likeBtn.AddThemeStyleboxOverride("pressed", MakeLikeStyle(new Color(0.42f, 0.28f, 0.06f, 0.90f), new Color(1.0f, 0.90f, 0.52f, 0.95f), 2));
+		likeBtn.AddThemeStyleboxOverride("normal", MakeActionStyle(new Color(0.06f, 0.18f, 0.24f, 0.72f), new Color(0.74f, 0.88f, 0.92f, 0.42f)));
+		likeBtn.AddThemeStyleboxOverride("hover", MakeActionStyle(new Color(0.12f, 0.28f, 0.34f, 0.86f), new Color(1.0f, 0.86f, 0.42f, 0.78f)));
+		likeBtn.AddThemeStyleboxOverride("pressed", MakeActionStyle(new Color(0.42f, 0.28f, 0.06f, 0.90f), new Color(1.0f, 0.90f, 0.52f, 0.95f), 2));
 
 		static void ApplyLikedVisual(Button btn)
 		{
-			var likedStyle = MakeLikeStyle(new Color(0.84f, 0.58f, 0.12f, 0.95f), new Color(1.0f, 0.92f, 0.58f, 1f), 2);
+			var likedStyle = MakeActionStyle(new Color(0.84f, 0.58f, 0.12f, 0.95f), new Color(1.0f, 0.92f, 0.58f, 1f), 2);
 			btn.AddThemeStyleboxOverride("normal", likedStyle);
 			btn.AddThemeStyleboxOverride("hover", likedStyle);
 			btn.AddThemeStyleboxOverride("pressed", likedStyle);
@@ -1005,13 +1074,195 @@ public partial class MatchSummaryScreen : Control
 				if (!_likedPlayerKeys.Add(likeKey)) return;
 				MobileUiHelper.HapticLight();
 				ApplyLikedVisual(likeBtn);
-				MobileUiHelper.ShowCenterToast(this, $"👍 Đã gửi lượt thích tới {targetName}!", 1.8f);
+
+				var api = ApiClient.Instance;
+				string matchId = _currentSummary?.MatchId;
+				if (!_isHistoryMode
+					&& api != null
+					&& api.HasSavedSession
+					&& Guid.TryParse(matchId, out _)
+					&& Guid.TryParse(row.PlayerId, out _))
+				{
+					_ = SendLikePlayerAsync(api, matchId, row.PlayerId, targetName);
+				}
+				else
+				{
+					MobileUiHelper.ShowCenterToast(this, $"👍 Đã gửi lượt thích tới {targetName}!", 1.8f);
+				}
 			};
 			UIButtonHelper.AttachBounceEffect(likeBtn);
 		}
 
 		wrap.AddChild(likeBtn);
+
+		// Nút Kết bạn nhanh ('➕') chỉ hiện cho người chơi thật online (không phải bản thân, không phải lịch sử)
+		bool canQuickAddFriend = !_isHistoryMode
+			&& !row.IsSelf
+			&& Guid.TryParse(row.PlayerId, out _)
+			&& ApiClient.Instance != null
+			&& ApiClient.Instance.HasSavedSession;
+		if (canQuickAddFriend)
+		{
+			string friendKey = row.PlayerId;
+			bool alreadyRequested = _friendRequestedPlayerKeys.Contains(friendKey);
+
+			var addFriendBtn = new Button
+			{
+				Text = "➕",
+				CustomMinimumSize = new Vector2(46, 42),
+				SizeFlagsVertical = SizeFlags.ShrinkCenter,
+				FocusMode = FocusModeEnum.None,
+				MouseDefaultCursorShape = CursorShape.PointingHand
+			};
+			if (OrcishFont != null) addFriendBtn.AddThemeFontOverride("font", OrcishFont);
+			addFriendBtn.AddThemeFontSizeOverride("font_size", 20);
+			addFriendBtn.AddThemeColorOverride("font_color", new Color(0.95f, 0.98f, 0.99f, 0.96f));
+			addFriendBtn.AddThemeColorOverride("font_hover_color", new Color(0.68f, 1.0f, 0.78f, 1f));
+			addFriendBtn.AddThemeColorOverride("font_pressed_color", new Color(0.55f, 0.96f, 0.64f, 1f));
+			addFriendBtn.AddThemeStyleboxOverride("normal", MakeActionStyle(new Color(0.06f, 0.18f, 0.24f, 0.72f), new Color(0.74f, 0.88f, 0.92f, 0.42f)));
+			addFriendBtn.AddThemeStyleboxOverride("hover", MakeActionStyle(new Color(0.10f, 0.30f, 0.24f, 0.88f), new Color(0.55f, 0.96f, 0.64f, 0.84f)));
+			addFriendBtn.AddThemeStyleboxOverride("pressed", MakeActionStyle(new Color(0.12f, 0.42f, 0.24f, 0.92f), new Color(0.64f, 0.98f, 0.72f, 0.96f), 2));
+
+			static void ApplyFriendRequestedVisual(Button btn)
+			{
+				var doneStyle = MakeActionStyle(new Color(0.16f, 0.56f, 0.28f, 0.95f), new Color(0.58f, 0.98f, 0.66f, 1f), 2);
+				btn.Text = "✓";
+				btn.AddThemeStyleboxOverride("normal", doneStyle);
+				btn.AddThemeStyleboxOverride("hover", doneStyle);
+				btn.AddThemeStyleboxOverride("pressed", doneStyle);
+				btn.AddThemeStyleboxOverride("disabled", doneStyle);
+				btn.AddThemeColorOverride("font_color", new Color(0.94f, 1.0f, 0.95f, 1f));
+				btn.AddThemeColorOverride("font_disabled_color", new Color(0.94f, 1.0f, 0.95f, 1f));
+				btn.Disabled = true;
+				btn.MouseDefaultCursorShape = CursorShape.Arrow;
+			}
+
+			if (alreadyRequested)
+			{
+				ApplyFriendRequestedVisual(addFriendBtn);
+			}
+			else
+			{
+				addFriendBtn.Pressed += () =>
+				{
+					if (!_friendRequestedPlayerKeys.Add(friendKey)) return;
+					MobileUiHelper.HapticLight();
+					addFriendBtn.Disabled = true;
+					_ = SendQuickFriendRequestAsync(friendKey, targetName, addFriendBtn, ApplyFriendRequestedVisual);
+				};
+				UIButtonHelper.AttachBounceEffect(addFriendBtn);
+			}
+
+			wrap.AddChild(addFriendBtn);
+		}
+
 		return wrap;
+	}
+
+	private async Task SendLikePlayerAsync(ApiClient api, string matchId, string targetPlayerId, string targetName)
+	{
+		try
+		{
+			var res = await api.LikeMatchPlayerAsync(matchId, targetPlayerId);
+			if (!IsInstanceValid(this) || !IsInsideTree()) return;
+
+			if (res is { Success: true, Data: { } data })
+			{
+				if (data.NewlyUnlockedFrameIndices != null && data.NewlyUnlockedFrameIndices.Any())
+				{
+					_data?.UnlockAvatarFramesFromServer(data.NewlyUnlockedFrameIndices);
+					MobileUiHelper.ShowCenterToast(
+						this,
+						$"🎉 Mở khóa Khung Avatar Cặp Đôi mới! (+{data.AffinityDelta} Điểm Thân Thiết · Tổng {data.AffinityPoints})",
+						2.8f);
+				}
+				else if (data.AlreadyLiked)
+				{
+					MobileUiHelper.ShowCenterToast(
+						this,
+						$"👍 Bạn đã thích {targetName} trong trận này (Tổng {data.AffinityPoints} Điểm Thân Thiết)",
+						2.0f);
+				}
+				else if (data.AffinityDelta > 0)
+				{
+					MobileUiHelper.ShowCenterToast(
+						this,
+						$"👍 Đã thích {targetName}! +{data.AffinityDelta} Điểm Thân Thiết (Tổng {data.AffinityPoints})",
+						2.2f);
+				}
+				else
+				{
+					MobileUiHelper.ShowCenterToast(this, $"👍 Đã gửi lượt thích tới {targetName}!", 1.8f);
+				}
+			}
+			else
+			{
+				string msg = !string.IsNullOrWhiteSpace(res?.Message)
+					? res.Message
+					: $"👍 Đã gửi lượt thích tới {targetName}!";
+				MobileUiHelper.ShowCenterToast(this, msg, 2.0f);
+			}
+		}
+		catch (Exception ex)
+		{
+			GD.PrintErr($"[MatchSummaryScreen] LikeMatchPlayerAsync error: {ex.Message}");
+			if (IsInstanceValid(this) && IsInsideTree())
+			{
+				MobileUiHelper.ShowCenterToast(this, $"👍 Đã gửi lượt thích tới {targetName}!", 1.8f);
+			}
+		}
+	}
+
+	private async Task SendQuickFriendRequestAsync(string targetPlayerId, string targetName, Button addFriendBtn, Action<Button> applyDoneVisual)
+	{
+		var api = ApiClient.Instance;
+		if (api == null)
+		{
+			_friendRequestedPlayerKeys.Remove(targetPlayerId);
+			if (IsInstanceValid(addFriendBtn)) addFriendBtn.Disabled = false;
+			return;
+		}
+
+		try
+		{
+			var res = await api.SendFriendRequestAsync(targetPlayerId);
+			if (!IsInstanceValid(this) || !IsInsideTree()) return;
+
+			if (res.Success)
+			{
+				if (IsInstanceValid(addFriendBtn)) applyDoneVisual(addFriendBtn);
+				string toast = res.Data?.AutoAccepted == true
+					? $"🤝 Bạn và {targetName} đã trở thành bạn bè!"
+					: $"✓ Đã gửi lời mời kết bạn tới {targetName}!";
+				MobileUiHelper.ShowCenterToast(this, toast, 2.2f);
+			}
+			else
+			{
+				if (res.StatusCode == 409)
+				{
+					if (IsInstanceValid(addFriendBtn)) applyDoneVisual(addFriendBtn);
+				}
+				else if (res.StatusCode != 403)
+				{
+					_friendRequestedPlayerKeys.Remove(targetPlayerId);
+					if (IsInstanceValid(addFriendBtn)) addFriendBtn.Disabled = false;
+				}
+				string msg = !string.IsNullOrWhiteSpace(res.Message)
+					? res.Message
+					: "Không thể gửi lời mời kết bạn!";
+				MobileUiHelper.ShowCenterToast(this, msg, 2.2f);
+			}
+		}
+		catch (Exception ex)
+		{
+			GD.PrintErr($"[MatchSummaryScreen] SendFriendRequestAsync error: {ex.Message}");
+			_friendRequestedPlayerKeys.Remove(targetPlayerId);
+			if (IsInstanceValid(addFriendBtn)) addFriendBtn.Disabled = false;
+			if (IsInstanceValid(this) && IsInsideTree())
+			{
+				MobileUiHelper.ShowCenterToast(this, "Không thể kết nối máy chủ để gửi lời mời kết bạn!", 2.0f);
+			}
+		}
 	}
 
 	private static Label CreateStatCell(string text, float width, int fontSize, bool isGoldHighlight)
@@ -1101,6 +1352,46 @@ public partial class MatchSummaryScreen : Control
 			rt.ClearBattleState();
 		}
 		GetTree().ChangeSceneToFile("res://scenes/ui/lobby_screen.tscn");
+	}
+
+	private void OnRematchDuoPressed()
+	{
+		MobileUiHelper.HapticLight();
+		if (_isHistoryMode) return;
+
+		var summary = _currentSummary;
+		MatchSummaryPlayerRow teammate = null;
+		if (summary?.AllyRows != null)
+		{
+			foreach (var r in summary.AllyRows)
+			{
+				if (r != null && !r.IsSelf && Guid.TryParse(r.PlayerId, out _))
+				{
+					teammate = r;
+					break;
+				}
+			}
+		}
+
+		var rt = RealtimeMatchClient.Instance;
+		if (rt != null && string.Equals(rt.ActiveBattlePhase, "ended", StringComparison.OrdinalIgnoreCase))
+		{
+			rt.ClearBattleState();
+		}
+
+		if (summary is { IsOnlinePvp: true } && teammate != null)
+		{
+			_data?.QueueDuoRematch(
+				teammate.PlayerId,
+				string.IsNullOrWhiteSpace(teammate.DisplayName) ? "Đồng đội" : teammate.DisplayName,
+				_data.SelectedMapId,
+				_data.SelectedPlayType);
+			GetTree().ChangeSceneToFile("res://scenes/ui/lobby_screen.tscn");
+			return;
+		}
+
+		// Trận offline 2v2 với Bot -> vào nhanh màn chuẩn bị trận 2v2 mới
+		GetTree().ChangeSceneToFile("res://scenes/ui/pre_match_prep_screen.tscn");
 	}
 
 	private void BuildMatchStatusStrip()
