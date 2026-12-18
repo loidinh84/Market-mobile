@@ -122,6 +122,7 @@ public partial class PreMatchPrepScreen : Control
 
 	public override void _Ready()
 	{
+		AudioManager.Instance?.PlayBgm("prep");
 		_mapBgFallback = GetNodeOrNull<TextureRect>("MapBgFallback");
 		_mapBgViewportContainer = GetNodeOrNull<SubViewportContainer>("MapBgViewportContainer");
 		_mapBgViewport = GetNodeOrNull<SubViewport>("MapBgViewportContainer/MapBgViewport");
@@ -355,6 +356,7 @@ public partial class PreMatchPrepScreen : Control
 				: new Color(1f, 0.84f, 0.28f, 1f));
 			if (sec <= 5 && sec > 0 && sec != _lastUrgentPrepSec && !_selfLocked)
 			{
+				AudioManager.Instance?.PlaySfx("tick", -10f, 0f);
 				_lastUrgentPrepSec = sec;
 				MobileUiHelper.HapticLight();
 				_timerLabel.PivotOffset = _timerLabel.Size * 0.5f;
@@ -1738,6 +1740,7 @@ public partial class PreMatchPrepScreen : Control
 			_charSlots[0] = GetFallbackAccountCharacterIndex();
 		}
 
+		AudioManager.Instance?.PlaySfx("ready", -10f, 0f);
 		_selfLocked = true;
 
 		if (_lockInBtn != null)

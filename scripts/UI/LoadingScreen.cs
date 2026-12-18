@@ -25,6 +25,7 @@ public partial class LoadingScreen : Control
 
 	public override void _Ready()
 	{
+		AudioManager.Instance?.PlayBgm("lobby");
 		MobileUiHelper.ConfigureMobileBackNavigation(this);
 		MobileUiHelper.SetKeepScreenOn(true);
 

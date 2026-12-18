@@ -1318,6 +1318,7 @@ public partial class BattleHud : CanvasLayer
 
 	public void FlashAllyBaseDamage()
 	{
+		AudioManager.Instance?.PlaySfx("alarm", -11f, 0f);
 		_allyHpDamageFlash = 1.0f;
 		ulong nowMs = Time.GetTicksMsec();
 		if (nowMs >= _lastBaseDamageHapticMs + 2200)
@@ -1496,15 +1497,20 @@ public partial class BattleHud : CanvasLayer
 		}
 	}
 
-	public void ShowMatchResult(bool victory)
+	public void ShowMatchResult(bool victory, bool isDraw)
 	{
 		if (_resultModal == null) return;
 		ToggleUpgradeDrawer(false);
 		if (_pauseModal != null) _pauseModal.Visible = false;
 		ResetSurrenderConfirmation();
 		MobileUiHelper.HapticHeavy();
-		if (victory) AudioManager.Instance?.PlayVictorySfx();
-		else AudioManager.Instance?.PlayDefeatSfx();
+		if (!_resultModal.Visible)
+		{
+			AudioManager.Instance?.StopBgm();
+			if (isDraw) AudioManager.Instance?.PlaySfx("draw", -6f, 0f);
+			else if (victory) AudioManager.Instance?.PlayVictorySfx();
+			else AudioManager.Instance?.PlayDefeatSfx();
+		}
 
 		_resultTween?.Kill();
 		_resultHintPulseTween?.Kill();
@@ -1580,6 +1586,7 @@ public partial class BattleHud : CanvasLayer
 	public void ToggleUpgradeDrawer(bool open)
 	{
 		if (_upgradeDrawer == null) return;
+		if (open && !_upgradeDrawerOpen) AudioManager.Instance?.PlaySfx("drawer", -10f, 0f);
 		_upgradeDrawerOpen = open;
 		if (_upgradeDismissBackdrop != null && IsInstanceValid(_upgradeDismissBackdrop))
 		{
@@ -1626,6 +1633,7 @@ public partial class BattleHud : CanvasLayer
 	{
 		if (_pauseModal == null) return;
 		ResetSurrenderConfirmation();
+		if (show && !_pauseModal.Visible) AudioManager.Instance?.PlaySfx("pause", -10f, 0f);
 		if (show) SyncPauseSettingsControls();
 		_pauseModal.Visible = show;
 	}

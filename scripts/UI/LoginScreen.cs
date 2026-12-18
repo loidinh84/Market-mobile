@@ -79,6 +79,7 @@ public partial class LoginScreen : Control
 
 	public override void _Ready()
 	{
+		AudioManager.Instance?.PlayBgm("lobby");
 		_isMobile = OS.HasFeature("android") || OS.HasFeature("ios") || OS.HasFeature("mobile");
 
 		_centerContainer = GetNode<CenterContainer>("CenterContainer");

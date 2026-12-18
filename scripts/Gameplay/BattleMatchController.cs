@@ -691,6 +691,7 @@ public partial class BattleMatchController : Node
 		SyncBaseWorldHpBars();
 		SyncAllHudState();
 		_hud?.HideDefenseBranchPicker();
+		AudioManager.Instance?.PlaySfx("start", -8f, 0f);
 		_hud?.ShowEventBanner("Bắt đầu phiên chợ! Hãy bảo vệ Chợ nhà!", new Color(1f, 0.94f, 0.56f, 1f), 2.5f);
 	}
 
@@ -704,6 +705,7 @@ public partial class BattleMatchController : Node
 			if (isSuddenDeath && !_suddenDeathAnnounced)
 			{
 				_suddenDeathAnnounced = true;
+				AudioManager.Instance?.PlaySfx("urgent", -8f, 0f);
 				_hud?.ShowEventBanner("Giờ chợ tan! Tốc độ củ cải x2!", new Color(1f, 0.90f, 0.36f, 1f), 3.0f);
 			}
 
@@ -787,6 +789,7 @@ public partial class BattleMatchController : Node
 
 		if (nextOwner != _midFlagOwner)
 		{
+			AudioManager.Instance?.PlaySfx(nextOwner > 0 ? "flag" : "lost", -9f, 0f);
 			_midFlagOwner = nextOwner;
 			if (_midFlagOwner > 0)
 			{
@@ -997,6 +1000,8 @@ public partial class BattleMatchController : Node
 						: enemy.TakeDamage(dmg, enemyTakenMult);
 					_totalUnitDamageDealt += dealt;
 					if (unit.IsRanged) SpawnUnitRangedProjectile(unit, enemy.GlobalPosition + new Vector2(0, -24), new Color(1f, 0.86f, 0.36f, 1f));
+					else if (unit.IsAssassin) AudioManager.Instance?.PlaySfx("slash", -13f, 0.09f);
+					else AudioManager.Instance?.PlayHitSfx();
 					if (unit.IsCryoController && !enemy.IsDead) ApplyCryoControllerOnHit(enemy);
 					SpawnFloatingText($"-{dealt}", enemy.GlobalPosition + new Vector2(0, -126), new Color(1f, 0.90f, 0.42f, 1f));
 					if (enemy.IsDead)
@@ -1077,6 +1082,8 @@ public partial class BattleMatchController : Node
 						if (unit.IsAssassin) TriggerAssassinKillRush(unit);
 					}
 					if (unit.IsRanged) SpawnUnitRangedProjectile(unit, ally.GlobalPosition + new Vector2(0, -24), new Color(1f, 0.44f, 0.40f, 1f));
+					else if (unit.IsAssassin) AudioManager.Instance?.PlaySfx("slash", -13f, 0.09f);
+					else AudioManager.Instance?.PlayHitSfx();
 					if (unit.IsCryoController && !ally.IsDead) ApplyCryoControllerOnHit(ally);
 					SpawnFloatingText($"-{dealt}", ally.GlobalPosition + new Vector2(0, -126), new Color(1f, 0.48f, 0.44f, 1f));
 				},
@@ -1594,7 +1601,11 @@ public partial class BattleMatchController : Node
 			return;
 		}
 
-		if (!_economy.TryDeployCharacter(profile)) return;
+		if (!_economy.TryDeployCharacter(profile))
+		{
+			AudioManager.Instance?.PlaySfx("error", -14f);
+			return;
+		}
 
 		_unitsDeployedCount++;
 		float hpAndDmgMult = 1f + _craftLevel * 0.12f;
@@ -1603,6 +1614,7 @@ public partial class BattleMatchController : Node
 		var spawned = SpawnUnit(profile, isAlly: true, hpAndDmgMult, unitLevelOverride: 1 + _craftLevel, laneIdxOverride: chosenLaneIdx, flankSideOverride: chosenFlankSide);
 		if (IsLooterProfile(profile)) SyncLooterActiveCapHud();
 
+		if (spawned != null) AudioManager.Instance?.PlaySpawnSfx();
 		if (IsOnlinePvp && spawned != null)
 		{
 			int netId = 0;
@@ -1782,6 +1794,12 @@ public partial class BattleMatchController : Node
 			_data.TryConsumeItem(slot.ItemId, 1);
 		}
 
+		AudioManager.Instance?.PlaySfx(slot.ItemId switch
+		{
+			"item_tra_da" => "heal",
+			"item_giap_noi" => "shield",
+			_ => "boost"
+		}, -10f);
 		slot.UsesLeft--;
 		_sharedItemCooldown = SharedItemCooldownSeconds;
 
@@ -1989,8 +2007,16 @@ public partial class BattleMatchController : Node
 				_defenseBurstCooldown = MarketDefenseCatalog.BurstSkillCooldown;
 				TriggerDefenseBurstSkill();
 				break;
+			default:
+				return;
 		}
 
+		AudioManager.Instance?.PlaySfx(upgradeId switch
+		{
+			"repair" => "heal",
+			"sale" => "burst",
+			_ => "upgrade"
+		}, -9f, 0f);
 		SyncAllHudState();
 	}
 
@@ -2039,6 +2065,7 @@ public partial class BattleMatchController : Node
 		SyncBaseWorldHpBars();
 		SyncAllHudState();
 		SpawnBoostFloatingText("2 Thủ Chợ · +600 Máu", AllyBasePos + new Vector2(85, -215), new Color(0.56f, 0.96f, 1f, 1f));
+		AudioManager.Instance?.PlaySfx("upgrade", -10f, 0f);
 		_hud?.ShowEventBanner($"Chợ Lv.2 · 2 Thủ Chợ ra trận · Nhánh {cfg.BranchName}!", new Color(0.64f, 0.96f, 1f, 1f), 2.6f);
 		if (IsOnlinePvp)
 		{
@@ -2112,6 +2139,7 @@ public partial class BattleMatchController : Node
 	{
 		if (_matchEnded) return;
 		int effDmg = Mathf.Max(1, dmg);
+		AudioManager.Instance?.PlaySfx("base_hit", -13f, 0.1f);
 		SpawnFloatingText($"-{effDmg}", EnemyBasePos + new Vector2(-110, -140), new Color(1f, 0.90f, 0.34f, 1f));
 
 		if (IsPvpClient)
@@ -2226,7 +2254,7 @@ public partial class BattleMatchController : Node
 			}
 		}
 
-		_hud?.ShowMatchResult(victory);
+		_hud?.ShowMatchResult(victory, isDraw);
 	}
 
 	private static object BuildServerSummaryPayload(MatchSummaryData summary, int selfTeam)
@@ -2566,6 +2594,7 @@ public partial class BattleMatchController : Node
 		}
 		_totalGoldEarned += amount;
 		_economy.AddKillGold(amount);
+		AudioManager.Instance?.PlaySfx("cash", -16f, 0.04f);
 		_hud?.SpawnFlyingBillFromWorld(worldDropPos, amount, showRewardPopup: true);
 	}
 
@@ -2896,7 +2925,10 @@ public partial class BattleMatchController : Node
 		{
 			_matchTimeRemaining = timeRem;
 		}
-		_midFlagOwner = myScreenIsTeam1 ? hostFlagOwner : -hostFlagOwner;
+		int newOwner = myScreenIsTeam1 ? hostFlagOwner : -hostFlagOwner;
+		if (newOwner != 0 && newOwner != _midFlagOwner)
+			AudioManager.Instance?.PlaySfx(newOwner > 0 ? "flag" : "lost", -9f, 0f);
+		_midFlagOwner = newOwner;
 		_midFlagCaptureProgress = myScreenIsTeam1 ? hostFlagProg : -hostFlagProg;
 		_midFlagVisual?.SetState(_midFlagOwner, _midFlagCaptureProgress);
 		SyncBaseWorldHpBars();
@@ -3464,7 +3496,7 @@ public partial class BattleMatchController : Node
 			playType: endedPlayType);
 
 		_data?.ApplyServerMatchFinished(finishDto);
-		_hud?.ShowMatchResult(victory);
+		_hud?.ShowMatchResult(victory, isDraw);
 		_realtime?.ClearBattleState();
 	}
 
@@ -3997,6 +4029,12 @@ public partial class BattleMatchController : Node
 
 	private void SpawnFoodImpactVfx(Vector2 worldPos, MarketDefenseBranchId branch, Color color, float radius)
 	{
+		AudioManager.Instance?.PlaySfx(branch switch
+		{
+			MarketDefenseBranchId.IceFreeze => "ice",
+			MarketDefenseBranchId.DurianBurst => "burst",
+			_ => "splat"
+		}, -13f, 0.09f);
 		Node parent = (Node)_entitiesHost ?? GetParent();
 		if (parent == null) return;
 
@@ -4024,6 +4062,7 @@ public partial class BattleMatchController : Node
 
 	private void SpawnUnitRangedProjectile(BattleUnit attacker, Vector2 to, Color fallbackColor)
 	{
+		AudioManager.Instance?.PlaySfx("throw", -15f, 0.07f);
 		float dir = attacker != null && attacker.IsAlly ? 1f : -1f;
 		Vector2 from = attacker != null
 			? attacker.GlobalPosition + new Vector2(dir * 32f, -38f)
@@ -4059,6 +4098,7 @@ public partial class BattleMatchController : Node
 
 	private void SpawnSpeedRushBurst(Vector2 worldPos)
 	{
+		AudioManager.Instance?.PlaySfx("boost", -15f, 0.07f);
 		Node parent = (Node)_entitiesHost ?? GetParent();
 		if (parent == null) return;
 		var burst = new SpeedRushBurstVfx
@@ -4195,6 +4235,7 @@ public partial class BattleMatchController : Node
 
 	private void SpawnIceShardBurst(Vector2 worldPos)
 	{
+		AudioManager.Instance?.PlaySfx("ice", -15f, 0.07f);
 		Node parent = (Node)_entitiesHost ?? GetParent();
 		if (parent == null) return;
 		var burst = new IceShardBurstVfx
@@ -4333,6 +4374,7 @@ public partial class BattleMatchController : Node
 
 	private void SpawnFlowerPetalBurst(Vector2 worldPos)
 	{
+		AudioManager.Instance?.PlaySfx("flower", -15f, 0.07f);
 		Node parent = (Node)_entitiesHost ?? GetParent();
 		if (parent == null) return;
 		var burst = new FlowerPetalBurstVfx
@@ -4432,6 +4474,7 @@ public partial class BattleMatchController : Node
 
 	private void SpawnBushPopLeafBurst(Vector2 worldPos)
 	{
+		AudioManager.Instance?.PlaySfx("rustle", -15f, 0.07f);
 		Node parent = (Node)_entitiesHost ?? GetParent();
 		if (parent == null) return;
 		var burst = new BushPopLeafBurstVfx

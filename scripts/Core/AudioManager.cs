@@ -15,7 +15,12 @@ public partial class AudioManager : Node
 	public static AudioManager Instance { get; private set; }
 
 	private const string SettingsPath = "user://audio_settings.json";
-	private const int SfxPoolSize = 6;
+	private const int SfxPoolSize = 10;
+	private const int CombatVoices = 4;
+	private readonly Dictionary<string, ulong> _nextPlay = new();
+	private int _combatCursor;
+	private AudioStreamPlayer _outgoing;
+	private Tween _musicFade;
 	private const int SampleRate = 22050;
 
 	private sealed class AudioSettingsDto
@@ -48,6 +53,9 @@ public partial class AudioManager : Node
 			VolumeDb = -8f
 		};
 		AddChild(_bgmPlayer);
+		_outgoing = new AudioStreamPlayer { Name = "MusicTail" };
+		AddChild(_outgoing);
+		GetTree().NodeAdded += WireButton;
 
 		for (int i = 0; i < SfxPoolSize; i++)
 		{
@@ -62,6 +70,21 @@ public partial class AudioManager : Node
 
 		LoadSettings();
 		ApplyToAudioServer();
+	}
+
+	public override void _ExitTree()
+	{
+		GetTree().NodeAdded -= WireButton;
+		Instance = null;
+	}
+
+	// Includes dynamically built HUD and dialog buttons, even when reparented.
+	private void WireButton(Node node)
+	{
+		if (node is not BaseButton button) return;
+		var click = Callable.From(PlayUiClick);
+		if (!button.IsConnected(BaseButton.SignalName.ButtonDown, click))
+			button.Connect(BaseButton.SignalName.ButtonDown, click);
 	}
 
 	public void SetVolumePercent(int percent, bool save = true)
@@ -102,25 +125,29 @@ public partial class AudioManager : Node
 		}
 
 		var stream = ResolveAudioStream("music", trackKey, allowFallbackSynth: false);
-		if (stream == null)
-		{
-			_currentBgmKey = trackKey;
-			return;
-		}
+		if (stream == null) return;
 
+		_musicFade?.Kill();
+		(_bgmPlayer, _outgoing) = (_outgoing, _bgmPlayer);
+		_bgmPlayer.Stop();
 		_currentBgmKey = trackKey;
 		_bgmPlayer.Stream = stream;
-		_bgmPlayer.VolumeDb = volumeDb;
+		_bgmPlayer.VolumeLinear = 0f;
 		_bgmPlayer.Play();
+		_musicFade = CreateTween().SetParallel();
+		_musicFade.TweenProperty(_bgmPlayer, "volume_linear", Mathf.DbToLinear(volumeDb), 0.65);
+		_musicFade.TweenProperty(_outgoing, "volume_linear", 0f, 0.45);
+		_musicFade.Chain().TweenCallback(Callable.From(_outgoing.Stop));
 	}
 
 	public void StopBgm()
 	{
 		_currentBgmKey = string.Empty;
-		if (_bgmPlayer != null && _bgmPlayer.Playing)
-		{
-			_bgmPlayer.Stop();
-		}
+		_musicFade?.Kill();
+		_outgoing.Stop();
+		_musicFade = CreateTween();
+		_musicFade.TweenProperty(_bgmPlayer, "volume_linear", 0f, 0.28);
+		_musicFade.TweenCallback(Callable.From(_bgmPlayer.Stop));
 	}
 
 	public void PlayUiClick() => PlaySfx("ui_click", volumeDb: -12f, pitchJitter: 0.05f);
@@ -133,12 +160,42 @@ public partial class AudioManager : Node
 	{
 		if (IsMuted || VolumePercent <= 0 || string.IsNullOrWhiteSpace(sfxKey)) return;
 
+		// A single volley can hit many units on one frame. Limit each sound
+		// independently and keep combat from stealing UI and result voices.
+		ulong now = Time.GetTicksMsec();
+		if (_nextPlay.TryGetValue(sfxKey, out ulong next) && now < next) return;
+		ulong gap = sfxKey switch
+		{
+			"alarm" => 3000,
+			"message" => 1200,
+			"freeze" or "cash" or "boost" => 550,
+			"poof" => 320,
+			"hit" or "slash" or "throw" => 135,
+			"splat" or "flower" or "ice" or "rustle" or "burst" or "base_hit" => 225,
+			_ => 65
+		};
+		_nextPlay[sfxKey] = now + gap;
+
 		var stream = ResolveAudioStream("sfx", sfxKey, allowFallbackSynth: true);
 		if (stream == null) return;
 
-		var player = _sfxPool[_sfxCursor];
-		_sfxCursor = (_sfxCursor + 1) % SfxPoolSize;
-		if (player == null) return;
+		int index;
+		if (sfxKey is "victory" or "defeat" or "draw" or "unlock")
+		{
+			index = SfxPoolSize - 1;
+		}
+		else if (sfxKey is "hit" or "slash" or "throw" or "splat" or "flower"
+			or "ice" or "rustle" or "burst" or "base_hit" or "poof")
+		{
+			index = _combatCursor;
+			_combatCursor = (_combatCursor + 1) % CombatVoices;
+		}
+		else
+		{
+			index = CombatVoices + _sfxCursor;
+			_sfxCursor = (_sfxCursor + 1) % (SfxPoolSize - CombatVoices - 1);
+		}
+		var player = _sfxPool[index];
 
 		player.Stream = stream;
 		player.VolumeDb = volumeDb;

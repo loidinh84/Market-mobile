@@ -184,6 +184,7 @@ public partial class MatchFoundOverlay : Control
 
 			if (sec <= 3 && sec > 0 && sec != _lastUrgentCountdownSec && !_selfReady)
 			{
+				AudioManager.Instance?.PlaySfx("tick", -10f, 0f);
 				_lastUrgentCountdownSec = sec;
 				MobileUiHelper.HapticLight();
 				_timerLabel.PivotOffset = _timerLabel.Size * 0.5f;
@@ -284,6 +285,7 @@ public partial class MatchFoundOverlay : Control
 
 		Visible = true;
 		CallDeferred(CanvasItem.MethodName.MoveToFront);
+		AudioManager.Instance?.PlaySfx("match", -7f, 0f);
 		PlayDoorOpenAnimation();
 	}
 
@@ -339,6 +341,7 @@ public partial class MatchFoundOverlay : Control
 
 		Visible = true;
 		CallDeferred(CanvasItem.MethodName.MoveToFront);
+		AudioManager.Instance?.PlaySfx("match", -7f, 0f);
 		PlayDoorOpenAnimation();
 	}
 
@@ -814,6 +817,7 @@ public partial class MatchFoundOverlay : Control
 	private void OnReadyPressed()
 	{
 		if (!_isActive || _selfReady) return;
+		AudioManager.Instance?.PlaySfx("ready", -10f, 0f);
 		_selfReady = true;
 		MobileUiHelper.HapticMedium();
 

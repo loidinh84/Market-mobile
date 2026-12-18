@@ -84,6 +84,7 @@ public partial class CharacterUnlockShowcase : CanvasLayer
 		float cx = vp.X * 0.5f;
 		float cy = vp.Y * 0.5f;
 
+		AudioManager.Instance?.PlaySfx("unlock", -7f, 0f);
 		var (coreCol, outerCol, sparkCol) = GetThemePalette(_character.Id);
 		var addMat = new CanvasItemMaterial { BlendMode = CanvasItemMaterial.BlendModeEnum.Add };
 
