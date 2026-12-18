@@ -2618,8 +2618,10 @@ public partial class EventsScreen : Control
 	private Texture2D LoadIcon(string path)
 	{
 		if (string.IsNullOrEmpty(path)) return null;
+		if (path.StartsWith(RemoteAssetCache.RemotePrefix, StringComparison.Ordinal))
+			return RemoteAssetCache.LoadTexture(path);
 		if (_iconCache.TryGetValue(path, out var cached)) return cached;
-		var loaded = GD.Load<Texture2D>(path);
+		var loaded = RemoteAssetCache.LoadTexture(path);
 		if (loaded != null) _iconCache[path] = loaded;
 		return loaded;
 	}
