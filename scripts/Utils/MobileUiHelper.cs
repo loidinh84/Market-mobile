@@ -631,7 +631,7 @@ public static partial class MobileUiHelper
 		root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
 		layer.AddChild(root);
 
-		const float cardWidth = 532f;
+		const float cardWidth = 612f;
 		float safeRight = GetSafeAreaMargins(host).Z;
 		float targetRight = -(24f + safeRight);
 		float targetLeft = targetRight - cardWidth;
@@ -653,12 +653,12 @@ public static partial class MobileUiHelper
 		card.OffsetLeft = offscreenLeft;
 		card.OffsetRight = offscreenRight;
 		card.OffsetTop = topOffset;
-		card.OffsetBottom = topOffset + 150f;
+		card.OffsetBottom = topOffset + 188f;
 		card.Modulate = new Color(1f, 1f, 1f, 0f);
 		card.AddThemeStyleboxOverride("panel", new StyleBoxFlat
 		{
-			BgColor = new Color(0.03f, 0.14f, 0.19f, 0.93f),
-			BorderColor = new Color(0.96f, 0.80f, 0.40f, 0.78f),
+			BgColor = new Color(0.03f, 0.14f, 0.19f, 0.94f),
+			BorderColor = new Color(0.96f, 0.80f, 0.40f, 0.82f),
 			BorderWidthLeft = 4,
 			BorderWidthTop = 2,
 			BorderWidthRight = 2,
@@ -667,10 +667,10 @@ public static partial class MobileUiHelper
 			CornerRadiusTopRight = 18,
 			CornerRadiusBottomRight = 18,
 			CornerRadiusBottomLeft = 18,
-			ContentMarginLeft = 22f,
-			ContentMarginRight = 20f,
-			ContentMarginTop = 16f,
-			ContentMarginBottom = 14f,
+			ContentMarginLeft = 24f,
+			ContentMarginRight = 22f,
+			ContentMarginTop = 18f,
+			ContentMarginBottom = 16f,
 			ShadowColor = new Color(0f, 0f, 0f, 0.42f),
 			ShadowSize = 14,
 			ShadowOffset = new Vector2(-2f, 5f)
@@ -678,7 +678,7 @@ public static partial class MobileUiHelper
 		root.AddChild(card);
 
 		var vbox = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-		vbox.AddThemeConstantOverride("separation", 10);
+		vbox.AddThemeConstantOverride("separation", 12);
 		card.AddChild(vbox);
 
 		var titleLbl = new Label
@@ -687,7 +687,7 @@ public static partial class MobileUiHelper
 			MouseFilter = Control.MouseFilterEnum.Ignore
 		};
 		if (DisplayFont != null) titleLbl.AddThemeFontOverride("font", DisplayFont);
-		titleLbl.AddThemeFontSizeOverride("font_size", 25);
+		titleLbl.AddThemeFontSizeOverride("font_size", 28);
 		titleLbl.AddThemeColorOverride("font_color", new Color(1f, 0.88f, 0.44f, 1f));
 		titleLbl.AddThemeColorOverride("font_outline_color", new Color(0.02f, 0.08f, 0.11f, 0.90f));
 		titleLbl.AddThemeConstantOverride("outline_size", 3);
@@ -700,12 +700,12 @@ public static partial class MobileUiHelper
 			MouseFilter = Control.MouseFilterEnum.Ignore
 		};
 		if (BodyFont != null) bodyLbl.AddThemeFontOverride("font", BodyFont);
-		bodyLbl.AddThemeFontSizeOverride("font_size", 22);
+		bodyLbl.AddThemeFontSizeOverride("font_size", 24);
 		bodyLbl.AddThemeColorOverride("font_color", new Color(0.95f, 0.98f, 0.96f, 0.96f));
 		vbox.AddChild(bodyLbl);
 
 		var btnRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End };
-		btnRow.AddThemeConstantOverride("separation", 12);
+		btnRow.AddThemeConstantOverride("separation", 16);
 		vbox.AddChild(btnRow);
 
 		void DismissAnimated(Action afterAction = null)
@@ -740,17 +740,17 @@ public static partial class MobileUiHelper
 				return new StyleBoxTexture
 				{
 					Texture = tex,
-					TextureMarginLeft = 28,
-					TextureMarginRight = 28,
-					TextureMarginTop = 12,
-					TextureMarginBottom = 12,
-					ContentMarginLeft = 18,
-					ContentMarginRight = 18,
-					ContentMarginTop = 8,
-					ContentMarginBottom = 8
+					TextureMarginLeft = 38,
+					TextureMarginRight = 38,
+					TextureMarginTop = 0,
+					TextureMarginBottom = 0,
+					ContentMarginLeft = 22,
+					ContentMarginRight = 22,
+					ContentMarginTop = 10,
+					ContentMarginBottom = 10
 				};
 			}
-			return CreateSoftFrostedStyle(fallbackBg, padH: 18f, padV: 8f, radius: 12);
+			return CreateSoftFrostedStyle(fallbackBg, padH: 22f, padV: 10f, radius: 14);
 		}
 
 		if (!string.IsNullOrEmpty(secondaryText))
@@ -758,12 +758,12 @@ public static partial class MobileUiHelper
 			var secBtn = new Button
 			{
 				Text = secondaryText,
-				CustomMinimumSize = new Vector2(128f, 48f),
+				CustomMinimumSize = new Vector2(182f, 66f),
 				FocusMode = Control.FocusModeEnum.None,
 				MouseDefaultCursorShape = Control.CursorShape.PointingHand
 			};
 			if (DisplayFont != null) secBtn.AddThemeFontOverride("font", DisplayFont);
-			secBtn.AddThemeFontSizeOverride("font_size", 22);
+			secBtn.AddThemeFontSizeOverride("font_size", 27);
 			secBtn.AddThemeColorOverride("font_color", new Color(1f, 0.96f, 0.92f, 1f));
 			secBtn.AddThemeColorOverride("font_outline_color", new Color(0.24f, 0.04f, 0.04f, 0.92f));
 			secBtn.AddThemeConstantOverride("outline_size", 3);
@@ -786,12 +786,12 @@ public static partial class MobileUiHelper
 			var priBtn = new Button
 			{
 				Text = primaryText,
-				CustomMinimumSize = new Vector2(158f, 48f),
+				CustomMinimumSize = new Vector2(218f, 66f),
 				FocusMode = Control.FocusModeEnum.None,
 				MouseDefaultCursorShape = Control.CursorShape.PointingHand
 			};
 			if (DisplayFont != null) priBtn.AddThemeFontOverride("font", DisplayFont);
-			priBtn.AddThemeFontSizeOverride("font_size", 23);
+			priBtn.AddThemeFontSizeOverride("font_size", 28);
 			priBtn.AddThemeColorOverride("font_color", new Color(1f, 0.99f, 0.94f, 1f));
 			priBtn.AddThemeColorOverride("font_outline_color", new Color(0.05f, 0.22f, 0.08f, 0.94f));
 			priBtn.AddThemeConstantOverride("outline_size", 3);
@@ -1674,10 +1674,10 @@ public static partial class MobileUiHelper
 			? new StyleBoxTexture
 			{
 				Texture = TexCancelRedBtn,
-				TextureMarginLeft = 42,
-				TextureMarginTop = 16,
-				TextureMarginRight = 42,
-				TextureMarginBottom = 16,
+				TextureMarginLeft = 38,
+				TextureMarginTop = 0,
+				TextureMarginRight = 38,
+				TextureMarginBottom = 0,
 				ContentMarginLeft = 24,
 				ContentMarginRight = 24,
 				ContentMarginTop = 12,
@@ -1709,10 +1709,10 @@ public static partial class MobileUiHelper
 			var okStyle = new StyleBoxTexture
 			{
 				Texture = TexConfirmGreenBtn,
-				TextureMarginLeft = 42,
-				TextureMarginTop = 16,
-				TextureMarginRight = 42,
-				TextureMarginBottom = 16,
+				TextureMarginLeft = 38,
+				TextureMarginTop = 0,
+				TextureMarginRight = 38,
+				TextureMarginBottom = 0,
 				ContentMarginLeft = 24,
 				ContentMarginRight = 24,
 				ContentMarginTop = 12,
@@ -1755,32 +1755,57 @@ internal sealed partial class HoldRepeatController : Node
 {
 	private Button _btn;
 	private Action _onStep;
+	private bool _isSubscribed = false;
 	private bool _holding = false;
 	private float _heldSec = 0f;
 	private float _repeatCooldown = 0f;
 
 	public void Configure(Button btn, Action onStep)
 	{
+		Unsubscribe();
 		_btn = btn;
 		_onStep = onStep;
+		if (IsInsideTree())
+		{
+			Subscribe();
+		}
+	}
+
+	public override void _EnterTree()
+	{
+		Subscribe();
 	}
 
 	public override void _Ready()
 	{
-		if (_btn == null) return;
-		_btn.ButtonDown += OnDown;
-		_btn.ButtonUp += OnUp;
-		_btn.MouseExited += OnUp;
+		Subscribe();
 	}
 
 	public override void _ExitTree()
 	{
+		_holding = false;
+		Unsubscribe();
+	}
+
+	private void Subscribe()
+	{
+		if (_isSubscribed || _btn == null || !IsInstanceValid(_btn)) return;
+		_btn.ButtonDown += OnDown;
+		_btn.ButtonUp += OnUp;
+		_btn.MouseExited += OnUp;
+		_isSubscribed = true;
+	}
+
+	private void Unsubscribe()
+	{
+		if (!_isSubscribed) return;
 		if (_btn != null && IsInstanceValid(_btn))
 		{
 			_btn.ButtonDown -= OnDown;
 			_btn.ButtonUp -= OnUp;
 			_btn.MouseExited -= OnUp;
 		}
+		_isSubscribed = false;
 	}
 
 	private void OnDown()
@@ -2697,6 +2722,18 @@ public static partial class MobileUiHelper
 	private static PanelContainer _holdTooltipBox;
 	private static Label _holdTooltipTitle;
 	private static Label _holdTooltipDesc;
+	private static ulong _lastHoldTooltipHiddenMs = 0;
+
+	/// <summary>
+	/// Trả về true nếu người chơi vừa xem tooltip bằng thao tác nhấn giữ (hoặc tooltip đang mở),
+	/// giúp chặn click mua/chọn nhầm khi nhấc ngón tay khỏi thẻ.
+	/// </summary>
+	public static bool WasHoldTooltipTriggeredRecently(ulong windowMs = 380)
+	{
+		if (GodotObject.IsInstanceValid(_holdTooltipBox) && _holdTooltipBox.Visible) return true;
+		ulong now = Time.GetTicksMsec();
+		return _lastHoldTooltipHiddenMs > 0 && now >= _lastHoldTooltipHiddenMs && (now - _lastHoldTooltipHiddenMs) <= windowMs;
+	}
 
 	/// <summary>
 	/// Gắn popover xem chi tiết khi nhấn giữ (đè tay >= 0.24s) cho mọi thẻ phần thưởng / vật phẩm trên toàn game.
@@ -2819,9 +2856,10 @@ public static partial class MobileUiHelper
 
 	internal static void HideHoldTooltip()
 	{
-		if (GodotObject.IsInstanceValid(_holdTooltipBox))
+		if (GodotObject.IsInstanceValid(_holdTooltipBox) && _holdTooltipBox.Visible)
 		{
 			_holdTooltipBox.Visible = false;
+			_lastHoldTooltipHiddenMs = Time.GetTicksMsec();
 		}
 	}
 }
@@ -2832,6 +2870,7 @@ internal partial class HoldTooltipTrigger : Node
 	private Control _target;
 	private string _title;
 	private string _desc;
+	private bool _isSubscribed;
 	private bool _pressing;
 	private bool _shown;
 	private float _elapsed;
@@ -2839,9 +2878,14 @@ internal partial class HoldTooltipTrigger : Node
 
 	public void Configure(Control target, string title, string desc)
 	{
+		Unsubscribe();
 		_target = target;
 		_title = title;
 		_desc = desc;
+		if (IsInsideTree())
+		{
+			Subscribe();
+		}
 	}
 
 	public void UpdateText(string title, string desc)
@@ -2850,21 +2894,42 @@ internal partial class HoldTooltipTrigger : Node
 		_desc = desc;
 	}
 
+	public override void _EnterTree()
+	{
+		Subscribe();
+	}
+
 	public override void _Ready()
 	{
-		if (IsInstanceValid(_target))
-		{
-			_target.GuiInput += OnTargetGuiInput;
-		}
+		Subscribe();
 	}
 
 	public override void _ExitTree()
 	{
+		_pressing = false;
 		if (_shown)
 		{
 			_shown = false;
 			MobileUiHelper.HideHoldTooltip();
 		}
+		Unsubscribe();
+	}
+
+	private void Subscribe()
+	{
+		if (_isSubscribed || _target == null || !IsInstanceValid(_target)) return;
+		_target.GuiInput += OnTargetGuiInput;
+		_isSubscribed = true;
+	}
+
+	private void Unsubscribe()
+	{
+		if (!_isSubscribed) return;
+		if (_target != null && IsInstanceValid(_target))
+		{
+			_target.GuiInput -= OnTargetGuiInput;
+		}
+		_isSubscribed = false;
 	}
 
 	private void OnTargetGuiInput(InputEvent @event)

@@ -19,10 +19,14 @@ public partial class SettingsModal : Control
 	private Control _backdrop;
 	private Control _dialogFrame;
 	private Button _closeBtn;
-	private HSlider _volumeSlider;
-	private Label _volumeValueLabel;
-	private Button _soundSwitchBtn;
-	private Panel _knob;
+	private HSlider _bgmSlider;
+	private Label _bgmValueLabel;
+	private Button _bgmSwitchBtn;
+	private Panel _bgmKnob;
+	private HSlider _sfxSlider;
+	private Label _sfxValueLabel;
+	private Button _sfxSwitchBtn;
+	private Panel _sfxKnob;
 	private Button _redDotSwitchBtn;
 	private Panel _redDotKnob;
 	private Button _pushNotifySwitchBtn;
@@ -73,11 +77,13 @@ public partial class SettingsModal : Control
 	private static Font OrcishFont => MobileUiHelper.DisplayFont;
 	private static Font BodyFont => MobileUiHelper.BodyFont;
 
-	private bool _isMuted = false;
+	private bool _isBgmMuted = false;
+	private bool _isSfxMuted = false;
 	private bool _showRedDot = true;
 	private bool _pushNotifyEnabled = true;
 	private int _langIndex = 0; // 0 = Tiếng Việt, 1 = English
-	private Tween _knobTween;
+	private Tween _bgmKnobTween;
+	private Tween _sfxKnobTween;
 	private Tween _redDotKnobTween;
 	private Tween _pushNotifyKnobTween;
 	private Tween _modalTween;
@@ -95,10 +101,14 @@ public partial class SettingsModal : Control
 		_backdrop = GetNodeOrNull<Control>("Backdrop");
 		_dialogFrame = GetNodeOrNull<Control>("Center/DialogFrame");
 		_closeBtn = GetNodeOrNull<Button>("Center/DialogFrame/CloseBtn");
-		_volumeSlider = GetNodeOrNull<HSlider>("Center/DialogFrame/BodyRoot/MainVBox/RowVolume/VolumeSlider");
-		_volumeValueLabel = GetNodeOrNull<Label>("Center/DialogFrame/BodyRoot/MainVBox/RowVolume/VolumeValueLabel");
-		_soundSwitchBtn = GetNodeOrNull<Button>("Center/DialogFrame/BodyRoot/MainVBox/RowSound/SoundSwitchBtn");
-		_knob = GetNodeOrNull<Panel>("Center/DialogFrame/BodyRoot/MainVBox/RowSound/SoundSwitchBtn/Knob");
+		_bgmSlider = GetNodeOrNull<HSlider>("Center/DialogFrame/BodyRoot/MainVBox/RowBgm/BgmVolumeSlider");
+		_bgmValueLabel = GetNodeOrNull<Label>("Center/DialogFrame/BodyRoot/MainVBox/RowBgm/BgmValueLabel");
+		_bgmSwitchBtn = GetNodeOrNull<Button>("Center/DialogFrame/BodyRoot/MainVBox/RowBgm/BgmSwitchBtn");
+		_bgmKnob = GetNodeOrNull<Panel>("Center/DialogFrame/BodyRoot/MainVBox/RowBgm/BgmSwitchBtn/Knob");
+		_sfxSlider = GetNodeOrNull<HSlider>("Center/DialogFrame/BodyRoot/MainVBox/RowSfx/SfxVolumeSlider");
+		_sfxValueLabel = GetNodeOrNull<Label>("Center/DialogFrame/BodyRoot/MainVBox/RowSfx/SfxValueLabel");
+		_sfxSwitchBtn = GetNodeOrNull<Button>("Center/DialogFrame/BodyRoot/MainVBox/RowSfx/SfxSwitchBtn");
+		_sfxKnob = GetNodeOrNull<Panel>("Center/DialogFrame/BodyRoot/MainVBox/RowSfx/SfxSwitchBtn/Knob");
 		_redDotSwitchBtn = GetNodeOrNull<Button>("Center/DialogFrame/BodyRoot/MainVBox/RowRedDot/RedDotSwitchBtn");
 		_redDotKnob = GetNodeOrNull<Panel>("Center/DialogFrame/BodyRoot/MainVBox/RowRedDot/RedDotSwitchBtn/Knob");
 		_pushNotifySwitchBtn = GetNodeOrNull<Button>("Center/DialogFrame/BodyRoot/MainVBox/RowPushNotify/PushNotifySwitchBtn");
@@ -124,18 +134,33 @@ public partial class SettingsModal : Control
 
 		if (_closeBtn != null)
 		{
+			AudioManager.SuppressAutoClick(_closeBtn);
 			_closeBtn.Pressed += CloseModal;
 		}
 
-		if (_volumeSlider != null)
+		if (_bgmSlider != null)
 		{
-			MobileUiHelper.StyleVolumeSlider(_volumeSlider);
-			_volumeSlider.ValueChanged += OnVolumeChanged;
+			MobileUiHelper.StyleVolumeSlider(_bgmSlider);
+			_bgmSlider.ValueChanged += OnBgmVolumeChanged;
+			_bgmSlider.DragEnded += OnBgmSliderDragEnded;
 		}
 
-		if (_soundSwitchBtn != null)
+		if (_bgmSwitchBtn != null)
 		{
-			_soundSwitchBtn.Pressed += OnSoundSwitchPressed;
+			_bgmSwitchBtn.Pressed += OnBgmSwitchPressed;
+		}
+
+		if (_sfxSlider != null)
+		{
+			MobileUiHelper.StyleVolumeSlider(_sfxSlider);
+			_sfxSlider.ValueChanged += OnSfxVolumeChanged;
+			_sfxSlider.DragEnded += OnSfxSliderDragEnded;
+		}
+
+		if (_sfxSwitchBtn != null)
+		{
+			AudioManager.SuppressAutoClick(_sfxSwitchBtn);
+			_sfxSwitchBtn.Pressed += OnSfxSwitchPressed;
 		}
 
 		if (_redDotSwitchBtn != null)
@@ -169,7 +194,8 @@ public partial class SettingsModal : Control
 
 	public override void _ExitTree()
 	{
-		_knobTween?.Kill();
+		_bgmKnobTween?.Kill();
+		_sfxKnobTween?.Kill();
 		_redDotKnobTween?.Kill();
 		_pushNotifyKnobTween?.Kill();
 		for (int i = 0; i < _privacyKnobTweens.Length; i++)
@@ -221,6 +247,7 @@ public partial class SettingsModal : Control
 	public void CloseModal()
 	{
 		if (!Visible) return;
+		AudioManager.Instance?.PlayModalCloseSfx();
 
 		_modalTween?.Kill();
 		_modalTween = CreateTween().SetParallel(true);
@@ -259,107 +286,194 @@ public partial class SettingsModal : Control
 		var audio = AudioManager.Instance ?? GetNodeOrNull<AudioManager>("/root/AudioManager");
 		if (audio != null)
 		{
-			_isMuted = audio.IsMuted;
-			int pct = audio.VolumePercent;
-			if (_volumeSlider != null) _volumeSlider.SetValueNoSignal(pct);
-			if (_volumeValueLabel != null) _volumeValueLabel.Text = $"{pct}%";
+			_isBgmMuted = audio.IsBgmMuted;
+			_isSfxMuted = audio.IsSfxMuted;
+			if (_bgmSlider != null) _bgmSlider.SetValueNoSignal(audio.BgmVolumePercent);
+			if (_bgmValueLabel != null) _bgmValueLabel.Text = $"{audio.BgmVolumePercent}%";
+			if (_sfxSlider != null) _sfxSlider.SetValueNoSignal(audio.SfxVolumePercent);
+			if (_sfxValueLabel != null) _sfxValueLabel.Text = $"{audio.SfxVolumePercent}%";
 		}
 		else if (AudioServer.GetBusCount() > 0)
 		{
-			_isMuted = AudioServer.IsBusMute(0);
-			float db = AudioServer.GetBusVolumeDb(0);
-			float linear = _isMuted ? 0f : Mathf.DbToLinear(db);
-			float pct = Mathf.Clamp(Mathf.Round(linear * 100f), 0f, 100f);
+			bool masterMuted = AudioServer.IsBusMute(0);
+			float linear = masterMuted ? 0f : Mathf.DbToLinear(AudioServer.GetBusVolumeDb(0));
+			int pct = (int)Mathf.Clamp(Mathf.Round(linear * 100f), 0f, 100f);
 
-			if (_volumeSlider != null) _volumeSlider.SetValueNoSignal(pct);
-			if (_volumeValueLabel != null) _volumeValueLabel.Text = $"{(int)pct}%";
+			_isBgmMuted = masterMuted;
+			_isSfxMuted = masterMuted;
+			if (_bgmSlider != null) _bgmSlider.SetValueNoSignal(pct);
+			if (_bgmValueLabel != null) _bgmValueLabel.Text = $"{pct}%";
+			if (_sfxSlider != null) _sfxSlider.SetValueNoSignal(pct);
+			if (_sfxValueLabel != null) _sfxValueLabel.Text = $"{pct}%";
 		}
 
-		UpdateSwitchVisual(animate: false);
+		UpdateBgmSwitchVisual(animate: false);
+		UpdateSfxSwitchVisual(animate: false);
 	}
 
-	private void OnVolumeChanged(double value)
+	private void OnBgmVolumeChanged(double value)
 	{
-		int pct = (int)value;
-		if (_volumeValueLabel != null)
-		{
-			_volumeValueLabel.Text = $"{pct}%";
-		}
+		int pct = (int)Mathf.Round(value);
+		if (_bgmValueLabel != null) _bgmValueLabel.Text = $"{pct}%";
 
 		var audio = AudioManager.Instance ?? GetNodeOrNull<AudioManager>("/root/AudioManager");
 		if (audio != null)
 		{
-			bool prevMuted = _isMuted;
-			audio.SetVolumePercent(pct);
-			_isMuted = audio.IsMuted;
-			if (_isMuted != prevMuted)
+			bool prevMuted = _isBgmMuted;
+			audio.SetBgmVolumePercent(pct, save: false);
+			_isBgmMuted = audio.IsBgmMuted;
+			if (_isBgmMuted != prevMuted)
 			{
-				UpdateSwitchVisual(animate: true);
+				UpdateBgmSwitchVisual(animate: true);
 			}
 			return;
 		}
 
-		if (AudioServer.GetBusCount() > 0)
+		int busIdx = AudioServer.GetBusIndex(AudioManager.MusicBusName);
+		if (busIdx < 0 && AudioServer.GetBusCount() > 0) busIdx = 0;
+		if (busIdx >= 0)
 		{
 			float linear = Mathf.Clamp(pct / 100f, 0.0001f, 1f);
-			AudioServer.SetBusVolumeDb(0, Mathf.LinearToDb(linear));
-			if (pct == 0 && !_isMuted)
+			AudioServer.SetBusVolumeDb(busIdx, Mathf.LinearToDb(linear));
+			bool nowMuted = pct == 0;
+			if (nowMuted != _isBgmMuted)
 			{
-				_isMuted = true;
-				AudioServer.SetBusMute(0, true);
-				UpdateSwitchVisual(animate: true);
-			}
-			else if (pct > 0 && _isMuted)
-			{
-				_isMuted = false;
-				AudioServer.SetBusMute(0, false);
-				UpdateSwitchVisual(animate: true);
+				_isBgmMuted = nowMuted;
+				AudioServer.SetBusMute(busIdx, nowMuted);
+				UpdateBgmSwitchVisual(animate: true);
 			}
 		}
 	}
 
-	private void OnSoundSwitchPressed()
+	private void OnBgmSliderDragEnded(bool _valueChanged)
 	{
-		_isMuted = !_isMuted;
+		var audio = AudioManager.Instance ?? GetNodeOrNull<AudioManager>("/root/AudioManager");
+		audio?.SaveCurrentSettings();
+	}
+
+	private void OnBgmSwitchPressed()
+	{
+		_isBgmMuted = !_isBgmMuted;
 		var audio = AudioManager.Instance ?? GetNodeOrNull<AudioManager>("/root/AudioManager");
 		if (audio != null)
 		{
-			audio.SetMuted(_isMuted);
-			_isMuted = audio.IsMuted;
-			if (_volumeSlider != null) _volumeSlider.SetValueNoSignal(audio.VolumePercent);
-			if (_volumeValueLabel != null) _volumeValueLabel.Text = $"{audio.VolumePercent}%";
+			audio.SetBgmMuted(_isBgmMuted, save: true);
+			_isBgmMuted = audio.IsBgmMuted;
+			if (_bgmSlider != null) _bgmSlider.SetValueNoSignal(audio.BgmVolumePercent);
+			if (_bgmValueLabel != null) _bgmValueLabel.Text = $"{audio.BgmVolumePercent}%";
 		}
-		else if (AudioServer.GetBusCount() > 0)
+		else
 		{
-			AudioServer.SetBusMute(0, _isMuted);
+			int busIdx = AudioServer.GetBusIndex(AudioManager.MusicBusName);
+			if (busIdx < 0 && AudioServer.GetBusCount() > 0) busIdx = 0;
+			if (busIdx >= 0) AudioServer.SetBusMute(busIdx, _isBgmMuted);
 		}
-		UpdateSwitchVisual(animate: true);
+		UpdateBgmSwitchVisual(animate: true);
 	}
 
-	private void UpdateSwitchVisual(bool animate)
+	private void UpdateBgmSwitchVisual(bool animate)
 	{
-		var style = _isMuted ? StyleSwitchOff : StyleSwitchOn;
-		if (_soundSwitchBtn != null)
+		UpdateAudioToggleVisual(_bgmSwitchBtn, _bgmKnob, !_isBgmMuted, animate, ref _bgmKnobTween);
+	}
+
+	private void OnSfxVolumeChanged(double value)
+	{
+		int pct = (int)Mathf.Round(value);
+		if (_sfxValueLabel != null) _sfxValueLabel.Text = $"{pct}%";
+
+		var audio = AudioManager.Instance ?? GetNodeOrNull<AudioManager>("/root/AudioManager");
+		if (audio != null)
 		{
-			_soundSwitchBtn.AddThemeStyleboxOverride("normal", style);
-			_soundSwitchBtn.AddThemeStyleboxOverride("hover", style);
-			_soundSwitchBtn.AddThemeStyleboxOverride("pressed", style);
+			bool prevMuted = _isSfxMuted;
+			audio.SetSfxVolumePercent(pct, save: false);
+			_isSfxMuted = audio.IsSfxMuted;
+			if (_isSfxMuted != prevMuted)
+			{
+				UpdateSfxSwitchVisual(animate: true);
+			}
+			return;
 		}
 
-		if (_knob != null)
+		int busIdx = AudioServer.GetBusIndex(AudioManager.SfxBusName);
+		if (busIdx < 0 && AudioServer.GetBusCount() > 0) busIdx = 0;
+		if (busIdx >= 0)
 		{
-			float targetX = _isMuted ? KnobOffX : KnobOnX;
+			float linear = Mathf.Clamp(pct / 100f, 0.0001f, 1f);
+			AudioServer.SetBusVolumeDb(busIdx, Mathf.LinearToDb(linear));
+			bool nowMuted = pct == 0;
+			if (nowMuted != _isSfxMuted)
+			{
+				_isSfxMuted = nowMuted;
+				AudioServer.SetBusMute(busIdx, nowMuted);
+				UpdateSfxSwitchVisual(animate: true);
+			}
+		}
+	}
+
+	private void OnSfxSliderDragEnded(bool _valueChanged)
+	{
+		var audio = AudioManager.Instance ?? GetNodeOrNull<AudioManager>("/root/AudioManager");
+		if (audio == null) return;
+		audio.SaveCurrentSettings();
+		if (!audio.IsSfxMuted && audio.SfxVolumePercent > 0)
+		{
+			audio.PlaySliderPing();
+		}
+	}
+
+	private void OnSfxSwitchPressed()
+	{
+		_isSfxMuted = !_isSfxMuted;
+		var audio = AudioManager.Instance ?? GetNodeOrNull<AudioManager>("/root/AudioManager");
+		if (audio != null)
+		{
+			audio.SetSfxMuted(_isSfxMuted, save: true);
+			_isSfxMuted = audio.IsSfxMuted;
+			if (_sfxSlider != null) _sfxSlider.SetValueNoSignal(audio.SfxVolumePercent);
+			if (_sfxValueLabel != null) _sfxValueLabel.Text = $"{audio.SfxVolumePercent}%";
+			if (!_isSfxMuted)
+			{
+				audio.PlaySliderPing();
+			}
+		}
+		else
+		{
+			int busIdx = AudioServer.GetBusIndex(AudioManager.SfxBusName);
+			if (busIdx < 0 && AudioServer.GetBusCount() > 0) busIdx = 0;
+			if (busIdx >= 0) AudioServer.SetBusMute(busIdx, _isSfxMuted);
+		}
+		UpdateSfxSwitchVisual(animate: true);
+	}
+
+	private void UpdateSfxSwitchVisual(bool animate)
+	{
+		UpdateAudioToggleVisual(_sfxSwitchBtn, _sfxKnob, !_isSfxMuted, animate, ref _sfxKnobTween);
+	}
+
+	private void UpdateAudioToggleVisual(Button switchBtn, Panel knob, bool isOn, bool animate, ref Tween knobTween)
+	{
+		var style = isOn ? StyleSwitchOn : StyleSwitchOff;
+		if (switchBtn != null)
+		{
+			switchBtn.AddThemeStyleboxOverride("normal", style);
+			switchBtn.AddThemeStyleboxOverride("hover", style);
+			switchBtn.AddThemeStyleboxOverride("pressed", style);
+		}
+
+		if (knob != null)
+		{
+			float targetX = isOn ? KnobOnX : KnobOffX;
 			if (animate)
 			{
-				_knobTween?.Kill();
-				_knobTween = CreateTween();
-				_knobTween.TweenProperty(_knob, "position:x", targetX, 0.16f)
+				knobTween?.Kill();
+				knobTween = CreateTween();
+				knobTween.TweenProperty(knob, "position:x", targetX, 0.16f)
 					.SetTrans(Tween.TransitionType.Quad)
 					.SetEase(Tween.EaseType.Out);
 			}
 			else
 			{
-				_knob.Position = new Vector2(targetX, _knob.Position.Y);
+				knob.Position = new Vector2(targetX, knob.Position.Y);
 			}
 		}
 	}
@@ -580,7 +694,8 @@ public partial class SettingsModal : Control
 			btn.AddThemeColorOverride("font_outline_color", new Color(0.14f, 0.08f, 0.03f, 0.94f));
 			btn.AddThemeConstantOverride("outline_size", 4);
 			btn.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
-			btn.Pressed += () => SelectTab(tabIdx);
+			AudioManager.SuppressAutoClick(btn);
+			btn.Pressed += () => SelectTab(tabIdx, playSfx: true);
 			tabBar.AddChild(btn);
 			_tabButtons[i] = btn;
 		}
@@ -856,9 +971,14 @@ public partial class SettingsModal : Control
 		return sep;
 	}
 
-	private void SelectTab(int index)
+	private void SelectTab(int index, bool playSfx = false)
 	{
-		_activeTabIndex = Mathf.Clamp(index, 0, 2);
+		int next = Mathf.Clamp(index, 0, 2);
+		if (playSfx && next != _activeTabIndex)
+		{
+			AudioManager.Instance?.PlayTabSwitchSfx();
+		}
+		_activeTabIndex = next;
 		for (int i = 0; i < 3; i++)
 		{
 			bool active = i == _activeTabIndex;

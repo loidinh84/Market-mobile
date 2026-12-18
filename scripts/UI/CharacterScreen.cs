@@ -374,10 +374,10 @@ public partial class CharacterScreen : Control
             _confirmBtnStyle = new StyleBoxTexture
             {
                 Texture = confirmTex,
-                TextureMarginLeft = 42,
-                TextureMarginTop = 16,
-                TextureMarginRight = 42,
-                TextureMarginBottom = 16,
+                TextureMarginLeft = 38,
+                TextureMarginTop = 0,
+                TextureMarginRight = 38,
+                TextureMarginBottom = 0,
                 ContentMarginLeft = 34,
                 ContentMarginRight = 34,
                 ContentMarginTop = 12,
@@ -411,10 +411,10 @@ public partial class CharacterScreen : Control
             _cancelModeBtnStyle = new StyleBoxTexture
             {
                 Texture = cancelTex,
-                TextureMarginLeft = 42,
-                TextureMarginTop = 16,
-                TextureMarginRight = 42,
-                TextureMarginBottom = 16,
+                TextureMarginLeft = 38,
+                TextureMarginTop = 0,
+                TextureMarginRight = 38,
+                TextureMarginBottom = 0,
                 ContentMarginLeft = 34,
                 ContentMarginRight = 34,
                 ContentMarginTop = 12,
@@ -846,10 +846,10 @@ public partial class CharacterScreen : Control
             _selectBtnStyle = new StyleBoxTexture
             {
                 Texture = selectTex,
-                TextureMarginLeft = 42,
-                TextureMarginTop = 16,
-                TextureMarginRight = 42,
-                TextureMarginBottom = 16,
+                TextureMarginLeft = 38,
+                TextureMarginTop = 0,
+                TextureMarginRight = 38,
+                TextureMarginBottom = 0,
                 ContentMarginLeft = 24,
                 ContentMarginRight = 24,
                 ContentMarginTop = 12,
@@ -863,15 +863,15 @@ public partial class CharacterScreen : Control
             _selectedBtnStyle = new StyleBoxTexture
             {
                 Texture = selectedTex,
-                TextureMarginLeft = 36,
-                TextureMarginTop = 16,
-                TextureMarginRight = 36,
-                TextureMarginBottom = 16,
+                TextureMarginLeft = 38,
+                TextureMarginTop = 0,
+                TextureMarginRight = 38,
+                TextureMarginBottom = 0,
                 ContentMarginLeft = 24,
                 ContentMarginRight = 24,
                 ContentMarginTop = 12,
                 ContentMarginBottom = 11,
-                ModulateColor = new Color(0.76f, 0.86f, 0.86f, 0.88f)
+                ModulateColor = new Color(0.84f, 0.92f, 0.92f, 0.92f)
             };
         }
 

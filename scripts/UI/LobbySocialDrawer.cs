@@ -984,7 +984,7 @@ public partial class LobbySocialDrawer : Control
 			UnreadCount = 2
 		};
 		friendsChan.Messages.Add(new ChatEntry { Sender = "Nguyễn Trọng Nhân", Text = "Nay làm vài ván Custom thử map mới nhé!", TimeLabel = "21:20" });
-		friendsChan.Messages.Add(new ChatEntry { Sender = "Nguyễn Trọng Nhân", StickerId = "capybara_04", TimeLabel = "21:21" });
+		friendsChan.Messages.Add(new ChatEntry { Sender = "Nguyễn Trọng Nhân", StickerId = "vit_non_la_01", TimeLabel = "21:21" });
 		friendsChan.Messages.Add(new ChatEntry { Sender = "Trần Minh Khoa", Text = "Mình đang đợi bạn ở sảnh nè!", TimeLabel = "21:22" });
 		AddThread(friendsChan);
 
@@ -2134,6 +2134,10 @@ public partial class LobbySocialDrawer : Control
 		};
 		bubble.AddThemeStyleboxOverride("panel", msg.IsSelf ? _bubbleSelfTeal : _bubbleOtherLight);
 		string safeText = msg.Text ?? string.Empty;
+		if (string.IsNullOrWhiteSpace(safeText) && !string.IsNullOrEmpty(msg.StickerId))
+		{
+			safeText = "[Nhãn dán cũ]";
+		}
 
 		if (TryExtractRoomInvite(safeText, out string roomCode, out string detailLine, out string plainNote))
 		{
@@ -2562,7 +2566,7 @@ public partial class LobbySocialDrawer : Control
 			return;
 		}
 
-		_stickerGrid.Columns = 6;
+		_stickerGrid.Columns = 4;
 		var pack = GameCatalog.StickerPacks[_activeStickerTabIndex];
 		foreach (var st in pack.Items)
 		{

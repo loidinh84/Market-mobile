@@ -93,6 +93,7 @@ public partial class DailyLoginModal : Control
 		}
 		if (_closeBtn != null)
 		{
+			AudioManager.SuppressAutoClick(_closeBtn);
 			_closeBtn.Pressed += CloseModal;
 		}
 		if (_claimBtn != null)
@@ -173,6 +174,7 @@ public partial class DailyLoginModal : Control
 	public void CloseModal()
 	{
 		if (!Visible || _isClaiming) return;
+		AudioManager.Instance?.PlayModalCloseSfx();
 		CancelHoldPopover();
 		_todayPulseTween?.Kill();
 		_modalTween?.Kill();

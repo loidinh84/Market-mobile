@@ -251,24 +251,24 @@ layout_mode = 2
 theme_override_constants/separation = 12
 alignment = 1
 
-[node name="RowVolume" type="HBoxContainer" parent="Center/DialogFrame/BodyRoot/MainVBox"]
+[node name="RowBgm" type="HBoxContainer" parent="Center/DialogFrame/BodyRoot/MainVBox"]
 custom_minimum_size = Vector2(0, 68)
 layout_mode = 2
-theme_override_constants/separation = 22
+theme_override_constants/separation = 18
 alignment = 1
 
-[node name="Label" type="Label" parent="Center/DialogFrame/BodyRoot/MainVBox/RowVolume"]
-custom_minimum_size = Vector2(260, 0)
+[node name="Label" type="Label" parent="Center/DialogFrame/BodyRoot/MainVBox/RowBgm"]
+custom_minimum_size = Vector2(210, 0)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.98, 0.96, 0.88, 1)
 theme_override_colors/font_outline_color = Color(0.02, 0.1, 0.13, 0.9)
 theme_override_constants/outline_size = 3
 theme_override_fonts/font = ExtResource("font_nunito_body")
-theme_override_font_sizes/font_size = 38
-text = "Âm lượng"
+theme_override_font_sizes/font_size = 36
+text = "Nhạc nền"
 vertical_alignment = 1
 
-[node name="VolumeSlider" type="HSlider" parent="Center/DialogFrame/BodyRoot/MainVBox/RowVolume"]
+[node name="BgmVolumeSlider" type="HSlider" parent="Center/DialogFrame/BodyRoot/MainVBox/RowBgm"]
 custom_minimum_size = Vector2(0, 50)
 layout_mode = 2
 size_flags_horizontal = 3
@@ -277,46 +277,21 @@ focus_mode = 0
 theme_override_styles/slider = SubResource("StyleBoxFlat_slider_bg")
 theme_override_styles/grabber_area = SubResource("StyleBoxFlat_slider_fill")
 theme_override_styles/grabber_area_highlight = SubResource("StyleBoxFlat_slider_fill")
-value = 100.0
+value = 80.0
 
-[node name="VolumeValueLabel" type="Label" parent="Center/DialogFrame/BodyRoot/MainVBox/RowVolume"]
-custom_minimum_size = Vector2(120, 0)
+[node name="BgmValueLabel" type="Label" parent="Center/DialogFrame/BodyRoot/MainVBox/RowBgm"]
+custom_minimum_size = Vector2(102, 0)
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.88, 0.44, 1)
 theme_override_colors/font_outline_color = Color(0.02, 0.1, 0.13, 0.9)
 theme_override_constants/outline_size = 3
 theme_override_fonts/font = ExtResource("3_font")
-theme_override_font_sizes/font_size = 38
-text = "100%"
+theme_override_font_sizes/font_size = 36
+text = "80%"
 horizontal_alignment = 2
 vertical_alignment = 1
 
-[node name="Sep1" type="HSeparator" parent="Center/DialogFrame/BodyRoot/MainVBox"]
-layout_mode = 2
-theme_override_styles/separator = SubResource("StyleBoxFlat_sep")
-
-[node name="RowSound" type="HBoxContainer" parent="Center/DialogFrame/BodyRoot/MainVBox"]
-custom_minimum_size = Vector2(0, 68)
-layout_mode = 2
-theme_override_constants/separation = 22
-alignment = 1
-
-[node name="Label" type="Label" parent="Center/DialogFrame/BodyRoot/MainVBox/RowSound"]
-custom_minimum_size = Vector2(260, 0)
-layout_mode = 2
-theme_override_colors/font_color = Color(0.98, 0.96, 0.88, 1)
-theme_override_colors/font_outline_color = Color(0.02, 0.1, 0.13, 0.9)
-theme_override_constants/outline_size = 3
-theme_override_fonts/font = ExtResource("font_nunito_body")
-theme_override_font_sizes/font_size = 38
-text = "Âm thanh"
-vertical_alignment = 1
-
-[node name="Spacer" type="Control" parent="Center/DialogFrame/BodyRoot/MainVBox/RowSound"]
-layout_mode = 2
-size_flags_horizontal = 3
-
-[node name="SoundSwitchBtn" type="Button" parent="Center/DialogFrame/BodyRoot/MainVBox/RowSound"]
+[node name="BgmSwitchBtn" type="Button" parent="Center/DialogFrame/BodyRoot/MainVBox/RowBgm"]
 custom_minimum_size = Vector2(132, 62)
 layout_mode = 2
 size_flags_vertical = 4
@@ -325,8 +300,73 @@ mouse_default_cursor_shape = 2
 theme_override_styles/normal = SubResource("StyleBoxFlat_switch_on")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_switch_on")
 theme_override_styles/hover = SubResource("StyleBoxFlat_switch_on")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_focus")
 
-[node name="Knob" type="Panel" parent="Center/DialogFrame/BodyRoot/MainVBox/RowSound/SoundSwitchBtn"]
+[node name="Knob" type="Panel" parent="Center/DialogFrame/BodyRoot/MainVBox/RowBgm/BgmSwitchBtn"]
+layout_mode = 0
+offset_left = 66.0
+offset_top = 6.0
+offset_right = 126.0
+offset_bottom = 56.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_knob")
+
+[node name="Sep1" type="HSeparator" parent="Center/DialogFrame/BodyRoot/MainVBox"]
+layout_mode = 2
+theme_override_styles/separator = SubResource("StyleBoxFlat_sep")
+
+[node name="RowSfx" type="HBoxContainer" parent="Center/DialogFrame/BodyRoot/MainVBox"]
+custom_minimum_size = Vector2(0, 68)
+layout_mode = 2
+theme_override_constants/separation = 18
+alignment = 1
+
+[node name="Label" type="Label" parent="Center/DialogFrame/BodyRoot/MainVBox/RowSfx"]
+custom_minimum_size = Vector2(210, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.98, 0.96, 0.88, 1)
+theme_override_colors/font_outline_color = Color(0.02, 0.1, 0.13, 0.9)
+theme_override_constants/outline_size = 3
+theme_override_fonts/font = ExtResource("font_nunito_body")
+theme_override_font_sizes/font_size = 36
+text = "Hiệu ứng"
+vertical_alignment = 1
+
+[node name="SfxVolumeSlider" type="HSlider" parent="Center/DialogFrame/BodyRoot/MainVBox/RowSfx"]
+custom_minimum_size = Vector2(0, 50)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+focus_mode = 0
+theme_override_styles/slider = SubResource("StyleBoxFlat_slider_bg")
+theme_override_styles/grabber_area = SubResource("StyleBoxFlat_slider_fill")
+theme_override_styles/grabber_area_highlight = SubResource("StyleBoxFlat_slider_fill")
+value = 80.0
+
+[node name="SfxValueLabel" type="Label" parent="Center/DialogFrame/BodyRoot/MainVBox/RowSfx"]
+custom_minimum_size = Vector2(102, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.88, 0.44, 1)
+theme_override_colors/font_outline_color = Color(0.02, 0.1, 0.13, 0.9)
+theme_override_constants/outline_size = 3
+theme_override_fonts/font = ExtResource("3_font")
+theme_override_font_sizes/font_size = 36
+text = "80%"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="SfxSwitchBtn" type="Button" parent="Center/DialogFrame/BodyRoot/MainVBox/RowSfx"]
+custom_minimum_size = Vector2(132, 62)
+layout_mode = 2
+size_flags_vertical = 4
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_styles/normal = SubResource("StyleBoxFlat_switch_on")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_switch_on")
+theme_override_styles/hover = SubResource("StyleBoxFlat_switch_on")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_focus")
+
+[node name="Knob" type="Panel" parent="Center/DialogFrame/BodyRoot/MainVBox/RowSfx/SfxSwitchBtn"]
 layout_mode = 0
 offset_left = 66.0
 offset_top = 6.0

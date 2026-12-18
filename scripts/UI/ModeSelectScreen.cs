@@ -664,19 +664,44 @@ public partial class ModeSelectScreen : Control
 		if (_rulesBtn != null) _rulesBtn.Pressed += OpenRulesModal;
 		if (_confirmBtn != null) _confirmBtn.Pressed += OnConfirmPressed;
 
-		if (_tabNormal != null) _tabNormal.Pressed += () => SelectPlayType(PlayMatchType.Normal);
-		if (_tabRanked != null) _tabRanked.Pressed += () => SelectPlayType(PlayMatchType.Ranked);
-		if (_tabBot != null) _tabBot.Pressed += () => SelectPlayType(PlayMatchType.Bot);
-		if (_tabCustom != null) _tabCustom.Pressed += () => SelectPlayType(PlayMatchType.Custom);
+		if (_tabNormal != null)
+		{
+			AudioManager.SuppressAutoClick(_tabNormal);
+			_tabNormal.Pressed += () => SelectPlayType(PlayMatchType.Normal);
+		}
+		if (_tabRanked != null)
+		{
+			AudioManager.SuppressAutoClick(_tabRanked);
+			_tabRanked.Pressed += () => SelectPlayType(PlayMatchType.Ranked);
+		}
+		if (_tabBot != null)
+		{
+			AudioManager.SuppressAutoClick(_tabBot);
+			_tabBot.Pressed += () => SelectPlayType(PlayMatchType.Bot);
+		}
+		if (_tabCustom != null)
+		{
+			AudioManager.SuppressAutoClick(_tabCustom);
+			_tabCustom.Pressed += () => SelectPlayType(PlayMatchType.Custom);
+		}
 
-		if (_btn1vs1 != null) _btn1vs1.Pressed += () => SelectTeamMode(TeamMode.Solo1v1);
-		if (_btn2vs2 != null) _btn2vs2.Pressed += () => SelectTeamMode(TeamMode.Duo2v2);
+		if (_btn1vs1 != null)
+		{
+			AudioManager.SuppressAutoClick(_btn1vs1);
+			_btn1vs1.Pressed += () => SelectTeamMode(TeamMode.Solo1v1);
+		}
+		if (_btn2vs2 != null)
+		{
+			AudioManager.SuppressAutoClick(_btn2vs2);
+			_btn2vs2.Pressed += () => SelectTeamMode(TeamMode.Duo2v2);
+		}
 
 		for (int i = 0; i < _botDiffBtns.Length; i++)
 		{
 			int diffIdx = i;
 			if (_botDiffBtns[i] != null)
 			{
+				AudioManager.SuppressAutoClick(_botDiffBtns[i]);
 				_botDiffBtns[i].Pressed += () => SelectBotDifficulty((BotDifficulty)diffIdx);
 			}
 		}
@@ -765,24 +790,42 @@ public partial class ModeSelectScreen : Control
 			};
 		}
 
-		if (_rulesCloseBtn != null) _rulesCloseBtn.Pressed += CloseRulesModal;
-		if (_rulesOkBtn != null) _rulesOkBtn.Pressed += CloseRulesModal;
+		if (_rulesCloseBtn != null)
+		{
+			AudioManager.SuppressAutoClick(_rulesCloseBtn);
+			_rulesCloseBtn.Pressed += CloseRulesModal;
+		}
+		if (_rulesOkBtn != null)
+		{
+			AudioManager.SuppressAutoClick(_rulesOkBtn);
+			_rulesOkBtn.Pressed += CloseRulesModal;
+		}
 		WireBackdropClick(_rulesBackdrop, CloseRulesModal);
 		for (int i = 0; i < _rulesTabBtns.Length; i++)
 		{
 			int idx = i;
 			if (_rulesTabBtns[i] != null)
 			{
+				AudioManager.SuppressAutoClick(_rulesTabBtns[i]);
 				_rulesTabBtns[i].Pressed += () =>
 				{
 					MobileUiHelper.HapticLight();
+					AudioManager.Instance?.PlayTabSwitchSfx();
 					SwitchRulesTab((PlayMatchType)idx);
 				};
 			}
 		}
 
-		if (_inviteCloseBtn != null) _inviteCloseBtn.Pressed += CloseInviteModal;
-		if (_inviteDoneBtn != null) _inviteDoneBtn.Pressed += CloseInviteModal;
+		if (_inviteCloseBtn != null)
+		{
+			AudioManager.SuppressAutoClick(_inviteCloseBtn);
+			_inviteCloseBtn.Pressed += CloseInviteModal;
+		}
+		if (_inviteDoneBtn != null)
+		{
+			AudioManager.SuppressAutoClick(_inviteDoneBtn);
+			_inviteDoneBtn.Pressed += CloseInviteModal;
+		}
 		WireBackdropClick(_inviteBackdrop, CloseInviteModal);
 
 		if (_seasonRewardBtn != null) _seasonRewardBtn.Pressed += () =>
@@ -790,8 +833,16 @@ public partial class ModeSelectScreen : Control
 			MobileUiHelper.HapticLight();
 			OpenSeasonRewardModal();
 		};
-		if (_seasonRewardCloseBtn != null) _seasonRewardCloseBtn.Pressed += CloseSeasonRewardModal;
-		if (_seasonRewardOkBtn != null) _seasonRewardOkBtn.Pressed += CloseSeasonRewardModal;
+		if (_seasonRewardCloseBtn != null)
+		{
+			AudioManager.SuppressAutoClick(_seasonRewardCloseBtn);
+			_seasonRewardCloseBtn.Pressed += CloseSeasonRewardModal;
+		}
+		if (_seasonRewardOkBtn != null)
+		{
+			AudioManager.SuppressAutoClick(_seasonRewardOkBtn);
+			_seasonRewardOkBtn.Pressed += CloseSeasonRewardModal;
+		}
 		if (_seasonRewardClaimAllBtn != null) _seasonRewardClaimAllBtn.Pressed += OnClaimAllSeasonRewards;
 		WireBackdropClick(_seasonRewardBackdrop, CloseSeasonRewardModal);
 
@@ -929,6 +980,7 @@ public partial class ModeSelectScreen : Control
 		if (playType == PlayMatchType.Ranked && (_data == null || !_data.IsRankedUnlocked))
 		{
 			MobileUiHelper.HapticHeavy();
+			AudioManager.Instance?.PlaySfx("error", -10f, 0f);
 			ShakeControl(_tabRanked);
 			RattleLockIcon(_rankLockIcon);
 			ShowToast($"Chỉ mở khi bạn đạt Cấp {PlayerDataManager.RankRequiredLevel}!");
@@ -936,6 +988,7 @@ public partial class ModeSelectScreen : Control
 		}
 
 		MobileUiHelper.HapticLight();
+		if (playType != _draftPlayType) AudioManager.Instance?.PlayTabSwitchSfx();
 		_draftPlayType = playType;
 
 		var curMap = GameCatalog.FindMap(_draftMapId);
@@ -957,6 +1010,7 @@ public partial class ModeSelectScreen : Control
 	private void SelectTeamMode(TeamMode mode)
 	{
 		MobileUiHelper.HapticLight();
+		if (mode != _draftTeamMode) AudioManager.Instance?.PlayTabSwitchSfx();
 		_draftTeamMode = mode;
 		RefreshAllUI(animateTabs: false);
 	}
@@ -964,6 +1018,7 @@ public partial class ModeSelectScreen : Control
 	private void SelectBotDifficulty(BotDifficulty diff)
 	{
 		MobileUiHelper.HapticLight();
+		if (diff != _draftBotDiff) AudioManager.Instance?.PlayTabSwitchSfx();
 		_draftBotDiff = diff;
 		RefreshAllUI(animateTabs: false);
 	}
@@ -2063,6 +2118,7 @@ public partial class ModeSelectScreen : Control
 		clickBtn.AddThemeStyleboxOverride("hover", empty);
 		clickBtn.AddThemeStyleboxOverride("pressed", empty);
 		clickBtn.AddThemeStyleboxOverride("focus", empty);
+		AudioManager.SuppressAutoClick(clickBtn);
 		clickBtn.Pressed += () => OnMapClicked(map, wrapper, lockBadge);
 		wrapper.AddChild(clickBtn);
 
@@ -2076,12 +2132,14 @@ public partial class ModeSelectScreen : Control
 		if (map.IsComingSoon)
 		{
 			MobileUiHelper.HapticHeavy();
+			AudioManager.Instance?.PlaySfx("error", -10f, 0f);
 			ShakeControl(cardPanel);
 			RattleLockIcon(lockBadge, baseRot: -0.15f);
 			ShowToast("Bản đồ này sắp ra mắt ở bản cập nhật tới!");
 			return;
 		}
 		MobileUiHelper.HapticLight();
+		if (_draftMapId != map.Id) AudioManager.Instance?.PlayTabSwitchSfx();
 		_draftMapId = map.Id;
 		RefreshAllUI(animateTabs: false);
 	}
@@ -2483,6 +2541,7 @@ public partial class ModeSelectScreen : Control
 	private void CloseModalAnimated(Control modal, Control backdrop, Control dialogBox, ref Tween tween)
 	{
 		if (modal == null || !modal.Visible) return;
+		AudioManager.Instance?.PlayModalCloseSfx();
 
 		tween?.Kill();
 		tween = CreateTween().SetParallel(true);

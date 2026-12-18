@@ -1269,6 +1269,7 @@ public partial class LobbyScreen : Control
 		if (IsAnySearchActive())
 		{
 			MobileUiHelper.HapticHeavy();
+			AudioManager.Instance?.PlaySfx("error", -10f, 0f);
 			ShowLobbyToast("Đang tìm trận — hãy hủy tìm trước khi đổi chế độ!");
 			PulsePartyPopupCard();
 			return;
@@ -1276,6 +1277,7 @@ public partial class LobbyScreen : Control
 		if (IsInActivePartyOrRoom())
 		{
 			MobileUiHelper.HapticHeavy();
+			AudioManager.Instance?.PlaySfx("error", -10f, 0f);
 			ShowLobbyToast("Bạn đang trong tổ đội, không thể thực hiện thao tác này!");
 			PulsePartyPopupCard();
 			return;
@@ -1455,6 +1457,7 @@ public partial class LobbyScreen : Control
 	{
 		if (tabIndex == 2 && _currentTabIndex == 2 && _eventsScreen != null)
 		{
+			AudioManager.Instance?.PlayTabSwitchSfx();
 			_eventsScreen.ReturnToPosterList(animate: true);
 		}
 	}
@@ -1464,6 +1467,7 @@ public partial class LobbyScreen : Control
 		if (tabIndex == _currentTabIndex || _sidebarTabs == null || tabIndex < 0 || tabIndex >= _sidebarTabs.Length)
 			return;
 
+		AudioManager.Instance?.PlayTabSwitchSfx();
 		GD.Print($"Switching from tab {_currentTabIndex} to {tabIndex}");
 
 		if (_leftSidebar == null)
@@ -1922,6 +1926,7 @@ public partial class LobbyScreen : Control
 			pickBtn.AddThemeStyleboxOverride("hover", empty);
 			pickBtn.AddThemeStyleboxOverride("pressed", empty);
 			pickBtn.AddThemeStyleboxOverride("focus", empty);
+			AudioManager.SuppressAutoClick(pickBtn);
 			pickBtn.Pressed += () =>
 			{
 				int dir = captured > activeIdx ? 1 : (captured < activeIdx ? -1 : 0);
@@ -1954,10 +1959,12 @@ public partial class LobbyScreen : Control
 		if (IsAnySearchActive())
 		{
 			MobileUiHelper.HapticHeavy();
+			AudioManager.Instance?.PlaySfx("error", -10f, 0f);
 			ShowLobbyToast("Đang tìm trận — không thể đổi nhân vật lúc này!");
 			return;
 		}
 		MobileUiHelper.HapticLight();
+		AudioManager.Instance?.PlayTabSwitchSfx();
 		_data.SetSelectedCharacter(charIdx);
 
 		if (_characterDisplay != null && IsInstanceValid(_characterDisplay))
@@ -2490,6 +2497,7 @@ public partial class LobbyScreen : Control
 
 	private void OnRealtimeFriendRequestReceived(string fromPlayerId, string fromName, string fromCode)
 	{
+		AudioManager.Instance?.PlaySfx("message", -10f, 0f);
 		MobileUiHelper.ShowRightSlideActionBanner(
 			this,
 			title: "Lời mời kết bạn",
@@ -2511,6 +2519,7 @@ public partial class LobbyScreen : Control
 
 	private void OnRealtimeFriendRequestAccepted(string byPlayerId, string byName, string byCode)
 	{
+		AudioManager.Instance?.PlaySfx("message", -10f, 0f);
 		ShowLobbyToast($"{byName} đã đồng ý lời mời kết bạn!");
 		if (IsInstanceValid(_socialDrawer))
 		{
@@ -2521,11 +2530,19 @@ public partial class LobbyScreen : Control
 	private void OnRealtimeMarketListingSold(System.Text.Json.JsonElement payload)
 	{
 		string buyerName = "Tiểu thương";
+		string soldListingId = string.Empty;
+		bool receivedItem = false;
 		if (payload.ValueKind == System.Text.Json.JsonValueKind.Object)
 		{
 			if (payload.TryGetProperty("buyerName", out var bEl) && bEl.ValueKind == System.Text.Json.JsonValueKind.String)
 			{
 				buyerName = bEl.GetString() ?? buyerName;
+			}
+			if (payload.TryGetProperty("listingId", out var idEl))
+			{
+				soldListingId = idEl.ValueKind == System.Text.Json.JsonValueKind.String
+					? (idEl.GetString() ?? string.Empty)
+					: idEl.ToString();
 			}
 			if (payload.TryGetProperty("sellerBalance", out var balEl) && balEl.ValueKind == System.Text.Json.JsonValueKind.Object && _data != null)
 			{
@@ -2533,7 +2550,15 @@ public partial class LobbyScreen : Control
 				int nextRau = balEl.TryGetProperty("rau", out var rEl) && rEl.TryGetInt32(out int rv) ? rv : _data.Rau;
 				_data.SetBalances(nextCoins, nextRau, save: true);
 			}
+			if (payload.TryGetProperty("received", out var recEl) && recEl.ValueKind == System.Text.Json.JsonValueKind.Object
+				&& recEl.TryGetProperty("type", out var tEl) && tEl.ValueKind == System.Text.Json.JsonValueKind.String
+				&& string.Equals(tEl.GetString(), "Item", System.StringComparison.OrdinalIgnoreCase))
+			{
+				receivedItem = true;
+			}
 		}
+		_shopScreen?.NotifyRealtimeMarketListingSold(soldListingId, refreshProfile: receivedItem);
+		AudioManager.Instance?.PlaySfx("cash", -11f, 0.04f);
 		ShowLobbyToast($"{buyerName} vừa mua hàng trên sạp Chợ phiên của bạn!");
 	}
 
@@ -2989,17 +3014,20 @@ public partial class LobbyScreen : Control
 		if (IsAnySearchActive())
 		{
 			MobileUiHelper.HapticHeavy();
+			AudioManager.Instance?.PlaySfx("error", -10f, 0f);
 			ShowLobbyToast("Đang tìm trận — hãy hủy tìm trước khi vào phòng khác!");
 			return;
 		}
 		if (string.Equals(invitePlayType, "Ranked", System.StringComparison.OrdinalIgnoreCase) && (_data == null || !_data.IsRankedUnlocked))
 		{
 			MobileUiHelper.HapticHeavy();
+			AudioManager.Instance?.PlaySfx("error", -10f, 0f);
 			ShowLobbyToast($"Chế độ Xếp hạng yêu cầu đạt Cấp {PlayerDataManager.RankRequiredLevel}!");
 			return;
 		}
 		if (_realtime == null || _data == null || !_data.IsOnlineSession)
 		{
+			AudioManager.Instance?.PlaySfx("error", -10f, 0f);
 			ShowLobbyToast("Cần kết nối trực tuyến để vào phòng chơi cùng bạn!");
 			return;
 		}

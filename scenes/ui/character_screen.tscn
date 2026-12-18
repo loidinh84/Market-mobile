@@ -102,10 +102,10 @@ content_margin_top = 26.0
 content_margin_right = 30.0
 content_margin_bottom = 28.0
 texture = ExtResource("27_panel_frame")
-texture_margin_left = 54.0
-texture_margin_top = 54.0
-texture_margin_right = 54.0
-texture_margin_bottom = 54.0
+texture_margin_left = 88.0
+texture_margin_top = 88.0
+texture_margin_right = 88.0
+texture_margin_bottom = 88.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_nameplate"]
 content_margin_left = 48.0
@@ -129,12 +129,21 @@ texture_margin_top = 18.0
 texture_margin_right = 20.0
 texture_margin_bottom = 18.0
 
-[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_stats_inner"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxTexture_stats_inner"]
 content_margin_left = 26.0
 content_margin_top = 22.0
 content_margin_right = 26.0
 content_margin_bottom = 20.0
-texture = ExtResource("31_stats_inner")
+bg_color = Color(0.055, 0.235, 0.268, 0.96)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.15, 0.42, 0.46, 0.78)
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_right = 16
+corner_radius_bottom_left = 16
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_bar_track"]
 content_margin_left = 5.0
@@ -143,32 +152,32 @@ content_margin_right = 5.0
 content_margin_bottom = 4.0
 texture = ExtResource("35_bar_track")
 texture_margin_left = 24.0
-texture_margin_top = 14.0
+texture_margin_top = 0.0
 texture_margin_right = 24.0
-texture_margin_bottom = 14.0
+texture_margin_bottom = 0.0
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_bar_bg"]
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_bar_fill_dmg"]
 texture = ExtResource("36_bar_dmg")
 texture_margin_left = 16.0
-texture_margin_top = 8.0
+texture_margin_top = 0.0
 texture_margin_right = 16.0
-texture_margin_bottom = 8.0
+texture_margin_bottom = 0.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_bar_fill_hp"]
 texture = ExtResource("37_bar_hp")
 texture_margin_left = 16.0
-texture_margin_top = 8.0
+texture_margin_top = 0.0
 texture_margin_right = 16.0
-texture_margin_bottom = 8.0
+texture_margin_bottom = 0.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_bar_fill_def"]
 texture = ExtResource("38_bar_def")
 texture_margin_left = 16.0
-texture_margin_top = 8.0
+texture_margin_top = 0.0
 texture_margin_right = 16.0
-texture_margin_bottom = 8.0
+texture_margin_bottom = 0.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxFlat_detail_box"]
 content_margin_left = 42.0
@@ -187,10 +196,10 @@ content_margin_top = 14.0
 content_margin_right = 34.0
 content_margin_bottom = 12.0
 texture = ExtResource("42_btn_red")
-texture_margin_left = 42.0
-texture_margin_top = 16.0
-texture_margin_right = 42.0
-texture_margin_bottom = 16.0
+texture_margin_left = 38.0
+texture_margin_top = 0.0
+texture_margin_right = 38.0
+texture_margin_bottom = 0.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxFlat_btn_reset_pressed"]
 content_margin_left = 34.0
@@ -198,10 +207,10 @@ content_margin_top = 14.0
 content_margin_right = 34.0
 content_margin_bottom = 12.0
 texture = ExtResource("42_btn_red")
-texture_margin_left = 42.0
-texture_margin_top = 16.0
-texture_margin_right = 42.0
-texture_margin_bottom = 16.0
+texture_margin_left = 38.0
+texture_margin_top = 0.0
+texture_margin_right = 38.0
+texture_margin_bottom = 0.0
 modulate_color = Color(0.86, 0.86, 0.86, 1)
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxFlat_btn_reset_hover"]
@@ -210,10 +219,10 @@ content_margin_top = 14.0
 content_margin_right = 34.0
 content_margin_bottom = 12.0
 texture = ExtResource("42_btn_red")
-texture_margin_left = 42.0
-texture_margin_top = 16.0
-texture_margin_right = 42.0
-texture_margin_bottom = 16.0
+texture_margin_left = 38.0
+texture_margin_top = 0.0
+texture_margin_right = 38.0
+texture_margin_bottom = 0.0
 modulate_color = Color(1.08, 1.08, 1.08, 1)
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_upgrade_btn"]
@@ -325,10 +334,10 @@ content_margin_top = 13.0
 content_margin_right = 26.0
 content_margin_bottom = 12.0
 texture = ExtResource("43_btn_green")
-texture_margin_left = 42.0
-texture_margin_top = 16.0
-texture_margin_right = 42.0
-texture_margin_bottom = 16.0
+texture_margin_left = 38.0
+texture_margin_top = 0.0
+texture_margin_right = 38.0
+texture_margin_bottom = 0.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxFlat_btn_buy_pressed"]
 content_margin_left = 26.0
@@ -336,10 +345,10 @@ content_margin_top = 14.0
 content_margin_right = 26.0
 content_margin_bottom = 12.0
 texture = ExtResource("43_btn_green")
-texture_margin_left = 42.0
-texture_margin_top = 16.0
-texture_margin_right = 42.0
-texture_margin_bottom = 16.0
+texture_margin_left = 38.0
+texture_margin_top = 0.0
+texture_margin_right = 38.0
+texture_margin_bottom = 0.0
 modulate_color = Color(0.88, 0.88, 0.88, 1)
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxFlat_buy_dialog"]
@@ -370,10 +379,10 @@ content_margin_top = 13.0
 content_margin_right = 26.0
 content_margin_bottom = 12.0
 texture = ExtResource("42_btn_red")
-texture_margin_left = 42.0
-texture_margin_top = 16.0
-texture_margin_right = 42.0
-texture_margin_bottom = 16.0
+texture_margin_left = 38.0
+texture_margin_top = 0.0
+texture_margin_right = 38.0
+texture_margin_bottom = 0.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxFlat_btn_cancel_pressed"]
 content_margin_left = 26.0
@@ -381,10 +390,10 @@ content_margin_top = 14.0
 content_margin_right = 26.0
 content_margin_bottom = 12.0
 texture = ExtResource("42_btn_red")
-texture_margin_left = 42.0
-texture_margin_top = 16.0
-texture_margin_right = 42.0
-texture_margin_bottom = 16.0
+texture_margin_left = 38.0
+texture_margin_top = 0.0
+texture_margin_right = 38.0
+texture_margin_bottom = 0.0
 modulate_color = Color(0.86, 0.86, 0.86, 1)
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxFlat_fail_dialog"]
@@ -981,6 +990,12 @@ mouse_default_cursor_shape = 2
 texture_normal = ExtResource("39_btn_up")
 ignore_texture_size = true
 stretch_mode = 5
+
+[node name="StatsDivider" type="ColorRect" parent="InfoPanel/StatsFrame/BodyVBox/StatsInnerBox/InnerVBox"]
+custom_minimum_size = Vector2(0, 2)
+layout_mode = 2
+mouse_filter = 2
+color = Color(0.86, 0.75, 0.44, 0.38)
 
 [node name="RoleSection" type="CenterContainer" parent="InfoPanel/StatsFrame/BodyVBox/StatsInnerBox/InnerVBox" unique_id=1122334497]
 layout_mode = 2

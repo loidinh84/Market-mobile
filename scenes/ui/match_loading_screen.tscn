@@ -6,6 +6,17 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/loading/03_SlotsAndHeader/plaque_mode_header_gold.png" id="4_header_plaque"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/loading/03_SlotsAndHeader/crest_vs_winged_gold.png" id="5_vs_crest"]
 
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_header_plaque"]
+content_margin_left = 74.0
+content_margin_top = 18.0
+content_margin_right = 74.0
+content_margin_bottom = 18.0
+texture = ExtResource("4_header_plaque")
+texture_margin_left = 78.0
+texture_margin_top = 26.0
+texture_margin_right = 78.0
+texture_margin_bottom = 26.0
+
 [node name="MatchLoadingScreen" type="Control"]
 layout_mode = 3
 anchors_preset = 15
@@ -59,44 +70,24 @@ stretch_mode = 6
 layout_mode = 1
 anchors_preset = 10
 anchor_right = 1.0
-offset_top = 28.0
-offset_bottom = 148.0
+offset_top = 18.0
+offset_bottom = 114.0
 grow_horizontal = 2
 mouse_filter = 2
 
-[node name="ModeHeaderPlaque" type="Control" parent="TopHeader"]
-custom_minimum_size = Vector2(650, 120)
+[node name="ModeHeaderPlaque" type="PanelContainer" parent="TopHeader"]
+custom_minimum_size = Vector2(720, 92)
 layout_mode = 2
 mouse_filter = 2
-
-[node name="PlaqueBg" type="TextureRect" parent="TopHeader/ModeHeaderPlaque"]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-texture = ExtResource("4_header_plaque")
-expand_mode = 1
-stretch_mode = 5
+theme_override_styles/panel = SubResource("StyleBoxTexture_header_plaque")
 
 [node name="MapTitleLabel" type="Label" parent="TopHeader/ModeHeaderPlaque"]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = 68.0
-offset_top = 10.0
-offset_right = -68.0
-offset_bottom = -10.0
-grow_horizontal = 2
-grow_vertical = 2
+layout_mode = 2
 theme_override_colors/font_color = Color(0.24, 0.12, 0.04, 1)
 theme_override_colors/font_outline_color = Color(1, 0.94, 0.74, 0.55)
 theme_override_constants/outline_size = 2
 theme_override_fonts/font = ExtResource("1_font")
-theme_override_font_sizes/font_size = 36
+theme_override_font_sizes/font_size = 34
 text = "Chợ Đầu Mối · Xếp hạng · 1 VS 1"
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -106,8 +97,8 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_top = 132.0
-offset_bottom = -84.0
+offset_top = 112.0
+offset_bottom = -82.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
@@ -115,17 +106,17 @@ mouse_filter = 2
 [node name="VersusHBox" type="HBoxContainer" parent="ArenaCenter"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 26
+theme_override_constants/separation = 24
 alignment = 1
 
 [node name="BlueTeamVBox" type="VBoxContainer" parent="ArenaCenter/VersusHBox"]
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
-theme_override_constants/separation = 16
+theme_override_constants/separation = 14
 
 [node name="VsBadge" type="TextureRect" parent="ArenaCenter/VersusHBox"]
-custom_minimum_size = Vector2(320, 174)
+custom_minimum_size = Vector2(300, 164)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
@@ -137,4 +128,4 @@ stretch_mode = 5
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
-theme_override_constants/separation = 16
+theme_override_constants/separation = 14

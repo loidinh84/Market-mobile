@@ -224,8 +224,16 @@ public partial class ProfileModal : Control
 		}
 
 		if (_backdrop != null) _backdrop.GuiInput += OnBackdropInput;
-		if (_closeBtn != null) _closeBtn.Pressed += CloseModal;
-		if (_copyIdBtn != null) _copyIdBtn.Pressed += OnCopyIdPressed;
+		if (_closeBtn != null)
+		{
+			AudioManager.SuppressAutoClick(_closeBtn);
+			_closeBtn.Pressed += CloseModal;
+		}
+		if (_copyIdBtn != null)
+		{
+			AudioManager.SuppressAutoClick(_copyIdBtn);
+			_copyIdBtn.Pressed += OnCopyIdPressed;
+		}
 		if (_saveNameBtn != null) _saveNameBtn.Pressed += OnSaveNamePressed;
 		if (_nameInput != null) _nameInput.TextSubmitted += (_) => OnSaveNamePressed();
 		if (_scrollEditBtn != null) _scrollEditBtn.Pressed += OpenAvatarPickerModal;
@@ -239,9 +247,21 @@ public partial class ProfileModal : Control
 		if (_highestRankBtn != null) _highestRankBtn.Pressed += OnCycleHighestRankPreview;
 
 		if (_avatarPickerBackdrop != null) _avatarPickerBackdrop.GuiInput += OnAvatarPickerBackdropInput;
-		if (_avatarPickerCloseBtn != null) _avatarPickerCloseBtn.Pressed += CloseAvatarPickerModal;
-		if (_avatarPickerCancelBtn != null) _avatarPickerCancelBtn.Pressed += CloseAvatarPickerModal;
-		if (_avatarPickerConfirmBtn != null) _avatarPickerConfirmBtn.Pressed += OnConfirmAvatarSelection;
+		if (_avatarPickerCloseBtn != null)
+		{
+			AudioManager.SuppressAutoClick(_avatarPickerCloseBtn);
+			_avatarPickerCloseBtn.Pressed += () => CloseAvatarPickerModal();
+		}
+		if (_avatarPickerCancelBtn != null)
+		{
+			AudioManager.SuppressAutoClick(_avatarPickerCancelBtn);
+			_avatarPickerCancelBtn.Pressed += () => CloseAvatarPickerModal();
+		}
+		if (_avatarPickerConfirmBtn != null)
+		{
+			AudioManager.SuppressAutoClick(_avatarPickerConfirmBtn);
+			_avatarPickerConfirmBtn.Pressed += OnConfirmAvatarSelection;
+		}
 
 		ConfigureAvatarScrollBar();
 		BuildAvatarGrid();
@@ -340,6 +360,7 @@ public partial class ProfileModal : Control
 	public void CloseModal()
 	{
 		if (!Visible) return;
+		AudioManager.Instance?.PlayModalCloseSfx();
 
 		_avatarPickerTween?.Kill();
 		_historyTween?.Kill();
@@ -1008,9 +1029,10 @@ public partial class ProfileModal : Control
 		}
 	}
 
-	private void CloseAvatarPickerModal()
+	private void CloseAvatarPickerModal(bool playSfx = true)
 	{
 		if (_avatarPickerModal == null || !_avatarPickerModal.Visible) return;
+		if (playSfx) AudioManager.Instance?.PlayModalCloseSfx();
 
 		_avatarPickerTween?.Kill();
 		_avatarPickerTween = CreateTween().SetParallel(true);
@@ -1152,6 +1174,7 @@ public partial class ProfileModal : Control
 		if (!PlayerAvatarFrameCatalog.IsUnlocked(_draftFrameIndex))
 		{
 			MobileUiHelper.HapticLight();
+			AudioManager.Instance?.PlaySfx("error", -10f, 0f);
 			return;
 		}
 
@@ -1164,8 +1187,9 @@ public partial class ProfileModal : Control
 			_avatarTexture.Texture = PlayerAvatarCatalog.GetTexture(_draftAvatarIndex);
 		}
 
+		AudioManager.Instance?.PlayCopyOkSfx();
 		RefreshView();
-		CloseAvatarPickerModal();
+		CloseAvatarPickerModal(playSfx: false);
 	}
 
 	private void OnAvatarPickerBackdropInput(InputEvent @event)
@@ -1188,6 +1212,7 @@ public partial class ProfileModal : Control
 		{
 			if (candidate.Length < 2 || candidate.Length > 24)
 			{
+				AudioManager.Instance?.PlaySfx("error", -10f, 0f);
 				ShowNameStatus("Tên cần từ 2 đến 24 ký tự!", new Color(1f, 0.56f, 0.52f, 1f));
 				return;
 			}
@@ -1201,11 +1226,13 @@ public partial class ProfileModal : Control
 
 			if (!res.Success || res.Data == null)
 			{
+				AudioManager.Instance?.PlaySfx("error", -10f, 0f);
 				ShowNameStatus(res.Message, new Color(1f, 0.56f, 0.52f, 1f));
 				return;
 			}
 
 			_data.ApplyServerRename(res.Data.DisplayName, res.Data.RemainingRenameCards);
+			AudioManager.Instance?.PlayCopyOkSfx();
 			ShowNameStatus("✓ Đã đổi tên thành công!", new Color(0.54f, 0.96f, 0.72f, 1f));
 			return;
 		}
@@ -1214,6 +1241,7 @@ public partial class ProfileModal : Control
 		{
 			if (!_data.TryRenamePlayer(candidate, out string errorMessage))
 			{
+				AudioManager.Instance?.PlaySfx("error", -10f, 0f);
 				ShowNameStatus(errorMessage, new Color(1f, 0.56f, 0.52f, 1f));
 				return;
 			}
@@ -1222,12 +1250,14 @@ public partial class ProfileModal : Control
 		{
 			if (candidate.Length < 2)
 			{
+				AudioManager.Instance?.PlaySfx("error", -10f, 0f);
 				ShowNameStatus("Tên cần từ 2 đến 18 ký tự!", new Color(1f, 0.56f, 0.52f, 1f));
 				return;
 			}
 			if (_scrollNameLabel != null) _scrollNameLabel.Text = candidate;
 		}
 
+		AudioManager.Instance?.PlayCopyOkSfx();
 		ShowNameStatus("✓ Đã đổi tên thành công!", new Color(0.54f, 0.96f, 0.72f, 1f));
 	}
 
@@ -1243,6 +1273,7 @@ public partial class ProfileModal : Control
 		string id = _data?.PlayerId ?? "123467";
 		DisplayServer.ClipboardSet(id);
 		MobileUiHelper.HapticMedium();
+		AudioManager.Instance?.PlayCopyOkSfx();
 
 		if (_copyIdBtn == null) return;
 		_copyIdBtn.Text = "Đã chép!";
@@ -1464,6 +1495,7 @@ public partial class ProfileModal : Control
 		closeHistBtn.AddThemeStyleboxOverride("hover", closeNormal);
 		closeHistBtn.AddThemeStyleboxOverride("pressed", closePressed);
 		closeHistBtn.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+		AudioManager.SuppressAutoClick(closeHistBtn);
 		closeHistBtn.Pressed += CloseMatchHistoryModal;
 		UIButtonHelper.AttachBounceEffect(closeHistBtn);
 		frame.AddChild(closeHistBtn);
@@ -1565,6 +1597,7 @@ public partial class ProfileModal : Control
 	private void CloseMatchHistoryModal()
 	{
 		if (_historyModal == null || !_historyModal.Visible) return;
+		AudioManager.Instance?.PlayModalCloseSfx();
 
 		_historyTween?.Kill();
 		_historyTween = CreateTween().SetParallel(true);
