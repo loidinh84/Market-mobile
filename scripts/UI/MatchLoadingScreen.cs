@@ -755,7 +755,7 @@ public partial class MatchLoadingScreen : Control
 				: null;
 			if (meta != null)
 			{
-				var tex = !string.IsNullOrEmpty(meta.IconPath) ? GD.Load<Texture2D>(meta.IconPath) : null;
+				var tex = !string.IsNullOrEmpty(meta.IconPath) ? RemoteAssetCache.LoadTexture(meta.IconPath) : null;
 				itemsRow.AddChild(BuildSlotTile(
 					tex,
 					meta.IconTint,

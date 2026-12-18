@@ -2332,6 +2332,7 @@ public partial class LobbyScreen : Control
 		_realtime.FriendRequestReceived += OnRealtimeFriendRequestReceived;
 		_realtime.FriendRequestAccepted += OnRealtimeFriendRequestAccepted;
 		_realtime.MarketListingSold += OnRealtimeMarketListingSold;
+		_realtime.AdminNoticeReceived += OnRealtimeAdminNotice;
 	}
 
 	private void UnbindRealtimeEvents()
@@ -2350,6 +2351,7 @@ public partial class LobbyScreen : Control
 		_realtime.FriendRequestReceived -= OnRealtimeFriendRequestReceived;
 		_realtime.FriendRequestAccepted -= OnRealtimeFriendRequestAccepted;
 		_realtime.MarketListingSold -= OnRealtimeMarketListingSold;
+		_realtime.AdminNoticeReceived -= OnRealtimeAdminNotice;
 	}
 
 	private void OnRealtimeMatchFound(
@@ -2533,6 +2535,57 @@ public partial class LobbyScreen : Control
 			}
 		}
 		ShowLobbyToast($"{buyerName} vừa mua hàng trên sạp Chợ phiên của bạn!");
+	}
+
+	private void OnRealtimeAdminNotice(System.Text.Json.JsonElement payload)
+	{
+		string title = "Thông báo từ Ban Quản Trị";
+		string body = "Tài khoản của bạn vừa có thay đổi từ hệ thống.";
+		if (payload.ValueKind == System.Text.Json.JsonValueKind.Object)
+		{
+			if (payload.TryGetProperty("title", out var tEl) && tEl.ValueKind == System.Text.Json.JsonValueKind.String)
+				title = tEl.GetString() ?? title;
+			if (payload.TryGetProperty("body", out var bEl) && bEl.ValueKind == System.Text.Json.JsonValueKind.String)
+				body = bEl.GetString() ?? body;
+
+			if (payload.TryGetProperty("balance", out var balEl) && balEl.ValueKind == System.Text.Json.JsonValueKind.Object && _data != null)
+			{
+				int nextCoins = _data.Coins;
+				int nextRau = _data.Rau;
+				if (balEl.TryGetProperty("coins", out var cEl))
+				{
+					if (cEl.ValueKind == System.Text.Json.JsonValueKind.Number && cEl.TryGetInt32(out int cv)) nextCoins = cv;
+					else if (cEl.ValueKind == System.Text.Json.JsonValueKind.String && int.TryParse(cEl.GetString(), out int cvs)) nextCoins = cvs;
+				}
+				if (balEl.TryGetProperty("rau", out var rEl))
+				{
+					if (rEl.ValueKind == System.Text.Json.JsonValueKind.Number && rEl.TryGetInt32(out int rv)) nextRau = rv;
+					else if (rEl.ValueKind == System.Text.Json.JsonValueKind.String && int.TryParse(rEl.GetString(), out int rvs)) nextRau = rvs;
+				}
+				_data.SetBalances(nextCoins, nextRau, save: true);
+
+				if (balEl.TryGetProperty("gacha_tickets", out var gEl) && gEl.ValueKind == System.Text.Json.JsonValueKind.Number && gEl.TryGetInt32(out int nextTickets))
+				{
+					int diff = nextTickets - _data.GachaTickets;
+					if (diff != 0) _data.AddGachaTickets(diff);
+				}
+			}
+		}
+
+		if (_data != null)
+		{
+			MailInboxService.AddAdminNoticeMail(_data, title, body);
+		}
+
+		MobileUiHelper.ShowRightSlideActionBanner(
+			this,
+			title: title,
+			body: body,
+			primaryText: "Đã hiểu",
+			onPrimary: null,
+			secondaryText: null,
+			topOffset: 254f,
+			autoDismissSeconds: 12f);
 	}
 
 	private void OnRealtimeCustomInviteReceived(RealtimeCustomInviteDto invite)

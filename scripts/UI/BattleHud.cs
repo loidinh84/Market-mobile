@@ -3384,8 +3384,10 @@ public partial class BattleHud : CanvasLayer
 	private Texture2D LoadCachedTex(string path)
 	{
 		if (string.IsNullOrEmpty(path)) return null;
+		if (path.StartsWith(RemoteAssetCache.RemotePrefix, StringComparison.Ordinal))
+			return RemoteAssetCache.LoadTexture(path);
 		if (_texCache.TryGetValue(path, out var cached)) return cached;
-		var loaded = GD.Load<Texture2D>(path);
+		var loaded = RemoteAssetCache.LoadTexture(path);
 		_texCache[path] = loaded;
 		return loaded;
 	}

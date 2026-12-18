@@ -651,7 +651,7 @@ public partial class PreMatchPrepScreen : Control
 			}
 			else if (meta != null)
 			{
-				Texture2D tex = !string.IsNullOrEmpty(meta.IconPath) ? GD.Load<Texture2D>(meta.IconPath) : null;
+				Texture2D tex = !string.IsNullOrEmpty(meta.IconPath) ? RemoteAssetCache.LoadTexture(meta.IconPath) : null;
 				BuildSquadSlotContent(slotBtn, tex, meta.IconTint, isCharacter: false);
 
 				slotBtn.Pressed += () =>
@@ -925,7 +925,7 @@ public partial class PreMatchPrepScreen : Control
 			int owned = _data != null ? _data.GetItemQuantity(itemId) : 0;
 			bool equipped = IsItemInAnySlot(itemId);
 			bool usable = !equipped && !_selfLocked;
-			Texture2D tex = !string.IsNullOrEmpty(item.IconPath) ? GD.Load<Texture2D>(item.IconPath) : null;
+			Texture2D tex = !string.IsNullOrEmpty(item.IconPath) ? RemoteAssetCache.LoadTexture(item.IconPath) : null;
 
 			var card = new Button
 			{
@@ -1288,7 +1288,7 @@ public partial class PreMatchPrepScreen : Control
 			if (filled)
 			{
 				var meta = GameCatalog.FindConsumable(mateItemIds[i]);
-				var tex = meta != null && !string.IsNullOrEmpty(meta.IconPath) ? GD.Load<Texture2D>(meta.IconPath) : null;
+				var tex = meta != null && !string.IsNullOrEmpty(meta.IconPath) ? RemoteAssetCache.LoadTexture(meta.IconPath) : null;
 				if (tex != null)
 				{
 					var m = new MarginContainer();
@@ -1331,7 +1331,7 @@ public partial class PreMatchPrepScreen : Control
 		string itemId = _itemSlots[slotIndex];
 		var meta = GameCatalog.FindConsumable(itemId);
 		if (meta == null) return default;
-		Texture2D tex = !string.IsNullOrEmpty(meta.IconPath) ? GD.Load<Texture2D>(meta.IconPath) : null;
+		Texture2D tex = !string.IsNullOrEmpty(meta.IconPath) ? RemoteAssetCache.LoadTexture(meta.IconPath) : null;
 		return BeginCardDrag(source, "item", -1, itemId, slotIndex, tex, meta.IconTint, meta.Name, isCharacter: false);
 	}
 

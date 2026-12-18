@@ -773,6 +773,32 @@ public static class GameCatalog
 				};
 			}
 		}
+
+		if (dto.Config != null)
+		{
+			var remoteIconIds = RemoteAssetCache.SyncFromBootstrap(dto.Config);
+			for (int i = 0; i < Consumables.Length; i++)
+			{
+				var existing = Consumables[i];
+				RemoteAssetCache.RegisterFallback(existing.Id, existing.IconPath);
+				if (remoteIconIds.Contains(existing.Id))
+				{
+					Consumables[i] = new ConsumableItemMeta
+					{
+						Id = existing.Id,
+						Name = existing.Name,
+						Tag = existing.Tag,
+						Summary = existing.Summary,
+						Description = existing.Description,
+						Price = existing.Price,
+						Currency = existing.Currency,
+						IconPath = RemoteAssetCache.RemotePrefix + existing.Id,
+						IconTint = Colors.White,
+						IsConsumable = existing.IsConsumable
+					};
+				}
+			}
+		}
 	}
 
 	public static int GetSeasonDaysRemaining()

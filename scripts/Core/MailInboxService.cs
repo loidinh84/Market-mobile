@@ -221,6 +221,26 @@ public static class MailInboxService
 		return true;
 	}
 
+	public static void AddAdminNoticeMail(PlayerDataManager data, string title, string body)
+	{
+		EnsureLoaded(data);
+		var entry = new MailEntry
+		{
+			Id = $"admin_notice_{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}",
+			Title = string.IsNullOrWhiteSpace(title) ? "Thông báo từ Ban Quản Trị" : title.Trim(),
+			Sender = "Ban Quản Trị",
+			Category = MailCategory.System,
+			DateText = DateTime.Now.ToString("dd/MM/yyyy HH:mm"),
+			ExpiresInDays = 30,
+			Body = body ?? string.Empty,
+			Rewards = new List<MailRewardEntry>(),
+			IsRead = false,
+			IsClaimed = true
+		};
+		_mails.Insert(0, entry);
+		Save();
+	}
+
 	public static int DeleteAllReadMails(PlayerDataManager data)
 	{
 		EnsureLoaded(data);

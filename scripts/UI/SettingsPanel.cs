@@ -1290,8 +1290,10 @@ public partial class SettingsPanel : Control
 	private Texture2D LoadIcon(string path)
 	{
 		if (string.IsNullOrEmpty(path)) return null;
+		if (path.StartsWith(RemoteAssetCache.RemotePrefix, System.StringComparison.Ordinal))
+			return RemoteAssetCache.LoadTexture(path);
 		if (_iconCache.TryGetValue(path, out var cached)) return cached;
-		var tex = ResourceLoader.Load<Texture2D>(path);
+		var tex = RemoteAssetCache.LoadTexture(path);
 		_iconCache[path] = tex;
 		return tex;
 	}

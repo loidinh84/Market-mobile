@@ -254,6 +254,7 @@ public partial class RealtimeMatchClient : Node
 	public event Action<string, string, string> FriendRequestReceived;
 	public event Action<string, string, string> FriendRequestAccepted;
 	public event Action<JsonElement> MarketListingSold;
+	public event Action<JsonElement> AdminNoticeReceived;
 	public event Action<string, string, PlayMatchType, TeamMode, string, int, int, List<RealtimePlayerDto>> BattleCreated;
 	public event Action<string, string, List<int>, List<string>> BattlePrepSelectionReceived;
 	public event Action<string, string, int, int> BattleLoadoutProgress;
@@ -1376,6 +1377,10 @@ public partial class RealtimeMatchClient : Node
 
 			case "market_listing_sold":
 				MarketListingSold?.Invoke(payload.Clone());
+				break;
+
+			case "admin_notice":
+				AdminNoticeReceived?.Invoke(payload.Clone());
 				break;
 		}
 	}
