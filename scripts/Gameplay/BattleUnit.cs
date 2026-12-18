@@ -488,6 +488,7 @@ public partial class BattleUnit : Node2D
 		if (IsDead || freezeDuration <= 0f) return false;
 		if (_freezeImmunityTimer > 0.01f || _freezeTimer > 0.01f) return false;
 
+		AudioManager.Instance?.PlaySfx("freeze", -12f, 0.03f);
 		_freezeTimer = freezeDuration;
 		_freezeImmunityTimer = freezeDuration + Mathf.Max(1.0f, immunityDuration);
 		_chillStacks = 0;
@@ -1298,6 +1299,7 @@ public partial class BattleUnit : Node2D
 	private void Die()
 	{
 		if (IsDead) return;
+		AudioManager.Instance?.PlaySfx("poof", -15f, 0.10f);
 		IsDead = true;
 		if (_hpBar != null) _hpBar.Visible = false;
 		if (_nameLabel != null) _nameLabel.Visible = false;

@@ -889,6 +889,7 @@ public partial class MailModal : Control
 			MobileUiHelper.HapticMedium();
 			RefreshAll();
 			EmitSignal(SignalName.InboxUpdated);
+			AudioManager.Instance?.PlaySfx("reward", -10f, 0f);
 			EmitSignal(SignalName.RewardClaimed, summary);
 		}
 	}
@@ -901,6 +902,7 @@ public partial class MailModal : Control
 			MobileUiHelper.HapticMedium();
 			RefreshAll();
 			EmitSignal(SignalName.InboxUpdated);
+			AudioManager.Instance?.PlaySfx("reward", -10f, 0f);
 			EmitSignal(SignalName.RewardClaimed, summary);
 		}
 	}

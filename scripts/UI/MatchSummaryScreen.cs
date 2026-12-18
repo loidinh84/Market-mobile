@@ -99,6 +99,7 @@ public partial class MatchSummaryScreen : Control
 
 	public override void _Ready()
 	{
+		if (!_isHistoryMode) AudioManager.Instance?.PlayBgm("summary");
 		MobileUiHelper.ConfigureMobileBackNavigation(this);
 		MobileUiHelper.SetKeepScreenOn(false);
 		_data = PlayerDataManager.Instance ?? GetNodeOrNull<PlayerDataManager>("/root/PlayerDataManager");

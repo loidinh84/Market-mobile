@@ -3279,6 +3279,7 @@ public partial class LobbySocialDrawer : Control
 			senderId: evt.Message.SenderId,
 			senderAvatarStyleIndex: evt.Message.SenderAvatarStyleIndex);
 
+		if (!evt.Message.IsSelf) AudioManager.Instance?.PlaySfx("message", -14f, 0f);
 		bool viewingNow = Visible && _activeThreadId == friendId;
 		if (!evt.Message.IsSelf)
 		{

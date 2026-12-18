@@ -818,6 +818,7 @@ public partial class DailyLoginModal : Control
 			MobileUiHelper.HapticMedium();
 			_inspectedDay = claimedDay;
 			RefreshAll($"Nhận thành công quà Ngày {claimedDay}: {rewardSummary}!", new Color(0.54f, 1f, 0.72f));
+			AudioManager.Instance?.PlaySfx("reward", -10f, 0f);
 			EmitSignal(SignalName.RewardClaimed, claimedDay, rewardSummary);
 		}
 		else

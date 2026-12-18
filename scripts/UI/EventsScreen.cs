@@ -1544,6 +1544,7 @@ public partial class EventsScreen : Control
 
 	private void StartGachaCutsceneWithRewards(List<GachaRewardResult> rewards, bool fromHallReward)
 	{
+		AudioManager.Instance?.PlaySfx("chest", -10f, 0f);
 		GachaRarity highestRarity = GachaRarity.Common;
 		foreach (var r in rewards)
 		{
@@ -1841,6 +1842,7 @@ public partial class EventsScreen : Control
 			return;
 		}
 
+		AudioManager.Instance?.PlaySfx("reward", -10f, 0f);
 		if (_hallTitleLabel != null)
 		{
 			_hallTitleLabel.Text = highestRarity >= GachaRarity.Epic
@@ -2159,6 +2161,7 @@ public partial class EventsScreen : Control
 		if (_data.TryBuyGachaTickets(qty, currency))
 		{
 			MobileUiHelper.HapticMedium();
+			AudioManager.Instance?.PlaySfx("shop", -10f, 0f);
 			CloseBuyTicketModal();
 			ShowToast($"Đã đổi thành công +{qty} Vé Rương May Mắn!");
 		}
@@ -2184,6 +2187,7 @@ public partial class EventsScreen : Control
 			if (res.Success && res.Data != null)
 			{
 				MobileUiHelper.HapticMedium();
+				AudioManager.Instance?.PlaySfx("shop", -10f, 0f);
 				_data.ApplyServerBuyGachaTickets(res.Data, currency);
 				CloseBuyTicketModal();
 				ShowToast($"Đã đổi thành công +{quantity} Vé Rương May Mắn!");
@@ -2227,6 +2231,7 @@ public partial class EventsScreen : Control
 
 	private void OpenRewardModal(List<GachaRewardResult> rewards, bool allowMysteryFlip = true, string title = "Phần Quà Mở Rương")
 	{
+		AudioManager.Instance?.PlaySfx("reward", -10f, 0f);
 		if (_rewardModal == null || _rewardsGrid == null || _rewardItemScene == null) return;
 
 		if (_rewardTitleLabel != null)
@@ -2418,6 +2423,7 @@ public partial class EventsScreen : Control
 
 	private void FlipMysteryRewardCard(PanelContainer card, Control frontWrap, Control cardBack, bool slowDramatic = true)
 	{
+		AudioManager.Instance?.PlaySfx("flip", -10f, 0f);
 		card.PivotOffset = card.Size / 2f;
 		float baseY = card.Position.Y;
 		float outDur = slowDramatic ? 0.36f : 0.24f;

@@ -1947,6 +1947,7 @@ public partial class ShopScreen : Control
 		{
 			MobileUiHelper.HapticMedium();
 			RebuildGrid(animate: false);
+			if (entry.Kind != ShopEntryKind.Character) AudioManager.Instance?.PlaySfx("shop", -10f, 0f);
 			ShowToast(successToast);
 		}
 		else if (entry.Kind == ShopEntryKind.MarketTrade && entry.MarketListing != null)
@@ -2026,6 +2027,7 @@ public partial class ShopScreen : Control
 					MobileUiHelper.HapticMedium();
 					_data.ApplyServerSkinUnlock(res.Data, activeCurrency, autoEquip: true);
 					RebuildGrid(animate: false);
+					AudioManager.Instance?.PlaySfx("shop", -10f, 0f);
 					ShowToast($"Đã mở khóa và trang bị {entry.Name}!");
 				}
 				else if (res.StatusCode == 400)
@@ -2055,6 +2057,7 @@ public partial class ShopScreen : Control
 					MobileUiHelper.HapticMedium();
 					_data.ApplyServerItemBought(res.Data, activeCurrency);
 					RebuildGrid(animate: false);
+					AudioManager.Instance?.PlaySfx("shop", -10f, 0f);
 					ShowToast($"Đã mua {entry.Name} x{qty} (Đang có: x{_data.GetItemQuantity(entry.Id)})");
 				}
 				else if (res.StatusCode == 400)
@@ -2081,6 +2084,7 @@ public partial class ShopScreen : Control
 					_data.ApplyServerMarketListingBought(res.Data);
 					_serverMarketListings.RemoveAll(x => x.Id == listing.Id);
 					RebuildGrid(animate: false);
+					AudioManager.Instance?.PlaySfx("shop", -10f, 0f);
 					ShowToast($"Trao đổi thành công với {entry.Name}!");
 				}
 				else if (res.StatusCode == 400 && GetTradeAssetOwned(listing.GiveType, listing.GiveItemId) < listing.GiveAmount)
@@ -2154,6 +2158,7 @@ public partial class ShopScreen : Control
 
 	private void OpenFailModal(int price, string message, CurrencyType currency, string costTitle)
 	{
+		AudioManager.Instance?.PlaySfx("error", -10f, 0f);
 		if (_failModal == null) return;
 
 		int balance = GetBalance(currency);

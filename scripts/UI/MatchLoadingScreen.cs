@@ -87,6 +87,7 @@ public partial class MatchLoadingScreen : Control
 
 	public override void _Ready()
 	{
+		AudioManager.Instance?.PlayBgm("prep");
 		MobileUiHelper.ConfigureMobileBackNavigation(this);
 		MobileUiHelper.SetKeepScreenOn(true);
 

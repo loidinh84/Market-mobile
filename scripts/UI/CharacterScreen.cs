@@ -1981,6 +1981,7 @@ public partial class CharacterScreen : Control
 
     private void PlaySkinUnlockedEffects(string skinId)
     {
+        AudioManager.Instance?.PlaySfx("unlock", -10f, 0f);
         MobileUiHelper.HapticMedium();
         if (skinId == "hat_pink")
         {
@@ -2031,6 +2032,7 @@ public partial class CharacterScreen : Control
 
     private void OpenFailModal(int price, string message, CurrencyType currency = CurrencyType.Gold, string costTitle = "Giá mở khóa:", string titleOverride = null)
     {
+        AudioManager.Instance?.PlaySfx("error", -10f, 0f);
         if (_failModal == null) return;
 
         int balance = GetBalance(currency);
@@ -2680,6 +2682,7 @@ public partial class CharacterScreen : Control
 
     private void FinishUpgradeUiAfterSuccess()
     {
+        AudioManager.Instance?.PlaySfx("upgrade", -10f, 0f);
         MobileUiHelper.HapticMedium();
         if (_data != null)
         {

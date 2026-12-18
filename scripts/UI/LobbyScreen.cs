@@ -2538,6 +2538,7 @@ public partial class LobbyScreen : Control
 	private void OnRealtimeCustomInviteReceived(RealtimeCustomInviteDto invite)
 	{
 		if (invite == null) return;
+		AudioManager.Instance?.PlaySfx("message", -10f, 0f);
 		_pendingInviteCode = invite.RoomCode ?? string.Empty;
 		var map = GameCatalog.FindMap(invite.MapId);
 		string modeText = string.Equals(invite.TeamMode, "2v2", System.StringComparison.OrdinalIgnoreCase) ? "2 VS 2" : "1 VS 1";
