@@ -599,6 +599,9 @@ public sealed class MatchRewardsDto
 	public int RauDelta { get; set; }
 	public int ExpDelta { get; set; }
 	public int RpDelta { get; set; }
+	public bool PartyBonusApplied { get; set; }
+	public int PartyBonusCoins { get; set; }
+	public int PartyBonusExp { get; set; }
 }
 
 public sealed class MatchProgressionDto

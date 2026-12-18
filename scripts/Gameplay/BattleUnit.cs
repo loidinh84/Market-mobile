@@ -35,6 +35,12 @@ public partial class BattleUnit : Node2D
 	}
 
 	public bool IsAlly { get; private set; }
+	public int OwnerSlot { get; set; } = -1;
+	public int TeamId { get; set; } = 1;
+	public int LaneIndex { get; set; } = 0;
+	public float PathProgress { get; private set; } = 0f;
+	public bool UseDualLaneCurve { get; private set; } = false;
+	public bool IsLocalPlayerOwned { get; set; } = true;
 	public int NetUnitId { get; set; } = 0;
 	public int PendingClientSpawnId { get; set; } = 0;
 	public float PredictedSpawnTimeSec { get; set; } = 0f;
@@ -90,6 +96,12 @@ public partial class BattleUnit : Node2D
 	private float _attackCooldown = 0f;
 	private float _hitFlashTimer = 0f;
 	private float _laneY;
+	private UnitFootShadow _footShadow;
+	private Curve2D _laneCurve;
+	private float _laneLength;
+	private float _lateralOffsetY;
+	private bool _reverseDirection;
+	private bool FollowsLaneCurve => UseDualLaneCurve && !IsLooter;
 	private float _centerRoadY = 1152f;
 	private bool _isAttacking;
 
@@ -255,7 +267,8 @@ public partial class BattleUnit : Node2D
 			}
 
 			// Bóng tiếp đất mềm nằm phía sau đế giày (ZIndex = -1) giúp nhân vật bám mặt đường tự nhiên
-			_rig.AddChild(new UnitFootShadow { Name = "FootShadow", ZIndex = -1 });
+			_footShadow = new UnitFootShadow { Name = "FootShadow", ZIndex = -1, Unit = this };
+			_rig.AddChild(_footShadow);
 
 			_statusOverlay = new UnitStatusOverlay { Name = "StatusOverlay", ZIndex = 8 };
 			_rig.AddChild(_statusOverlay);
@@ -386,6 +399,48 @@ public partial class BattleUnit : Node2D
 		return finalDmg;
 	}
 
+	public void ConfigureOwnership(int ownerSlot, int teamId, bool isLocalPlayerOwned)
+	{
+		OwnerSlot = ownerSlot;
+		TeamId = teamId;
+		IsLocalPlayerOwned = isLocalPlayerOwned;
+		_footShadow?.QueueRedraw();
+	}
+
+	// Curve2D dùng tọa độ thế giới. Tiến độ luôn tính từ phía xuất phát của quân.
+	public void ConfigureLanePath(Curve2D curve, int laneIndex, bool reverseDirection, float initialProgress = 0f, float lateralOffsetY = 0f)
+	{
+		LaneIndex = Mathf.Clamp(laneIndex, 0, 1);
+		_laneCurve = curve;
+		_laneLength = curve?.GetBakedLength() ?? 0f;
+		_reverseDirection = reverseDirection;
+		_lateralOffsetY = lateralOffsetY;
+		UseDualLaneCurve = _laneLength > 0f && !IsLooter;
+		PathProgress = 0f;
+		if (FollowsLaneCurve) SetPathProgress(initialProgress);
+	}
+
+	private void SetPathProgress(float progress)
+	{
+		PathProgress = Mathf.Clamp(progress, 0f, 1f);
+		float offset = (_reverseDirection ? 1f - PathProgress : PathProgress) * _laneLength;
+		GlobalPosition = _laneCurve.SampleBaked(offset) + new Vector2(0f, _lateralOffsetY);
+	}
+
+	public void ApplyPathProgressSync(float progress)
+	{
+		if (!FollowsLaneCurve || IsDead || !float.IsFinite(progress)) return;
+		float target = Mathf.Clamp(progress, 0f, 1f);
+		float errorPx = Mathf.Abs(target - PathProgress) * _laneLength;
+		SetPathProgress(errorPx > 110f || errorPx < 0.5f ? target : Mathf.Lerp(PathProgress, target, 0.48f));
+	}
+
+	public void AdvancePathByPixels(float deltaPixels)
+	{
+		if (!FollowsLaneCurve || IsDead || !float.IsFinite(deltaPixels)) return;
+		SetPathProgress(PathProgress + deltaPixels / _laneLength);
+	}
+
 	public void ReconcileFromHostSnapshot(
 		float targetX,
 		float targetY,
@@ -398,16 +453,24 @@ public partial class BattleUnit : Node2D
 		if (IsDead) return;
 
 		Vector2 targetPos = new(targetX, targetY);
-		float dist = GlobalPosition.DistanceTo(targetPos);
-		if (dist > 110f)
+		if (FollowsLaneCurve)
 		{
-			GlobalPosition = targetPos;
+			float fraction = _laneCurve.GetClosestOffset(targetPos - new Vector2(0f, _lateralOffsetY)) / _laneLength;
+			ApplyPathProgressSync(_reverseDirection ? 1f - fraction : fraction);
 		}
-		else if (dist > 8f)
+		else
 		{
-			GlobalPosition = GlobalPosition.Lerp(targetPos, 0.48f);
+			float dist = GlobalPosition.DistanceTo(targetPos);
+			if (dist > 110f)
+			{
+				GlobalPosition = targetPos;
+			}
+			else if (dist > 8f)
+			{
+				GlobalPosition = GlobalPosition.Lerp(targetPos, 0.48f);
+			}
+			_laneY = targetY;
 		}
-		_laneY = targetY;
 
 		if (maxHp >= 40 && maxHp != MaxHp)
 		{
@@ -825,6 +888,11 @@ public partial class BattleUnit : Node2D
 			float speedMult = moveSpeedMult * slowFactor
 				* (1f + (_hasteTimer > 0.01f ? _hastePct * 0.45f : 0f))
 				* (1f + (IsInKillRush ? _killRushMoveBonusPct : 0f));
+			if (FollowsLaneCurve)
+			{
+				AdvancePathByPixels(MoveSpeed * speedMult * dt);
+				return;
+			}
 			float nextX = GlobalPosition.X + dir * MoveSpeed * speedMult * dt;
 			float nextY = Mathf.MoveToward(GlobalPosition.Y, _laneY, 90f * dt);
 			GlobalPosition = new Vector2(nextX, nextY);
@@ -1290,6 +1358,11 @@ public partial class BattleUnit : Node2D
 	public void ApplyKnockback(float pushDeltaX, float minX, float maxX)
 	{
 		if (IsDead) return;
+		if (FollowsLaneCurve)
+		{
+			AdvancePathByPixels(-Mathf.Abs(pushDeltaX));
+			return;
+		}
 		float targetX = Mathf.Clamp(GlobalPosition.X + pushDeltaX, minX, maxX);
 		var tw = CreateTween();
 		tw.TweenProperty(this, "global_position:x", targetX, 0.24f)
@@ -1399,10 +1472,17 @@ public partial class BattleUnit : Node2D
 
 	private sealed partial class UnitFootShadow : Node2D
 	{
+		public BattleUnit Unit { get; init; }
+
 		public override void _Draw()
 		{
 			DrawSetTransform(new Vector2(0f, 96f), 0f, new Vector2(1f, 0.34f));
 			DrawCircle(Vector2.Zero, 34f, new Color(0.05f, 0.03f, 0.02f, 0.24f));
+			if (Unit.OwnerSlot < 0) return;
+			Color ring = !Unit.IsAlly ? new Color(1.0f, 0.36f, 0.28f, 0.8f)
+				: Unit.IsLocalPlayerOwned ? new Color(0.20f, 0.78f, 1.0f, 0.9f)
+				: new Color(0.28f, 0.95f, 0.56f, 0.9f);
+			DrawArc(Vector2.Zero, 39f, 0f, Mathf.Tau, 48, ring, 3f, true);
 		}
 	}
 

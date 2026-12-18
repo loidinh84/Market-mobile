@@ -45,6 +45,9 @@ public sealed class MatchSummaryData
 	public int RauDelta { get; set; } = 0;
 	public int ExpDelta { get; set; } = 0;
 	public int RpDelta { get; set; } = 0;
+	public bool PartyBonusApplied { get; set; } = false;
+	public int PartyBonusCoins { get; set; } = 0;
+	public int PartyBonusExp { get; set; } = 0;
 
 	public int RankTierAfter { get; set; } = 0;
 	public int RankPointsAfter { get; set; } = 0;

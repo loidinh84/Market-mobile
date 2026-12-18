@@ -2435,10 +2435,10 @@ public partial class LobbyScreen : Control
 			return;
 		}
 
-		var map = GameCatalog.FindMap(rejoin.MapId);
-		string scenePath = !string.IsNullOrEmpty(map?.ScenePath)
-			? map.ScenePath
-			: "res://scenes/gameplay/map_01_market_village.tscn";
+		var rejoinTeamMode = _realtime != null
+			? _realtime.ActiveTeamMode
+			: (_data?.SelectedTeamMode ?? TeamMode.Solo1v1);
+		string scenePath = GameCatalog.GetScenePathForMode(rejoin.MapId, rejoinTeamMode);
 		if (_data != null)
 		{
 			_data.ActiveMatchScenePath = scenePath;

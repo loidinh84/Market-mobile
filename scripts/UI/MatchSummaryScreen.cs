@@ -46,12 +46,16 @@ public partial class MatchSummaryScreen : Control
 	private Label _expGainLabel;
 	private TextureProgressBar _expBar;
 
+	private VBoxContainer _rewardsVBox;
 	private Label _rewardsSectionTitle;
+	private PanelContainer _partyBonusBanner;
+	private Label _partyBonusLabel;
 	private Control _colUnitsHeader;
 	private Control _colKillsHeader;
 	private Control _colDamageHeader;
 	private Control _colMarketHeader;
 	private Control _colRankHeader;
+	private Control _colLikeHeaderSpacer;
 	private Control _coinsSlot;
 	private Control _rauSlot;
 	private Control _rankSlot;
@@ -69,6 +73,8 @@ public partial class MatchSummaryScreen : Control
 	private bool _isHistoryMode = false;
 	private MatchSummaryData _historySummaryOverride;
 	private Action _onHistoryBackCallback;
+	private readonly HashSet<string> _likedPlayerKeys = new(StringComparer.OrdinalIgnoreCase);
+	private string _likedMatchId = string.Empty;
 
 	/// <summary>
 	/// Cấu hình MatchSummaryScreen ở chế độ trang Chi tiết lịch sử trận đấu (toàn màn hình, bấm Quay lại trả về danh sách lịch sử).
@@ -268,6 +274,17 @@ public partial class MatchSummaryScreen : Control
 		_colDamageHeader = GetNodeOrNull<Control>("MainContent/TableHeaderBar/HeaderCols/ColDamage");
 		_colMarketHeader = GetNodeOrNull<Control>("MainContent/TableHeaderBar/HeaderCols/ColMarket");
 		_colRankHeader = GetNodeOrNull<Control>("MainContent/TableHeaderBar/HeaderCols/ColRank");
+		if (GetNodeOrNull<HBoxContainer>("MainContent/TableHeaderBar/HeaderCols") is HBoxContainer headerCols)
+		{
+			_colLikeHeaderSpacer = new Control
+			{
+				Name = "ColLikeSpacer",
+				CustomMinimumSize = new Vector2(56, 0),
+				Visible = false,
+				MouseFilter = MouseFilterEnum.Ignore
+			};
+			headerCols.AddChild(_colLikeHeaderSpacer);
+		}
 
 		_rankBadgeIcon = GetNodeOrNull<TextureRect>("MainContent/BottomCardsRow/RankCard/RankVBox/RankInfoRow/RankBadgeIcon");
 		_rankNameLabel = GetNodeOrNull<Label>("MainContent/BottomCardsRow/RankCard/RankVBox/RankInfoRow/RankTextVBox/RankNameLabel");
@@ -277,7 +294,9 @@ public partial class MatchSummaryScreen : Control
 		_expGainLabel = GetNodeOrNull<Label>("MainContent/BottomCardsRow/RankCard/RankVBox/ExpVBox/ExpHeaderRow/ExpGainLabel");
 		_expBar = GetNodeOrNull<TextureProgressBar>("MainContent/BottomCardsRow/RankCard/RankVBox/ExpVBox/ExpBar");
 
+		_rewardsVBox = GetNodeOrNull<VBoxContainer>("MainContent/BottomCardsRow/RewardsCard/RewardsVBox");
 		_rewardsSectionTitle = GetNodeOrNull<Label>("MainContent/BottomCardsRow/RewardsCard/RewardsVBox/SectionTitle");
+		BuildPartyBonusBanner();
 		_coinsSlot = GetNodeOrNull<Control>("MainContent/BottomCardsRow/RewardsCard/RewardsVBox/SlotsRow/CoinsSlot");
 		_rauSlot = GetNodeOrNull<Control>("MainContent/BottomCardsRow/RewardsCard/RewardsVBox/SlotsRow/RauSlot");
 		_rankSlot = GetNodeOrNull<Control>("MainContent/BottomCardsRow/RewardsCard/RewardsVBox/SlotsRow/RankSlot");
@@ -328,6 +347,12 @@ public partial class MatchSummaryScreen : Control
 	private void RenderSummary(MatchSummaryData summary, bool animateEntry)
 	{
 		if (summary == null) return;
+		string currentMatchId = summary.MatchId ?? string.Empty;
+		if (!string.Equals(_likedMatchId, currentMatchId, StringComparison.OrdinalIgnoreCase))
+		{
+			_likedMatchId = currentMatchId;
+			_likedPlayerKeys.Clear();
+		}
 		bool win = summary.Victory;
 
 		// 1. Header banner
@@ -382,6 +407,10 @@ public partial class MatchSummaryScreen : Control
 				: new List<MatchSummaryPlayerRow> { summary.OpponentRow };
 
 			bool isCompact = (allyRows.Count + enemyRows.Count) > 2;
+			bool is2v2 = isCompact
+				|| string.Equals(summary.TeamModeLabel, "2v2", StringComparison.OrdinalIgnoreCase)
+				|| string.Equals(summary.TeamModeLabel, "Duo2v2", StringComparison.OrdinalIgnoreCase);
+			if (_colLikeHeaderSpacer != null) _colLikeHeaderSpacer.Visible = is2v2;
 			ApplyCompactLayoutMode(isCompact);
 			_rowsVBox.AddThemeConstantOverride("separation", isCompact ? 5 : 16);
 
@@ -396,12 +425,12 @@ public partial class MatchSummaryScreen : Control
 				foreach (var row in allyRows)
 				{
 					bool gold = row.IsMvp || (!isCompact && row.IsSelf);
-					_rowsVBox.AddChild(BuildPlayerRow(row, gold ? mvpStyle : allyStyle, isGoldHighlight: gold, showSelfStar: row.IsSelf, isCompact: isCompact, showDetailStats: hasDetailStats, showRankCol: showRankCol));
+					_rowsVBox.AddChild(BuildPlayerRow(row, gold ? mvpStyle : allyStyle, isGoldHighlight: gold, showSelfStar: row.IsSelf, isCompact: isCompact, showDetailStats: hasDetailStats, showRankCol: showRankCol, showLikeAction: is2v2));
 				}
 				if (isCompact) _rowsVBox.AddChild(BuildTeamDivider("ĐỘI ĐỊCH · THẤT BẠI", new Color(1.0f, 0.56f, 0.52f, 0.95f)));
 				foreach (var row in enemyRows)
 				{
-					_rowsVBox.AddChild(BuildPlayerRow(row, isCompact ? enemyStyle : _styleRowNormal, isGoldHighlight: false, showSelfStar: false, isCompact: isCompact, showDetailStats: hasDetailStats, showRankCol: showRankCol));
+					_rowsVBox.AddChild(BuildPlayerRow(row, isCompact ? enemyStyle : _styleRowNormal, isGoldHighlight: false, showSelfStar: false, isCompact: isCompact, showDetailStats: hasDetailStats, showRankCol: showRankCol, showLikeAction: is2v2));
 				}
 			}
 			else
@@ -410,14 +439,14 @@ public partial class MatchSummaryScreen : Control
 				foreach (var row in enemyRows)
 				{
 					bool gold = row.IsMvp && isCompact;
-					_rowsVBox.AddChild(BuildPlayerRow(row, gold ? mvpStyle : enemyStyle, isGoldHighlight: gold, showSelfStar: false, isCompact: isCompact, showDetailStats: hasDetailStats, showRankCol: showRankCol));
+					_rowsVBox.AddChild(BuildPlayerRow(row, gold ? mvpStyle : enemyStyle, isGoldHighlight: gold, showSelfStar: false, isCompact: isCompact, showDetailStats: hasDetailStats, showRankCol: showRankCol, showLikeAction: is2v2));
 				}
 				if (isCompact) _rowsVBox.AddChild(BuildTeamDivider("ĐỘI TA · THẤT BẠI", new Color(0.48f, 0.92f, 0.90f, 1f)));
 				foreach (var row in allyRows)
 				{
 					// Ở 2v2, Đội Ta luôn dùng sắc xanh ngọc để phân tách rõ 2 phe thay vì trùng màu đỏ của Đội Địch
 					var rowStyle = isCompact ? allyStyle : (row.IsSelf ? defeatSelfStyle : enemyStyle);
-					_rowsVBox.AddChild(BuildPlayerRow(row, rowStyle, isGoldHighlight: false, showSelfStar: row.IsSelf, isCompact: isCompact, showDetailStats: hasDetailStats, showRankCol: showRankCol));
+					_rowsVBox.AddChild(BuildPlayerRow(row, rowStyle, isGoldHighlight: false, showSelfStar: row.IsSelf, isCompact: isCompact, showDetailStats: hasDetailStats, showRankCol: showRankCol, showLikeAction: is2v2));
 				}
 			}
 		}
@@ -467,6 +496,18 @@ public partial class MatchSummaryScreen : Control
 		if (_rewardsSectionTitle != null)
 		{
 			_rewardsSectionTitle.Text = win ? "Phần thưởng chiến thắng" : "Phần thưởng an ủi";
+		}
+		bool is2v2Rewards = _isCompactSummaryLayout
+			|| string.Equals(summary.TeamModeLabel, "2v2", StringComparison.OrdinalIgnoreCase)
+			|| string.Equals(summary.TeamModeLabel, "Duo2v2", StringComparison.OrdinalIgnoreCase);
+		bool showPartyBonus = summary.PartyBonusApplied && is2v2Rewards;
+		if (_partyBonusBanner != null)
+		{
+			_partyBonusBanner.Visible = showPartyBonus;
+		}
+		if (showPartyBonus && _partyBonusLabel != null)
+		{
+			_partyBonusLabel.Text = $"🤝 Thưởng Tổ Đội Bạn Bè: +20% Vàng (+{Mathf.Max(0, summary.PartyBonusCoins)}) · +15% EXP (+{Mathf.Max(0, summary.PartyBonusExp)})";
 		}
 		if (_coinsSlot != null) _coinsSlot.Visible = summary.CoinsDelta != 0 || (summary.RauDelta == 0 && !showRankCol);
 		if (_rauSlot != null) _rauSlot.Visible = summary.RauDelta != 0;
@@ -524,6 +565,7 @@ public partial class MatchSummaryScreen : Control
 	{
 		_isCompactSummaryLayout = isCompact;
 		_mainContent?.AddThemeConstantOverride("separation", isCompact ? 10 : 16);
+		_rewardsVBox?.AddThemeConstantOverride("separation", isCompact ? 8 : 14);
 		if (_tableHeaderBar != null)
 		{
 			_tableHeaderBar.CustomMinimumSize = new Vector2(0, isCompact ? 50 : 62);
@@ -600,7 +642,7 @@ public partial class MatchSummaryScreen : Control
 		return row;
 	}
 
-	private Control BuildPlayerRow(MatchSummaryPlayerRow row, StyleBoxTexture rowStyle, bool isGoldHighlight, bool showSelfStar, bool isCompact = false, bool showDetailStats = true, bool showRankCol = true)
+	private Control BuildPlayerRow(MatchSummaryPlayerRow row, StyleBoxTexture rowStyle, bool isGoldHighlight, bool showSelfStar, bool isCompact = false, bool showDetailStats = true, bool showRankCol = true, bool showLikeAction = false)
 	{
 		var panel = new PanelContainer
 		{
@@ -825,7 +867,151 @@ public partial class MatchSummaryScreen : Control
 			}
 		}
 
+		if (showLikeAction)
+		{
+			if (row.IsSelf)
+			{
+				hbox.AddChild(new Control
+				{
+					CustomMinimumSize = new Vector2(56, 0),
+					MouseFilter = MouseFilterEnum.Ignore
+				});
+			}
+			else
+			{
+				hbox.AddChild(BuildLikeActionCell(row));
+			}
+		}
+
 		return panel;
+	}
+
+	private void BuildPartyBonusBanner()
+	{
+		if (_rewardsVBox == null) return;
+		_partyBonusBanner = new PanelContainer
+		{
+			Name = "PartyBonusBanner",
+			Visible = false,
+			SizeFlagsHorizontal = SizeFlags.ExpandFill,
+			MouseFilter = MouseFilterEnum.Ignore
+		};
+		_partyBonusBanner.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+		{
+			BgColor = new Color(0.32f, 0.21f, 0.04f, 0.88f),
+			BorderColor = new Color(1.0f, 0.84f, 0.34f, 0.88f),
+			BorderWidthLeft = 2,
+			BorderWidthTop = 2,
+			BorderWidthRight = 2,
+			BorderWidthBottom = 2,
+			CornerRadiusTopLeft = 10,
+			CornerRadiusTopRight = 10,
+			CornerRadiusBottomRight = 10,
+			CornerRadiusBottomLeft = 10,
+			ContentMarginLeft = 12,
+			ContentMarginRight = 12,
+			ContentMarginTop = 4,
+			ContentMarginBottom = 4
+		});
+
+		_partyBonusLabel = new Label
+		{
+			HorizontalAlignment = HorizontalAlignment.Center,
+			VerticalAlignment = VerticalAlignment.Center,
+			AutowrapMode = TextServer.AutowrapMode.WordSmart,
+			SizeFlagsHorizontal = SizeFlags.ExpandFill,
+			MouseFilter = MouseFilterEnum.Ignore
+		};
+		if (OrcishFont != null) _partyBonusLabel.AddThemeFontOverride("font", OrcishFont);
+		_partyBonusLabel.AddThemeFontSizeOverride("font_size", 18);
+		_partyBonusLabel.AddThemeColorOverride("font_color", new Color(1.0f, 0.90f, 0.52f, 1f));
+		_partyBonusLabel.AddThemeColorOverride("font_outline_color", new Color(0.24f, 0.12f, 0.01f, 0.92f));
+		_partyBonusLabel.AddThemeConstantOverride("outline_size", 3);
+		_partyBonusBanner.AddChild(_partyBonusLabel);
+		_rewardsVBox.AddChild(_partyBonusBanner);
+	}
+
+	private Control BuildLikeActionCell(MatchSummaryPlayerRow row)
+	{
+		var wrap = new CenterContainer
+		{
+			CustomMinimumSize = new Vector2(56, 0),
+			SizeFlagsVertical = SizeFlags.ShrinkCenter
+		};
+
+		string likeKey = !string.IsNullOrWhiteSpace(row.PlayerId)
+			? row.PlayerId
+			: $"{row.Team}:{row.DisplayName}";
+		string targetName = string.IsNullOrWhiteSpace(row.DisplayName) ? "người chơi" : row.DisplayName;
+		bool alreadyLiked = _likedPlayerKeys.Contains(likeKey);
+
+		var likeBtn = new Button
+		{
+			Text = "👍",
+			CustomMinimumSize = new Vector2(48, 42),
+			SizeFlagsVertical = SizeFlags.ShrinkCenter,
+			FocusMode = FocusModeEnum.None,
+			MouseDefaultCursorShape = CursorShape.PointingHand
+		};
+		if (OrcishFont != null) likeBtn.AddThemeFontOverride("font", OrcishFont);
+		likeBtn.AddThemeFontSizeOverride("font_size", 20);
+		likeBtn.AddThemeColorOverride("font_color", new Color(0.95f, 0.98f, 0.99f, 0.96f));
+		likeBtn.AddThemeColorOverride("font_hover_color", new Color(1.0f, 0.94f, 0.72f, 1f));
+		likeBtn.AddThemeColorOverride("font_pressed_color", new Color(1.0f, 0.92f, 0.62f, 1f));
+
+		static StyleBoxFlat MakeLikeStyle(Color bg, Color border, int borderWidth = 1) => new()
+		{
+			BgColor = bg,
+			BorderColor = border,
+			BorderWidthLeft = borderWidth,
+			BorderWidthTop = borderWidth,
+			BorderWidthRight = borderWidth,
+			BorderWidthBottom = borderWidth,
+			CornerRadiusTopLeft = 10,
+			CornerRadiusTopRight = 10,
+			CornerRadiusBottomRight = 10,
+			CornerRadiusBottomLeft = 10,
+			ContentMarginLeft = 4,
+			ContentMarginRight = 4,
+			ContentMarginTop = 2,
+			ContentMarginBottom = 2
+		};
+
+		likeBtn.AddThemeStyleboxOverride("normal", MakeLikeStyle(new Color(0.06f, 0.18f, 0.24f, 0.72f), new Color(0.74f, 0.88f, 0.92f, 0.42f)));
+		likeBtn.AddThemeStyleboxOverride("hover", MakeLikeStyle(new Color(0.12f, 0.28f, 0.34f, 0.86f), new Color(1.0f, 0.86f, 0.42f, 0.78f)));
+		likeBtn.AddThemeStyleboxOverride("pressed", MakeLikeStyle(new Color(0.42f, 0.28f, 0.06f, 0.90f), new Color(1.0f, 0.90f, 0.52f, 0.95f), 2));
+
+		static void ApplyLikedVisual(Button btn)
+		{
+			var likedStyle = MakeLikeStyle(new Color(0.84f, 0.58f, 0.12f, 0.95f), new Color(1.0f, 0.92f, 0.58f, 1f), 2);
+			btn.AddThemeStyleboxOverride("normal", likedStyle);
+			btn.AddThemeStyleboxOverride("hover", likedStyle);
+			btn.AddThemeStyleboxOverride("pressed", likedStyle);
+			btn.AddThemeStyleboxOverride("disabled", likedStyle);
+			btn.AddThemeColorOverride("font_color", new Color(1.0f, 0.97f, 0.84f, 1f));
+			btn.AddThemeColorOverride("font_disabled_color", new Color(1.0f, 0.97f, 0.84f, 1f));
+			btn.Disabled = true;
+			btn.MouseDefaultCursorShape = CursorShape.Arrow;
+		}
+
+		if (alreadyLiked)
+		{
+			ApplyLikedVisual(likeBtn);
+		}
+		else
+		{
+			likeBtn.Pressed += () =>
+			{
+				if (!_likedPlayerKeys.Add(likeKey)) return;
+				MobileUiHelper.HapticLight();
+				ApplyLikedVisual(likeBtn);
+				MobileUiHelper.ShowCenterToast(this, $"👍 Đã gửi lượt thích tới {targetName}!", 1.8f);
+			};
+			UIButtonHelper.AttachBounceEffect(likeBtn);
+		}
+
+		wrap.AddChild(likeBtn);
+		return wrap;
 	}
 
 	private static Label CreateStatCell(string text, float width, int fontSize, bool isGoldHighlight)

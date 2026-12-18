@@ -2911,6 +2911,9 @@ public partial class PlayerDataManager : Node
                 LastMatchSummary.RauDelta = dto.Rewards.RauDelta;
                 LastMatchSummary.ExpDelta = dto.Rewards.ExpDelta;
                 LastMatchSummary.RpDelta = dto.Rewards.RpDelta;
+                LastMatchSummary.PartyBonusApplied = dto.Rewards.PartyBonusApplied;
+                LastMatchSummary.PartyBonusCoins = Mathf.Max(0, dto.Rewards.PartyBonusCoins);
+                LastMatchSummary.PartyBonusExp = Mathf.Max(0, dto.Rewards.PartyBonusExp);
                 if (LastMatchSummary.SelfRow != null)
                 {
                     LastMatchSummary.SelfRow.RankPointsDelta = dto.Rewards.RpDelta;

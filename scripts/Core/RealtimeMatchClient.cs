@@ -46,6 +46,7 @@ public sealed class RealtimePlayerDto
 	public int RankTier { get; set; }
 	public int RankPoints { get; set; }
 	public int Team { get; set; }
+	public int SlotIndex { get; set; } = -1;
 	public bool IsHost { get; set; }
 	public bool IsReady { get; set; }
 	public RealtimePlayerLoadoutDto Loadout { get; set; }
@@ -596,6 +597,24 @@ public partial class RealtimeMatchClient : Node
 		{
 			action,
 			data = data ?? new { }
+		});
+	}
+
+	public void SendTeamPing(string pingType, Vector2 worldPos)
+	{
+		SendBattleAction("team_ping", new Dictionary<string, object>
+		{
+			["pingType"] = pingType ?? "",
+			["x"] = worldPos.X,
+			["y"] = worldPos.Y
+		});
+	}
+
+	public void SendSticker(string stickerId)
+	{
+		SendBattleAction("sticker", new Dictionary<string, object>
+		{
+			["stickerId"] = stickerId ?? ""
 		});
 	}
 
@@ -1232,10 +1251,10 @@ public partial class RealtimeMatchClient : Node
 					var data = PlayerDataManager.Instance;
 					if (data != null)
 					{
-						var map = GameCatalog.FindMap(ActiveMapId);
-						if (map != null && !string.IsNullOrEmpty(map.ScenePath))
+						string scenePath = GameCatalog.GetScenePathForMode(ActiveMapId, ActiveTeamMode);
+						if (!string.IsNullOrEmpty(scenePath))
 						{
-							data.ActiveMatchScenePath = map.ScenePath;
+							data.ActiveMatchScenePath = scenePath;
 						}
 						var selfPlayer = ActivePlayers.Find(p => !string.IsNullOrEmpty(SelfPlayerId) && p.Id == SelfPlayerId);
 						if (selfPlayer?.Loadout != null)
@@ -1400,6 +1419,11 @@ public partial class RealtimeMatchClient : Node
 
 		data.SetMatchConfiguration(ActivePlayType, ActiveTeamMode, ActiveMapId, data.SelectedBotDifficulty,
 			specCount, matchMins, startRed, startWhite, allowCons, isPriv, syncToServer: false);
+		string scenePath = GameCatalog.GetScenePathForMode(ActiveMapId, ActiveTeamMode);
+		if (!string.IsNullOrEmpty(scenePath))
+		{
+			data.ActiveMatchScenePath = scenePath;
+		}
 	}
 
 	private static int ReadCustomInt(Dictionary<string, JsonElement> cfg, string key, string legacyKey, int fallback)
