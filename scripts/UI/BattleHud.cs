@@ -56,6 +56,9 @@ public sealed class BattleBuffView
 /// </summary>
 public partial class BattleHud : CanvasLayer
 {
+	public event Action<int> LaneSwitchRequested;
+	public event Action<string> QuickPingRequested;
+	public event Action<string> QuickStickerRequested;
 	public event Action<int> CharacterSlotPressed;
 	public event Action<int> ItemSlotPressed;
 	public event Action<string> UpgradePressed;
@@ -1673,6 +1676,249 @@ public partial class BattleHud : CanvasLayer
 		}
 	}
 
+	private static readonly Color TeamInk = new("3a1d10");
+	private static readonly Color TeamCream = new("fff0c2");
+	private static readonly Dictionary<string, string> PingLabels = new()
+	{
+		["push_top"] = "Đẩy Làn Trên!",
+		["push_bottom"] = "Đẩy Làn Dưới!",
+		["defend_base"] = "Cứu Chợ!",
+		["all_out"] = "Xả Hàng!"
+	};
+
+	private Control _teamHud, _laneBar;
+	private Button _topButton, _bottomButton;
+	private Label _mateName, _mateCount, _pingSender, _pingMessage;
+	private TextureRect _mateAvatar;
+	private string _mateAvatarPath;
+	private Panel _aiBadge, _pingMenu, _stickerMenu, _pingToast;
+	private Tween _toastTween;
+	private readonly Panel[] _bubbles = new Panel[2];
+	private readonly TextureRect[] _bubbleIcons = new TextureRect[2];
+	private readonly Label[] _bubbleNames = new Label[2];
+	private readonly Tween[] _bubbleTweens = new Tween[2];
+
+	private static T PlaceTeamControl<T>(Control parent, T node, Rect2 rect, float anchor = 0f) where T : Control
+	{
+		parent.AddChild(node);
+		node.AnchorLeft = node.AnchorRight = anchor;
+		node.OffsetLeft = rect.Position.X;
+		node.OffsetRight = rect.End.X;
+		node.OffsetTop = rect.Position.Y;
+		node.OffsetBottom = rect.End.Y;
+		return node;
+	}
+
+	private static Panel TeamPanel(Control parent, Rect2 rect, float anchor = 0f, string fill = "754122")
+	{
+		var panel = new Panel { MouseFilter = Control.MouseFilterEnum.Ignore };
+		panel.AddThemeStyleboxOverride("panel", MakeFlatBox(new Color(fill), TeamInk, 4, 20, 0, 0));
+		return PlaceTeamControl(parent, panel, rect, anchor);
+	}
+
+	private static Label TeamLabel(Control parent, string text, Rect2 rect, int size)
+	{
+		var label = MakeLabel(text, TeamCream, size, 3, useBodyFont: true);
+		label.HorizontalAlignment = HorizontalAlignment.Center;
+		label.VerticalAlignment = VerticalAlignment.Center;
+		label.ClipText = true;
+		label.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+		label.MaxLinesVisible = 1;
+		return PlaceTeamControl(parent, label, rect);
+	}
+
+	private static TextureRect TeamIcon(Control parent, Rect2 rect) => PlaceTeamControl(parent, new TextureRect
+	{
+		ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+		StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+		MouseFilter = Control.MouseFilterEnum.Ignore
+	}, rect);
+
+	private static Button TeamButton(Control parent, string text, Rect2 rect, Action action, float anchor = 0f)
+	{
+		var button = new Button { Text = text, FocusMode = Control.FocusModeEnum.None };
+		if (BodyFont != null) button.AddThemeFontOverride("font", BodyFont);
+		button.AddThemeFontSizeOverride("font_size", 22);
+		var normal = MakeFlatBox(TeamCream, TeamInk, 4, 24, 4, 0);
+		var pressed = MakeFlatBox(new Color("ffbd37"), TeamInk, 5, 24, 4, 0);
+		foreach (string state in new[] { "normal", "hover", "pressed", "hover_pressed" })
+		{
+			button.AddThemeStyleboxOverride(state, state.Contains("pressed") ? pressed : normal);
+			button.AddThemeColorOverride(state == "normal" ? "font_color" : $"font_{state}_color", TeamInk);
+		}
+		button.Pressed += action;
+		return PlaceTeamControl(parent, button, rect, anchor);
+	}
+
+	private void BuildTeamHud()
+	{
+		var mate = TeamPanel(_teamHud, new Rect2(20, 114, 352, 88));
+		_mateAvatar = TeamIcon(mate, new Rect2(10, 10, 68, 68));
+		_mateAvatar.Texture = TexAvatar;
+		_mateName = TeamLabel(mate, "Đồng đội", new Rect2(82, 5, 258, 37), 24);
+		_mateCount = TeamLabel(mate, "Quân: –", new Rect2(78, 42, 130, 36), 20);
+		_aiBadge = TeamPanel(mate, new Rect2(208, 42, 136, 38), fill: "ef8024");
+		TeamLabel(_aiBadge, "AI Tiếp Quản", new Rect2(4, 0, 128, 38), 17);
+		_aiBadge.Hide();
+
+		_laneBar = PlaceTeamControl(_teamHud, new Control { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore }, new Rect2(20, 212, 352, 64));
+		_topButton = TeamButton(_laneBar, "▲ Làn Trên", new Rect2(0, 0, 172, 64), () => LaneSwitchRequested?.Invoke(0));
+		_bottomButton = TeamButton(_laneBar, "▼ Làn Dưới", new Rect2(180, 0, 172, 64), () => LaneSwitchRequested?.Invoke(1));
+		_topButton.ToggleMode = _bottomButton.ToggleMode = true;
+		_topButton.ButtonGroup = _bottomButton.ButtonGroup = new ButtonGroup();
+
+		TeamButton(_teamHud, "Ping nhanh", new Rect2(-368, 224, 172, 64), () => ToggleTeamMenu(_pingMenu), 1f);
+		TeamButton(_teamHud, "Sticker", new Rect2(-188, 224, 172, 64), () => ToggleTeamMenu(_stickerMenu), 1f);
+		_pingMenu = TeamPanel(_teamHud, new Rect2(-368, 298, 352, 158), 1f);
+		_pingMenu.Hide();
+		int index = 0;
+		foreach (var ping in PingLabels)
+		{
+			TeamButton(_pingMenu, ping.Value, new Rect2(10 + index % 2 * 170, 10 + index / 2 * 73, 162, 65), () =>
+			{
+				_pingMenu.Hide();
+				QuickPingRequested?.Invoke(ping.Key);
+			});
+			index++;
+		}
+		_stickerMenu = TeamPanel(_teamHud, new Rect2(-416, 298, 400, 272), 1f);
+		_stickerMenu.Hide();
+
+		_pingToast = TeamPanel(_teamHud, new Rect2(-255, 256, 510, 58), 0.5f, "502b1a");
+		_pingSender = TeamLabel(_pingToast, "", new Rect2(12, 0, 230, 58), 23);
+		_pingMessage = TeamLabel(_pingToast, "", new Rect2(242, 0, 256, 58), 27);
+		_pingToast.Hide();
+		for (int i = 0; i < 2; i++)
+		{
+			var bubble = TeamPanel(_teamHud, new Rect2(i == 0 ? 386 : -608, 150, 180, 156), i, i == 0 ? "366772" : "9e4029");
+			bubble.PivotOffset = bubble.Size * 0.5f;
+			bubble.Hide();
+			_bubbles[i] = bubble;
+			_bubbleIcons[i] = TeamIcon(bubble, new Rect2(32, 4, 116, 116));
+			_bubbleNames[i] = TeamLabel(bubble, "", new Rect2(8, 114, 164, 38), 21);
+		}
+	}
+
+	private void ToggleTeamMenu(Panel menu)
+	{
+		bool open = !menu.Visible;
+		_pingMenu.Hide();
+		_stickerMenu.Hide();
+		if (!open) return;
+		if (menu == _stickerMenu && menu.GetChildCount() == 0) BuildStickerTray();
+		menu.Show();
+	}
+
+	private void BuildStickerTray()
+	{
+		var tabs = new ButtonGroup();
+		var pages = new List<Control>();
+		int tabWidth = 384 / Math.Max(1, GameCatalog.StickerPacks.Length);
+		foreach (var pack in GameCatalog.StickerPacks)
+		{
+			var page = PlaceTeamControl(_stickerMenu, new Control { Visible = pages.Count == 0 }, new Rect2(12, 74, 376, 186));
+			var tab = TeamButton(_stickerMenu, pack.Name, new Rect2(12 + pages.Count * tabWidth, 10, tabWidth - 8, 54), () =>
+			{
+				foreach (var other in pages) other.Visible = other == page;
+			});
+			tab.AddThemeFontSizeOverride("font_size", 18);
+			tab.ToggleMode = true;
+			tab.ButtonGroup = tabs;
+			tab.ButtonPressed = page.Visible;
+			pages.Add(page);
+			int i = 0;
+			foreach (var sticker in pack.Items)
+			{
+				var button = TeamButton(page, "", new Rect2(i % 4 * 96, i / 4 * 96, 88, 88), () =>
+				{
+					_stickerMenu.Hide();
+					QuickStickerRequested?.Invoke(sticker.Id);
+				});
+				button.TooltipText = sticker.Label;
+				TeamIcon(button, new Rect2(5, 5, 78, 78)).Texture = GD.Load<Texture2D>(sticker.TexturePath);
+				i++;
+			}
+		}
+	}
+
+	public void Configure2v2Mode(bool is2v2, bool hasDualLanes, int initialLane = 0)
+	{
+		if (_teamHud == null) return;
+		if (!is2v2 || !hasDualLanes) _minimap?.ResetTeamOverlay();
+		if (is2v2 && _mateName == null) BuildTeamHud();
+		_teamHud.Visible = is2v2;
+		if (_mateName == null) return;
+		_laneBar.Visible = is2v2 && hasDualLanes;
+		UpdateSelectedLane(initialLane);
+		_pingMenu.Hide();
+		_stickerMenu.Hide();
+		_pingToast.Hide();
+		_toastTween?.Kill();
+		for (int i = 0; i < _bubbles.Length; i++)
+		{
+			_bubbleTweens[i]?.Kill();
+			_bubbles[i].Hide();
+		}
+	}
+
+	public void UpdateSelectedLane(int laneIndex)
+	{
+		if (_topButton == null) return;
+		_topButton.ButtonPressed = laneIndex != 1;
+		_bottomButton.ButtonPressed = laneIndex == 1;
+	}
+
+	public void UpdateTeammateStatus(string displayName, int activeUnits, int maxUnits, bool isAiTakeover, string avatarInfo)
+	{
+		if (_teamHud?.Visible != true) return;
+		_mateName.Text = string.IsNullOrWhiteSpace(displayName) ? "Đồng đội" : displayName;
+		_mateCount.Text = $"Quân: {activeUnits}/{maxUnits}";
+		_aiBadge.Visible = isAiTakeover;
+		if (_mateAvatarPath == avatarInfo) return;
+		_mateAvatarPath = avatarInfo;
+		_mateAvatar.Texture = TexAvatar;
+		foreach (var avatar in PlayerAvatarCatalog.Avatars)
+		{
+			if (avatar.TexturePath != avatarInfo) continue;
+			_mateAvatar.Texture = PlayerAvatarCatalog.GetTexture(avatar.Index) ?? TexAvatar;
+			break;
+		}
+	}
+
+	public void ShowTacticalPing(string pingType, string senderName, Vector2 worldPos, int senderSlot)
+	{
+		if (_teamHud?.Visible != true || pingType == null || !PingLabels.TryGetValue(pingType, out var message)) return;
+		_minimap?.ShowTacticalPing(pingType, worldPos);
+		AudioManager.Instance?.PlaySliderPing();
+		_pingSender.Text = string.IsNullOrWhiteSpace(senderName) ? $"Người chơi {senderSlot + 1}" : senderName;
+		_pingMessage.Text = message;
+		_pingMessage.AddThemeColorOverride("font_color", BattleMinimap.PingColor(pingType));
+		_toastTween?.Kill();
+		_pingToast.Show();
+		_toastTween = CreateTween();
+		_toastTween.TweenInterval(3.0);
+		_toastTween.TweenCallback(Callable.From(_pingToast.Hide));
+	}
+
+	public void ShowStickerBubble(string stickerId, string senderName, int senderSlot, int senderTeam)
+	{
+		if (_teamHud?.Visible != true) return;
+		var sticker = GameCatalog.FindSticker(stickerId);
+		if (sticker == null) return;
+		int localTeam = GetParent() is BattleMatchController match ? match.LocalSlotIndex / 2 + 1 : 1;
+		int side = senderTeam == localTeam ? 0 : 1;
+		var bubble = _bubbles[side];
+		_bubbleIcons[side].Texture = GD.Load<Texture2D>(sticker.TexturePath);
+		_bubbleNames[side].Text = string.IsNullOrWhiteSpace(senderName) ? $"Người chơi {senderSlot + 1}" : senderName;
+		_bubbleTweens[side]?.Kill();
+		bubble.Scale = Vector2.One * 0.72f;
+		bubble.Show();
+		var tween = _bubbleTweens[side] = CreateTween();
+		tween.TweenProperty(bubble, "scale", Vector2.One, 0.2).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+		tween.TweenInterval(2.6);
+		tween.TweenCallback(Callable.From(bubble.Hide));
+	}
+
 	private void BuildHudTree()
 	{
 		_root = new Control
@@ -1690,6 +1936,9 @@ public partial class BattleHud : CanvasLayer
 		BuildOffscreenEdgeAlerts();
 		BuildBottomLeftRadishTray();
 		BuildBottomCenterCharacterDock();
+		_teamHud = new Control { Name = "TeamHud", Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
+		_root.AddChild(_teamHud);
+		_teamHud.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
 		BuildBottomRightUpgradeAndItems();
 
 		// Lớp hiệu ứng nổi (tờ Tiền Lẻ rơi và bay vào ví góc trên trái)

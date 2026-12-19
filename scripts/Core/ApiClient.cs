@@ -599,6 +599,9 @@ public sealed class MatchRewardsDto
 	public int RauDelta { get; set; }
 	public int ExpDelta { get; set; }
 	public int RpDelta { get; set; }
+	public bool PartyBonusApplied { get; set; }
+	public int PartyBonusCoins { get; set; }
+	public int PartyBonusExp { get; set; }
 }
 
 public sealed class MatchProgressionDto
@@ -712,9 +715,22 @@ public sealed class MatchHistoryPageDto
 	public PaginationDto Pagination { get; set; }
 }
 
+public sealed class MatchLikeResultDto
+{
+	public string MatchId { get; set; } = string.Empty;
+	public string TargetPlayerId { get; set; } = string.Empty;
+	public bool AlreadyLiked { get; set; }
+	public int AffinityDelta { get; set; }
+	public int AffinityPoints { get; set; }
+	public int AffinityLevel { get; set; }
+	public List<int> NewlyUnlockedFrameIndices { get; set; } = new();
+}
+
 public sealed class FriendPeerDto
 {
 	public string PlayerId { get; set; }
+	public int AffinityPoints { get; set; }
+	public int AffinityLevel { get; set; }
 	public string PlayerCode { get; set; }
 	public string DisplayName { get; set; }
 	public int AvatarStyleIndex { get; set; }
@@ -1444,6 +1460,11 @@ public partial class ApiClient : Node
 	{
 		object payload = summary != null ? new { result, summary } : new { result };
 		return SendAuthorizedAsync<FinishMatchResultDto>(HttpMethod.Post, $"/api/matches/{matchId}/finish", payload);
+	}
+
+	public Task<ApiResult<MatchLikeResultDto>> LikeMatchPlayerAsync(string matchId, string targetPlayerId)
+	{
+		return SendAuthorizedAsync<MatchLikeResultDto>(HttpMethod.Post, $"/api/matches/{matchId}/like", new { targetPlayerId });
 	}
 
 	public Task<ApiResult<MatchHistoryPageDto>> GetMatchHistoryAsync(int page = 1, int limit = 20)

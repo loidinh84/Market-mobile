@@ -1946,10 +1946,7 @@ public partial class PreMatchPrepScreen : Control
 			if (!string.IsNullOrEmpty(_itemSlots[i])) chosenItems.Add(_itemSlots[i]);
 		}
 
-		var map = GameCatalog.FindMap(_mapId);
-		string scenePath = map != null && !string.IsNullOrEmpty(map.ScenePath)
-			? map.ScenePath
-			: "res://scenes/gameplay/map_01_market_village.tscn";
+		string scenePath = GameCatalog.GetScenePathForMode(_mapId, _teamMode);
 
 		if (_data != null)
 		{

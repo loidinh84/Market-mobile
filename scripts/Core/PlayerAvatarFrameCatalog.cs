@@ -76,7 +76,9 @@ public static class PlayerAvatarFrameCatalog
 		new(11, "Hỏa Tốc",       FrameHeroShipper,    Colors.White, 0.105f, isLocked: true, categoryTag: "Cậu Năm",    unlockHint: "Khung nhân vật Cậu Năm · Sắp ra mắt",      accentColor: new Color(1.00f, 0.58f, 0.22f, 1f)),
 		new(12, "Băng Tâm",      FrameHeroFrost,      Colors.White, 0.145f, isLocked: true, categoryTag: "Ông Chín",   unlockHint: "Khung nhân vật Ông Chín · Sắp ra mắt",     accentColor: new Color(0.46f, 0.90f, 1.00f, 1f)),
 		new(13, "Hương Sen",     FrameHeroBlossom,    Colors.White, 0.128f, isLocked: true, categoryTag: "Bé Ba",      unlockHint: "Khung nhân vật Bé Ba · Sắp ra mắt",        accentColor: new Color(1.00f, 0.62f, 0.74f, 1f)),
-		new(14, "Lụa Hoàng Gia", FrameSkinRoyal,      Colors.White, 0.115f, isLocked: true, categoryTag: "Trang phục", unlockHint: "Bộ sưu tập Trang phục · Sắp ra mắt",       accentColor: new Color(0.80f, 0.54f, 1.00f, 1f))
+		new(14, "Lụa Hoàng Gia", FrameSkinRoyal,      Colors.White, 0.115f, isLocked: true, categoryTag: "Trang phục", unlockHint: "Bộ sưu tập Trang phục · Sắp ra mắt",       accentColor: new Color(0.80f, 0.54f, 1.00f, 1f)),
+		new(15, "Song Hành", FrameBrightGold, new Color(1.00f, 0.72f, 0.84f, 1f), 0.065f, isLocked: true, categoryTag: "Cặp đôi", unlockHint: "Đạt 50 Điểm Thân Thiết 2v2 để mở khóa", accentColor: new Color(1.00f, 0.52f, 0.74f, 1f)),
+		new(16, "Tâm Giao", FrameGold, new Color(1.00f, 0.84f, 0.48f, 1f), 0.085f, isLocked: true, categoryTag: "Cặp đôi", unlockHint: "Đạt 150 Điểm Thân Thiết 2v2 để mở khóa", accentColor: new Color(1.00f, 0.76f, 0.30f, 1f))
 	};
 
 	public static int Count => Frames.Length;
@@ -88,7 +90,7 @@ public static class PlayerAvatarFrameCatalog
 			int count = 0;
 			for (int i = 0; i < Frames.Length; i++)
 			{
-				if (!Frames[i].IsLocked) count++;
+				if (IsUnlocked(i)) count++;
 			}
 			return count > 0 ? count : 1;
 		}
@@ -101,7 +103,22 @@ public static class PlayerAvatarFrameCatalog
 
 	public static AvatarFrameInfo GetInfo(int index) => Frames[ClampIndex(index)];
 
-	public static bool IsUnlocked(int index) => !GetInfo(index).IsLocked;
+	private static readonly HashSet<int> DynamicUnlockedFrames = new();
+
+	public static void SetDynamicUnlockedFrames(IEnumerable<int> frameIndices)
+	{
+		DynamicUnlockedFrames.Clear();
+		if (frameIndices == null) return;
+		foreach (int index in frameIndices) UnlockDynamicFrame(index);
+	}
+
+	public static void UnlockDynamicFrame(int frameIndex)
+	{
+		if (frameIndex >= 0 && frameIndex < Count) DynamicUnlockedFrames.Add(frameIndex);
+	}
+
+	public static bool IsUnlocked(int index) =>
+		!GetInfo(index).IsLocked || DynamicUnlockedFrames.Contains(ClampIndex(index));
 
 	public static Texture2D GetTexture(int index)
 	{

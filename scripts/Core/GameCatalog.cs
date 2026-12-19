@@ -34,6 +34,7 @@ public sealed class MapMeta
 	public string Subtitle { get; init; }
 	public string TexturePath { get; init; }
 	public string ScenePath { get; init; } = "res://scenes/gameplay/map_01_market_village.tscn";
+	public string ScenePath2v2 { get; init; } = "";
 	public Color BannerTint { get; init; } = Colors.White;
 	public Color TitleColor { get; init; } = Colors.White;
 	public bool AllowInRanked { get; init; } = true;
@@ -352,6 +353,7 @@ public static class GameCatalog
 			Subtitle = "Bản đồ chuẩn · Nhịp độ cân bằng",
 			TexturePath = "res://assets/sprites/ui/maps/map_cho_dau_moi.png",
 			ScenePath = "res://scenes/gameplay/map_1.tscn",
+			ScenePath2v2 = "res://scenes/gameplay/map_2v2_cho_phien.tscn",
 			BannerTint = Colors.White,
 			TitleColor = new Color(1.0f, 0.94f, 0.60f, 1f),
 			AllowInRanked = true
@@ -431,6 +433,8 @@ public static class GameCatalog
 		}
 	};
 
+	public const string Default2v2ScenePath = "res://scenes/gameplay/map_2v2_cho_phien.tscn";
+
 	public static MapMeta FindMap(string mapId)
 	{
 		if (!string.IsNullOrEmpty(mapId))
@@ -441,6 +445,18 @@ public static class GameCatalog
 			}
 		}
 		return Maps[0];
+	}
+
+	public static string GetScenePathForMode(string mapId, TeamMode mode)
+	{
+		var map = FindMap(mapId);
+		if (mode == TeamMode.Duo2v2)
+		{
+			return !string.IsNullOrWhiteSpace(map.ScenePath2v2)
+				? map.ScenePath2v2
+				: Default2v2ScenePath;
+		}
+		return map.ScenePath;
 	}
 
 	public static string GetPlayTypeShortLabel(PlayMatchType type) => type switch
@@ -707,6 +723,7 @@ public static class GameCatalog
 						Subtitle = existing.Subtitle,
 						TexturePath = existing.TexturePath,
 						ScenePath = existing.ScenePath,
+						ScenePath2v2 = existing.ScenePath2v2,
 						BannerTint = existing.BannerTint,
 						TitleColor = existing.TitleColor,
 						AllowInRanked = mp.AllowInRanked,
