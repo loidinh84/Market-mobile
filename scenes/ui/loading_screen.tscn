@@ -3,6 +3,7 @@
 [ext_resource type="Script" uid="uid://7o0lj8bddssf" path="res://scripts/UI/LoadingScreen.cs" id="1_5fj0j"]
 [ext_resource type="PackedScene" uid="uid://cqikuvhbt1mqq" path="res://prefabs/ui/game_background.tscn" id="1_q4fso"]
 [ext_resource type="PackedScene" uid="uid://xb5wn208lxi0" path="res://prefabs/ui/game_title.tscn" id="2_5fj0j"]
+[ext_resource type="SpriteFrames" path="res://resources/sprite_frames/chu_tu_frames.tres" id="4_s2kth"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_3ydn5"]
 bg_color = Color(1, 1, 1, 0.87058824)
@@ -61,3 +62,9 @@ theme_override_constants/outline_size = 5
 theme_override_font_sizes/font_size = 30
 theme_override_styles/background = SubResource("StyleBoxFlat_3ydn5")
 theme_override_styles/fill = SubResource("StyleBoxFlat_7n77a")
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=235639335]
+position = Vector2(-972, -518)
+sprite_frames = ExtResource("4_s2kth")
+animation = &"walk"
+frame_progress = 0.7517742

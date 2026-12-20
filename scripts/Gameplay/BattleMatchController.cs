@@ -909,6 +909,7 @@ public partial class BattleMatchController : Node
 			{
 				SpawnFloatingText($"-{dot}", ally.GlobalPosition + new Vector2(0, -106), new Color(0.82f, 0.44f, 1f, 1f));
 			}
+			CheckAndNotifyTankTrayGuard(ally);
 		}
 
 		for (int i = 0; i < _enemyUnits.Count; i++)
@@ -927,6 +928,7 @@ public partial class BattleMatchController : Node
 					RegisterEnemyDefeated(enemy);
 				}
 			}
+			CheckAndNotifyTankTrayGuard(enemy);
 		}
 
 		// Đối xứng 100% giữa 2 phe: Tay Nghề Quân đã được nhân vào BaseDamage lúc SpawnUnit & UpgradeLevelInMatch, không nhân trùng lần 2!
@@ -998,6 +1000,8 @@ public partial class BattleMatchController : Node
 					_totalUnitDamageDealt += dealt;
 					if (unit.IsRanged) SpawnUnitRangedProjectile(unit, enemy.GlobalPosition + new Vector2(0, -24), new Color(1f, 0.86f, 0.36f, 1f));
 					if (unit.IsCryoController && !enemy.IsDead) ApplyCryoControllerOnHit(enemy);
+					if (unit.IsTank && !enemy.IsDead && unit.RegisterTankAttackHitAndCheckKnockback()) TriggerTankHeavyFishSlap(unit, enemy);
+					CheckAndNotifyTankTrayGuard(enemy);
 					SpawnFloatingText($"-{dealt}", enemy.GlobalPosition + new Vector2(0, -126), new Color(1f, 0.90f, 0.42f, 1f));
 					if (enemy.IsDead)
 					{
@@ -1078,6 +1082,8 @@ public partial class BattleMatchController : Node
 					}
 					if (unit.IsRanged) SpawnUnitRangedProjectile(unit, ally.GlobalPosition + new Vector2(0, -24), new Color(1f, 0.44f, 0.40f, 1f));
 					if (unit.IsCryoController && !ally.IsDead) ApplyCryoControllerOnHit(ally);
+					if (unit.IsTank && !ally.IsDead && unit.RegisterTankAttackHitAndCheckKnockback()) TriggerTankHeavyFishSlap(unit, ally);
+					CheckAndNotifyTankTrayGuard(ally);
 					SpawnFloatingText($"-{dealt}", ally.GlobalPosition + new Vector2(0, -126), new Color(1f, 0.48f, 0.44f, 1f));
 				},
 				dmg =>
@@ -4134,6 +4140,151 @@ public partial class BattleMatchController : Node
 				_pts[2] = pos - fwd * (s * 1.1f);
 				_pts[3] = pos - side * (s * 0.42f);
 				DrawColoredPolygon(_pts, new Color(p.Fill.R, p.Fill.G, p.Fill.B, alpha));
+			}
+		}
+	}
+
+	private void CheckAndNotifyTankTrayGuard(BattleUnit unit)
+	{
+		if (unit == null || !IsInstanceValid(unit) || unit.IsDead) return;
+		if (!unit.ConsumeTrayGuardJustTriggered()) return;
+		SpawnFloatingText("Chắn mâm!", unit.GlobalPosition + new Vector2(0, -150), new Color(0.76f, 0.94f, 1.0f, 1f));
+		SpawnTrayShieldBurst(unit.GlobalPosition + new Vector2(0, -14f));
+	}
+
+	private void TriggerTankHeavyFishSlap(BattleUnit tank, BattleUnit target)
+	{
+		if (tank == null || target == null || !IsInstanceValid(tank) || !IsInstanceValid(target) || target.IsDead) return;
+		float pushDir = tank.IsAlly ? 1f : -1f;
+		target.ApplyKnockback(pushDir * TankUnitConfig.HeavySlapKnockbackX, AllyBaseFrontX + 60f, EnemyBaseFrontX - 60f);
+		SpawnWaterSplashBurst(target.GlobalPosition + new Vector2(-pushDir * 14f, -18f), pushDir);
+		SpawnFloatingText("Vả cá!", target.GlobalPosition + new Vector2(0, -148), new Color(0.56f, 0.90f, 1.0f, 1f));
+	}
+
+	private void SpawnTrayShieldBurst(Vector2 worldPos)
+	{
+		Node parent = (Node)_entitiesHost ?? GetParent();
+		if (parent == null) return;
+		var burst = new TrayShieldBurstVfx
+		{
+			Position = worldPos,
+			ZIndex = 18
+		};
+		parent.AddChild(burst);
+	}
+
+	private void SpawnWaterSplashBurst(Vector2 worldPos, float pushDir)
+	{
+		Node parent = (Node)_entitiesHost ?? GetParent();
+		if (parent == null) return;
+		var burst = new WaterSplashBurstVfx(pushDir)
+		{
+			Position = worldPos,
+			ZIndex = 18
+		};
+		parent.AddChild(burst);
+	}
+
+	private sealed partial class TrayShieldBurstVfx : Node2D
+	{
+		private float _elapsed = 0f;
+		private const float Duration = 0.42f;
+
+		public override void _Process(double delta)
+		{
+			_elapsed += (float)delta;
+			if (_elapsed >= Duration)
+			{
+				QueueFree();
+				return;
+			}
+			QueueRedraw();
+		}
+
+		public override void _Draw()
+		{
+			float t = Mathf.Clamp(_elapsed / Duration, 0f, 1f);
+			float ease = 1f - (1f - t) * (1f - t);
+			float alpha = 1f - t;
+			float radius = Mathf.Lerp(20f, 76f, ease);
+			DrawArc(Vector2.Zero, radius, 0f, Mathf.Tau, 28, new Color(0.76f, 0.94f, 1.0f, alpha * 0.85f), Mathf.Lerp(6f, 1.8f, t));
+			DrawArc(Vector2.Zero, radius * 0.72f, 0f, Mathf.Tau, 22, new Color(0.96f, 0.99f, 1.0f, alpha * 0.60f), 2.5f);
+		}
+	}
+
+	private sealed partial class WaterSplashBurstVfx : Node2D
+	{
+		private struct Droplet
+		{
+			public Vector2 Vel;
+			public float Angle;
+			public float Size;
+			public Color Fill;
+		}
+
+		private static readonly Color[] Palette =
+		{
+			new(0.42f, 0.84f, 1.00f, 1f), // Xanh nước biển tươi
+			new(0.72f, 0.94f, 1.00f, 1f), // Bọt nước sáng
+			new(0.94f, 0.99f, 1.00f, 1f)  // Bọt trắng văng
+		};
+
+		private readonly float _pushDir;
+		private readonly Droplet[] _drops = new Droplet[9];
+		private readonly Vector2[] _pts = new Vector2[4];
+		private float _elapsed = 0f;
+		private const float Duration = 0.36f;
+
+		public WaterSplashBurstVfx(float pushDir = 1f)
+		{
+			_pushDir = pushDir >= 0f ? 1f : -1f;
+		}
+
+		public override void _Ready()
+		{
+			for (int i = 0; i < _drops.Length; i++)
+			{
+				float spread = (float)GD.RandRange(-1.15, 1.15);
+				float a = (_pushDir > 0f ? 0f : Mathf.Pi) + spread;
+				float spd = (float)GD.RandRange(95.0, 195.0);
+				_drops[i] = new Droplet
+				{
+					Vel = new Vector2(Mathf.Cos(a) * spd, Mathf.Sin(a) * spd - 48f),
+					Angle = a,
+					Size = (float)GD.RandRange(4.8, 8.8),
+					Fill = Palette[i % Palette.Length]
+				};
+			}
+		}
+
+		public override void _Process(double delta)
+		{
+			_elapsed += (float)delta;
+			if (_elapsed >= Duration)
+			{
+				QueueFree();
+				return;
+			}
+			QueueRedraw();
+		}
+
+		public override void _Draw()
+		{
+			float t = Mathf.Clamp(_elapsed / Duration, 0f, 1f);
+			float alpha = 1f - t;
+			float gravityY = 260f * _elapsed * _elapsed;
+			for (int i = 0; i < _drops.Length; i++)
+			{
+				Droplet d = _drops[i];
+				Vector2 pos = d.Vel * _elapsed + new Vector2(0f, gravityY);
+				float s = d.Size * (1f - 0.30f * t);
+				Vector2 fwd = new Vector2(Mathf.Cos(d.Angle), Mathf.Sin(d.Angle));
+				Vector2 side = new Vector2(-fwd.Y, fwd.X);
+				_pts[0] = pos + fwd * (s * 1.55f);
+				_pts[1] = pos + side * (s * 0.52f);
+				_pts[2] = pos - fwd * (s * 0.85f);
+				_pts[3] = pos - side * (s * 0.52f);
+				DrawColoredPolygon(_pts, new Color(d.Fill.R, d.Fill.G, d.Fill.B, alpha));
 			}
 		}
 	}

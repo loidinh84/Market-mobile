@@ -46,6 +46,7 @@ public partial class BattleUnit : Node2D
 	public bool IsRanged { get; private set; }
 	public bool IsCryoController { get; private set; }
 	public bool IsAssassin { get; private set; }
+	public bool IsTank { get; private set; }
 	public bool IsLooter { get; private set; }
 	public LooterPhase CurrentLooterPhase { get; private set; } = LooterPhase.None;
 	public int CarriedLootCash { get; private set; } = 0;
@@ -66,6 +67,7 @@ public partial class BattleUnit : Node2D
 	public bool IsSlowed => _slowTimer > 0.01f;
 	public bool IsWeakened => _weakenTimer > 0.01f;
 	public bool IsInKillRush => _killRushTimer > 0.01f;
+	public bool IsTrayGuardActive => _trayGuardTimer > 0.01f;
 	public bool HasBonusCashMark => _bonusCashTimer > 0.01f;
 	public float FreezeDurationAccumulated { get; private set; }
 
@@ -134,6 +136,11 @@ public partial class BattleUnit : Node2D
 	private float _killRushMoveBonusPct = 0f;
 	private float _killRushAtkBonusPct = 0f;
 
+	private bool _hasTriggeredTrayGuard = false;
+	private bool _trayGuardJustTriggered = false;
+	private float _trayGuardTimer = 0f;
+	private int _tankHitCounter = 0;
+
 	private float _bonusCashTimer = 0f;
 	private float _bonusCashPct = 0f;
 
@@ -162,17 +169,17 @@ public partial class BattleUnit : Node2D
 		IsAssassin = role.Contains("Sát thủ", StringComparison.OrdinalIgnoreCase) || CharacterId == 3;
 		IsRanged = role.Contains("Xạ thủ", StringComparison.OrdinalIgnoreCase) || IsCryoController;
 		IsLooter = role.Contains("Cướp bóc", StringComparison.OrdinalIgnoreCase) || CharacterId == 4;
-		bool isTank = role.Contains("Đỡ đòn", StringComparison.OrdinalIgnoreCase);
+		IsTank = role.Contains("Đỡ đòn", StringComparison.OrdinalIgnoreCase) || CharacterId == 1;
 
 		MaxHp = Mathf.Max(60, Mathf.RoundToInt((profile?.Health ?? 250) * statMultiplier));
 		CurrentHp = MaxHp;
 		BaseDamage = Mathf.Max(8, Mathf.RoundToInt((profile?.Damage ?? 15) * statMultiplier));
 		Defense = profile?.Defense ?? 15;
 
-		MoveSpeed = IsLooter ? LooterUnitConfig.SneakMoveSpeed : (IsCryoController ? CryoUnitConfig.MoveSpeed : (IsAssassin ? AssassinUnitConfig.BaseMoveSpeed : (isTank ? 122f : (IsRanged ? 142f : 156f))));
-		AttackRange = IsCryoController ? CryoUnitConfig.AttackRange : (IsAssassin ? AssassinUnitConfig.AttackRange : (IsRanged ? 285f : (isTank ? 96f : 104f)));
-		AttackInterval = IsCryoController ? CryoUnitConfig.AttackInterval : (IsAssassin ? AssassinUnitConfig.AttackInterval : (IsRanged ? 1.05f : 0.92f));
-		KillGoldReward = IsLooter ? 22 : (IsCryoController ? CryoUnitConfig.KillGoldReward : (IsAssassin ? AssassinUnitConfig.KillGoldReward : (isTank ? 25 : (IsRanged ? 22 : 16))));
+		MoveSpeed = IsLooter ? LooterUnitConfig.SneakMoveSpeed : (IsCryoController ? CryoUnitConfig.MoveSpeed : (IsAssassin ? AssassinUnitConfig.BaseMoveSpeed : (IsTank ? TankUnitConfig.MoveSpeed : (IsRanged ? 142f : 156f))));
+		AttackRange = IsCryoController ? CryoUnitConfig.AttackRange : (IsAssassin ? AssassinUnitConfig.AttackRange : (IsRanged ? 285f : (IsTank ? TankUnitConfig.AttackRange : 104f)));
+		AttackInterval = IsCryoController ? CryoUnitConfig.AttackInterval : (IsAssassin ? AssassinUnitConfig.AttackInterval : (IsTank ? TankUnitConfig.AttackInterval : (IsRanged ? 1.05f : 0.92f)));
+		KillGoldReward = IsLooter ? 22 : (IsCryoController ? CryoUnitConfig.KillGoldReward : (IsAssassin ? AssassinUnitConfig.KillGoldReward : (IsTank ? TankUnitConfig.KillGoldReward : (IsRanged ? 22 : 16))));
 
 		if (IsLooter)
 		{
@@ -373,8 +380,9 @@ public partial class BattleUnit : Node2D
 	{
 		if (IsDead) return 0;
 		float armorBreakMult = _weakenTimer > 0.01f ? (1f + _weakenPct * 0.65f) : 1f;
+		float trayGuardMult = IsTrayGuardActive ? (1f - TankUnitConfig.GuardDamageReductionPct) : 1f;
 		float mitigation = 100f / (100f + Mathf.Max(0, Defense));
-		int finalDmg = Mathf.Max(4, Mathf.RoundToInt(rawDamage * mitigation * damageTakenMultiplier * armorBreakMult));
+		int finalDmg = Mathf.Max(4, Mathf.RoundToInt(rawDamage * mitigation * damageTakenMultiplier * armorBreakMult * trayGuardMult));
 		// Giữ tối thiểu 1 máu cho tới khi Host xác nhận hạ gục qua state_sync (166ms) để tránh chết lệch 2 màn hình
 		CurrentHp = Mathf.Max(1, CurrentHp - finalDmg);
 		if (_hpBar != null) _hpBar.Value = CurrentHp;
@@ -383,6 +391,7 @@ public partial class BattleUnit : Node2D
 			_sprite.SelfModulate = new Color(1.55f, 0.72f, 0.72f, 1f);
 			_hitFlashTimer = 0.12f;
 		}
+		TryActivateTankTrayGuard();
 		return finalDmg;
 	}
 
@@ -536,6 +545,47 @@ public partial class BattleUnit : Node2D
 		}
 	}
 
+	/// <summary>
+	/// Trả về true đúng 1 lần ngay khi Chú Tư vừa kích hoạt nội tại "Chắn mâm!" dưới 50% HP để BattleMatchController phát VFX & chữ nổi.
+	/// </summary>
+	public bool ConsumeTrayGuardJustTriggered()
+	{
+		if (!_trayGuardJustTriggered) return false;
+		_trayGuardJustTriggered = false;
+		return true;
+	}
+
+	/// <summary>
+	/// Nội tại "Vả Cá Đẩy Lùi" của Chú Tư Bán Cá: mỗi đòn đánh thứ 3 vào lính địch trả về true để đẩy lùi mục tiêu và tung nước bắn.
+	/// </summary>
+	public bool RegisterTankAttackHitAndCheckKnockback()
+	{
+		if (!IsTank || IsDead) return false;
+		_tankHitCounter++;
+		if (_tankHitCounter >= TankUnitConfig.HeavySlapEveryNHits)
+		{
+			_tankHitCounter = 0;
+			return true;
+		}
+		return false;
+	}
+
+	private void TryActivateTankTrayGuard()
+	{
+		if (!IsTank || IsDead || _hasTriggeredTrayGuard || MaxHp <= 0 || CurrentHp <= 0) return;
+		if (CurrentHp <= Mathf.RoundToInt(MaxHp * TankUnitConfig.GuardTriggerHpRatio))
+		{
+			_hasTriggeredTrayGuard = true;
+			_trayGuardJustTriggered = true;
+			_trayGuardTimer = TankUnitConfig.GuardDurationSeconds;
+			if (_sprite != null)
+			{
+				_sprite.SelfModulate = new Color(0.84f, 1.20f, 1.50f, 1f);
+				_hitFlashTimer = 0.24f;
+			}
+		}
+	}
+
 	public void CleanseNegativeEffects()
 	{
 		if (IsDead) return;
@@ -625,6 +675,11 @@ public partial class BattleUnit : Node2D
 			{
 				_sprite.SpeedScale = AssassinUnitConfig.KillRushAnimSpeedScale;
 			}
+		}
+
+		if (_trayGuardTimer > 0f)
+		{
+			_trayGuardTimer = Mathf.Max(0f, _trayGuardTimer - dt);
 		}
 
 		if (_bonusCashTimer > 0f)
@@ -737,6 +792,8 @@ public partial class BattleUnit : Node2D
 			freezeProgress: _freezeVisualProgress,
 			slowed: IsSlowed || _chillStacks > 0,
 			weakened: IsWeakened || _dotTimer > 0.01f,
+			trayGuarded: IsTrayGuardActive,
+			facingSign: IsAlly ? 1f : -1f,
 			hasIceShellSprite: _iceShellSprite != null,
 			dt: dt);
 
@@ -1240,8 +1297,9 @@ public partial class BattleUnit : Node2D
 		if (IsDead) return 0;
 
 		float armorBreakMult = _weakenTimer > 0.01f ? (1f + _weakenPct * 0.65f) : 1f;
+		float trayGuardMult = IsTrayGuardActive ? (1f - TankUnitConfig.GuardDamageReductionPct) : 1f;
 		float mitigation = 100f / (100f + Mathf.Max(0, Defense));
-		int finalDmg = Mathf.Max(4, Mathf.RoundToInt(rawDamage * mitigation * damageTakenMultiplier * armorBreakMult));
+		int finalDmg = Mathf.Max(4, Mathf.RoundToInt(rawDamage * mitigation * damageTakenMultiplier * armorBreakMult * trayGuardMult));
 		CurrentHp = Mathf.Max(0, CurrentHp - finalDmg);
 		if (_hpBar != null) _hpBar.Value = CurrentHp;
 
@@ -1255,6 +1313,10 @@ public partial class BattleUnit : Node2D
 		{
 			Die();
 		}
+		else
+		{
+			TryActivateTankTrayGuard();
+		}
 		return finalDmg;
 	}
 
@@ -1266,6 +1328,10 @@ public partial class BattleUnit : Node2D
 		if (CurrentHp <= 0)
 		{
 			Die();
+		}
+		else
+		{
+			TryActivateTankTrayGuard();
 		}
 		return amount;
 	}
@@ -1438,16 +1504,20 @@ public partial class BattleUnit : Node2D
 		private float _freezeProgress;
 		private bool _slowed;
 		private bool _weakened;
+		private bool _trayGuarded;
+		private float _facingSign = 1f;
 		private bool _hasIceShellSprite;
 		private float _animTime;
 
-		public void SyncState(float freezeProgress, bool slowed, bool weakened, bool hasIceShellSprite, float dt)
+		public void SyncState(float freezeProgress, bool slowed, bool weakened, bool trayGuarded, float facingSign, bool hasIceShellSprite, float dt)
 		{
-			bool any = freezeProgress > 0.01f || slowed || weakened;
-			bool changed = !Mathf.IsEqualApprox(_freezeProgress, freezeProgress) || _slowed != slowed || _weakened != weakened;
+			bool any = freezeProgress > 0.01f || slowed || weakened || trayGuarded;
+			bool changed = !Mathf.IsEqualApprox(_freezeProgress, freezeProgress) || _slowed != slowed || _weakened != weakened || _trayGuarded != trayGuarded;
 			_freezeProgress = freezeProgress;
 			_slowed = slowed;
 			_weakened = weakened;
+			_trayGuarded = trayGuarded;
+			_facingSign = facingSign >= 0f ? 1f : -1f;
 			_hasIceShellSprite = hasIceShellSprite;
 
 			if (any)
@@ -1532,6 +1602,18 @@ public partial class BattleUnit : Node2D
 					_curl[2] = new Vector2(sx - Mathf.Sin(_animTime * 5f + i) * 6f, sy - 10f);
 					DrawPolyline(_curl, new Color(0.76f, 0.34f, 0.98f, alpha), 3.2f);
 				}
+			}
+
+			// 4. Vòng ánh thép xanh bạc khi Chú Tư kích hoạt "Chắn mâm!" (-30% sát thương)
+			if (_trayGuarded)
+			{
+				float pulse = 0.62f + 0.24f * Mathf.Sin(_animTime * 7.5f);
+				float frontAngle = _facingSign >= 0f ? 0f : Mathf.Pi;
+				DrawSetTransform(new Vector2(0f, 96f), 0f, new Vector2(1f, 0.38f));
+				DrawArc(Vector2.Zero, 48f, 0f, Mathf.Tau, 28, new Color(0.74f, 0.92f, 1.0f, pulse * 0.85f), 4.0f);
+				DrawArc(Vector2.Zero, 40f, 0f, Mathf.Tau, 24, new Color(0.95f, 0.99f, 1.0f, pulse * 0.55f), 2.2f);
+				DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
+				DrawArc(new Vector2(_facingSign * 6f, -6f), 54f, frontAngle - 0.78f, frontAngle + 0.78f, 16, new Color(0.86f, 0.96f, 1.0f, pulse * 0.72f), 3.4f);
 			}
 		}
 	}
