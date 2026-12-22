@@ -245,7 +245,7 @@ public partial class MatchFoundOverlay : Control
 
 		_playType = playType;
 		_teamMode = teamMode;
-		_mapId = string.IsNullOrEmpty(mapId) ? "map_cho_dau_moi" : mapId;
+		_mapId = GameCatalog.ResolveMapForMode(mapId, teamMode, playType).Id;
 		_remainingSeconds = AcceptDurationSeconds;
 		_elapsed = 0f;
 		_selfReady = false;
@@ -304,7 +304,7 @@ public partial class MatchFoundOverlay : Control
 
 		_playType = playType;
 		_teamMode = teamMode;
-		_mapId = string.IsNullOrEmpty(mapId) ? "map_cho_dau_moi" : mapId;
+		_mapId = GameCatalog.ResolveMapForMode(mapId, teamMode, playType).Id;
 		float duration = Mathf.Max(5f, timeoutSeconds);
 		_remainingSeconds = duration;
 		_elapsed = 0f;

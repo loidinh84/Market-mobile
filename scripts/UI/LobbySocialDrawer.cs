@@ -3193,7 +3193,7 @@ public partial class LobbySocialDrawer : Control
 				AppendChatMessage(
 					threadId,
 					"Kiểm duyệt",
-					$"⚠️ {errMsg}",
+					errMsg,
 					isSelf: false,
 					isSystemNotice: true,
 					isErrorNotice: true);
@@ -3219,7 +3219,7 @@ public partial class LobbySocialDrawer : Control
 				AppendChatMessage(
 					threadId,
 					"Kiểm duyệt",
-					$"🛡️ {notice}",
+					notice,
 					isSelf: false,
 					isSystemNotice: true,
 					isErrorNotice: false);
@@ -3841,14 +3841,35 @@ public partial class LobbySocialDrawer : Control
 		info.AddChild(nameLbl);
 
 		Color stColor = !friend.IsOnline ? new Color(0.45f, 0.42f, 0.40f, 1f) : friend.IsInMatch ? new Color(0.76f, 0.46f, 0.06f, 1f) : new Color(0.12f, 0.54f, 0.28f, 1f);
+		string affinityTxt = friend.AffinityLevel >= 2
+			? $"Tâm Giao ({friend.AffinityPoints})"
+			: friend.AffinityLevel >= 1
+				? $"Song Hành ({friend.AffinityPoints})"
+				: $"Bạn Mới ({friend.AffinityPoints})";
 		string stTxt = IsOnlineFriendsMode()
 			? $"Cấp {friend.Level} · {GameCatalog.GetRankTier(friend.RankTier).Name}"
 			: (!friend.IsOnline ? "Ngoại tuyến" : friend.IsInMatch ? "Đang trong trận" : "Trực tuyến");
 		var subLbl = new Label { Text = $"ID: {friend.DisplayCode} · {stTxt}", MouseFilter = MouseFilterEnum.Ignore };
 		subLbl.AddThemeFontOverride("font", BodyFont);
-		subLbl.AddThemeFontSizeOverride("font_size", 28);
+		subLbl.AddThemeFontSizeOverride("font_size", 26);
 		subLbl.AddThemeColorOverride("font_color", stColor);
 		info.AddChild(subLbl);
+
+		if (IsOnlineFriendsMode())
+		{
+			var affLbl = new Label
+			{
+				Text = $"Thân thiết: {affinityTxt}",
+				MouseFilter = MouseFilterEnum.Ignore
+			};
+			affLbl.AddThemeFontOverride("font", BodyFont);
+			affLbl.AddThemeFontSizeOverride("font_size", 22);
+			affLbl.AddThemeColorOverride("font_color",
+				friend.AffinityLevel >= 2 ? new Color(0.95f, 0.45f, 0.52f, 1f)
+				: friend.AffinityLevel >= 1 ? new Color(0.92f, 0.62f, 0.20f, 1f)
+				: new Color(0.56f, 0.48f, 0.38f, 0.92f));
+			info.AddChild(affLbl);
+		}
 
 		return (card, row);
 	}
@@ -4449,7 +4470,7 @@ public partial class LobbySocialDrawer : Control
 				AppendChatMessage(
 					activeThreadSnapshot,
 					"Hệ thống",
-					$"🛡️ {notice}",
+					notice,
 					isSelf: false,
 					isSystemNotice: true,
 					isErrorNotice: false);

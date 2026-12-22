@@ -725,7 +725,7 @@ public partial class EventsScreen : Control
 	private static string GetMilestoneRewardName(int target) => target switch
 	{
 		1 => "150 Vàng",
-		5 => "Trà Đá",
+		5 => "Bình Trà Thảo Mộc",
 		10 => "50 Rau",
 		15 => "2 Vé Rương",
 		30 => "Lộc 1.2K",

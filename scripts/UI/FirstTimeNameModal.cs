@@ -99,7 +99,7 @@ public partial class FirstTimeNameModal : Control
 			_nameInput.Editable = true;
 			OnNameTextChanged(string.Empty);
 		}
-		SetStatus("Bạn vẫn có thể đổi tên sau này bằng Thẻ đổi tên trong Hồ sơ.", ColorHint);
+		SetStatus("Bạn vẫn có thể đổi tên sau này bằng Lệnh Bài Đổi Danh trong Hồ sơ.", ColorHint);
 		SetBusy(false);
 
 		Visible = true;

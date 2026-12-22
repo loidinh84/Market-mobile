@@ -71,6 +71,8 @@ public class CharacterProfile
     public int RedRadishCost { get; set; } = 0;
     public int WhiteRadishCost { get; set; } = 0;
     public float DeployCooldownSeconds { get; set; } = 2.0f;
+
+    public int UpgradeLevel => 1 + Math.Max(Math.Max(0, DamageLevel), Math.Max(Math.Max(0, HealthLevel), Math.Max(0, DefenseLevel)));
 }
 
 /// <summary>
@@ -112,6 +114,9 @@ public partial class PlayerDataManager : Node
 
     [Signal]
     public delegate void PrivacySettingsChangedEventHandler();
+
+    [Signal]
+    public delegate void GameplaySettingsChangedEventHandler();
 
     private const string SaveFilePath = "user://save_data.json";
     private const string DefaultPlayerName = "Nguyễn Văn A";
@@ -183,6 +188,118 @@ public partial class PlayerDataManager : Node
     public bool PrivacyShowRankStats { get; private set; } = true;
     public bool PrivacyShowCharacters { get; private set; } = true;
     public bool PrivacyAllowFriendRequests { get; private set; } = true;
+
+    // Cài đặt Cách chơi / Chiến đấu (lưu cục bộ user://save_data.json)
+    // 0 = Đánh dọc đường (Attack-Move có dây xích bám lane), 1 = Thông minh (mặc định chuẩn MOBA/RTS), 2 = Đâm thẳng (Siege Rush chống chết vô ích)
+    public int PinTargetBehaviorMode { get; private set; } = 1;
+    public bool PinTargetIgnoreMidRouteEnemies { get; private set; } = false;
+    public bool DragDeployPinsTarget { get; private set; } = false;
+    public bool ShowPinnedTargetMarker { get; private set; } = true;
+    public bool ShowFloatingDamageNumbers { get; private set; } = true;
+    public bool CompactUnitOverheadUi { get; private set; } = false;
+    public bool ShowEdgeThreatAlerts { get; private set; } = true;
+    public float CameraPanSensitivity { get; private set; } = 1.0f;
+    public bool AutoTrackCombatCamera { get; private set; } = false;
+    public bool ConfirmSurrenderDoubleTap { get; private set; } = true;
+    public float BattleControlsOpacity { get; private set; } = 1.0f;
+
+    public void SetAutoTrackCombatCamera(bool enabled)
+    {
+        if (AutoTrackCombatCamera == enabled) return;
+        AutoTrackCombatCamera = enabled;
+        SaveToDisk();
+        EmitSignal(SignalName.GameplaySettingsChanged);
+    }
+
+    public void SetConfirmSurrenderDoubleTap(bool enabled)
+    {
+        if (ConfirmSurrenderDoubleTap == enabled) return;
+        ConfirmSurrenderDoubleTap = enabled;
+        SaveToDisk();
+        EmitSignal(SignalName.GameplaySettingsChanged);
+    }
+
+    public void SetBattleControlsOpacity(float value, bool save = true)
+    {
+        float clamped = Mathf.Clamp(value, 0.55f, 1.0f);
+        if (Mathf.IsEqualApprox(BattleControlsOpacity, clamped))
+        {
+            if (save) SaveToDisk();
+            return;
+        }
+        BattleControlsOpacity = clamped;
+        if (save) SaveToDisk();
+        EmitSignal(SignalName.GameplaySettingsChanged);
+    }
+
+    public void SetPinTargetBehaviorMode(int mode)
+    {
+        int clamped = Mathf.Clamp(mode, 0, 2);
+        bool ignoreFlag = clamped == 2;
+        if (PinTargetBehaviorMode == clamped && PinTargetIgnoreMidRouteEnemies == ignoreFlag) return;
+        PinTargetBehaviorMode = clamped;
+        PinTargetIgnoreMidRouteEnemies = ignoreFlag;
+        SaveToDisk();
+        EmitSignal(SignalName.GameplaySettingsChanged);
+    }
+
+    public void SetPinTargetIgnoreMidRouteEnemies(bool enabled)
+    {
+        SetPinTargetBehaviorMode(enabled ? 2 : 0);
+    }
+
+    public void SetDragDeployPinsTarget(bool enabled)
+    {
+        if (DragDeployPinsTarget == enabled) return;
+        DragDeployPinsTarget = enabled;
+        SaveToDisk();
+        EmitSignal(SignalName.GameplaySettingsChanged);
+    }
+
+    public void SetShowPinnedTargetMarker(bool enabled)
+    {
+        if (ShowPinnedTargetMarker == enabled) return;
+        ShowPinnedTargetMarker = enabled;
+        SaveToDisk();
+        EmitSignal(SignalName.GameplaySettingsChanged);
+    }
+
+    public void SetShowFloatingDamageNumbers(bool enabled)
+    {
+        if (ShowFloatingDamageNumbers == enabled) return;
+        ShowFloatingDamageNumbers = enabled;
+        SaveToDisk();
+        EmitSignal(SignalName.GameplaySettingsChanged);
+    }
+
+    public void SetCompactUnitOverheadUi(bool enabled)
+    {
+        if (CompactUnitOverheadUi == enabled) return;
+        CompactUnitOverheadUi = enabled;
+        SaveToDisk();
+        EmitSignal(SignalName.GameplaySettingsChanged);
+    }
+
+    public void SetShowEdgeThreatAlerts(bool enabled)
+    {
+        if (ShowEdgeThreatAlerts == enabled) return;
+        ShowEdgeThreatAlerts = enabled;
+        SaveToDisk();
+        EmitSignal(SignalName.GameplaySettingsChanged);
+    }
+
+    public void SetCameraPanSensitivity(float value, bool save = true)
+    {
+        float clamped = Mathf.Clamp(value, 0.6f, 1.8f);
+        if (Mathf.IsEqualApprox(CameraPanSensitivity, clamped))
+        {
+            if (save) SaveToDisk();
+            return;
+        }
+        CameraPanSensitivity = clamped;
+        if (save) SaveToDisk();
+        EmitSignal(SignalName.GameplaySettingsChanged);
+    }
 
     public PrivacySettingsDto GetPrivacySettingsDto() => new()
     {
@@ -283,6 +400,69 @@ public partial class PlayerDataManager : Node
             : DailyLoginCatalog.TotalDays;
 
     public bool IsRankedUnlocked => PlayerLevel >= EffectiveRankRequiredLevel;
+    public bool SquadCharSlot4Claimed { get; private set; } = false;
+    public bool SquadCharSlot5Claimed { get; private set; } = false;
+    public bool SquadItemSlot4Claimed { get; private set; } = false;
+
+    public bool IsPrepCharSlotUnlocked(int slotIndex0Based)
+    {
+        if (slotIndex0Based < 3) return true;
+        if (slotIndex0Based == 3) return SquadCharSlot4Claimed || PlayerLevel >= 15 || TotalWins >= 10;
+        if (slotIndex0Based == 4) return SquadCharSlot5Claimed || Mathf.Max(CurrentSeasonRankIndex, HighestRankIndex) >= 3 || TotalWins >= 25;
+        return false;
+    }
+
+    public bool IsPrepItemSlotUnlocked(int slotIndex0Based)
+    {
+        if (slotIndex0Based < 3) return true;
+        if (slotIndex0Based == 3) return SquadItemSlot4Claimed || PlayerLevel >= 12 || GetOwnedCharacterCount() >= 4;
+        return false;
+    }
+
+    public int GetOwnedCharacterCount()
+    {
+        if (_characters == null) return 0;
+        int count = 0;
+        for (int i = 0; i < _characters.Length; i++)
+        {
+            if (_characters[i] != null && _characters[i].IsUnlocked) count++;
+        }
+        return count;
+    }
+
+    public int UnlockedPrepCharSlotCount
+    {
+        get
+        {
+            int count = 0;
+            for (int i = 0; i < 5; i++)
+            {
+                if (IsPrepCharSlotUnlocked(i)) count++;
+            }
+            return count;
+        }
+    }
+
+    public int UnlockedPrepItemSlotCount
+    {
+        get
+        {
+            int count = 0;
+            for (int i = 0; i < 4; i++)
+            {
+                if (IsPrepItemSlotUnlocked(i)) count++;
+            }
+            return count;
+        }
+    }
+
+    public void RefreshSquadSlotUnlocks()
+    {
+        if (PlayerLevel >= 15 || TotalWins >= 10) SquadCharSlot4Claimed = true;
+        if (Mathf.Max(CurrentSeasonRankIndex, HighestRankIndex) >= 3 || TotalWins >= 25) SquadCharSlot5Claimed = true;
+        if (PlayerLevel >= 12 || GetOwnedCharacterCount() >= 4) SquadItemSlot4Claimed = true;
+    }
+    public bool HasPendingDuoRematch { get; private set; } = false;
     public string PendingDuoRematchTeammateId { get; private set; } = string.Empty;
     public string PendingDuoRematchTeammateName { get; private set; } = string.Empty;
     public string PendingDuoRematchMapId { get; private set; } = string.Empty;
@@ -399,6 +579,9 @@ public partial class PlayerDataManager : Node
         public bool HasReceivedLuckBagGift { get; set; } = false;
         public bool HasReceivedRenameCardGift { get; set; } = false;
         public bool HasReceivedBattleBoostersGift { get; set; } = false;
+        public bool SquadCharSlot4Claimed { get; set; } = false;
+        public bool SquadCharSlot5Claimed { get; set; } = false;
+        public bool SquadItemSlot4Claimed { get; set; } = false;
         public int DailyLoginClaimedDays { get; set; } = 0;
         public string DailyLoginLastClaimDate { get; set; } = string.Empty;
         public int SelectedPlayType { get; set; } = 0;
@@ -419,6 +602,17 @@ public partial class PlayerDataManager : Node
         public bool PrivacyShowRankStats { get; set; } = true;
         public bool PrivacyShowCharacters { get; set; } = true;
         public bool PrivacyAllowFriendRequests { get; set; } = true;
+        public int PinTargetBehaviorMode { get; set; } = -1;
+        public bool PinTargetIgnoreMidRouteEnemies { get; set; } = false;
+        public bool DragDeployPinsTarget { get; set; } = false;
+        public bool ShowPinnedTargetMarker { get; set; } = true;
+        public bool ShowFloatingDamageNumbers { get; set; } = true;
+        public bool CompactUnitOverheadUi { get; set; } = false;
+        public bool ShowEdgeThreatAlerts { get; set; } = true;
+        public float CameraPanSensitivity { get; set; } = 1.0f;
+        public bool AutoTrackCombatCamera { get; set; } = false;
+        public bool ConfirmSurrenderDoubleTap { get; set; } = true;
+        public float BattleControlsOpacity { get; set; } = 1.0f;
         public Dictionary<string, int> Items { get; set; } = new();
         public List<string> RecentItems { get; set; } = new();
         public List<string> UnlockedExtraSkins { get; set; } = new();
@@ -557,6 +751,7 @@ public partial class PlayerDataManager : Node
 
     public void QueueDuoRematch(string teammateId, string teammateName, string mapId, PlayMatchType playType)
     {
+        HasPendingDuoRematch = true;
         PendingDuoRematchTeammateId = teammateId?.Trim() ?? string.Empty;
         PendingDuoRematchTeammateName = teammateName?.Trim() ?? string.Empty;
         PendingDuoRematchMapId = mapId?.Trim() ?? string.Empty;
@@ -565,16 +760,18 @@ public partial class PlayerDataManager : Node
 
     public bool TryConsumeDuoRematch(out string teammateId, out string teammateName, out string mapId, out PlayMatchType playType)
     {
+        bool hadPending = HasPendingDuoRematch || !string.IsNullOrWhiteSpace(PendingDuoRematchTeammateId);
         teammateId = PendingDuoRematchTeammateId;
         teammateName = PendingDuoRematchTeammateName;
         mapId = PendingDuoRematchMapId;
         playType = PendingDuoRematchPlayType;
         ClearDuoRematch();
-        return !string.IsNullOrWhiteSpace(teammateId);
+        return hadPending;
     }
 
     private void ClearDuoRematch()
     {
+        HasPendingDuoRematch = false;
         PendingDuoRematchTeammateId = string.Empty;
         PendingDuoRematchTeammateName = string.Empty;
         PendingDuoRematchMapId = string.Empty;
@@ -833,11 +1030,7 @@ public partial class PlayerDataManager : Node
             playType = PlayMatchType.Normal;
         }
 
-        var map = GameCatalog.FindMap(mapId);
-        if (map == null || map.IsComingSoon || (playType == PlayMatchType.Ranked && !map.AllowInRanked))
-        {
-            map = GameCatalog.Maps[0];
-        }
+        var map = GameCatalog.ResolveMapForMode(mapId, teamMode, playType);
 
         SelectedPlayType = playType;
         SelectedTeamMode = teamMode;
@@ -955,13 +1148,13 @@ public partial class PlayerDataManager : Node
             });
             rewards.Add(new GiftRewardEntry
             {
-                Name = "Trà Đá Hồi Sức",
+                Name = "Bình Trà Thảo Mộc",
                 AmountText = "x2",
-                IconPath = "res://assets/sprites/icons/social/emotion.png",
-                IconTint = new Color(0.55f, 0.95f, 1.0f, 1f),
+                IconPath = "res://assets/sprites/icons/battle/icon_item_herbal_tea.png",
+                IconTint = Colors.White,
                 AccentColor = new Color(0.42f, 0.90f, 1.0f, 1f)
             });
-            rewardSummary = "Đã mở Túi Quà Tân Thủ: +300 Vàng · +50 Rau · x2 Trà Đá Hồi Sức!";
+            rewardSummary = "Đã mở Túi Quà Tân Thủ: +300 Vàng · +50 Rau · x2 Bình Trà Thảo Mộc!";
         }
         else
         {
@@ -995,7 +1188,7 @@ public partial class PlayerDataManager : Node
             {
                 Name = pickedName,
                 AmountText = "x1",
-                IconPath = pickedMeta?.IconPath ?? "res://assets/sprites/ui/buttons/icon_04_cua_hang_ghe_cho_noi.png",
+                IconPath = pickedMeta?.IconPath ?? "res://assets/sprites/icons/battle/icon_item_gift_pouch.png",
                 IconTint = pickedMeta?.IconTint ?? Colors.White,
                 AccentColor = new Color(0.55f, 0.95f, 0.72f, 1f)
             });
@@ -1405,7 +1598,7 @@ public partial class PlayerDataManager : Node
             {
                 Name = "Túi Lộc Phiên Chợ",
                 AmountText = "x1",
-                IconPath = "res://assets/sprites/ui/posters/coin_poster.png",
+                IconPath = "res://assets/sprites/icons/battle/icon_item_gift_pouch.png",
                 Rarity = GachaRarity.Uncommon,
                 Note = "Mở trong Túi đồ -> Túi quà"
             };
@@ -1413,12 +1606,12 @@ public partial class PlayerDataManager : Node
 
         (string Id, string Name, string IconPath, Color Tint)[] items =
         {
-            ("item_tra_da", "Trà Đá Hồi Sức", "res://assets/sprites/icons/social/emotion.png", new Color(0.55f, 0.95f, 1.0f, 1f)),
-            ("item_gio_hang", "Giỏ Hàng Siêu Tốc", "res://assets/sprites/ui/buttons/icon_04_cua_hang_ghe_cho_noi.png", new Color(1.0f, 0.92f, 0.65f, 1f)),
-            ("item_nuoc_mia", "Nước Mía Tăng Lực", "res://assets/sprites/icons/upgrade.png", new Color(1.0f, 0.85f, 0.35f, 1f)),
-            ("item_bua_x2", "Bùa X2 Doanh Thu", "res://assets/sprites/icons/coin.png", Colors.White),
-            ("item_hat_giong", "Túi Hạt Giống Quý", "res://assets/sprites/icons/rau.png", Colors.White),
-            ("item_giap_noi", "Khiên Nắp Vung", "res://assets/sprites/icons/role.png", new Color(0.70f, 0.90f, 1.0f, 1f))
+            ("item_tra_da", "Bình Trà Thảo Mộc", "res://assets/sprites/icons/battle/icon_item_herbal_tea.png", Colors.White),
+            ("item_gio_hang", "Trống Thúc Chợ", "res://assets/sprites/icons/battle/icon_item_market_drum.png", Colors.White),
+            ("item_nuoc_mia", "Ớt Hiểm Cay Nồng", "res://assets/sprites/icons/battle/icon_item_chili_fire.png", Colors.White),
+            ("item_bua_x2", "Lộc Vàng Thần Tài", "res://assets/sprites/icons/battle/icon_item_lucky_gold.png", Colors.White),
+            ("item_hat_giong", "Gánh Bội Thu", "res://assets/sprites/icons/battle/icon_item_harvest_basket.png", Colors.White),
+            ("item_giap_noi", "Chiêng Đồng Hộ Chợ", "res://assets/sprites/icons/battle/icon_item_bronze_gong.png", Colors.White)
         };
 
         var picked = items[GD.RandRange(0, items.Length - 1)];
@@ -1477,10 +1670,10 @@ public partial class PlayerDataManager : Node
                 RecordRecentItem("item_tra_da");
                 return new GachaRewardResult
                 {
-                    Name = "Trà Đá Hồi Sức",
+                    Name = "Bình Trà Thảo Mộc",
                     AmountText = "x1",
-                    IconPath = "res://assets/sprites/icons/social/emotion.png",
-                    IconTint = new Color(0.55f, 0.95f, 1.0f, 1f),
+                    IconPath = "res://assets/sprites/icons/battle/icon_item_herbal_tea.png",
+                    IconTint = Colors.White,
                     Rarity = GachaRarity.Uncommon,
                     Note = "Quà mốc 5 lượt"
                 };
@@ -1512,7 +1705,7 @@ public partial class PlayerDataManager : Node
                 {
                     Name = "Túi Lộc Đại Cát",
                     AmountText = "+1,200V · +80R",
-                    IconPath = "res://assets/sprites/ui/posters/coin_poster.png",
+                    IconPath = "res://assets/sprites/icons/battle/icon_item_gift_pouch.png",
                     Rarity = GachaRarity.Legendary,
                     Note = "Quà mốc 30 lượt"
                 };
@@ -1556,7 +1749,7 @@ public partial class PlayerDataManager : Node
         int currentCards = GetItemQuantity(RenameCardItemId);
         if (currentCards < 1)
         {
-            errorMessage = "Thiếu Thẻ Đổi Tên (mua ở Cửa hàng)!";
+            errorMessage = "Thiếu Lệnh Bài Đổi Danh (mua ở Cửa hàng)!";
             return false;
         }
 
@@ -1702,6 +1895,7 @@ public partial class PlayerDataManager : Node
     {
         TotalMatches++;
         if (isWin) TotalWins++;
+        RefreshSquadSlotUnlocks();
         SaveToDisk();
         EmitSignal(SignalName.ProfileChanged, PlayerName, AvatarStyleIndex);
     }
@@ -1730,6 +1924,7 @@ public partial class PlayerDataManager : Node
         {
             CurrentRankPoints = Mathf.Max(0, CurrentRankPoints + rpDelta);
         }
+        RefreshSquadSlotUnlocks();
         SaveToDisk();
         EmitSignal(SignalName.CurrenciesChanged, Coins, Rau);
         EmitSignal(SignalName.ProfileChanged, PlayerName, AvatarStyleIndex);
@@ -2333,7 +2528,7 @@ public partial class PlayerDataManager : Node
                     {
                         Name = itemName,
                         AmountText = $"x{item.Quantity}",
-                        IconPath = meta?.IconPath ?? "res://assets/sprites/ui/buttons/icon_04_cua_hang_ghe_cho_noi.png",
+                        IconPath = meta?.IconPath ?? "res://assets/sprites/icons/battle/icon_item_gift_pouch.png",
                         IconTint = meta?.IconTint ?? Colors.White,
                         AccentColor = new Color(0.55f, 0.95f, 0.72f, 1f)
                     });
@@ -2558,7 +2753,7 @@ public partial class PlayerDataManager : Node
                     {
                         Name = giftMeta?.Name ?? consMeta?.Name ?? itemId,
                         AmountText = $"x{qty}",
-                        IconPath = giftMeta?.IconPath ?? consMeta?.IconPath ?? "res://assets/sprites/ui/buttons/icon_04_cua_hang_ghe_cho_noi.png",
+                        IconPath = giftMeta?.IconPath ?? consMeta?.IconPath ?? "res://assets/sprites/icons/battle/icon_item_gift_pouch.png",
                         IconTint = giftMeta?.IconTint ?? consMeta?.IconTint ?? Colors.White,
                         Rarity = rarity,
                         Note = (giftMeta != null ? "Mở trong Túi đồ -> Túi quà" : (consMeta?.Summary ?? "Vật phẩm")) + noteSuffix
@@ -2599,7 +2794,7 @@ public partial class PlayerDataManager : Node
             {
                 Name = giftMeta?.Name ?? consMeta?.Name ?? rw.ItemId,
                 AmountText = $"x{qty}",
-                IconPath = giftMeta?.IconPath ?? consMeta?.IconPath ?? "res://assets/sprites/icons/social/emotion.png",
+                IconPath = giftMeta?.IconPath ?? consMeta?.IconPath ?? "res://assets/sprites/icons/battle/icon_item_herbal_tea.png",
                 IconTint = giftMeta?.IconTint ?? consMeta?.IconTint ?? Colors.White,
                 Rarity = GachaRarity.Uncommon,
                 Note = $"Quà mốc {dto.PullsRequired} lượt"
@@ -2940,6 +3135,11 @@ public partial class PlayerDataManager : Node
             EmitSignal(SignalName.SeasonRewardsChanged);
         }
 
+        if (dto.NewlyUnlockedFrameIndices != null && dto.NewlyUnlockedFrameIndices.Count > 0)
+        {
+            UnlockAvatarFramesFromServer(dto.NewlyUnlockedFrameIndices);
+        }
+
         bool summaryMatches = LastMatchSummary != null
             && (string.IsNullOrWhiteSpace(dto.MatchId)
                 || string.IsNullOrWhiteSpace(LastMatchSummary.MatchId)
@@ -2983,7 +3183,9 @@ public partial class PlayerDataManager : Node
             RankTier = Mathf.Clamp(dto.RankTier, 0, 6),
             RelationshipStatus = !string.IsNullOrWhiteSpace(dto.RelationshipStatus) ? dto.RelationshipStatus : (dto.Status ?? "none"),
             IsOnline = dto.IsOnline ?? false,
-            IsInMatch = dto.IsInMatch ?? false
+            IsInMatch = dto.IsInMatch ?? false,
+            AffinityPoints = Mathf.Max(0, dto.AffinityPoints),
+            AffinityLevel = Mathf.Max(0, dto.AffinityLevel)
         };
     }
 
@@ -3088,10 +3290,7 @@ public partial class PlayerDataManager : Node
             SelectedTeamMode = string.Equals(dto.MatchPreferences.TeamMode, "2v2", StringComparison.OrdinalIgnoreCase)
                 ? TeamMode.Duo2v2
                 : TeamMode.Solo1v1;
-            if (!string.IsNullOrWhiteSpace(dto.MatchPreferences.MapId))
-            {
-                SelectedMapId = GameCatalog.FindMap(dto.MatchPreferences.MapId)?.Id ?? "map_cho_dau_moi";
-            }
+            SelectedMapId = GameCatalog.ResolveMapForMode(dto.MatchPreferences.MapId, SelectedTeamMode, SelectedPlayType).Id;
             if (Enum.TryParse<BotDifficulty>(dto.MatchPreferences.BotDifficulty, true, out var diff))
             {
                 SelectedBotDifficulty = diff;
@@ -3127,6 +3326,10 @@ public partial class PlayerDataManager : Node
             HasReceivedLuckBagGift = claims.Contains("luck_bag_gift") || HasReceivedLuckBagGift;
             HasReceivedRenameCardGift = claims.Contains("rename_card_gift") || HasReceivedRenameCardGift;
             HasReceivedBattleBoostersGift = claims.Contains("battle_boosters_gift") || HasReceivedBattleBoostersGift;
+            SquadCharSlot4Claimed = claims.Contains("squad_char_slot_4") || SquadCharSlot4Claimed;
+            SquadCharSlot5Claimed = claims.Contains("squad_char_slot_5") || SquadCharSlot5Claimed;
+            SquadItemSlot4Claimed = claims.Contains("squad_item_slot_4") || SquadItemSlot4Claimed;
+            RefreshSquadSlotUnlocks();
 
             foreach (string key in claims)
             {
@@ -3217,6 +3420,9 @@ public partial class PlayerDataManager : Node
                 HasReceivedLuckBagGift = HasReceivedLuckBagGift,
                 HasReceivedRenameCardGift = HasReceivedRenameCardGift,
                 HasReceivedBattleBoostersGift = HasReceivedBattleBoostersGift,
+                SquadCharSlot4Claimed = SquadCharSlot4Claimed,
+                SquadCharSlot5Claimed = SquadCharSlot5Claimed,
+                SquadItemSlot4Claimed = SquadItemSlot4Claimed,
                 DailyLoginClaimedDays = DailyLoginClaimedDays,
                 DailyLoginLastClaimDate = DailyLoginLastClaimDate,
                 SelectedPlayType = (int)SelectedPlayType,
@@ -3237,6 +3443,17 @@ public partial class PlayerDataManager : Node
                 PrivacyShowRankStats = PrivacyShowRankStats,
                 PrivacyShowCharacters = PrivacyShowCharacters,
                 PrivacyAllowFriendRequests = PrivacyAllowFriendRequests,
+                PinTargetBehaviorMode = PinTargetBehaviorMode,
+                PinTargetIgnoreMidRouteEnemies = PinTargetIgnoreMidRouteEnemies,
+                DragDeployPinsTarget = DragDeployPinsTarget,
+                ShowPinnedTargetMarker = ShowPinnedTargetMarker,
+                ShowFloatingDamageNumbers = ShowFloatingDamageNumbers,
+                CompactUnitOverheadUi = CompactUnitOverheadUi,
+                ShowEdgeThreatAlerts = ShowEdgeThreatAlerts,
+                CameraPanSensitivity = CameraPanSensitivity,
+                AutoTrackCombatCamera = AutoTrackCombatCamera,
+                ConfirmSurrenderDoubleTap = ConfirmSurrenderDoubleTap,
+                BattleControlsOpacity = BattleControlsOpacity,
                 Items = new Dictionary<string, int>(_itemQuantities),
                 RecentItems = new List<string>(_recentItemIds),
                 UnlockedExtraSkins = new List<string>(_unlockedExtraSkins),
@@ -3335,6 +3552,10 @@ public partial class PlayerDataManager : Node
             HasReceivedLuckBagGift = dto.HasReceivedLuckBagGift;
             HasReceivedRenameCardGift = dto.HasReceivedRenameCardGift;
             HasReceivedBattleBoostersGift = dto.HasReceivedBattleBoostersGift;
+            SquadCharSlot4Claimed = dto.SquadCharSlot4Claimed;
+            SquadCharSlot5Claimed = dto.SquadCharSlot5Claimed;
+            SquadItemSlot4Claimed = dto.SquadItemSlot4Claimed;
+            RefreshSquadSlotUnlocks();
             DailyLoginClaimedDays = Mathf.Clamp(dto.DailyLoginClaimedDays, 0, DailyLoginCatalog.TotalDays);
             DailyLoginLastClaimDate = dto.DailyLoginLastClaimDate ?? string.Empty;
             SelectedPlayType = Enum.IsDefined(typeof(PlayMatchType), dto.SelectedPlayType)
@@ -3345,7 +3566,7 @@ public partial class PlayerDataManager : Node
             }
             SelectedTeamMode = Enum.IsDefined(typeof(TeamMode), dto.SelectedTeamMode)
                 ? (TeamMode)dto.SelectedTeamMode : TeamMode.Solo1v1;
-            SelectedMapId = GameCatalog.FindMap(dto.SelectedMapId)?.Id ?? "map_cho_dau_moi";
+            SelectedMapId = GameCatalog.ResolveMapForMode(dto.SelectedMapId, SelectedTeamMode, SelectedPlayType).Id;
             SelectedBotDifficulty = Enum.IsDefined(typeof(BotDifficulty), dto.SelectedBotDifficulty)
                 ? (BotDifficulty)dto.SelectedBotDifficulty : BotDifficulty.Easy;
             CustomSpectatorCount = GameCatalog.NormalizeSpectatorCount(dto.CustomSpectatorCount);
@@ -3362,6 +3583,23 @@ public partial class PlayerDataManager : Node
             PrivacyShowRankStats = dto.PrivacyShowRankStats;
             PrivacyShowCharacters = dto.PrivacyShowCharacters;
             PrivacyAllowFriendRequests = dto.PrivacyAllowFriendRequests;
+            PinTargetBehaviorMode = dto.PinTargetBehaviorMode >= 0
+                ? Mathf.Clamp(dto.PinTargetBehaviorMode, 0, 2)
+                : (dto.PinTargetIgnoreMidRouteEnemies ? 2 : 1);
+            PinTargetIgnoreMidRouteEnemies = PinTargetBehaviorMode == 2;
+            DragDeployPinsTarget = dto.DragDeployPinsTarget;
+            ShowPinnedTargetMarker = dto.ShowPinnedTargetMarker;
+            ShowFloatingDamageNumbers = dto.ShowFloatingDamageNumbers;
+            CompactUnitOverheadUi = dto.CompactUnitOverheadUi;
+            ShowEdgeThreatAlerts = dto.ShowEdgeThreatAlerts;
+            CameraPanSensitivity = dto.CameraPanSensitivity <= 0.01f
+                ? 1.0f
+                : Mathf.Clamp(dto.CameraPanSensitivity, 0.6f, 1.8f);
+            AutoTrackCombatCamera = dto.AutoTrackCombatCamera;
+            ConfirmSurrenderDoubleTap = dto.ConfirmSurrenderDoubleTap;
+            BattleControlsOpacity = dto.BattleControlsOpacity <= 0.01f
+                ? 1.0f
+                : Mathf.Clamp(dto.BattleControlsOpacity, 0.55f, 1.0f);
 
             _itemQuantities.Clear();
             if (dto.Items != null)

@@ -237,6 +237,8 @@ public sealed class PublicProfileDataDto
 	public bool IsInMatch { get; set; }
 	public bool IsSelf { get; set; }
 	public string Relationship { get; set; } = "none";
+	public int AffinityPoints { get; set; } = 0;
+	public int AffinityLevel { get; set; } = 0;
 	public PublicProfilePrivacyStateDto Privacy { get; set; } = new();
 	public PublicProfileRankDto Rank { get; set; }
 	public int? SelectedCharacterId { get; set; }
@@ -253,6 +255,8 @@ public sealed class FullProfileDataDto
 	public List<PlayerInventoryItemDto> Inventory { get; set; } = new();
 	public MatchPreferencesDto MatchPreferences { get; set; }
 	public List<string> OneTimeClaims { get; set; } = new();
+	public int UnlockedCharSlots { get; set; } = 3;
+	public int UnlockedItemSlots { get; set; } = 3;
 	public bool NeedsInitialNameSetup { get; set; }
 	public DailyLoginStateDto DailyLogin { get; set; }
 	public List<SeasonRewardClaimDto> SeasonRewardClaims { get; set; } = new();
@@ -624,6 +628,7 @@ public sealed class FinishMatchResultDto
 	public MatchRewardsDto Rewards { get; set; }
 	public MatchProgressionDto Progression { get; set; }
 	public BalanceDto Balance { get; set; }
+	public List<int> NewlyUnlockedFrameIndices { get; set; } = new();
 }
 
 public sealed class UpdateAvatarResultDto
@@ -707,6 +712,15 @@ public sealed class MatchHistoryItemDto
 	public List<MatchHistoryParticipantDto> Opponents { get; set; } = new();
 	public string StartedAt { get; set; }
 	public string EndedAt { get; set; }
+}
+
+public sealed class MatchReportResultDto
+{
+	public string MatchId { get; set; }
+	public string TargetPlayerId { get; set; }
+	public bool AlreadyReported { get; set; }
+	public string Reason { get; set; }
+	public string Message { get; set; }
 }
 
 public sealed class MatchHistoryPageDto
@@ -912,6 +926,8 @@ public sealed class BootstrapMapDto
 	public string Id { get; set; }
 	public string Name { get; set; }
 	public bool AllowInRanked { get; set; }
+	public bool? AllowIn1v1 { get; set; }
+	public bool? AllowIn2v2 { get; set; }
 	public bool IsComingSoon { get; set; }
 	public int SortOrder { get; set; }
 }
@@ -1441,7 +1457,9 @@ public partial class ApiClient : Node
 		{
 			["playType"] = playType.ToString(),
 			["teamMode"] = teamMode == TeamMode.Duo2v2 ? "2v2" : "1v1",
-			["mapId"] = string.IsNullOrWhiteSpace(mapId) ? "map_cho_dau_moi" : mapId,
+			["mapId"] = string.IsNullOrWhiteSpace(mapId)
+				? GameCatalog.GetDefaultMapForMode(teamMode, playType).Id
+				: mapId,
 			["characterIds"] = characterIds ?? new[] { 0 },
 			["itemIds"] = itemIds ?? Array.Empty<string>()
 		};
@@ -1465,6 +1483,14 @@ public partial class ApiClient : Node
 	public Task<ApiResult<MatchLikeResultDto>> LikeMatchPlayerAsync(string matchId, string targetPlayerId)
 	{
 		return SendAuthorizedAsync<MatchLikeResultDto>(HttpMethod.Post, $"/api/matches/{matchId}/like", new { targetPlayerId });
+	}
+
+	public Task<ApiResult<MatchReportResultDto>> ReportMatchPlayerAsync(string matchId, string targetPlayerId, string reason, string note = "")
+	{
+		return SendAuthorizedAsync<MatchReportResultDto>(
+			HttpMethod.Post,
+			$"/api/matches/{matchId}/report",
+			new { targetPlayerId, reason, note = (note ?? string.Empty).Trim() });
 	}
 
 	public Task<ApiResult<MatchHistoryPageDto>> GetMatchHistoryAsync(int page = 1, int limit = 20)
@@ -1617,7 +1643,9 @@ public partial class ApiClient : Node
 		{
 			playType = playType.ToString(),
 			teamMode = teamMode == TeamMode.Duo2v2 ? "2v2" : "1v1",
-			mapId = string.IsNullOrEmpty(mapId) ? "map_cho_dau_moi" : mapId,
+			mapId = string.IsNullOrWhiteSpace(mapId)
+				? GameCatalog.GetDefaultMapForMode(teamMode, playType).Id
+				: mapId,
 			botDifficulty = botDifficulty.ToString(),
 			customConfig = customConfig ?? new Dictionary<string, object>()
 		};

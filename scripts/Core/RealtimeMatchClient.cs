@@ -83,6 +83,7 @@ public sealed class RealtimeCustomRoomDto
 	public string MapId { get; set; }
 	public Dictionary<string, JsonElement> CustomConfig { get; set; }
 	public bool IsSearching { get; set; }
+	public long? SearchStartedAt { get; set; }
 	public int MaxPlayers { get; set; }
 	public List<RealtimePlayerDto> Members { get; set; } = new();
 }
@@ -121,6 +122,7 @@ public sealed class RealtimeBattleEndedDto
 	public MatchRewardsDto Rewards { get; set; }
 	public MatchProgressionDto Progression { get; set; }
 	public BalanceDto Balance { get; set; }
+	public List<int> NewlyUnlockedFrameIndices { get; set; } = new();
 
 	public FinishMatchResultDto ToFinishMatchResultDto() => new()
 	{
@@ -129,7 +131,8 @@ public sealed class RealtimeBattleEndedDto
 		Result = Result,
 		Rewards = Rewards,
 		Progression = Progression,
-		Balance = Balance
+		Balance = Balance,
+		NewlyUnlockedFrameIndices = NewlyUnlockedFrameIndices ?? new List<int>()
 	};
 }
 
@@ -188,11 +191,14 @@ public partial class RealtimeMatchClient : Node
 	private bool _hasClockOffset = false;
 	private float _reconnectTimer = 0f;
 	private int _reconnectAttempt = 0;
+	private float _pingProbeTimer = 0f;
+	private long _lastPingSentUtcMs = 0;
 
 	public bool IsSocketConnected => _ws != null && _ws.State == WebSocketState.Open;
 	public bool IsConnecting { get; private set; }
 	public string SelfPlayerId { get; private set; } = string.Empty;
 	public int OnlineCount { get; private set; }
+	public int CurrentPingMs { get; private set; } = -1;
 	public long ServerClockOffsetMs { get; private set; }
 	public long EstimatedServerNowMs => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + ServerClockOffsetMs;
 
@@ -204,6 +210,9 @@ public partial class RealtimeMatchClient : Node
 	public int PendingYourTeam { get; private set; } = 1;
 	public int PendingTimeoutSeconds { get; private set; } = 15;
 	public List<RealtimePlayerDto> PendingPlayers { get; private set; } = new();
+	public bool LastQueueJoinedRequeued { get; private set; }
+	public bool LastMatchCancelRequeued { get; private set; }
+	public int LastMatchCancelPenaltySeconds { get; private set; }
 
 	// Trạng thái Custom Room hiện tại
 	public RealtimeCustomRoomDto ActiveCustomRoom { get; private set; }
@@ -307,6 +316,20 @@ public partial class RealtimeMatchClient : Node
 				_hasClockOffset = true;
 			}
 			DispatchMainThreadMessage(msg.Type, msg.Payload);
+		}
+
+		if (IsSocketConnected && IsInOnlinePvpMatch)
+		{
+			_pingProbeTimer -= (float)delta;
+			if (_pingProbeTimer <= 0f)
+			{
+				_pingProbeTimer = 3.5f;
+				SendPing();
+			}
+		}
+		else
+		{
+			_pingProbeTimer = 0.5f;
 		}
 
 		if (_shouldStayConnected && !_kickedByAnotherDevice && !IsSocketConnected && !IsConnecting)
@@ -417,6 +440,7 @@ public partial class RealtimeMatchClient : Node
 	public void SendPing()
 	{
 		if (!IsSocketConnected) return;
+		_lastPingSentUtcMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 		SendMessage("ping", new { });
 	}
 
@@ -440,7 +464,7 @@ public partial class RealtimeMatchClient : Node
 		{
 			playType = FormatPlayType(playType),
 			teamMode = FormatTeamMode(teamMode),
-			mapId = string.IsNullOrWhiteSpace(mapId) ? "map_cho_dau_moi" : mapId
+			mapId = GameCatalog.ResolveMapForMode(mapId, teamMode, playType).Id
 		});
 	}
 
@@ -476,7 +500,7 @@ public partial class RealtimeMatchClient : Node
 		{
 			playType = playTypeStr,
 			teamMode = FormatTeamMode(teamMode),
-			mapId = string.IsNullOrWhiteSpace(mapId) ? "map_cho_dau_moi" : mapId,
+			mapId = GameCatalog.ResolveMapForMode(mapId, teamMode, playType).Id,
 			customConfig = customConfig ?? new Dictionary<string, object>(),
 			selectedCharacterId = data?.ActiveCharacter?.Id ?? 0,
 			avatarFrameIndex = data?.AvatarFrameIndex ?? 0,
@@ -527,7 +551,7 @@ public partial class RealtimeMatchClient : Node
 		SendMessage("custom_update_settings", new
 		{
 			teamMode = FormatTeamMode(teamMode),
-			mapId = string.IsNullOrWhiteSpace(mapId) ? "map_cho_dau_moi" : mapId,
+			mapId = GameCatalog.ResolveMapForMode(mapId, teamMode, PlayMatchType.Custom).Id,
 			customConfig = customConfig ?? new Dictionary<string, object>()
 		});
 	}
@@ -854,6 +878,17 @@ public partial class RealtimeMatchClient : Node
 			}
 
 			case "pong":
+				if (_lastPingSentUtcMs > 0)
+				{
+					long rtt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - _lastPingSentUtcMs;
+					if (rtt >= 0 && rtt < 15000)
+					{
+						CurrentPingMs = CurrentPingMs < 0
+							? (int)rtt
+							: Mathf.RoundToInt(CurrentPingMs * 0.65f + rtt * 0.35f);
+					}
+					_lastPingSentUtcMs = 0;
+				}
 				break;
 
 			case "connected":
@@ -890,6 +925,7 @@ public partial class RealtimeMatchClient : Node
 				var teamMode = ParseTeamMode(GetString(payload, "teamMode"));
 				string mapId = GetString(payload, "mapId", "map_cho_dau_moi");
 				int queueSize = GetInt(payload, "queueSize", 1);
+				LastQueueJoinedRequeued = GetBool(payload, "requeued", false);
 				QueueJoined?.Invoke(playType, teamMode, mapId, queueSize);
 				break;
 			}
@@ -926,6 +962,8 @@ public partial class RealtimeMatchClient : Node
 				string pendingId = GetString(payload, "pendingId");
 				string reason = GetString(payload, "reason", "Trận đấu đã bị hủy!");
 				bool declinedByMe = GetBool(payload, "declinedByMe", false);
+				LastMatchCancelRequeued = GetBool(payload, "requeued", false);
+				LastMatchCancelPenaltySeconds = GetInt(payload, "penaltySeconds", 0);
 				ActivePendingId = string.Empty;
 				PendingPlayers = new List<RealtimePlayerDto>();
 				MatchCancelled?.Invoke(pendingId, reason, declinedByMe);
@@ -1413,6 +1451,8 @@ public partial class RealtimeMatchClient : Node
 				break;
 
 			case "admin_notice":
+			case "admin_notification":
+			case "admin_broadcast":
 				AdminNoticeReceived?.Invoke(payload.Clone());
 				break;
 		}

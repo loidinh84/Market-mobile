@@ -335,21 +335,97 @@ public partial class LobbyScreen : Control
 
 		if (_data != null && _data.TryConsumeDuoRematch(out var mateId, out var mateName, out var mapId, out var playType))
 		{
-			if (_realtime != null && _realtime.IsSocketConnected)
+			string resolvedMapId = GameCatalog.ResolveMapForMode(
+				string.IsNullOrWhiteSpace(mapId) ? _data.SelectedMapId : mapId,
+				TeamMode.Duo2v2,
+				playType).Id;
+
+			if (!string.IsNullOrWhiteSpace(mateId) && _data.IsOnlineSession && _realtime != null)
 			{
-				_realtime.QueueAutoInviteOnNextRoom(mateId);
-				_realtime.SendCustomCreate(
-					TeamMode.Duo2v2,
-					string.IsNullOrWhiteSpace(mapId) ? _data.SelectedMapId : mapId,
-					null,
-					playType);
-				ShowLobbyToast($"Đang tạo tổ đội 2v2 & mời {mateName}...");
+				_ = CoordinateDuoRematchAsync(mateId, mateName, resolvedMapId, playType);
 			}
 			else
 			{
-				ShowLobbyToast("Mất kết nối máy chủ, không thể mời tổ đội!");
+				// Đấu máy 2v2 hoặc chưa có đồng đội online -> mở thẳng Phòng Chờ 2v2
+				Callable.From(() =>
+				{
+					if (IsInstanceValid(this) && IsInsideTree())
+					{
+						EnterSelectedModePage(playType, TeamMode.Duo2v2, resolvedMapId);
+					}
+				}).CallDeferred();
 			}
 		}
+	}
+
+	private async System.Threading.Tasks.Task CoordinateDuoRematchAsync(string mateId, string mateName, string mapId, PlayMatchType playType)
+	{
+		if (_realtime == null || !IsInstanceValid(this)) return;
+
+		// Chờ ngắn tối đa 1.6s nếu WebSocket đang nối lại ngay sau khi rời trận
+		if (!_realtime.IsSocketConnected)
+		{
+			_realtime.ConnectIfLoggedIn();
+			for (int attempt = 0; attempt < 8 && !_realtime.IsSocketConnected; attempt++)
+			{
+				await ToSignal(GetTree().CreateTimer(0.20), SceneTreeTimer.SignalName.Timeout);
+				if (!IsInstanceValid(this) || !IsInsideTree() || _realtime == null) return;
+			}
+		}
+
+		if (!_realtime.IsSocketConnected)
+		{
+			EnterSelectedModePage(playType, TeamMode.Duo2v2, mapId);
+			ShowLobbyToast("Đang mở phòng chờ — máy chủ kết nối chậm, bạn có thể mời lại đồng đội!");
+			return;
+		}
+
+		static bool MatchesTeammate2v2Invite(RealtimeCustomInviteDto inv, string expectedHostName) =>
+			inv != null
+			&& !string.IsNullOrWhiteSpace(inv.RoomCode)
+			&& string.Equals(inv.TeamMode, "2v2", System.StringComparison.OrdinalIgnoreCase)
+			&& (string.IsNullOrWhiteSpace(expectedHostName)
+				|| string.Equals(inv.HostName?.Trim(), expectedHostName.Trim(), System.StringComparison.OrdinalIgnoreCase));
+
+		// Nếu đã có sẵn lời mời 2v2 từ chính đồng đội vừa đấu chung -> tự động vào chung phòng, tránh tạo 2 phòng song song
+		var existingInvite = _realtime.PendingCustomInvite;
+		if (MatchesTeammate2v2Invite(existingInvite, mateName))
+		{
+			string code = existingInvite.RoomCode;
+			_realtime.DismissPendingCustomInvite();
+			_realtime.SendCustomJoin(code);
+			ShowLobbyToast($"Đang vào tổ đội 2v2 của {mateName}...");
+			return;
+		}
+
+		// Nếu cả 2 cùng bấm "Chơi tiếp tổ đội" gần như đồng thời, người có ID lớn hơn chờ 0.65s xem lời mời của đồng đội có đến không
+		bool shouldDeferCreate = !string.IsNullOrWhiteSpace(_realtime.SelfPlayerId)
+			&& string.Compare(_realtime.SelfPlayerId, mateId, System.StringComparison.OrdinalIgnoreCase) > 0;
+		if (shouldDeferCreate)
+		{
+			ShowLobbyToast($"Đang kết nối tổ đội 2v2 với {mateName}...");
+			await ToSignal(GetTree().CreateTimer(0.65), SceneTreeTimer.SignalName.Timeout);
+			if (!IsInstanceValid(this) || !IsInsideTree() || _realtime == null) return;
+			if (_realtime.ActiveCustomRoom != null) return;
+
+			var arrivedInvite = _realtime.PendingCustomInvite;
+			if (MatchesTeammate2v2Invite(arrivedInvite, mateName))
+			{
+				string code = arrivedInvite.RoomCode;
+				_realtime.DismissPendingCustomInvite();
+				_realtime.SendCustomJoin(code);
+				ShowLobbyToast($"Đang vào tổ đội 2v2 của {mateName}...");
+				return;
+			}
+		}
+
+		_realtime.QueueAutoInviteOnNextRoom(mateId);
+		_realtime.SendCustomCreate(
+			TeamMode.Duo2v2,
+			GameCatalog.ResolveMapForMode(string.IsNullOrWhiteSpace(mapId) ? _data.SelectedMapId : mapId, TeamMode.Duo2v2, playType).Id,
+			null,
+			playType);
+		ShowLobbyToast($"Đang tạo tổ đội 2v2 & mời {mateName}...");
 	}
 
 	public override void _Notification(int what)
@@ -1447,8 +1523,11 @@ public partial class LobbyScreen : Control
 	{
 		if (selfTimedOut)
 		{
-			_matchmaking?.ApplyDeclinePenalty(30f);
-			GD.Print("[LobbyScreen] Hết giờ không xác nhận trận — áp dụng phạt chờ 30s.");
+			float pen = (_realtime != null && _realtime.LastMatchCancelPenaltySeconds > 0)
+				? _realtime.LastMatchCancelPenaltySeconds
+				: 30f;
+			_matchmaking?.ApplyDeclinePenalty(pen);
+			GD.Print($"[LobbyScreen] Hết giờ/từ chối xác nhận trận — áp dụng phạt chờ {pen:0}s.");
 		}
 		else
 		{
@@ -2408,6 +2487,25 @@ public partial class LobbyScreen : Control
 
 	private void OnRealtimeMatchCancelled(string pendingId, string reason, bool declinedByMe)
 	{
+		if (_realtime != null && _realtime.LastMatchCancelRequeued)
+		{
+			if (_realtime.ActiveCustomRoom == null && _data != null)
+			{
+				_matchmaking?.ResumeOnlineSearchFromRequeue(
+					_data.SelectedPlayType,
+					_data.SelectedTeamMode,
+					_data.SelectedMapId);
+			}
+			else if (_realtime.ActiveCustomRoom != null)
+			{
+				_customRoomModal?.SyncRoomState(_realtime.ActiveCustomRoom, autoOpenWhenActive: true);
+				UpdateFloatingPartyPopup();
+			}
+		}
+		else if (declinedByMe && _realtime != null && _realtime.LastMatchCancelPenaltySeconds > 0)
+		{
+			_matchmaking?.ApplyDeclinePenalty(_realtime.LastMatchCancelPenaltySeconds);
+		}
 		if (!string.IsNullOrWhiteSpace(reason))
 		{
 			ShowLobbyToast(reason);
@@ -2692,7 +2790,7 @@ public partial class LobbyScreen : Control
 		}
 		var playType = _data.SelectedPlayType;
 		var teamMode = _data.SelectedTeamMode;
-		string mapId = _data.SelectedMapId;
+		string mapId = GameCatalog.ResolveMapForMode(_data.SelectedMapId, teamMode, playType).Id;
 
 		EnsureCustomRoomModal();
 

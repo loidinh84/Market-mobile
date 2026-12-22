@@ -275,7 +275,7 @@ public partial class CustomRoomModal : Control
 		_isLocalSessionActive = true;
 		_localPlayType = playType;
 		_localTeamMode = teamMode;
-		_localMapId = string.IsNullOrWhiteSpace(mapId) ? "map_cho_dau_moi" : mapId;
+		_localMapId = GameCatalog.ResolveMapForMode(mapId, teamMode, playType).Id;
 		ShowRoomPageMode();
 		RefreshRoomStage();
 	}
@@ -343,8 +343,14 @@ public partial class CustomRoomModal : Control
 			_isLocalSessionActive = false;
 			if (!wasSearching && room.IsSearching)
 			{
-				_partySearchElapsed = 0.0;
-				_lastPartySearchSec = -1;
+				double initialElapsed = 0.0;
+				if (room.SearchStartedAt.HasValue && room.SearchStartedAt.Value > 0)
+				{
+					long nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+					initialElapsed = Math.Max(0.0, (nowMs - room.SearchStartedAt.Value) / 1000.0);
+				}
+				_partySearchElapsed = initialElapsed;
+				_lastPartySearchSec = (int)initialElapsed - 1;
 			}
 			if (autoOpenWhenActive || Visible)
 			{
@@ -994,6 +1000,7 @@ public partial class CustomRoomModal : Control
 		_roomChatPreviewBar = new PanelContainer
 		{
 			Name = "RoomChatPreviewBar",
+			TextureFilter = TextureFilterEnum.Linear,
 			CustomMinimumSize = new Vector2(690f, 108f),
 			SizeFlagsVertical = SizeFlags.ShrinkEnd,
 			MouseFilter = MouseFilterEnum.Stop
@@ -1375,8 +1382,18 @@ public partial class CustomRoomModal : Control
 
 		// Row 1: Chế độ đội
 		var modeRow = CreateSettingRow(rowsVBox, "Chế độ đội");
-		_set1v1Btn = MakeOptionBtn("1 VS 1", 174f, () => { _editTeamMode = TeamMode.Solo1v1; RefreshSettingsVisuals(); });
-		_set2v2Btn = MakeOptionBtn("2 VS 2", 174f, () => { _editTeamMode = TeamMode.Duo2v2; RefreshSettingsVisuals(); });
+		_set1v1Btn = MakeOptionBtn("1 VS 1", 174f, () =>
+		{
+			_editTeamMode = TeamMode.Solo1v1;
+			_editMapId = GameCatalog.ResolveMapForMode(_editMapId, _editTeamMode, PlayMatchType.Custom).Id;
+			RefreshSettingsVisuals();
+		});
+		_set2v2Btn = MakeOptionBtn("2 VS 2", 174f, () =>
+		{
+			_editTeamMode = TeamMode.Duo2v2;
+			_editMapId = GameCatalog.ResolveMapForMode(_editMapId, _editTeamMode, PlayMatchType.Custom).Id;
+			RefreshSettingsVisuals();
+		});
 		modeRow.AddChild(_set1v1Btn);
 		modeRow.AddChild(_set2v2Btn);
 
@@ -1434,13 +1451,7 @@ public partial class CustomRoomModal : Control
 			});
 		}
 
-		_setMapIds.Clear();
-		foreach (var m in GameCatalog.Maps)
-		{
-			if (m.IsComingSoon) continue;
-			_setMapIds.Add(m.Id);
-			_setMapDropdown.AddItem(m.Name);
-		}
+		RebuildSettingsMapDropdown();
 		_setMapDropdown.ItemSelected += idx =>
 		{
 			int i = (int)idx;
@@ -1650,7 +1661,10 @@ public partial class CustomRoomModal : Control
 		_editTeamMode = string.Equals(_currentRoom.TeamMode, "2v2", StringComparison.OrdinalIgnoreCase)
 			? TeamMode.Duo2v2
 			: TeamMode.Solo1v1;
-		_editMapId = string.IsNullOrWhiteSpace(_currentRoom.MapId) ? (data?.SelectedMapId ?? "map_cho_dau_moi") : _currentRoom.MapId;
+		_editMapId = GameCatalog.ResolveMapForMode(
+			string.IsNullOrWhiteSpace(_currentRoom.MapId) ? data?.SelectedMapId : _currentRoom.MapId,
+			_editTeamMode,
+			PlayMatchType.Custom).Id;
 		_editMinutes = ReadConfigInt(_currentRoom.CustomConfig, "matchMinutes", data?.CustomMatchMinutes ?? 5);
 		_editRed = ReadConfigInt(_currentRoom.CustomConfig, "startingRedRadish", data?.CustomStartingRedRadish ?? 0);
 		_editWhite = ReadConfigInt(_currentRoom.CustomConfig, "startingWhiteRadish", data?.CustomStartingWhiteRadish ?? 0);
@@ -1690,15 +1704,31 @@ public partial class CustomRoomModal : Control
 		if (_setReadOnlyLabel != null) _setReadOnlyLabel.Visible = !isHost;
 	}
 
+	private void RebuildSettingsMapDropdown()
+	{
+		if (_setMapDropdown == null) return;
+		_setMapDropdown.Clear();
+		_setMapIds.Clear();
+		foreach (var m in GameCatalog.GetMapsForMode(_editTeamMode))
+		{
+			if (m.IsComingSoon) continue;
+			_setMapIds.Add(m.Id);
+			_setMapDropdown.AddItem(m.Name);
+		}
+		_editMapId = GameCatalog.ResolveMapForMode(_editMapId, _editTeamMode, PlayMatchType.Custom).Id;
+		if (_setMapIds.Count > 0)
+		{
+			int selIdx = _setMapIds.IndexOf(_editMapId);
+			_setMapDropdown.Selected = selIdx >= 0 ? selIdx : 0;
+			_editMapId = _setMapIds[_setMapDropdown.Selected];
+		}
+	}
+
 	private void RefreshSettingsVisuals()
 	{
 		ApplyToggleStyle(_set1v1Btn, _editTeamMode == TeamMode.Solo1v1);
 		ApplyToggleStyle(_set2v2Btn, _editTeamMode == TeamMode.Duo2v2);
-		if (_setMapDropdown != null && _setMapIds.Count > 0)
-		{
-			int selIdx = _setMapIds.IndexOf(_editMapId);
-			_setMapDropdown.Selected = selIdx >= 0 ? selIdx : 0;
-		}
+		RebuildSettingsMapDropdown();
 		foreach (var (val, b) in _setTimeBtns) ApplyToggleStyle(b, val == _editMinutes);
 		foreach (var (val, b) in _setRedBtns) ApplyToggleStyle(b, val == _editRed);
 		foreach (var (val, b) in _setWhiteBtns) ApplyToggleStyle(b, val == _editWhite);
@@ -1724,6 +1754,7 @@ public partial class CustomRoomModal : Control
 		}
 		MobileUiHelper.HapticMedium();
 		AudioManager.Instance?.PlayCopyOkSfx();
+		_editMapId = GameCatalog.ResolveMapForMode(_editMapId, _editTeamMode, PlayMatchType.Custom).Id;
 		var data = PlayerDataManager.Instance;
 		data?.SetMatchConfiguration(
 			PlayMatchType.Custom,
@@ -1900,7 +1931,7 @@ public partial class CustomRoomModal : Control
 			MobileUiHelper.ShowCenterToast(this, "Cần kết nối trực tuyến để tạo phòng!");
 			return;
 		}
-		string mapId = data.SelectedMapId;
+		string mapId = GameCatalog.ResolveMapForMode(data.SelectedMapId, _draftCreateMode, PlayMatchType.Custom).Id;
 		data.BuildServerMatchStartPayload(out _, out _, out var customCfg);
 		rt.SendCustomCreate(_draftCreateMode, mapId, customCfg, PlayMatchType.Custom);
 	}
@@ -2632,14 +2663,14 @@ public partial class CustomRoomModal : Control
 
 		var plateBtn = new Button
 		{
-			Text = "Mời bạn",
+			Text = (isSquadSoloView && is2v2) ? "Mời bạn (hoặc ghép ngẫu nhiên)" : "Mời bạn",
 			CustomMinimumSize = new Vector2(slotWidth - 8f, 92f),
 			SizeFlagsHorizontal = SizeFlags.ShrinkCenter,
 			FocusMode = FocusModeEnum.None,
 			MouseDefaultCursorShape = CursorShape.PointingHand
 		};
 		if (DisplayFont != null) plateBtn.AddThemeFontOverride("font", DisplayFont);
-		plateBtn.AddThemeFontSizeOverride("font_size", 26);
+		plateBtn.AddThemeFontSizeOverride("font_size", (isSquadSoloView && is2v2) ? 22 : 26);
 		plateBtn.AddThemeColorOverride("font_color", new Color(0.90f, 0.96f, 0.94f, 0.92f));
 		var emptyPlate = new StyleBoxFlat
 		{
@@ -2867,6 +2898,17 @@ public partial class CustomRoomModal : Control
 			statusLbl.ClipText = true;
 			statusLbl.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
 			info.AddChild(statusLbl);
+
+			string affTitle = f.AffinityLevel >= 2 ? "Tâm Giao" : f.AffinityLevel >= 1 ? "Song Hành" : "Bạn Mới";
+			Color affColor = f.AffinityLevel >= 2
+				? new Color(1f, 0.62f, 0.72f, 0.96f)
+				: f.AffinityLevel >= 1
+					? new Color(1f, 0.86f, 0.44f, 0.96f)
+					: new Color(0.76f, 0.90f, 0.88f, 0.80f);
+			var affLbl = MakeLabel($"Thân thiết: {affTitle} ({f.AffinityPoints})", 13, affColor, useDisplayFont: false);
+			affLbl.ClipText = true;
+			affLbl.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+			info.AddChild(affLbl);
 			row.AddChild(info);
 
 			var invBtn = MakeGameButton("Mời", TexBtnGreen, new Vector2(114f, 46f), 20, new Color(0.05f, 0.22f, 0.08f, 0.94f));

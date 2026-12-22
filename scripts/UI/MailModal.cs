@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Godot;
 using MarketMobile.Core;
 using MarketMobile.Utils;
@@ -26,7 +27,8 @@ public partial class MailModal : Control
 		All = 0,
 		Unread = 1,
 		System = 2,
-		Reward = 3
+		Reward = 3,
+		Friend = 4
 	}
 
 	private static Font DisplayFont => MobileUiHelper.DisplayFont;
@@ -48,7 +50,7 @@ public partial class MailModal : Control
 	private Control _dialogFrame;
 	private Tween _modalTween;
 
-	private readonly Button[] _filterTabBtns = new Button[4];
+	private readonly Button[] _filterTabBtns = new Button[5];
 	private MailFilterTab _activeTab = MailFilterTab.All;
 	private string _selectedMailId = string.Empty;
 
@@ -67,6 +69,9 @@ public partial class MailModal : Control
 	private HFlowContainer _rewardsFlow;
 	private Button _claimSingleBtn;
 	private Button _deleteSingleBtn;
+	private Button _acceptFriendBtn;
+	private Button _declineFriendBtn;
+	private bool _friendReqBusy = false;
 
 	private Label _footerCountLabel;
 	private Button _markAllReadBtn;
@@ -112,6 +117,7 @@ public partial class MailModal : Control
 		Visible = true;
 		MoveToFront();
 		RefreshAll();
+		_ = RefreshFriendMailsFromServerAsync();
 
 		if (_dialogFrame != null)
 		{
@@ -280,24 +286,24 @@ public partial class MailModal : Control
 		mainVBox.AddThemeConstantOverride("separation", 18);
 		bodyMargin.AddChild(mainVBox);
 
-		// Hàng 4 tab lọc kích thước to rõ
+		// Hàng 5 tab lọc kích thước cân đối
 		var tabsRow = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-		tabsRow.AddThemeConstantOverride("separation", 16);
+		tabsRow.AddThemeConstantOverride("separation", 12);
 		mainVBox.AddChild(tabsRow);
 
-		string[] tabTitles = { "Tất cả", "Chưa đọc", "Hệ thống", "Quà tặng" };
-		for (int i = 0; i < 4; i++)
+		string[] tabTitles = { "Tất cả", "Chưa đọc", "Hệ thống", "Quà tặng", "Bạn bè" };
+		for (int i = 0; i < 5; i++)
 		{
 			int captured = i;
 			var tb = new Button
 			{
 				Text = tabTitles[i],
-				CustomMinimumSize = new Vector2(228f, 66f),
+				CustomMinimumSize = new Vector2(198f, 66f),
 				FocusMode = FocusModeEnum.None,
 				MouseDefaultCursorShape = CursorShape.PointingHand
 			};
 			tb.AddThemeFontOverride("font", DisplayFont);
-			tb.AddThemeFontSizeOverride("font_size", 29);
+			tb.AddThemeFontSizeOverride("font_size", 26);
 			tb.AddThemeColorOverride("font_outline_color", new Color(0.08f, 0.14f, 0.16f, 0.9f));
 			tb.AddThemeConstantOverride("outline_size", 3);
 			AudioManager.SuppressAutoClick(tb);
@@ -498,6 +504,16 @@ public partial class MailModal : Control
 		_claimSingleBtn.Pressed += OnClaimSelectedPressed;
 		singleActions.AddChild(_claimSingleBtn);
 
+		_declineFriendBtn = CreateStyledButton("Từ chối", _btnRedStyle, _btnRedDisabledStyle, 188f, 66f, 27);
+		_declineFriendBtn.Visible = false;
+		_declineFriendBtn.Pressed += () => _ = RespondSelectedFriendRequestAsync(false);
+		singleActions.AddChild(_declineFriendBtn);
+
+		_acceptFriendBtn = CreateStyledButton("Đồng ý", _btnGreenStyle, _btnGreenDisabledStyle, 212f, 66f, 28);
+		_acceptFriendBtn.Visible = false;
+		_acceptFriendBtn.Pressed += () => _ = RespondSelectedFriendRequestAsync(true);
+		singleActions.AddChild(_acceptFriendBtn);
+
 		// Thanh đáy: Thống kê + Đọc tất cả + Xóa đã đọc + Nhận tất cả
 		var footerRow = new HBoxContainer();
 		footerRow.AddThemeConstantOverride("separation", 14);
@@ -538,6 +554,7 @@ public partial class MailModal : Control
 			MailFilterTab.Unread => allMails.Where(m => !m.IsRead).ToList(),
 			MailFilterTab.System => allMails.Where(m => m.Category == MailCategory.System || m.Category == MailCategory.Event).ToList(),
 			MailFilterTab.Reward => allMails.Where(m => m.HasRewards).ToList(),
+			MailFilterTab.Friend => allMails.Where(m => m.Category == MailCategory.Friend).ToList(),
 			_ => allMails
 		};
 
@@ -560,14 +577,16 @@ public partial class MailModal : Control
 		// Đếm lại số thư chưa đọc (!IsRead) và quà chưa nhận sau khi tự động mở thư đầu
 		int unreadCount = allMails.Count(m => !m.IsRead);
 		int unclaimedGiftCount = allMails.Count(m => m.HasUnclaimedRewards);
+		int friendCount = allMails.Count(m => m.Category == MailCategory.Friend);
 
-		// Cập nhật nhãn & style 4 tab lọc
+		// Cập nhật nhãn & style 5 tab lọc
 		string[] labels =
 		{
 			$"Tất cả ({allMails.Count})",
 			unreadCount > 0 ? $"Chưa đọc ({unreadCount})" : "Chưa đọc",
 			"Hệ thống",
-			unclaimedGiftCount > 0 ? $"Quà tặng ({unclaimedGiftCount})" : "Quà tặng"
+			unclaimedGiftCount > 0 ? $"Quà tặng ({unclaimedGiftCount})" : "Quà tặng",
+			friendCount > 0 ? $"Bạn bè ({friendCount})" : "Bạn bè"
 		};
 		for (int i = 0; i < _filterTabBtns.Length; i++)
 		{
@@ -792,11 +811,82 @@ public partial class MailModal : Control
 			}
 		}
 
-		_claimSingleBtn.Visible = mail.HasUnclaimedRewards;
+		bool isFriendReq = mail.IsFriendRequest;
+		_claimSingleBtn.Visible = !isFriendReq && mail.HasUnclaimedRewards;
 		_claimSingleBtn.Disabled = !mail.HasUnclaimedRewards;
 		_claimSingleBtn.Text = "Nhận Quà";
-		_deleteSingleBtn.Visible = !mail.HasUnclaimedRewards;
+		_deleteSingleBtn.Visible = !isFriendReq && !mail.HasUnclaimedRewards;
 		_deleteSingleBtn.Disabled = mail.HasUnclaimedRewards;
+		if (_acceptFriendBtn != null)
+		{
+			_acceptFriendBtn.Visible = isFriendReq;
+			_acceptFriendBtn.Disabled = _friendReqBusy;
+		}
+		if (_declineFriendBtn != null)
+		{
+			_declineFriendBtn.Visible = isFriendReq;
+			_declineFriendBtn.Disabled = _friendReqBusy;
+		}
+	}
+
+	private async Task RefreshFriendMailsFromServerAsync()
+	{
+		var api = ApiClient.Instance;
+		if (api == null || !api.HasSavedSession) return;
+		try
+		{
+			var res = await api.GetFriendsOverviewAsync();
+			if (!IsInstanceValid(this) || !IsInsideTree()) return;
+			if (!res.Success || res.Data == null) return;
+			MailInboxService.SyncPendingFriendRequests(_data, res.Data.IncomingRequests);
+			EmitSignal(SignalName.InboxUpdated);
+			if (Visible) RefreshAll();
+		}
+		catch
+		{
+			// Giữ danh sách thư hiện tại khi mạng gián đoạn
+		}
+	}
+
+	private async Task RespondSelectedFriendRequestAsync(bool accept)
+	{
+		if (_friendReqBusy || string.IsNullOrEmpty(_selectedMailId)) return;
+		var target = MailInboxService.GetVisibleMails(_data).FirstOrDefault(m => m.Id == _selectedMailId);
+		if (target == null || !target.IsFriendRequest) return;
+
+		var api = ApiClient.Instance;
+		if (api == null || !api.HasSavedSession) return;
+
+		_friendReqBusy = true;
+		if (_acceptFriendBtn != null) _acceptFriendBtn.Disabled = true;
+		if (_declineFriendBtn != null) _declineFriendBtn.Disabled = true;
+
+		try
+		{
+			var res = await api.RespondFriendRequestAsync(target.ActionPlayerId, accept);
+			if (!IsInstanceValid(this) || !IsInsideTree()) return;
+			if (res.Success)
+			{
+				MailInboxService.RemoveLiveFriendRequest(target.ActionPlayerId);
+				_selectedMailId = string.Empty;
+				MobileUiHelper.ShowCenterToast(
+					this,
+					accept ? $"Đã trở thành bạn bè với {target.Sender}!" : $"Đã từ chối lời mời từ {target.Sender}.",
+					2.0f);
+				EmitSignal(SignalName.InboxUpdated);
+				RefreshAll();
+			}
+			else
+			{
+				MobileUiHelper.ShowCenterToast(this, string.IsNullOrWhiteSpace(res.Message) ? "Không thể xử lý lúc này!" : res.Message, 2.0f);
+			}
+		}
+		finally
+		{
+			_friendReqBusy = false;
+			if (IsInstanceValid(_acceptFriendBtn)) _acceptFriendBtn.Disabled = false;
+			if (IsInstanceValid(_declineFriendBtn)) _declineFriendBtn.Disabled = false;
+		}
 	}
 
 	private Control BuildRewardTile(MailRewardEntry reward, bool isClaimed)

@@ -79,7 +79,7 @@ public partial class LobbyMatchmakingController : Node
 		IsOnlineMode = false;
 		ActivePlayType = playType;
 		ActiveTeamMode = teamMode;
-		ActiveMapId = string.IsNullOrEmpty(mapId) ? "map_cho_dau_moi" : mapId;
+		ActiveMapId = GameCatalog.ResolveMapForMode(mapId, teamMode, playType).Id;
 		_elapsed = 0f;
 		_lastReportedSecond = 0;
 		_targetDuration = playType == PlayMatchType.Bot ? 1.5f : 3.5f;
@@ -95,7 +95,7 @@ public partial class LobbyMatchmakingController : Node
 		IsOnlineMode = true;
 		ActivePlayType = playType;
 		ActiveTeamMode = teamMode;
-		ActiveMapId = string.IsNullOrEmpty(mapId) ? "map_cho_dau_moi" : mapId;
+		ActiveMapId = GameCatalog.ResolveMapForMode(mapId, teamMode, playType).Id;
 		_elapsed = 0f;
 		_lastReportedSecond = 0;
 		IsSearching = true;
@@ -113,6 +113,19 @@ public partial class LobbyMatchmakingController : Node
 		_elapsed = 0f;
 		_lastReportedSecond = 0;
 		EmitSignal(SignalName.MatchmakingStateChanged, false);
+	}
+
+	public void ResumeOnlineSearchFromRequeue(PlayMatchType playType, TeamMode teamMode, string mapId)
+	{
+		IsOnlineMode = true;
+		ActivePlayType = playType;
+		ActiveTeamMode = teamMode;
+		ActiveMapId = GameCatalog.ResolveMapForMode(mapId, teamMode, playType).Id;
+		_elapsed = 0f;
+		_lastReportedSecond = 0;
+		IsSearching = true;
+		EmitSignal(SignalName.MatchmakingStateChanged, true);
+		EmitSignal(SignalName.MatchmakingTick, 0);
 	}
 
 	public void CancelSearch()

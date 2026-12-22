@@ -10,9 +10,27 @@ public partial class PreMatchPrepScreen : Control
 {
 	private const float PrepDurationSeconds = 60f;
 	private const int TotalCharSlots = 5;
-	private const int UnlockedCharSlots = 3;
 	private const int TotalItemSlots = 4;
-	private const int UnlockedItemSlots = 3;
+
+	private bool IsCharSlotUnlocked(int slotIndex0Based) =>
+		_data != null ? _data.IsPrepCharSlotUnlocked(slotIndex0Based) : slotIndex0Based < 3;
+
+	private bool IsItemSlotUnlocked(int slotIndex0Based) =>
+		_data != null ? _data.IsPrepItemSlotUnlocked(slotIndex0Based) : slotIndex0Based < 3;
+
+	private int GetUnlockedCharSlotCount()
+	{
+		int c = 0;
+		for (int i = 0; i < TotalCharSlots; i++) if (IsCharSlotUnlocked(i)) c++;
+		return c;
+	}
+
+	private int GetUnlockedItemSlotCount()
+	{
+		int c = 0;
+		for (int i = 0; i < TotalItemSlots; i++) if (IsItemSlotUnlocked(i)) c++;
+		return c;
+	}
 	private const int MinWarehouseCharCells = 8;
 	private const float WarehouseHeroCardHeight = 230f;
 	private const float WarehouseItemCardHeight = 186f;
@@ -98,8 +116,8 @@ public partial class PreMatchPrepScreen : Control
 	private string _mapId = "map_cho_dau_moi";
 	private int _activeLeftTab = 0; // 0: Nhân vật, 1: Vật phẩm
 
-	private readonly int[] _charSlots = new int[UnlockedCharSlots];
-	private readonly string[] _itemSlots = new string[UnlockedItemSlots];
+	private readonly int[] _charSlots = new int[TotalCharSlots];
+	private readonly string[] _itemSlots = new string[TotalItemSlots];
 	private readonly List<Button> _charSlotButtons = new();
 	private readonly List<Button> _itemSlotButtons = new();
 
@@ -189,7 +207,7 @@ public partial class PreMatchPrepScreen : Control
 		{
 			_playType = _realtime.ActivePlayType;
 			_teamMode = _realtime.ActiveTeamMode;
-			_mapId = _realtime.ActiveMapId;
+			_mapId = GameCatalog.ResolveMapForMode(_realtime.ActiveMapId, _teamMode, _playType).Id;
 			_realtime.BattlePrepSelectionReceived += OnRealtimePrepSelectionReceived;
 			_realtime.BattleLoadoutProgress += OnRealtimeLoadoutProgress;
 			_realtime.BattleStarted += OnRealtimeBattleStarted;
@@ -200,7 +218,7 @@ public partial class PreMatchPrepScreen : Control
 		{
 			_playType = _data.SelectedPlayType;
 			_teamMode = _data.SelectedTeamMode;
-			_mapId = _data.SelectedMapId;
+			_mapId = GameCatalog.ResolveMapForMode(_data.SelectedMapId, _teamMode, _playType).Id;
 		}
 
 		SetupMapBackground();
@@ -427,17 +445,18 @@ public partial class PreMatchPrepScreen : Control
 		}
 
 		// Trên Android/mobile bỏ qua SubViewport map thật để tránh giật khung hình & tốn RAM; dùng ảnh nền banner nhẹ
+		string previewScenePath = GameCatalog.GetScenePathForMode(_mapId, _teamMode);
 		if (MarketMobile.Utils.MobileUiHelper.IsMobilePlatform
 			|| _mapBgViewport == null
 			|| map == null
-			|| string.IsNullOrEmpty(map.ScenePath))
+			|| string.IsNullOrEmpty(previewScenePath))
 		{
 			if (_mapBgViewportContainer != null) _mapBgViewportContainer.Visible = false;
 			if (_mapBgFallback != null) _mapBgFallback.Visible = true;
 			return;
 		}
 
-		var packedMap = GD.Load<PackedScene>(map.ScenePath);
+		var packedMap = GD.Load<PackedScene>(previewScenePath);
 		if (packedMap == null)
 		{
 			if (_mapBgViewportContainer != null) _mapBgViewportContainer.Visible = false;
@@ -567,7 +586,7 @@ public partial class PreMatchPrepScreen : Control
 		for (int i = 0; i < TotalCharSlots; i++)
 		{
 			int slotIdx = i;
-			bool isLockedSlot = i >= UnlockedCharSlots;
+			bool isLockedSlot = !IsCharSlotUnlocked(i);
 			int assignedChar = !isLockedSlot ? _charSlots[slotIdx] : -1;
 
 			var slotBtn = new Button
@@ -576,8 +595,8 @@ public partial class PreMatchPrepScreen : Control
 				SizeFlagsHorizontal = SizeFlags.ShrinkBegin,
 				SizeFlagsVertical = SizeFlags.ShrinkCenter,
 				FocusMode = FocusModeEnum.None,
-				Disabled = isLockedSlot || _selfLocked,
-				MouseDefaultCursorShape = (!isLockedSlot && assignedChar >= 0) ? CursorShape.PointingHand : CursorShape.Arrow
+				Disabled = !isLockedSlot && _selfLocked,
+				MouseDefaultCursorShape = (isLockedSlot || assignedChar >= 0) ? CursorShape.PointingHand : CursorShape.Arrow
 			};
 			ApplySlotStyle(slotBtn, assignedChar >= 0, isLockedSlot, highlighted: false, hovered: false);
 
@@ -594,16 +613,22 @@ public partial class PreMatchPrepScreen : Control
 			if (isLockedSlot)
 			{
 				AddCenteredLockIcon(slotBtn, 38, 44);
+				int reqSlotNo = slotIdx + 1;
+				AttachLockedSlotQuestHandlers(slotBtn, isCharSlot: true, slotNumber: reqSlotNo);
 			}
 			else if (assignedChar >= 0 && assignedChar < chars.Length)
 			{
 				var ch = chars[assignedChar];
 				var portraitTex = CharacterVisualCatalog.GetPortraitTexture(ch.Id) ?? TexAvatar;
 				BuildSquadSlotContent(slotBtn, portraitTex, CharacterVisualCatalog.GetEffectiveTint(ch));
+				MobileUiHelper.AttachHoldTooltip(
+					slotBtn,
+					$"{ch.Name} (Lv.{Mathf.Max(1, ch.UpgradeLevel)})",
+					$"Vai trò: {ch.Role}\nCông: {ch.Damage} · Máu: {ch.Health} · Giáp: {ch.Defense}%\nChi phí: {ch.RedRadishCost} CCĐ{(ch.WhiteRadishCost > 0 ? $" + {ch.WhiteRadishCost} CCT" : "")} · Hồi: {ch.DeployCooldownSeconds:0.#}s");
 
 				slotBtn.Pressed += () =>
 				{
-					if (_selfLocked) return;
+					if (_selfLocked || MobileUiHelper.WasHoldTooltipTriggeredRecently()) return;
 					MobileUiHelper.HapticLight();
 					_charSlots[slotIdx] = -1;
 					RefreshAllPrepVisuals();
@@ -633,7 +658,7 @@ public partial class PreMatchPrepScreen : Control
 		for (int i = 0; i < TotalItemSlots; i++)
 		{
 			int slotIdx = i;
-			bool isLockedSlot = i >= UnlockedItemSlots;
+			bool isLockedSlot = !IsItemSlotUnlocked(i);
 			string assignedItemId = !isLockedSlot ? _itemSlots[slotIdx] : null;
 			var meta = !string.IsNullOrEmpty(assignedItemId) ? GameCatalog.FindConsumable(assignedItemId) : null;
 
@@ -643,8 +668,8 @@ public partial class PreMatchPrepScreen : Control
 				SizeFlagsHorizontal = SizeFlags.ShrinkBegin,
 				SizeFlagsVertical = SizeFlags.ShrinkCenter,
 				FocusMode = FocusModeEnum.None,
-				Disabled = isLockedSlot || _selfLocked,
-				MouseDefaultCursorShape = (!isLockedSlot && meta != null) ? CursorShape.PointingHand : CursorShape.Arrow
+				Disabled = !isLockedSlot && _selfLocked,
+				MouseDefaultCursorShape = (isLockedSlot || meta != null) ? CursorShape.PointingHand : CursorShape.Arrow
 			};
 			ApplySlotStyle(slotBtn, meta != null, isLockedSlot, highlighted: false, hovered: false);
 
@@ -661,15 +686,22 @@ public partial class PreMatchPrepScreen : Control
 			if (isLockedSlot)
 			{
 				AddCenteredLockIcon(slotBtn, 38, 44);
+				int reqSlotNo = slotIdx + 1;
+				AttachLockedSlotQuestHandlers(slotBtn, isCharSlot: false, slotNumber: reqSlotNo);
 			}
 			else if (meta != null)
 			{
 				Texture2D tex = !string.IsNullOrEmpty(meta.IconPath) ? RemoteAssetCache.LoadTexture(meta.IconPath) : null;
 				BuildSquadSlotContent(slotBtn, tex, meta.IconTint, isCharacter: false);
+				int qtyOwned = _data != null ? _data.GetItemQuantity(meta.Id) : 0;
+				MobileUiHelper.AttachHoldTooltip(
+					slotBtn,
+					$"{meta.Name} ({meta.Tag})",
+					$"{meta.Summary}\n{meta.Description}\nTrong túi: x{qtyOwned}");
 
 				slotBtn.Pressed += () =>
 				{
-					if (_selfLocked) return;
+					if (_selfLocked || MobileUiHelper.WasHoldTooltipTriggeredRecently()) return;
 					MobileUiHelper.HapticLight();
 					_itemSlots[slotIdx] = null;
 					RefreshAllPrepVisuals();
@@ -782,7 +814,9 @@ public partial class PreMatchPrepScreen : Control
 		scrim.OffsetTop = -66f;
 		mask.AddChild(scrim);
 
-		int fitSize = title != null && title.Length >= 14 ? Mathf.Min(fontSize, 18) : Mathf.Min(fontSize, 20);
+		int fitSize = title != null && title.Length >= 16
+			? Mathf.Min(fontSize, 16)
+			: (title != null && title.Length >= 14 ? Mathf.Min(fontSize, 18) : Mathf.Min(fontSize, 20));
 		var nameLbl = MakeOutlinedLabel(
 			title,
 			dim ? new Color(0.86f, 0.88f, 0.88f, 0.92f) : new Color(1f, 0.97f, 0.88f, 1f),
@@ -890,10 +924,14 @@ public partial class PreMatchPrepScreen : Control
 			);
 
 			BuildHeroCardContent(card, cardPortrait, cardTint, ch.Name, equipped, !ch.IsUnlocked);
+			MobileUiHelper.AttachHoldTooltip(
+				card,
+				$"{ch.Name} (Lv.{Mathf.Max(1, ch.UpgradeLevel)})",
+				$"Vai trò: {ch.Role}\nCông: {ch.Damage} · Máu: {ch.Health} · Giáp: {ch.Defense}%\nChi phí: {ch.RedRadishCost} CCĐ{(ch.WhiteRadishCost > 0 ? $" + {ch.WhiteRadishCost} CCT" : "")} · Hồi: {ch.DeployCooldownSeconds:0.#}s" + (ch.IsUnlocked ? "" : "\n(Chưa sở hữu — mua tại Cửa hàng)"));
 
 			card.Pressed += () =>
 			{
-				if (_selfLocked || !ch.IsUnlocked || MobileUiHelper.WasScrollDraggedRecently) return;
+				if (_selfLocked || !ch.IsUnlocked || MobileUiHelper.WasScrollDraggedRecently || MobileUiHelper.WasHoldTooltipTriggeredRecently()) return;
 				MobileUiHelper.HapticLight();
 				if (IsCharacterInAnySlot(idx))
 				{
@@ -903,7 +941,7 @@ public partial class PreMatchPrepScreen : Control
 				{
 					int placed = PlaceCharInFirstEmptySlot(idx);
 					if (placed >= 0) MarkJustPlaced("char", placed);
-					else ShowPrepToast($"Đã đầy {UnlockedCharSlots} ô nhân vật — chạm vào ô bên phải để đổi!");
+					else ShowPrepToast($"Đã đầy {GetUnlockedCharSlotCount()} ô nhân vật — chạm vào ô bên phải để đổi!");
 				}
 				RefreshAllPrepVisuals();
 			};
@@ -911,18 +949,62 @@ public partial class PreMatchPrepScreen : Control
 			_charsGrid.AddChild(card);
 		}
 
-		for (int pad = chars.Length; pad < MinWarehouseCharCells; pad++)
+		// Không hiển thị 2 ô trống khóa thừa bên trái lưới nhân vật để gọn gàng, chỉ hiện đúng số nhân vật hiện có.
+	}
+
+	private void AttachLockedSlotQuestHandlers(Button slotBtn, bool isCharSlot, int slotNumber)
+	{
+		if (slotBtn == null) return;
+		string title;
+		string desc;
+		if (isCharSlot && slotNumber == 4)
 		{
-			var emptyCell = new PanelContainer
-			{
-				CustomMinimumSize = new Vector2(0, WarehouseHeroCardHeight),
-				SizeFlagsHorizontal = SizeFlags.ExpandFill,
-				MouseFilter = MouseFilterEnum.Ignore
-			};
-			emptyCell.AddThemeStyleboxOverride("panel", _styleHeroEmpty);
-			AddCenteredLockIcon(emptyCell, 40, 46, new Color(0.86f, 0.92f, 0.92f, 0.42f));
-			_charsGrid.AddChild(emptyCell);
+			int curLv = _data?.PlayerLevel ?? 1;
+			int curWins = _data?.TotalWins ?? 0;
+			title = "Mở khóa Ô Nhân Vật 4";
+			desc = $"Đạt Cấp tài khoản 15 hoặc thắng 10 trận để mở ô ra trận thứ 4.\n\nTiến độ hiện tại:\n- Cấp tài khoản: {curLv}/15\n- Trận thắng: {curWins}/10";
 		}
+		else if (isCharSlot)
+		{
+			int curWins = _data?.TotalWins ?? 0;
+			int rankIdx = _data?.CurrentSeasonRankIndex ?? 0;
+			string rankName = GameCatalog.GetRankTier(rankIdx).Name;
+			title = $"Mở khóa Ô Nhân Vật {slotNumber}";
+			desc = $"Đạt hạng Ngọc Bích hoặc thắng 25 trận để mở ô ra trận thứ {slotNumber}.\n\nTiến độ hiện tại:\n- Hạng hiện tại: {rankName} / Ngọc Bích\n- Trận thắng: {curWins}/25";
+		}
+		else
+		{
+			int curLv = _data?.PlayerLevel ?? 1;
+			int ownedChars = 0;
+			if (_data?.Characters != null)
+			{
+				for (int cIdx = 0; cIdx < _data.Characters.Length; cIdx++)
+				{
+					if (_data.Characters[cIdx] != null && _data.Characters[cIdx].IsUnlocked) ownedChars++;
+				}
+			}
+			title = $"Mở khóa Ô Vật Phẩm {slotNumber}";
+			desc = $"Đạt Cấp tài khoản 12 hoặc sở hữu 4 nhân vật để mở ô vật phẩm thứ {slotNumber}.\n\nTiến độ hiện tại:\n- Cấp tài khoản: {curLv}/12\n- Nhân vật sở hữu: {ownedChars}/4";
+		}
+
+		slotBtn.Pressed += () =>
+		{
+			MobileUiHelper.HapticLight();
+			ShowLockedSlotQuestModal(title, desc);
+		};
+		MobileUiHelper.AttachHoldTooltip(slotBtn, title, desc);
+	}
+
+	private void ShowLockedSlotQuestModal(string title, string description)
+	{
+		MobileUiHelper.ShowConfirmDialog(
+			this,
+			title,
+			description,
+			"Đã hiểu",
+			() => { },
+			cancelText: string.Empty,
+			icon: TexLockGold);
 	}
 
 	private void RebuildWarehouseItems()
@@ -930,6 +1012,7 @@ public partial class PreMatchPrepScreen : Control
 		if (_itemsGrid == null) return;
 		foreach (Node child in _itemsGrid.GetChildren()) child.QueueFree();
 
+		int visibleItems = 0;
 		foreach (var item in GameCatalog.Consumables)
 		{
 			if (item.Id == PlayerDataManager.RenameCardItemId) continue;
@@ -937,6 +1020,10 @@ public partial class PreMatchPrepScreen : Control
 			string itemId = item.Id;
 			int owned = _data != null ? _data.GetItemQuantity(itemId) : 0;
 			bool equipped = IsItemInAnySlot(itemId);
+			// Chỉ hiển thị các vật phẩm người chơi thực sự sở hữu trong túi đồ (hoặc đang gắn sẵn trong đội hình)
+			if (owned <= 0 && !equipped) continue;
+			visibleItems++;
+
 			bool usable = !equipped && !_selfLocked;
 			Texture2D tex = !string.IsNullOrEmpty(item.IconPath) ? RemoteAssetCache.LoadTexture(item.IconPath) : null;
 
@@ -962,10 +1049,14 @@ public partial class PreMatchPrepScreen : Control
 
 			string qtyBadge = owned > 0 ? $"x{owned}" : null;
 			BuildItemCardContent(card, tex, item.IconTint, item.Name, qtyBadge, equipped);
+			MobileUiHelper.AttachHoldTooltip(
+				card,
+				$"{item.Name} ({item.Tag})",
+				$"{item.Summary}\n{item.Description}\nHiện có trong túi: x{owned}");
 
 			card.Pressed += () =>
 			{
-				if (_selfLocked || MobileUiHelper.WasScrollDraggedRecently) return;
+				if (_selfLocked || MobileUiHelper.WasScrollDraggedRecently || MobileUiHelper.WasHoldTooltipTriggeredRecently()) return;
 				MobileUiHelper.HapticLight();
 				if (IsItemInAnySlot(itemId))
 				{
@@ -975,7 +1066,7 @@ public partial class PreMatchPrepScreen : Control
 				{
 					int placed = PlaceItemInFirstEmptySlot(itemId);
 					if (placed >= 0) MarkJustPlaced("item", placed);
-					else ShowPrepToast($"Đã đầy {UnlockedItemSlots} ô vật phẩm — chạm vào ô bên phải để đổi!");
+					else ShowPrepToast($"Đã đầy {GetUnlockedItemSlotCount()} ô vật phẩm — chạm vào ô bên phải để đổi!");
 				}
 				RefreshAllPrepVisuals();
 			};
@@ -983,9 +1074,33 @@ public partial class PreMatchPrepScreen : Control
 			_itemsGrid.AddChild(card);
 		}
 
+		if (visibleItems == 0)
+		{
+			var emptyBox = new Control
+			{
+				CustomMinimumSize = new Vector2(0, 220f),
+				SizeFlagsHorizontal = SizeFlags.ExpandFill,
+				MouseFilter = MouseFilterEnum.Ignore
+			};
+			var emptyLbl = new Label
+			{
+				Text = "Bạn chưa có vật phẩm chiến đấu nào trong túi đồ.\nHãy ghé Cửa hàng để mua thêm trước khi ra trận!",
+				HorizontalAlignment = HorizontalAlignment.Center,
+				VerticalAlignment = VerticalAlignment.Center,
+				AutowrapMode = TextServer.AutowrapMode.WordSmart,
+				MouseFilter = MouseFilterEnum.Ignore
+			};
+			if (MobileUiHelper.BodyFont != null) emptyLbl.AddThemeFontOverride("font", MobileUiHelper.BodyFont);
+			emptyLbl.AddThemeFontSizeOverride("font_size", 23);
+			emptyLbl.AddThemeColorOverride("font_color", new Color(0.24f, 0.34f, 0.34f, 0.88f));
+			emptyLbl.SetAnchorsPreset(LayoutPreset.FullRect);
+			emptyBox.AddChild(emptyLbl);
+			_itemsGrid.AddChild(emptyBox);
+		}
+
 		// Bù ô trống trong suốt đủ 4 cột để thẻ vật phẩm không bao giờ bị giãn rộng to hơn thẻ nhân vật
-		int itemCount = _itemsGrid.GetChildCount();
-		int padNeeded = itemCount == 0 ? 4 : ((4 - (itemCount % 4)) % 4);
+		int itemCount = visibleItems == 0 ? 1 : _itemsGrid.GetChildCount();
+		int padNeeded = visibleItems == 0 ? 3 : ((4 - (itemCount % 4)) % 4);
 		for (int p = 0; p < padNeeded; p++)
 		{
 			_itemsGrid.AddChild(new Control
@@ -1283,7 +1398,7 @@ public partial class PreMatchPrepScreen : Control
 			for (int i = 0; i < revealedChars; i++) mateCharIds.Add(chars[fallbackChars[i]].Id);
 
 			string[] fallbackItems = { "item_boost_ccd", "item_tra_da", "item_boost_spawn" };
-			int revealedItems = _teammateStage switch { 2 => 1, >= 3 => UnlockedItemSlots, _ => 0 };
+			int revealedItems = _teammateStage switch { 2 => 1, >= 3 => 3, _ => 0 };
 			for (int i = 0; i < revealedItems; i++) mateItemIds.Add(fallbackItems[i]);
 		}
 
@@ -1297,14 +1412,18 @@ public partial class PreMatchPrepScreen : Control
 			ContentMarginLeft = 3, ContentMarginTop = 3, ContentMarginRight = 3, ContentMarginBottom = 3
 		};
 
+		int showCharSlots = Mathf.Clamp(Mathf.Max(3, mateCharIds.Count), 3, TotalCharSlots);
+		int showItemSlots = Mathf.Clamp(Mathf.Max(3, mateItemIds.Count), 3, TotalItemSlots);
+		int miniDim = (showCharSlots + showItemSlots) > 6 ? 38 : 46;
+
 		var charsCap = MakeTextLabel("Tướng:", new Color(0.76f, 0.90f, 0.88f, 0.88f), 17, expandFill: false, clip: false);
 		charsCap.SizeFlagsVertical = SizeFlags.ShrinkCenter;
 		previewRow.AddChild(charsCap);
 
-		for (int i = 0; i < UnlockedCharSlots; i++)
+		for (int i = 0; i < showCharSlots; i++)
 		{
 			bool filled = i < mateCharIds.Count;
-			var mini = new PanelContainer { CustomMinimumSize = new Vector2(46, 46) };
+			var mini = new PanelContainer { CustomMinimumSize = new Vector2(miniDim, miniDim) };
 			mini.AddThemeStyleboxOverride("panel", MakeMiniSlotStyle(filled));
 			if (filled)
 			{
@@ -1316,13 +1435,16 @@ public partial class PreMatchPrepScreen : Control
 				}
 				ch ??= chars[0];
 				var tex = CharacterVisualCatalog.GetPortraitTexture(ch.Id) ?? TexAvatar;
+				mini.MouseFilter = MouseFilterEnum.Stop;
 				mini.AddChild(new TextureRect
 				{
 					Texture = tex,
 					Modulate = CharacterVisualCatalog.GetEffectiveTint(ch),
 					ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-					StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered
+					StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+					MouseFilter = MouseFilterEnum.Ignore
 				});
+				MobileUiHelper.AttachHoldTooltip(mini, ch.Name, $"Vai trò: {ch.Role}\nCông: {ch.Damage} · Máu: {ch.Health} · Giáp: {ch.Defense}%");
 			}
 			else
 			{
@@ -1334,15 +1456,15 @@ public partial class PreMatchPrepScreen : Control
 			previewRow.AddChild(mini);
 		}
 
-		previewRow.AddChild(new Control { CustomMinimumSize = new Vector2(10, 0) });
+		previewRow.AddChild(new Control { CustomMinimumSize = new Vector2(8, 0) });
 		var itemsCap = MakeTextLabel("Đồ:", new Color(0.76f, 0.90f, 0.88f, 0.88f), 17, expandFill: false, clip: false);
 		itemsCap.SizeFlagsVertical = SizeFlags.ShrinkCenter;
 		previewRow.AddChild(itemsCap);
 
-		for (int i = 0; i < UnlockedItemSlots; i++)
+		for (int i = 0; i < showItemSlots; i++)
 		{
 			bool filled = i < mateItemIds.Count;
-			var mini = new PanelContainer { CustomMinimumSize = new Vector2(46, 46) };
+			var mini = new PanelContainer { CustomMinimumSize = new Vector2(miniDim, miniDim) };
 			mini.AddThemeStyleboxOverride("panel", MakeMiniSlotStyle(filled));
 			if (filled)
 			{
@@ -1350,13 +1472,16 @@ public partial class PreMatchPrepScreen : Control
 				var tex = meta != null && !string.IsNullOrEmpty(meta.IconPath) ? RemoteAssetCache.LoadTexture(meta.IconPath) : null;
 				if (tex != null)
 				{
+					mini.MouseFilter = MouseFilterEnum.Stop;
 					mini.AddChild(new TextureRect
 					{
 						Texture = tex,
 						Modulate = meta.IconTint,
 						ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-						StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered
+						StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+						MouseFilter = MouseFilterEnum.Ignore
 					});
+					MobileUiHelper.AttachHoldTooltip(mini, $"{meta.Name} ({meta.Tag})", $"{meta.Summary}\n{meta.Description}");
 				}
 			}
 			else
@@ -1538,7 +1663,7 @@ public partial class PreMatchPrepScreen : Control
 		{
 			var btn = _charSlotButtons[i];
 			if (!IsInstanceValid(btn)) continue;
-			bool locked = i >= UnlockedCharSlots;
+			bool locked = !IsCharSlotUnlocked(i);
 			bool occupied = !locked && _charSlots[i] >= 0;
 			bool highlight = draggingChar && !locked;
 			bool hovered = highlight && _hoveredSlotKind == "char" && _hoveredSlotIndex == i;
@@ -1550,7 +1675,7 @@ public partial class PreMatchPrepScreen : Control
 		{
 			var btn = _itemSlotButtons[i];
 			if (!IsInstanceValid(btn)) continue;
-			bool locked = i >= UnlockedItemSlots;
+			bool locked = !IsItemSlotUnlocked(i);
 			bool occupied = !locked && !string.IsNullOrEmpty(_itemSlots[i]);
 			bool highlight = draggingItem && !locked;
 			bool hovered = highlight && _hoveredSlotKind == "item" && _hoveredSlotIndex == i;
@@ -1681,6 +1806,7 @@ public partial class PreMatchPrepScreen : Control
 	{
 		for (int i = 0; i < _charSlots.Length; i++)
 		{
+			if (!IsCharSlotUnlocked(i)) continue;
 			if (_charSlots[i] < 0)
 			{
 				_charSlots[i] = charIndex;
@@ -1702,6 +1828,7 @@ public partial class PreMatchPrepScreen : Control
 	{
 		for (int i = 0; i < _itemSlots.Length; i++)
 		{
+			if (!IsItemSlotUnlocked(i)) continue;
 			if (string.IsNullOrEmpty(_itemSlots[i]))
 			{
 				_itemSlots[i] = itemId;
@@ -1779,10 +1906,12 @@ public partial class PreMatchPrepScreen : Control
 		if (rejoin.GoSent)
 		{
 			_isActive = false;
-			var map = GameCatalog.FindMap(_mapId);
-			string scenePath = map != null && !string.IsNullOrEmpty(map.ScenePath)
-				? map.ScenePath
-				: "res://scenes/gameplay/map_01_market_village.tscn";
+			string scenePath = GameCatalog.GetScenePathForMode(_mapId, _teamMode);
+			if (string.IsNullOrEmpty(scenePath))
+			{
+				scenePath = "res://scenes/gameplay/map_01_market_village.tscn";
+			}
+			if (_data != null) _data.ActiveMatchScenePath = scenePath;
 			GetTree().ChangeSceneToFile(scenePath);
 		}
 		else

@@ -10,7 +10,8 @@ public enum MailCategory
 {
 	System = 0,
 	Reward = 1,
-	Event = 2
+	Event = 2,
+	Friend = 3
 }
 
 public sealed class MailRewardEntry
@@ -32,10 +33,13 @@ public sealed class MailEntry
 	public bool IsRead { get; set; }
 	public bool IsClaimed { get; set; }
 	public bool IsDeleted { get; set; }
+	public string ActionType { get; set; } = string.Empty; // "" | "friend_request"
+	public string ActionPlayerId { get; set; } = string.Empty;
 
 	public bool HasRewards => Rewards != null && Rewards.Count > 0;
+	public bool IsFriendRequest => ActionType == "friend_request" && !string.IsNullOrWhiteSpace(ActionPlayerId);
 	public bool HasUnclaimedRewards => HasRewards && !IsClaimed;
-	public bool NeedsAttention => !IsDeleted && (!IsRead || HasUnclaimedRewards);
+	public bool NeedsAttention => !IsDeleted && (!IsRead || HasUnclaimedRewards || IsFriendRequest);
 }
 
 /// <summary>
@@ -50,6 +54,8 @@ public static class MailInboxService
 
 	private static string _loadedKey = string.Empty;
 	private static List<MailEntry> _mails = new();
+	private static List<MailEntry> _liveFriendMails = new();
+	private static readonly HashSet<string> _readFriendMailIds = new(StringComparer.OrdinalIgnoreCase);
 
 	private static readonly JsonSerializerOptions JsonOpts = new()
 	{
@@ -119,12 +125,70 @@ public static class MailInboxService
 		}
 	}
 
+	public static void SyncPendingFriendRequests(PlayerDataManager data, IEnumerable<FriendPeerDto> incoming)
+	{
+		EnsureLoaded(data);
+		_liveFriendMails = new List<MailEntry>();
+		if (incoming == null) return;
+
+		foreach (var peer in incoming)
+		{
+			if (peer == null || string.IsNullOrWhiteSpace(peer.PlayerId)) continue;
+			string mailId = $"friend_req_{peer.PlayerId}";
+			string code = string.IsNullOrWhiteSpace(peer.PlayerCode) ? "" : $" (ID: {peer.PlayerCode})";
+			_liveFriendMails.Add(new MailEntry
+			{
+				Id = mailId,
+				Title = $"Lời mời kết bạn từ {peer.DisplayName}",
+				Sender = peer.DisplayName,
+				Category = MailCategory.Friend,
+				DateText = "Mới nhận",
+				ExpiresInDays = 30,
+				Body = $"{peer.DisplayName}{code} (Cấp {Math.Max(1, peer.Level)}) muốn kết bạn với bạn để cùng lập tổ đội 2v2 và tích lũy Điểm Thân Thiết!\n\nBấm Đồng ý để thêm bạn ngay hoặc Từ chối bên dưới.",
+				Rewards = new List<MailRewardEntry>(),
+				IsRead = _readFriendMailIds.Contains(mailId),
+				IsClaimed = true,
+				ActionType = "friend_request",
+				ActionPlayerId = peer.PlayerId
+			});
+		}
+	}
+
+	public static void RemoveLiveFriendRequest(string targetPlayerId)
+	{
+		if (string.IsNullOrWhiteSpace(targetPlayerId)) return;
+		string mailId = $"friend_req_{targetPlayerId}";
+		_liveFriendMails.RemoveAll(m => m.Id == mailId);
+		_readFriendMailIds.Remove(mailId);
+	}
+
+	public static void AddFriendMail(PlayerDataManager data, string senderName, string title, string body, List<MailRewardEntry> rewards = null)
+	{
+		EnsureLoaded(data);
+		var entry = new MailEntry
+		{
+			Id = $"friend_msg_{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}",
+			Title = string.IsNullOrWhiteSpace(title) ? "Thư từ bạn bè" : title.Trim(),
+			Sender = string.IsNullOrWhiteSpace(senderName) ? "Bạn bè" : senderName.Trim(),
+			Category = MailCategory.Friend,
+			DateText = DateTime.Now.ToString("dd/MM/yyyy HH:mm"),
+			ExpiresInDays = 30,
+			Body = body ?? string.Empty,
+			Rewards = rewards ?? new List<MailRewardEntry>(),
+			IsRead = false,
+			IsClaimed = rewards == null || rewards.Count == 0
+		};
+		_mails.Insert(0, entry);
+		Save();
+	}
+
 	public static List<MailEntry> GetVisibleMails(PlayerDataManager data)
 	{
 		EnsureLoaded(data);
-		return _mails
-			.Where(m => !m.IsDeleted)
-			.OrderByDescending(m => m.HasUnclaimedRewards)
+		return _liveFriendMails
+			.Concat(_mails.Where(m => !m.IsDeleted))
+			.OrderByDescending(m => m.IsFriendRequest)
+			.ThenByDescending(m => m.HasUnclaimedRewards)
 			.ThenBy(m => m.IsRead)
 			.ToList();
 	}
@@ -132,13 +196,15 @@ public static class MailInboxService
 	public static int GetUnreadCount(PlayerDataManager data)
 	{
 		EnsureLoaded(data);
-		return _mails.Count(m => !m.IsDeleted && !m.IsRead);
+		return _mails.Count(m => !m.IsDeleted && !m.IsRead)
+			+ _liveFriendMails.Count(m => !m.IsRead);
 	}
 
 	public static int GetUnreadOrUnclaimedCount(PlayerDataManager data)
 	{
 		EnsureLoaded(data);
-		return _mails.Count(m => m.NeedsAttention);
+		return _mails.Count(m => m.NeedsAttention)
+			+ _liveFriendMails.Count(m => m.NeedsAttention);
 	}
 
 	public static int GetUnclaimedGiftMailCount(PlayerDataManager data)
@@ -150,6 +216,13 @@ public static class MailInboxService
 	public static void MarkRead(PlayerDataManager data, string mailId)
 	{
 		EnsureLoaded(data);
+		var live = _liveFriendMails.FirstOrDefault(m => m.Id == mailId);
+		if (live != null)
+		{
+			live.IsRead = true;
+			_readFriendMailIds.Add(mailId);
+			return;
+		}
 		var mail = _mails.FirstOrDefault(m => m.Id == mailId && !m.IsDeleted);
 		if (mail == null || mail.IsRead) return;
 		mail.IsRead = true;
@@ -160,6 +233,15 @@ public static class MailInboxService
 	{
 		EnsureLoaded(data);
 		int count = 0;
+		foreach (var live in _liveFriendMails)
+		{
+			if (!live.IsRead)
+			{
+				live.IsRead = true;
+				_readFriendMailIds.Add(live.Id);
+				count++;
+			}
+		}
 		foreach (var mail in _mails)
 		{
 			if (mail.IsDeleted || mail.IsRead) continue;

@@ -103,16 +103,21 @@ public partial class MatchLoadingScreen : Control
 		_redTeamVBox = GetNodeOrNull<VBoxContainer>("ArenaCenter/VersusHBox/RedTeamVBox");
 
 		_data = PlayerDataManager.Instance ?? GetNodeOrNull<PlayerDataManager>("/root/PlayerDataManager");
-		var map = GameCatalog.FindMap(_data?.SelectedMapId);
+		var resolvedPlayType = _isOnlinePvp && _realtime != null
+			? _realtime.ActivePlayType
+			: (_data?.SelectedPlayType ?? PlayMatchType.Normal);
+		var resolvedMode = _isOnlinePvp && _realtime != null
+			? _realtime.ActiveTeamMode
+			: (_data?.SelectedTeamMode ?? TeamMode.Solo1v1);
+		string rawMapId = _isOnlinePvp && _realtime != null ? _realtime.ActiveMapId : _data?.SelectedMapId;
+		var map = GameCatalog.ResolveMapForMode(rawMapId, resolvedMode, resolvedPlayType);
 		_targetScenePath = !string.IsNullOrEmpty(_data?.ActiveMatchScenePath)
 			? _data.ActiveMatchScenePath
-			: (map?.ScenePath ?? "res://scenes/gameplay/map_01_market_village.tscn");
+			: GameCatalog.GetScenePathForMode(map?.Id, resolvedMode);
 
 		if (_mapTitleLabel != null)
 		{
-			var playType = _data != null ? _data.SelectedPlayType : PlayMatchType.Normal;
-			var teamMode = _data != null ? _data.SelectedTeamMode : TeamMode.Solo1v1;
-			_mapTitleLabel.Text = $"{map?.Name ?? "Chợ Đầu Mối"} · {GameCatalog.GetPlayTypeShortLabel(playType)} · {GameCatalog.GetTeamModeLabel(teamMode)}";
+			_mapTitleLabel.Text = $"{map?.Name ?? "Chợ Đầu Mối"} · {GameCatalog.GetPlayTypeShortLabel(resolvedPlayType)} · {GameCatalog.GetTeamModeLabel(resolvedMode)}";
 		}
 
 		_realtime = RealtimeMatchClient.Instance ?? GetNodeOrNull<RealtimeMatchClient>("/root/RealtimeMatchClient");
@@ -1096,10 +1101,11 @@ public partial class MatchLoadingScreen : Control
 		_data.ActiveServerMatchId = string.Empty;
 		_data.BuildServerMatchStartPayload(out int[] charIds, out string[] itemIds, out var customCfg);
 
+		string resolvedMapId = GameCatalog.ResolveMapForMode(_data.SelectedMapId, _data.SelectedTeamMode, _data.SelectedPlayType).Id;
 		var res = await api.StartMatchAsync(
 			_data.SelectedPlayType,
 			_data.SelectedTeamMode,
-			_data.SelectedMapId,
+			resolvedMapId,
 			_data.SelectedBotDifficulty,
 			charIds,
 			itemIds,
@@ -1110,10 +1116,26 @@ public partial class MatchLoadingScreen : Control
 			res = await api.StartMatchAsync(
 				_data.SelectedPlayType,
 				_data.SelectedTeamMode,
-				_data.SelectedMapId,
+				resolvedMapId,
 				_data.SelectedBotDifficulty,
 				charIds,
 				Array.Empty<string>(),
+				customCfg);
+		}
+
+		// Tương thích ngược nếu server cũ chưa seed bản đồ 2v2 mới (map_2v2_cho_phien)
+		if ((!res.Success || res.Data == null)
+			&& res.StatusCode == 400
+			&& _data.SelectedTeamMode == TeamMode.Duo2v2
+			&& !string.Equals(resolvedMapId, GameCatalog.Default1v1MapId, StringComparison.Ordinal))
+		{
+			res = await api.StartMatchAsync(
+				_data.SelectedPlayType,
+				_data.SelectedTeamMode,
+				GameCatalog.Default1v1MapId,
+				_data.SelectedBotDifficulty,
+				charIds,
+				itemIds,
 				customCfg);
 		}
 

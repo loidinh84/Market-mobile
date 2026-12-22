@@ -56,6 +56,26 @@ public partial class BattleCamera : Camera2D
     private bool _isPinching;
     private float _pinchPrevDistance;
     private float _targetZoom = 1.0f;
+    public bool IsPanLocked { get; set; }
+    public double LastManualInteractSec { get; private set; } = -10.0;
+    public bool IsUserInteracting => _isDragging || _isMouseFallbackDragging || _isPinching || _activeTouches.Count > 0;
+
+    private void MarkManualInteract()
+    {
+        LastManualInteractSec = Time.GetTicksMsec() / 1000.0;
+    }
+
+    public void CancelActiveDrag()
+    {
+        _activeTouches.Clear();
+        _panTouchIndex = -1;
+        _isDragging = false;
+        _isMouseFallbackDragging = false;
+        _isPinching = false;
+        _pinchPrevDistance = 0f;
+        _frameDragAccum = Vector2.Zero;
+        _velocity = Vector2.Zero;
+    }
 
     private Vector2 _frameDragAccum;
     private Vector2 _velocity;
@@ -120,6 +140,11 @@ public partial class BattleCamera : Camera2D
 
     public override void _UnhandledInput(InputEvent @event)
     {
+        if (IsPanLocked)
+        {
+            CancelActiveDrag();
+            return;
+        }
         switch (@event)
         {
             case InputEventScreenTouch touch:
@@ -133,6 +158,7 @@ public partial class BattleCamera : Camera2D
             case InputEventMagnifyGesture magnify when EnableZoom:
                 if (magnify.Factor > 0.01f)
                 {
+                    MarkManualInteract();
                     SetTargetZoom(_targetZoom * magnify.Factor);
                     GetViewport().SetInputAsHandled();
                 }
@@ -142,6 +168,7 @@ public partial class BattleCamera : Camera2D
                 if (EnableZoom && mouseButton.Pressed &&
                     (mouseButton.ButtonIndex == MouseButton.WheelUp || mouseButton.ButtonIndex == MouseButton.WheelDown))
                 {
+                    MarkManualInteract();
                     float deltaZoom = mouseButton.ButtonIndex == MouseButton.WheelUp ? WheelZoomStep : -WheelZoomStep;
                     SetTargetZoom(_targetZoom + deltaZoom);
                     GetViewport().SetInputAsHandled();
@@ -295,6 +322,20 @@ public partial class BattleCamera : Camera2D
     /// </summary>
     public Rect2 GetMapBounds() => _mapBounds;
 
+    public float CurrentTargetZoom => _targetZoom;
+
+    public void AdjustZoomBy(float deltaZoom)
+    {
+        if (!EnableZoom) return;
+        SetTargetZoom(_targetZoom + deltaZoom);
+    }
+
+    public void SetZoomLevel(float targetZoom)
+    {
+        if (!EnableZoom) return;
+        SetTargetZoom(targetZoom);
+    }
+
     /// <summary>
     /// Rung camera nhẹ độc lập qua Offset (không làm giật thao tác vuốt tay của người chơi).
     /// </summary>
@@ -310,8 +351,9 @@ public partial class BattleCamera : Camera2D
     /// Lướt mượt camera tới một vị trí trên map (ví dụ: về nhà mình, xem nhà địch).
     /// Sẽ tự dừng nếu người chơi chạm tay kéo lại.
     /// </summary>
-    public void PanTo(Vector2 worldPosition, float duration = 0.45f)
+    public void PanTo(Vector2 worldPosition, float duration = 0.45f, bool markUserAction = true)
     {
+        if (markUserAction) MarkManualInteract();
         CancelPanTween();
         _velocity = Vector2.Zero;
 
@@ -331,6 +373,15 @@ public partial class BattleCamera : Camera2D
         _panTween.SetTrans(Tween.TransitionType.Cubic);
         _panTween.SetEase(Tween.EaseType.Out);
         _panTween.TweenProperty(this, "global_position", target, duration);
+    }
+
+    public void SmoothTrackToward(Vector2 worldPosition, float dt, float smoothSpeed = 2.4f)
+    {
+        if (IsPanLocked || IsUserInteracting || (_panTween != null && _panTween.IsValid())) return;
+        if (LockVerticalAxis) worldPosition.Y = GlobalPosition.Y;
+        Vector2 target = ClampPositionToBounds(worldPosition);
+        if (GlobalPosition.DistanceSquaredTo(target) < 9f) return;
+        GlobalPosition = GlobalPosition.Lerp(target, Mathf.Clamp(dt * smoothSpeed, 0f, 1f));
     }
 
     /// <summary>
@@ -503,6 +554,7 @@ public partial class BattleCamera : Camera2D
 
             if (_pinchPrevDistance > 12f && currDist > 12f)
             {
+                MarkManualInteract();
                 float ratio = currDist / _pinchPrevDistance;
                 float adjusted = Mathf.Lerp(1f, ratio, PinchZoomSensitivity);
                 SetTargetZoom(_targetZoom * adjusted);
@@ -585,6 +637,7 @@ public partial class BattleCamera : Camera2D
 
     private void ApplyPanDelta(Vector2 screenRelative)
     {
+        MarkManualInteract();
         Vector2 worldDelta = new Vector2(
             -screenRelative.X / Zoom.X * DragSensitivity,
             LockVerticalAxis ? 0f : -screenRelative.Y / Zoom.Y * DragSensitivity
