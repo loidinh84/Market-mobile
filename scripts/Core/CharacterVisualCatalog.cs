@@ -35,6 +35,9 @@ public static class CharacterVisualCatalog
 			CharacterId = 0,
 			SpriteFramesPath = DefaultSpriteFramesPath,
 			PortraitPath = DefaultPortraitPath,
+			StageIdleFramesPath = null,
+			StageIdleTexturePath = "res://assets/sprites/characters/Mrs. 7/IdleFront.png",
+			StageIdleScaleRatioVsMrs7 = 1.0f,
 			NativeFacesRight = false,
 			ScaleRatioVsMrs7 = 1.0f,
 			BattleOffset = Vector2.Zero,
@@ -175,6 +178,21 @@ public static class CharacterVisualCatalog
 			return cached;
 		}
 		var tex = GD.Load<Texture2D>(path) ?? GD.Load<Texture2D>(DefaultPortraitPath);
+		if (tex != null) PortraitCache[path] = tex;
+		return tex;
+	}
+
+	public static Texture2D GetStageIdleTexture(int characterId)
+	{
+		var spec = GetSpec(characterId);
+		string path = !string.IsNullOrEmpty(spec.StageIdleTexturePath) && ResourceLoader.Exists(spec.StageIdleTexturePath)
+			? spec.StageIdleTexturePath
+			: "res://assets/sprites/characters/Mrs. 7/IdleFront.png";
+		if (PortraitCache.TryGetValue(path, out var cached) && cached != null)
+		{
+			return cached;
+		}
+		var tex = GD.Load<Texture2D>(path) ?? GetPortraitTexture(characterId);
 		if (tex != null) PortraitCache[path] = tex;
 		return tex;
 	}

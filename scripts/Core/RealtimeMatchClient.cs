@@ -40,11 +40,15 @@ public sealed class RealtimePlayerDto
 	public string PlayerCode { get; set; }
 	public string DisplayName { get; set; }
 	public int AvatarStyleIndex { get; set; }
+	public int AvatarFrameIndex { get; set; }
+	public int SelectedCharacterId { get; set; }
 	public int Level { get; set; }
 	public int RankTier { get; set; }
 	public int RankPoints { get; set; }
 	public int Team { get; set; }
+	public int SlotIndex { get; set; } = -1;
 	public bool IsHost { get; set; }
+	public bool IsReady { get; set; }
 	public RealtimePlayerLoadoutDto Loadout { get; set; }
 	public RealtimePrepPreviewDto PrepPreview { get; set; }
 }
@@ -74,9 +78,11 @@ public sealed class RealtimeCustomRoomDto
 {
 	public string RoomCode { get; set; }
 	public string HostId { get; set; }
+	public string PlayType { get; set; } = "Custom";
 	public string TeamMode { get; set; }
 	public string MapId { get; set; }
 	public Dictionary<string, JsonElement> CustomConfig { get; set; }
+	public bool IsSearching { get; set; }
 	public int MaxPlayers { get; set; }
 	public List<RealtimePlayerDto> Members { get; set; } = new();
 }
@@ -86,6 +92,7 @@ public sealed class RealtimeCustomInviteDto
 	public string RoomCode { get; set; }
 	public string HostName { get; set; }
 	public string HostCode { get; set; }
+	public string PlayType { get; set; } = "Custom";
 	public string TeamMode { get; set; }
 	public string MapId { get; set; }
 }
@@ -170,6 +177,7 @@ public partial class RealtimeMatchClient : Node
 	private readonly ConcurrentQueue<(string Type, JsonElement Payload, long ServerTs)> _incomingQueue = new();
 	private readonly ConcurrentQueue<string> _queuedOutbound = new();
 	private readonly Queue<RealtimeBattleActionDto> _pendingBattleActions = new();
+	private string _pendingAutoInvitePlayerId = string.Empty;
 	private readonly SemaphoreSlim _sendLock = new(1, 1);
 
 	private ClientWebSocket _ws;
@@ -200,6 +208,7 @@ public partial class RealtimeMatchClient : Node
 	// Trạng thái Custom Room hiện tại
 	public RealtimeCustomRoomDto ActiveCustomRoom { get; private set; }
 	public RealtimeCustomInviteDto PendingCustomInvite { get; private set; }
+	private string _lastCreatedRoomPlayType = "Custom";
 
 	// Trạng thái Phòng Trận Đấu PvP hiện tại
 	public string ActiveRoomId { get; private set; } = string.Empty;
@@ -247,6 +256,7 @@ public partial class RealtimeMatchClient : Node
 	public event Action<string, string, string> FriendRequestReceived;
 	public event Action<string, string, string> FriendRequestAccepted;
 	public event Action<JsonElement> MarketListingSold;
+	public event Action<JsonElement> AdminNoticeReceived;
 	public event Action<string, string, PlayMatchType, TeamMode, string, int, int, List<RealtimePlayerDto>> BattleCreated;
 	public event Action<string, string, List<int>, List<string>> BattlePrepSelectionReceived;
 	public event Action<string, string, int, int> BattleLoadoutProgress;
@@ -451,14 +461,26 @@ public partial class RealtimeMatchClient : Node
 		SendMessage("match_decline", new { pendingId = id });
 	}
 
-	public void SendCustomCreate(TeamMode teamMode, string mapId, Dictionary<string, object> customConfig = null)
+	public void SendCustomCreate(TeamMode teamMode, string mapId, Dictionary<string, object> customConfig = null, PlayMatchType playType = PlayMatchType.Custom)
 	{
 		ConnectIfLoggedIn();
+		var data = PlayerDataManager.Instance;
+		string playTypeStr = playType switch
+		{
+			PlayMatchType.Normal => "Normal",
+			PlayMatchType.Ranked => "Ranked",
+			_ => "Custom"
+		};
+		_lastCreatedRoomPlayType = playTypeStr;
 		SendMessage("custom_create", new
 		{
+			playType = playTypeStr,
 			teamMode = FormatTeamMode(teamMode),
 			mapId = string.IsNullOrWhiteSpace(mapId) ? "map_cho_dau_moi" : mapId,
-			customConfig = customConfig ?? new Dictionary<string, object>()
+			customConfig = customConfig ?? new Dictionary<string, object>(),
+			selectedCharacterId = data?.ActiveCharacter?.Id ?? 0,
+			avatarFrameIndex = data?.AvatarFrameIndex ?? 0,
+			avatarStyleIndex = data?.AvatarStyleIndex ?? 0
 		});
 	}
 
@@ -466,13 +488,64 @@ public partial class RealtimeMatchClient : Node
 	{
 		if (string.IsNullOrWhiteSpace(roomCode)) return;
 		ConnectIfLoggedIn();
+		if (PendingCustomInvite != null && !string.IsNullOrWhiteSpace(PendingCustomInvite.PlayType))
+		{
+			_lastCreatedRoomPlayType = PendingCustomInvite.PlayType;
+		}
+		else
+		{
+			_lastCreatedRoomPlayType = "Custom";
+		}
 		PendingCustomInvite = null;
-		SendMessage("custom_join", new { roomCode = roomCode.Trim().ToUpperInvariant() });
+		var data = PlayerDataManager.Instance;
+		SendMessage("custom_join", new
+		{
+			roomCode = roomCode.Trim().ToUpperInvariant(),
+			selectedCharacterId = data?.ActiveCharacter?.Id ?? 0,
+			avatarFrameIndex = data?.AvatarFrameIndex ?? 0,
+			avatarStyleIndex = data?.AvatarStyleIndex ?? 0
+		});
 	}
 
 	public void SendCustomSwitchTeam()
 	{
 		SendMessage("custom_switch_team", new { });
+	}
+
+	public void SendCustomToggleReady()
+	{
+		SendMessage("custom_toggle_ready", new { });
+	}
+
+	public void SendCustomCancelSearch()
+	{
+		SendMessage("custom_cancel_search", new { });
+	}
+
+	public void SendCustomUpdateSettings(TeamMode teamMode, string mapId, Dictionary<string, object> customConfig)
+	{
+		SendMessage("custom_update_settings", new
+		{
+			teamMode = FormatTeamMode(teamMode),
+			mapId = string.IsNullOrWhiteSpace(mapId) ? "map_cho_dau_moi" : mapId,
+			customConfig = customConfig ?? new Dictionary<string, object>()
+		});
+	}
+
+	public void SendCustomSyncProfile(int selectedCharacterId, int avatarFrameIndex, int avatarStyleIndex)
+	{
+		if (ActiveCustomRoom == null) return;
+		SendMessage("custom_sync_profile", new
+		{
+			selectedCharacterId,
+			avatarFrameIndex,
+			avatarStyleIndex
+		});
+	}
+
+	public void QueueAutoInviteOnNextRoom(string targetPlayerId)
+	{
+		_pendingAutoInvitePlayerId = targetPlayerId?.Trim() ?? string.Empty;
 	}
 
 	public void SendCustomInvite(string targetPlayerId)
@@ -530,6 +603,24 @@ public partial class RealtimeMatchClient : Node
 		{
 			action,
 			data = data ?? new { }
+		});
+	}
+
+	public void SendTeamPing(string pingType, Vector2 worldPos)
+	{
+		SendBattleAction("team_ping", new Dictionary<string, object>
+		{
+			["pingType"] = pingType ?? "",
+			["x"] = worldPos.X,
+			["y"] = worldPos.Y
+		});
+	}
+
+	public void SendSticker(string stickerId)
+	{
+		SendBattleAction("sticker", new Dictionary<string, object>
+		{
+			["stickerId"] = stickerId ?? ""
 		});
 	}
 
@@ -809,6 +900,7 @@ public partial class RealtimeMatchClient : Node
 
 			case "match_found":
 			{
+				ActiveCustomRoom = null;
 				ActivePendingId = GetString(payload, "pendingId");
 				PendingPlayType = ParsePlayType(GetString(payload, "playType"));
 				PendingTeamMode = ParseTeamMode(GetString(payload, "teamMode"));
@@ -843,10 +935,32 @@ public partial class RealtimeMatchClient : Node
 			case "custom_room_updated":
 			{
 				var room = DeserializeSelf<RealtimeCustomRoomDto>(payload);
+				if (room != null)
+				{
+					// Dự phòng khi server chưa trả trường playType (chờ deploy backend mới)
+					bool hasPlayTypeField = payload.ValueKind == JsonValueKind.Object
+						&& payload.TryGetProperty("playType", out var ptEl)
+						&& ptEl.ValueKind == JsonValueKind.String
+						&& !string.IsNullOrWhiteSpace(ptEl.GetString());
+					if (!hasPlayTypeField)
+					{
+						room.PlayType = !string.IsNullOrWhiteSpace(ActiveCustomRoom?.PlayType)
+							? ActiveCustomRoom.PlayType
+							: _lastCreatedRoomPlayType;
+					}
+				}
 				ActiveCustomRoom = room;
 				if (room?.CustomConfig != null)
 				{
 					ActiveCustomConfig = room.CustomConfig;
+				}
+				if (room != null && !string.IsNullOrWhiteSpace(SelfPlayerId)
+					&& string.Equals(room.HostId, SelfPlayerId, StringComparison.Ordinal)
+					&& !string.IsNullOrWhiteSpace(_pendingAutoInvitePlayerId))
+				{
+					string target = _pendingAutoInvitePlayerId;
+					SendCustomInvite(target);
+					_pendingAutoInvitePlayerId = string.Empty;
 				}
 				if (room != null) CustomRoomUpdated?.Invoke(room);
 				break;
@@ -854,6 +968,7 @@ public partial class RealtimeMatchClient : Node
 
 			case "custom_left":
 				ActiveCustomRoom = null;
+				_lastCreatedRoomPlayType = "Custom";
 				CustomRoomLeft?.Invoke();
 				break;
 
@@ -1150,10 +1265,10 @@ public partial class RealtimeMatchClient : Node
 					var data = PlayerDataManager.Instance;
 					if (data != null)
 					{
-						var map = GameCatalog.FindMap(ActiveMapId);
-						if (map != null && !string.IsNullOrEmpty(map.ScenePath))
+						string scenePath = GameCatalog.GetScenePathForMode(ActiveMapId, ActiveTeamMode);
+						if (!string.IsNullOrEmpty(scenePath))
 						{
-							data.ActiveMatchScenePath = map.ScenePath;
+							data.ActiveMatchScenePath = scenePath;
 						}
 						var selfPlayer = ActivePlayers.Find(p => !string.IsNullOrEmpty(SelfPlayerId) && p.Id == SelfPlayerId);
 						if (selfPlayer?.Loadout != null)
@@ -1296,6 +1411,10 @@ public partial class RealtimeMatchClient : Node
 			case "market_listing_sold":
 				MarketListingSold?.Invoke(payload.Clone());
 				break;
+
+			case "admin_notice":
+				AdminNoticeReceived?.Invoke(payload.Clone());
+				break;
 		}
 	}
 
@@ -1314,6 +1433,11 @@ public partial class RealtimeMatchClient : Node
 
 		data.SetMatchConfiguration(ActivePlayType, ActiveTeamMode, ActiveMapId, data.SelectedBotDifficulty,
 			specCount, matchMins, startRed, startWhite, allowCons, isPriv, syncToServer: false);
+		string scenePath = GameCatalog.GetScenePathForMode(ActiveMapId, ActiveTeamMode);
+		if (!string.IsNullOrEmpty(scenePath))
+		{
+			data.ActiveMatchScenePath = scenePath;
+		}
 	}
 
 	private static int ReadCustomInt(Dictionary<string, JsonElement> cfg, string key, string legacyKey, int fallback)

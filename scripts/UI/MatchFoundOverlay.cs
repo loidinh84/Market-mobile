@@ -40,7 +40,7 @@ public partial class MatchFoundOverlay : Control
 	private const int BambooFrameW = 640;
 	private const int BambooFrameH = 360;
 
-	private static readonly Font OrcishFont = GD.Load<Font>("res://assets/fonts/FZ-Orcish.ttf");
+	private static readonly Font OrcishFont = GD.Load<Font>("res://assets/fonts/Nunito-ExtraBold.ttf");
 	private static readonly Texture2D TexAvatar = GD.Load<Texture2D>("res://assets/sprites/icons/avatar_character.png");
 	private static readonly Texture2D TexBarWaiting = GD.Load<Texture2D>("res://assets/sprites/ui/match_found/02_PlayerBars/bar_player_waiting.png");
 	private static readonly Texture2D TexBarReady = GD.Load<Texture2D>("res://assets/sprites/ui/match_found/02_PlayerBars/bar_player_ready.png");
@@ -184,6 +184,7 @@ public partial class MatchFoundOverlay : Control
 
 			if (sec <= 3 && sec > 0 && sec != _lastUrgentCountdownSec && !_selfReady)
 			{
+				AudioManager.Instance?.PlaySfx("tick", -10f, 0f);
 				_lastUrgentCountdownSec = sec;
 				MobileUiHelper.HapticLight();
 				_timerLabel.PivotOffset = _timerLabel.Size * 0.5f;
@@ -284,6 +285,7 @@ public partial class MatchFoundOverlay : Control
 
 		Visible = true;
 		CallDeferred(CanvasItem.MethodName.MoveToFront);
+		AudioManager.Instance?.PlaySfx("match", -7f, 0f);
 		PlayDoorOpenAnimation();
 	}
 
@@ -339,6 +341,7 @@ public partial class MatchFoundOverlay : Control
 
 		Visible = true;
 		CallDeferred(CanvasItem.MethodName.MoveToFront);
+		AudioManager.Instance?.PlaySfx("match", -7f, 0f);
 		PlayDoorOpenAnimation();
 	}
 
@@ -526,8 +529,27 @@ public partial class MatchFoundOverlay : Control
 			defaultRankBadgeTex = GD.Load<Texture2D>(ProfileModal.RankTiers[rankIdx].TexturePath);
 		}
 
-		float barW = 482f;
-		float barH = isDuo ? 116f : 146f;
+		// Giữ đúng tỉ lệ gốc bar_player_waiting/ready (612x186 ≈ 3.2903) để vòng tròn avatar không bị kéo méo hình bầu dục ở 2v2
+		float barH = isDuo ? 126f : 146f;
+		float barW = isDuo ? Mathf.Round(barH * (612f / 186f)) : 480f;
+
+		if (_leftTeamVBox != null)
+		{
+			_leftTeamVBox.AddThemeConstantOverride("separation", isDuo ? 12 : 14);
+			_leftTeamVBox.OffsetTop = isDuo ? 182f : 186f;
+			_leftTeamVBox.OffsetBottom = isDuo ? 458f : 456f;
+			_leftTeamVBox.OffsetLeft = isDuo ? 116f : 112f;
+			_leftTeamVBox.OffsetRight = (isDuo ? 116f : 112f) + barW;
+		}
+		if (_rightTeamVBox != null)
+		{
+			_rightTeamVBox.AddThemeConstantOverride("separation", isDuo ? 12 : 14);
+			_rightTeamVBox.OffsetTop = isDuo ? 182f : 186f;
+			_rightTeamVBox.OffsetBottom = isDuo ? 458f : 456f;
+			float rightEdge = isDuo ? 1124f : 1128f;
+			_rightTeamVBox.OffsetLeft = rightEdge - barW;
+			_rightTeamVBox.OffsetRight = rightEdge;
+		}
 
 		if (_isOnlineMode && _onlinePlayers.Count > 0)
 		{
@@ -646,7 +668,7 @@ public partial class MatchFoundOverlay : Control
 		var root = new Control
 		{
 			CustomMinimumSize = new Vector2(barW, barH),
-			SizeFlagsHorizontal = SizeFlags.ExpandFill,
+			SizeFlagsHorizontal = SizeFlags.ShrinkCenter,
 			MouseFilter = MouseFilterEnum.Ignore
 		};
 
@@ -745,15 +767,16 @@ public partial class MatchFoundOverlay : Control
 		PlaceRect(readyCheckBadge, checkX, checkY, checkSz, checkSz);
 		root.AddChild(readyCheckBadge);
 
-		// Khối chữ tên + trạng thái nằm giữa phần thanh ngang
-		float textLeft = isLeftSide ? (ringCenterX + ringDiam * 0.5f + 16f) : 78f;
-		float textRight = isLeftSide ? (barW - 78f) : (ringCenterX - ringDiam * 0.5f - 16f);
+		// Khối chữ tên + trạng thái nằm giữa phần thanh ngang (tự co giãn theo barW, dùng TrimEllipsis để không cắt dở chữ)
+		float tipMargin = barW * 0.145f;
+		float textLeft = isLeftSide ? (ringCenterX + ringDiam * 0.5f + 12f) : tipMargin;
+		float textRight = isLeftSide ? (barW - tipMargin) : (ringCenterX - ringDiam * 0.5f - 12f);
 		var textVBox = new VBoxContainer
 		{
 			Alignment = BoxContainer.AlignmentMode.Center,
 			MouseFilter = MouseFilterEnum.Ignore
 		};
-		PlaceRect(textVBox, textLeft, 12f, Mathf.Max(120f, textRight - textLeft), barH - 24f);
+		PlaceRect(textVBox, textLeft, 10f, Mathf.Max(120f, textRight - textLeft), barH - 20f);
 		textVBox.AddThemeConstantOverride("separation", 2);
 		root.AddChild(textVBox);
 
@@ -764,10 +787,11 @@ public partial class MatchFoundOverlay : Control
 			Text = playerName,
 			HorizontalAlignment = hAlign,
 			ClipText = true,
+			TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
 			MouseFilter = MouseFilterEnum.Ignore
 		};
 		if (OrcishFont != null) nameLbl.AddThemeFontOverride("font", OrcishFont);
-		nameLbl.AddThemeFontSizeOverride("font_size", barH > 130f ? 34 : 28);
+		nameLbl.AddThemeFontSizeOverride("font_size", barH > 135f ? 32 : 25);
 		nameLbl.AddThemeColorOverride("font_color", new Color(1f, 0.99f, 0.95f, 1f));
 		nameLbl.AddThemeColorOverride("font_outline_color", new Color(0.03f, 0.12f, 0.12f, 0.92f));
 		nameLbl.AddThemeConstantOverride("outline_size", 4);
@@ -778,10 +802,11 @@ public partial class MatchFoundOverlay : Control
 			Text = "Đang chờ...",
 			HorizontalAlignment = hAlign,
 			ClipText = true,
+			TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
 			MouseFilter = MouseFilterEnum.Ignore
 		};
 		if (OrcishFont != null) statusLbl.AddThemeFontOverride("font", OrcishFont);
-		statusLbl.AddThemeFontSizeOverride("font_size", barH > 130f ? 27 : 23);
+		statusLbl.AddThemeFontSizeOverride("font_size", barH > 135f ? 25 : 21);
 		statusLbl.AddThemeColorOverride("font_color", new Color(0.92f, 0.94f, 0.88f, 0.92f));
 		statusLbl.AddThemeColorOverride("font_outline_color", new Color(0.03f, 0.12f, 0.12f, 0.85f));
 		statusLbl.AddThemeConstantOverride("outline_size", 3);
@@ -814,6 +839,7 @@ public partial class MatchFoundOverlay : Control
 	private void OnReadyPressed()
 	{
 		if (!_isActive || _selfReady) return;
+		AudioManager.Instance?.PlaySfx("ready", -10f, 0f);
 		_selfReady = true;
 		MobileUiHelper.HapticMedium();
 

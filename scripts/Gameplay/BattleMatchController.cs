@@ -24,7 +24,7 @@ public partial class BattleMatchController : Node
 	private static readonly Texture2D TexArrowUpBoost = GD.Load<Texture2D>("res://assets/sprites/icons/battle/icon_arrow_up_boost.png");
 	private static readonly Texture2D TexFlowerBouquet = GD.Load<Texture2D>("res://assets/sprites/vfx/vfx_proj_flower_bouquet.png");
 	private static readonly Texture2D TexIcePopsicle = GD.Load<Texture2D>("res://assets/sprites/vfx/vfx_proj_ice_popsicle.png");
-	private static readonly Font OrcishFont = GD.Load<Font>("res://assets/fonts/FZ-Orcish.ttf");
+	private static readonly Font OrcishFont = GD.Load<Font>("res://assets/fonts/Nunito-ExtraBold.ttf");
 
 	// Tọa độ chuẩn (mặc định dùng cho map_01_market_village; các map khác như map_1 có thể chỉnh trực tiếp qua Inspector)
 	[ExportGroup("Map Layout")]
@@ -43,7 +43,19 @@ public partial class BattleMatchController : Node
 	private Vector2? _allyBankPos;
 	private Vector2? _enemyBankPos;
 	private const int MaxUnitsPerTeam = 16;
+	private const int BaseMaxHpDefault = 1500;
+	private readonly DualLaneNavigation _dualLaneNav = new();
+	private readonly PlayerSlotState[] _playerSlots = new PlayerSlotState[4];
+	private readonly RealtimePlayerDto[] _roster = new RealtimePlayerDto[4];
+	public bool Is2v2Mode { get; private set; }
+	public bool HasDualLanes => _dualLaneNav.HasDualLanes;
+	public int LocalSlotIndex { get; private set; } = 0;
+	public int LocalSelectedLane { get; private set; } = 0;
+	public event Action<string, string, Vector2, int> TacticalPingReceived;
+	public event Action<string, string, int, int> StickerReceived;
+	public event Action<string, int, int, bool, string> TeammateStatusChanged;
 	private const int MaxUsesPerItemPerMatch = 2;
+	private int _botSupportUses;
 	private const float SharedItemCooldownSeconds = 12f;
 
 	private static readonly float[] LaneYOffsets = { -54f, 0f, 54f };
@@ -191,6 +203,136 @@ public partial class BattleMatchController : Node
 	private int _totalEnemyDamageDealt = 0;
 	private float _totalEnemyFreezeSeconds = 0f;
 
+	private void ConfigureDualLaneMode()
+	{
+		var top = GetParent()?.FindChild("LanePath_Top", true, false) as Path2D;
+		var bottom = GetParent()?.FindChild("LanePath_Bottom", true, false) as Path2D;
+		Is2v2Mode = IsOnlinePvp
+			? _realtime.ActiveTeamMode == TeamMode.Duo2v2 || (_realtime.ActivePlayers?.Count ?? 0) > 2
+			: _data?.SelectedTeamMode == TeamMode.Duo2v2 || (top != null && bottom != null);
+		if (!Is2v2Mode) return;
+		if (top?.Curve != null && bottom?.Curve != null)
+			_dualLaneNav.Configure(top.Curve, bottom.Curve, MidFlagPos.X, DualLaneNavigation.DefaultCrossroadsHalfWidth);
+
+		if (!IsOnlinePvp) return;
+		LocalSlotIndex = _realtime.ActiveYourTeam == 2 ? 2 : 0;
+		if (_realtime.ActivePlayers == null) return;
+		// Reserve explicit indices first. Older servers only provide team and roster order.
+		foreach (var player in _realtime.ActivePlayers)
+		{
+			if (player == null || string.IsNullOrEmpty(player.Id) || player.SlotIndex is < 0 or > 3 || player.SlotIndex / 2 + 1 != player.Team) continue;
+			_roster[player.SlotIndex] ??= player;
+		}
+		foreach (var player in _realtime.ActivePlayers)
+		{
+			if (player == null || string.IsNullOrEmpty(player.Id) || player.Team is not (1 or 2) || SlotFor(player.Id) >= 0) continue;
+			int first = (player.Team - 1) * 2;
+			if (_roster[first] == null) _roster[first] = player;
+			else _roster[first + 1] ??= player;
+		}
+		int local = SlotFor(_realtime.SelfPlayerId);
+		if (local >= 0) LocalSlotIndex = local;
+		LocalSelectedLane = LocalSlotIndex % 2;
+	}
+
+	private int SlotFor(string id)
+	{
+		if (!string.IsNullOrEmpty(id))
+			for (int i = 0; i < _roster.Length; i++)
+				if (_roster[i]?.Id == id) return i;
+		return -1;
+	}
+
+	private bool IsAllySlot(int index) => index / 2 == LocalSlotIndex / 2;
+
+	private int ActiveCount(int index)
+	{
+		int count = 0;
+		foreach (var unit in IsAllySlot(index) ? _allyUnits : _enemyUnits)
+			if (IsInstanceValid(unit) && !unit.IsDead && unit.OwnerSlot == index) count++;
+		return count;
+	}
+
+	private void ConfigureDuoUnit(BattleUnit unit, int owner, int lane, bool isAlly)
+	{
+		unit.ConfigureOwnership(owner, owner / 2 + 1, owner == LocalSlotIndex);
+		unit.LaneIndex = lane;
+		if (HasDualLanes && !unit.IsLooter)
+			unit.ConfigureLanePath(_dualLaneNav.GetCurve(lane), lane, !isAlly, initialProgress: 0f,
+				lateralOffsetY: owner % 2 == 0 ? -12f : 12f);
+	}
+
+	public void SetLocalSelectedLane(int laneIndex)
+	{
+		if (!Is2v2Mode || _matchEnded) return;
+		LocalSelectedLane = Mathf.Clamp(laneIndex, 0, 1);
+		if (_playerSlots[LocalSlotIndex] != null) _playerSlots[LocalSlotIndex].SelectedLane = LocalSelectedLane;
+		MarkInput(LocalSlotIndex);
+		_hud?.UpdateSelectedLane(LocalSelectedLane);
+	}
+
+	private Vector2? PingPosition(string type) => type switch
+	{
+		"push_top" => new Vector2(0, 960),
+		"push_bottom" => new Vector2(0, 1380),
+		"defend_base" => AllyBasePos,
+		"all_out" => MidFlagPos,
+		_ => null
+	};
+
+	// HUD event order: action id, display name, position (ping only), slot, team (sticker only).
+	public void SendQuickPing(string pingType)
+	{
+		if (!Is2v2Mode || _matchEnded || PingPosition(pingType) is not Vector2 pos) return;
+		MarkInput(LocalSlotIndex);
+		TacticalPingReceived?.Invoke(pingType, SlotName(LocalSlotIndex), pos, LocalSlotIndex);
+		if (IsOnlinePvp) _realtime.SendTeamPing(pingType, pos);
+	}
+
+	public void SendQuickSticker(string stickerId)
+	{
+		if (!Is2v2Mode || _matchEnded || string.IsNullOrWhiteSpace(stickerId)) return;
+		MarkInput(LocalSlotIndex);
+		StickerReceived?.Invoke(stickerId, SlotName(LocalSlotIndex), LocalSlotIndex, LocalSlotIndex / 2 + 1);
+		if (IsOnlinePvp) _realtime.SendSticker(stickerId);
+	}
+
+	private string SlotName(int index) => index == LocalSlotIndex ? _data?.PlayerName ?? "Bạn"
+		: _roster[index]?.DisplayName ?? (IsAllySlot(index) ? GameCatalog.GetActiveBotAllyName() : GameCatalog.GetActiveBotEnemyName(index % 2));
+
+	private int SlotAvatar(int index) => index == LocalSlotIndex ? _data?.AvatarStyleIndex ?? 0
+		: _roster[index]?.AvatarStyleIndex ?? (IsAllySlot(index) ? GameCatalog.GetActiveBotAllyAvatar() : GameCatalog.GetActiveBotEnemyAvatar(index % 2));
+
+	private void RecordHit(BattleUnit attacker, int damage, bool killed = false, bool hitBase = false)
+	{
+		if (_matchEnded || attacker.OwnerSlot is < 0 or > 3) return;
+		var slot = _playerSlots[attacker.OwnerSlot];
+		if (hitBase) slot.BaseDamageDealt += damage;
+		else slot.DamageDealt += damage;
+		if (killed) slot.Kills++;
+	}
+
+	private void ApplySlotSnapshot(JsonElement data)
+	{
+		if (data.ValueKind != JsonValueKind.Object) return;
+		data.TryGetProperty("slotCtrl", out var controls);
+		data.TryGetProperty("slotStats", out var stats);
+		for (int i = 0; i < _playerSlots.Length; i++)
+		{
+			var slot = _playerSlots[i];
+			if (controls.ValueKind == JsonValueKind.Array && controls.GetArrayLength() > i &&
+				controls[i].ValueKind == JsonValueKind.Number && controls[i].TryGetInt32(out int mode) && mode is >= 0 and <= 2)
+				slot.ControlMode = (SlotControlMode)mode;
+			if (stats.ValueKind != JsonValueKind.Array || stats.GetArrayLength() <= i) continue;
+			var row = stats[i];
+			if (row.ValueKind != JsonValueKind.Array || row.GetArrayLength() < 4) continue;
+			slot.UnitsDeployed = row[0].GetInt32();
+			slot.Kills = row[1].GetInt32();
+			slot.DamageDealt = row[2].GetInt32();
+			slot.BaseDamageDealt = row[3].GetInt32();
+		}
+	}
+
 	public override void _Ready()
 	{
 		_entitiesHost = GetParent()?.GetNodeOrNull<Node2D>("Node2D_Entities");
@@ -208,6 +350,7 @@ public partial class BattleMatchController : Node
 
 		_data = PlayerDataManager.Instance ?? GetNodeOrNull<PlayerDataManager>("/root/PlayerDataManager");
 		_realtime = RealtimeMatchClient.Instance ?? GetNodeOrNull<RealtimeMatchClient>("/root/RealtimeMatchClient");
+		ConfigureDualLaneMode();
 		ConfigureCameraForBattle();
 		SetupEconomyAndHud();
 		LoadPlayerLineupAndItems();
@@ -237,6 +380,9 @@ public partial class BattleMatchController : Node
 
 	public override void _ExitTree()
 	{
+		TacticalPingReceived -= OnTacticalPingForHud;
+		StickerReceived -= OnStickerForHud;
+		TeammateStatusChanged -= OnTeammateStatusForHud;
 		_realtime?.SetBattleSceneAttached(false);
 		UnbindRealtimeBattleEvents();
 	}
@@ -261,6 +407,7 @@ public partial class BattleMatchController : Node
 				if (_matchEnded) break;
 				UpdateMidFlagCapture(PvpFixedStep);
 				UpdateEconomyModifiers();
+				if (Is2v2Mode && IsPvpHost) TickDuoSlots(PvpFixedStep);
 				UpdateUnitsCombat(PvpFixedStep);
 				UpdateBaseDefenseTurrets(PvpFixedStep);
 			}
@@ -281,7 +428,8 @@ public partial class BattleMatchController : Node
 			UpdateTimersAndBuffs(dt);
 			UpdateMidFlagCapture(dt);
 			UpdateEconomyModifiers();
-			UpdateEnemyAiSpawner(dt);
+			if (Is2v2Mode) TickDuoSlots(dt);
+			else UpdateEnemyAiSpawner(dt);
 			UpdateUnitsCombat(dt);
 			UpdateBaseDefenseTurrets(dt);
 		}
@@ -319,6 +467,8 @@ public partial class BattleMatchController : Node
 		float focusX = !ExistingAllyBasePath.IsEmpty ? (AllyBasePos.X + 260f) : bounds.Position.X;
 		_camera.SnapTo(new Vector2(focusX, AllyBasePos.Y));
 		_hud?.Minimap?.ConfigureBounds(bounds, AllyBasePos, EnemyBasePos, MidFlagPos);
+		if (HasDualLanes)
+			_hud?.Minimap?.ConfigureDualLanes(_dualLaneNav.TopCurve, _dualLaneNav.BottomCurve);
 	}
 
 	private void CacheMapRockObstacles()
@@ -434,10 +584,10 @@ public partial class BattleMatchController : Node
 
 	private static (ProgressBar bar, Label title, BaseAmmoPipsVisual ammoVisual) AttachBaseOverheadWidget(Node2D baseNode, string labelText, bool isAlly)
 	{
-		// Bù ngược scale của base để thanh máu world-space luôn sắc nét chuẩn tỉ lệ
+		// Bù ngược scale của base để thanh máu world-space luôn sắc nét và không trồi đè lên thanh HUD phía trên
 		float baseScale = Mathf.Max(0.1f, baseNode.Scale.X);
 		float invScale = 1f / baseScale;
-		float offsetY = baseScale < 0.8f ? -490f : -760f;
+		float offsetY = baseScale < 0.8f ? -395f : -625f;
 		var holder = new Node2D
 		{
 			Name = "BaseOverheadUI",
@@ -497,7 +647,13 @@ public partial class BattleMatchController : Node
 
 	private void SetupEconomyAndHud()
 	{
-		_economy = new BattleRadishEconomy { Name = "BattleRadishEconomy" };
+		if (Is2v2Mode)
+		{
+			for (int i = 0; i < _playerSlots.Length; i++) _playerSlots[i] = new PlayerSlotState();
+			_economy = _playerSlots[LocalSlotIndex].Economy;
+			_economy.Name = "BattleRadishEconomy";
+		}
+		else _economy = new BattleRadishEconomy { Name = "BattleRadishEconomy" };
 		AddChild(_economy);
 		_economy.RadishesChanged += OnRadishesChanged;
 		_economy.MatchGoldChanged += _ => SyncUpgradeHud();
@@ -524,7 +680,30 @@ public partial class BattleMatchController : Node
 		_hud.SurrenderRequested += SurrenderMatch;
 		_hud.ExitToLobbyRequested += ExitToLobby;
 		_hud.MatchResultContinueRequested += OpenMatchSummaryScreen;
+		_hud.LaneSwitchRequested += SetLocalSelectedLane;
+		_hud.QuickPingRequested += SendQuickPing;
+		_hud.QuickStickerRequested += SendQuickSticker;
+
+		TacticalPingReceived -= OnTacticalPingForHud;
+		TacticalPingReceived += OnTacticalPingForHud;
+		StickerReceived -= OnStickerForHud;
+		StickerReceived += OnStickerForHud;
+		TeammateStatusChanged -= OnTeammateStatusForHud;
+		TeammateStatusChanged += OnTeammateStatusForHud;
+
+		_hud.Configure2v2Mode(Is2v2Mode, HasDualLanes, LocalSelectedLane);
+		if (HasDualLanes)
+			_hud.Minimap?.ConfigureDualLanes(_dualLaneNav.TopCurve, _dualLaneNav.BottomCurve);
 	}
+
+	private void OnTacticalPingForHud(string pingType, string senderName, Vector2 worldPos, int senderSlot) =>
+		_hud?.ShowTacticalPing(pingType, senderName, worldPos, senderSlot);
+
+	private void OnStickerForHud(string stickerId, string senderName, int senderSlot, int senderTeam) =>
+		_hud?.ShowStickerBubble(stickerId, senderName, senderSlot, senderTeam);
+
+	private void OnTeammateStatusForHud(string displayName, int activeUnits, int maxUnits, bool isAiTakeover, string avatarInfo) =>
+		_hud?.UpdateTeammateStatus(displayName, activeUnits, maxUnits, isAiTakeover, avatarInfo);
 
 	private void LoadPlayerLineupAndItems()
 	{
@@ -602,9 +781,9 @@ public partial class BattleMatchController : Node
 		_matchElapsedSeconds = 0f;
 		_suddenDeathAnnounced = false;
 
-		_allyMaxHp = 1500;
+		_allyMaxHp = Is2v2Mode ? Mathf.RoundToInt(BaseMaxHpDefault * 1.6f) : BaseMaxHpDefault;
 		_allyHp = _allyMaxHp;
-		_enemyMaxHp = 1500;
+		_enemyMaxHp = _allyMaxHp;
 		_enemyHp = _enemyMaxHp;
 
 		_gardenLevel = 0;
@@ -688,9 +867,11 @@ public partial class BattleMatchController : Node
 		_totalEnemyFreezeSeconds = 0f;
 
 		_economy?.ResetForNewMatch();
+		if (Is2v2Mode) InitializeDuoSlots();
 		SyncBaseWorldHpBars();
 		SyncAllHudState();
 		_hud?.HideDefenseBranchPicker();
+		AudioManager.Instance?.PlaySfx("start", -8f, 0f);
 		_hud?.ShowEventBanner("Bắt đầu phiên chợ! Hãy bảo vệ Chợ nhà!", new Color(1f, 0.94f, 0.56f, 1f), 2.5f);
 	}
 
@@ -704,6 +885,7 @@ public partial class BattleMatchController : Node
 			if (isSuddenDeath && !_suddenDeathAnnounced)
 			{
 				_suddenDeathAnnounced = true;
+				AudioManager.Instance?.PlaySfx("urgent", -8f, 0f);
 				_hud?.ShowEventBanner("Giờ chợ tan! Tốc độ củ cải x2!", new Color(1f, 0.90f, 0.36f, 1f), 3.0f);
 			}
 
@@ -787,6 +969,7 @@ public partial class BattleMatchController : Node
 
 		if (nextOwner != _midFlagOwner)
 		{
+			AudioManager.Instance?.PlaySfx(nextOwner > 0 ? "flag" : "lost", -9f, 0f);
 			_midFlagOwner = nextOwner;
 			if (_midFlagOwner > 0)
 			{
@@ -823,6 +1006,170 @@ public partial class BattleMatchController : Node
 		_economy.RedSpeedMultiplier = gardenMult * midMult * suddenMult * (_buffRedBoostTimer > 0f ? 1.60f : 1.0f);
 		_economy.WhiteSpeedMultiplier = gardenMult * midMult * suddenMult * (_buffWhiteBoostTimer > 0f ? 1.60f : 1.0f);
 		_economy.CooldownMultiplier = (1f - _craftLevel * 0.08f) * (_buffSpawnCdTimer > 0f ? 0.55f : 1.0f);
+	}
+
+	private void ShowTeamSupport()
+	{
+		SpawnBoostFloatingText("Đồng đội chi viện!", AllyBasePos + new Vector2(90, -220), new Color(0.64f, 1f, 0.82f));
+		_hud?.ShowEventBanner("Đồng đội chi viện!", new Color(0.64f, 1f, 0.82f), 2f);
+	}
+
+	private void MarkInput(int index)
+	{
+		if (!IsOnlinePvp || !IsPvpHost || index < 0 || _playerSlots[index] == null) return;
+		var slot = _playerSlots[index];
+		slot.IsDisconnected = false;
+		slot.LastActivityTime = _pvpElapsedSec;
+		slot.ControlMode = SlotControlMode.Human;
+	}
+
+	private void InitializeDuoSlots()
+	{
+		_botSupportUses = 0;
+		_defaultCharactersCache ??= PlayerDataManager.CreateDefaultCharacters();
+		foreach (var profile in _defaultCharactersCache) profile.IsUnlocked = true;
+		for (int i = 0; i < _playerSlots.Length; i++)
+		{
+			var slot = _playerSlots[i];
+			slot.SlotIndex = i;
+			slot.TeamId = i / 2 + 1;
+			slot.MaxUnits = 12;
+			slot.SelectedLane = i % 2;
+			slot.PlayerId = _roster[i]?.Id ?? string.Empty;
+			slot.DisplayName = SlotName(i);
+			slot.Avatar = PlayerAvatarCatalog.GetInfo(SlotAvatar(i)).TexturePath;
+			slot.IsAllyTeam = IsAllySlot(i);
+			slot.IsLocalPlayer = i == LocalSlotIndex;
+			slot.ControlMode = slot.IsLocalPlayer || IsOnlinePvp ? SlotControlMode.Human : SlotControlMode.OfflineBot;
+			if (slot.IsLocalPlayer)
+			{
+				foreach (var profile in _lineup) slot.Lineup.Add(profile.Id);
+				continue;
+			}
+			slot.Economy.Name = $"SlotEconomy{i}";
+			AddChild(slot.Economy);
+			// Tick these on the simulation clock, never twice via SceneTree.
+			slot.Economy.SetProcess(false);
+			if (_roster[i]?.Loadout?.CharacterIds is { Count: > 0 } ids) slot.Lineup.AddRange(ids);
+			else if (_remoteProfilesByPlayer.TryGetValue(slot.PlayerId, out var profiles)) slot.Lineup.AddRange(profiles.Keys);
+			if (slot.Lineup.Count == 0)
+				foreach (var profile in _defaultCharactersCache)
+					if (profile.Id != (i % 2 == 0 ? 5 : 4)) slot.Lineup.Add(profile.Id);
+		}
+	}
+
+	private static (int top, int bottom) CountLanes(List<BattleUnit> units)
+	{
+		int top = 0, bottom = 0;
+		foreach (var u in units)
+		{
+			if (!IsInstanceValid(u) || u.IsDead || u.IsLooter) continue;
+			if (u.LaneIndex == 0) top++;
+			else bottom++;
+		}
+		return (top, bottom);
+	}
+
+	private void TickDuoSlots(float dt)
+	{
+		if (_matchEnded) return;
+		for (int i = 0; i < _playerSlots.Length; i++)
+		{
+			var slot = _playerSlots[i];
+			bool ally = IsAllySlot(i);
+			if (i != LocalSlotIndex)
+			{
+				var econ = slot.Economy;
+				if (ally)
+				{
+					econ.MaxRedRadish = _economy.MaxRedRadish;
+					econ.MaxWhiteRadish = _economy.MaxWhiteRadish;
+					econ.RedSpeedMultiplier = _economy.RedSpeedMultiplier;
+					econ.WhiteSpeedMultiplier = _economy.WhiteSpeedMultiplier;
+					econ.CooldownMultiplier = _economy.CooldownMultiplier;
+				}
+				else
+				{
+					float sudden = !_isUnlimitedMatchTime && _matchTimeRemaining <= 90f ? 2f : 1f;
+					econ.RedSpeedMultiplier = econ.WhiteSpeedMultiplier = sudden * (_midFlagOwner < 0 ? 1.2f : 1f);
+					econ.CooldownMultiplier = 1f - _enemyCraftLevel * 0.08f;
+				}
+				econ._Process(dt);
+			}
+			if (IsOnlinePvp && slot.ControlMode == SlotControlMode.Human &&
+				_pvpElapsedSec - slot.LastActivityTime >= Battle2v2BotBrain.AfkTakeoverTimeoutSeconds)
+				slot.ControlMode = SlotControlMode.AfkBotTakeover;
+			if (!slot.IsBotControlled) continue;
+			// No lane scan or per-slot callback allocations between decisions.
+			if (slot.BotThinkTimer > dt)
+			{
+				Battle2v2BotBrain.TickSlot(slot, dt, default, null, null, null);
+				continue;
+			}
+			TickBotDecision(slot, dt);
+		}
+	}
+
+	private void TickBotDecision(PlayerSlotState slot, float dt)
+	{
+		int i = slot.SlotIndex;
+		bool ally = slot.IsAllyTeam;
+		var friends = ally ? _allyUnits : _enemyUnits;
+		var enemies = ally ? _enemyUnits : _allyUnits;
+		var own = CountLanes(friends);
+		var opp = CountLanes(enemies);
+		var context = new Battle2v2BotBrain.BotDecisionContext
+		{
+			MatchElapsed = _matchElapsedSeconds,
+			OwnBaseHpRatio = ally ? (float)_allyHp / _allyMaxHp : (float)_enemyHp / _enemyMaxHp,
+			OwnActiveUnits = ActiveCount(i),
+			TopLaneAllyCount = own.top, BottomLaneAllyCount = own.bottom,
+			TopLaneEnemyCount = opp.top, BottomLaneEnemyCount = opp.bottom,
+			IsHardDifficulty = _data?.SelectedBotDifficulty == BotDifficulty.Hard,
+			CanUseBuffItem = CanSupport(slot)
+		};
+		Battle2v2BotBrain.TickSlot(slot, dt, context, id => CanDeployBotUnit(slot, id), DeployBotUnit, TryBotSupport);
+	}
+
+	private bool CanSupport(PlayerSlotState slot) => !IsOnlinePvp && slot.IsAllyTeam && _buffDamageTimer <= 0f &&
+		_botSupportUses < MaxUsesPerItemPerMatch && _allyUnits.Count >= 3 &&
+		(_data?.SelectedPlayType != PlayMatchType.Custom || _data.CustomAllowConsumables);
+
+	private bool TryBotSupport(PlayerSlotState slot)
+	{
+		if (!CanSupport(slot)) return false;
+		_botSupportUses++;
+		_buffDamageTimer = 20f;
+		ShowTeamSupport();
+		return true;
+	}
+
+	private CharacterProfile BotProfile(PlayerSlotState slot, int id) => slot.IsLocalPlayer
+		? _lineup.Find(profile => profile.Id == id)
+		: ResolveRemoteCharacterProfile(slot.PlayerId, id);
+
+	private bool CanDeployBotUnit(PlayerSlotState slot, int id)
+	{
+		var profile = BotProfile(slot, id);
+		return profile != null && profile.Id == id && slot.Economy.CanDeployCharacter(profile) &&
+			(!IsLooterProfile(profile) || !HasActiveLooterOnField(slot.IsAllyTeam ? _allyUnits : _enemyUnits));
+	}
+
+	private bool DeployBotUnit(PlayerSlotState slot, int id, int lane)
+	{
+		var profile = BotProfile(slot, id);
+		int owner = slot.SlotIndex;
+		bool ally = IsAllySlot(owner);
+		if (profile == null || ActiveCount(owner) >= slot.MaxUnits) return false;
+		if (IsLooterProfile(profile) && HasActiveLooterOnField(ally ? _allyUnits : _enemyUnits)) return false;
+		if (!slot.Economy.TryDeployCharacter(profile)) return false;
+		int craft = ally ? _craftLevel : _enemyCraftLevel;
+		var unit = SpawnUnit(profile, ally, 1f + craft * 0.12f, 1 + craft, lane, ownerSlot: owner);
+		if (unit == null) return false;
+		// The host's own sender/team must never impersonate the AFK player's seat.
+		// Send these units via the authoritative snapshot, not the host's spawn action.
+		if (IsOnlinePvp) unit.NetUnitId = ++_nextNetUnitId;
+		return true;
 	}
 
 	private void UpdateEnemyAiSpawner(float dt)
@@ -964,8 +1311,9 @@ public partial class BattleMatchController : Node
 					(lootCash, ammoDrain, scratchDmg) =>
 					{
 						_enemyDefenseAmmo = Mathf.Max(0, _enemyDefenseAmmo - ammoDrain);
-						_totalUnitDamageDealt += scratchDmg;
-						DamageEnemyBase(scratchDmg);
+						int baseDmg = Is2v2Mode ? Mathf.RoundToInt(scratchDmg * enemyTakenMult) : scratchDmg;
+						_totalUnitDamageDealt += baseDmg;
+						DamageEnemyBase(baseDmg, unit);
 						SpawnFloatingText($"Chôm {lootCash} Tiền lẻ!", unit.GlobalPosition + new Vector2(0, -148), new Color(1f, 0.92f, 0.32f, 1f));
 						if (ammoDrain > 0)
 						{
@@ -994,11 +1342,15 @@ public partial class BattleMatchController : Node
 				EnemyBaseFrontX,
 				(enemy, dmg) =>
 				{
+					int hpBefore = enemy.CurrentHp;
 					int dealt = IsPvpClient
 						? enemy.ApplyNonLethalPreviewDamage(dmg, enemyTakenMult)
 						: enemy.TakeDamage(dmg, enemyTakenMult);
+					if (Is2v2Mode && IsPvpHost) RecordHit(unit, hpBefore - enemy.CurrentHp, enemy.IsDead);
 					_totalUnitDamageDealt += dealt;
 					if (unit.IsRanged) SpawnUnitRangedProjectile(unit, enemy.GlobalPosition + new Vector2(0, -24), new Color(1f, 0.86f, 0.36f, 1f));
+					else if (unit.IsAssassin) AudioManager.Instance?.PlaySfx("slash", -13f, 0.09f);
+					else AudioManager.Instance?.PlayHitSfx();
 					if (unit.IsCryoController && !enemy.IsDead) ApplyCryoControllerOnHit(enemy);
 					if (unit.IsTank && !enemy.IsDead && unit.RegisterTankAttackHitAndCheckKnockback()) TriggerTankHeavyFishSlap(unit, enemy);
 					CheckAndNotifyTankTrayGuard(enemy);
@@ -1014,7 +1366,7 @@ public partial class BattleMatchController : Node
 					int effDmg = Mathf.RoundToInt(dmg * enemyTakenMult);
 					_totalUnitDamageDealt += effDmg;
 					if (unit.IsRanged) SpawnUnitRangedProjectile(unit, EnemyBasePos + new Vector2(-140, -30), new Color(1f, 0.86f, 0.36f, 1f));
-					DamageEnemyBase(effDmg);
+					DamageEnemyBase(effDmg, unit);
 				});
 		}
 
@@ -1048,7 +1400,7 @@ public partial class BattleMatchController : Node
 						_allyDefenseAmmo = Mathf.Max(0, _allyDefenseAmmo - ammoDrain);
 						int baseDmg = Mathf.RoundToInt(scratchDmg * allyTakenMult);
 						_totalEnemyDamageDealt += Mathf.Max(0, baseDmg);
-						DamageAllyBase(baseDmg);
+						DamageAllyBase(baseDmg, unit);
 						if (ammoDrain > 0)
 						{
 							SpawnFloatingText($"Bị chôm -{ammoDrain} Rổ Hàng!", AllyBasePos + new Vector2(110, -210), new Color(1f, 0.48f, 0.42f, 1f));
@@ -1071,9 +1423,11 @@ public partial class BattleMatchController : Node
 				AllyBaseFrontX,
 				(ally, dmg) =>
 				{
+					int hpBefore = ally.CurrentHp;
 					int dealt = IsPvpClient
 						? ally.ApplyNonLethalPreviewDamage(dmg, allyTakenMult)
 						: ally.TakeDamage(dmg, allyTakenMult);
+					if (Is2v2Mode && IsPvpHost) RecordHit(unit, hpBefore - ally.CurrentHp, ally.IsDead);
 					_totalEnemyDamageDealt += Mathf.Max(0, dealt);
 					if (ally.IsDead)
 					{
@@ -1081,6 +1435,8 @@ public partial class BattleMatchController : Node
 						if (unit.IsAssassin) TriggerAssassinKillRush(unit);
 					}
 					if (unit.IsRanged) SpawnUnitRangedProjectile(unit, ally.GlobalPosition + new Vector2(0, -24), new Color(1f, 0.44f, 0.40f, 1f));
+					else if (unit.IsAssassin) AudioManager.Instance?.PlaySfx("slash", -13f, 0.09f);
+					else AudioManager.Instance?.PlayHitSfx();
 					if (unit.IsCryoController && !ally.IsDead) ApplyCryoControllerOnHit(ally);
 					if (unit.IsTank && !ally.IsDead && unit.RegisterTankAttackHitAndCheckKnockback()) TriggerTankHeavyFishSlap(unit, ally);
 					CheckAndNotifyTankTrayGuard(ally);
@@ -1091,7 +1447,7 @@ public partial class BattleMatchController : Node
 					if (unit.IsRanged) SpawnUnitRangedProjectile(unit, AllyBasePos + new Vector2(140, -30), new Color(1f, 0.44f, 0.40f, 1f));
 					int baseDmg = Mathf.RoundToInt(dmg * allyTakenMult);
 					_totalEnemyDamageDealt += Mathf.Max(0, baseDmg);
-					DamageAllyBase(baseDmg);
+					DamageAllyBase(baseDmg, unit);
 				});
 		}
 	}
@@ -1583,16 +1939,20 @@ public partial class BattleMatchController : Node
 
 		var profile = _lineup[slotIndex];
 		if (profile == null) return;
+		if (Is2v2Mode) MarkInput(LocalSlotIndex);
 
 		PruneDeadUnits(_allyUnits);
-		if (_allyUnits.Count >= MaxUnitsPerTeam)
+		int cap = Is2v2Mode ? _playerSlots[LocalSlotIndex].MaxUnits : MaxUnitsPerTeam;
+		if ((Is2v2Mode ? ActiveCount(LocalSlotIndex) : _allyUnits.Count) >= cap)
 		{
-			_hud?.ShowEventBanner($"Đã đạt giới hạn {MaxUnitsPerTeam} tiểu thương trên sân!", new Color(1f, 0.76f, 0.42f, 1f), 1.6f);
+			AudioManager.Instance?.PlaySfx("error", -14f);
+			_hud?.ShowEventBanner($"Đã đạt giới hạn {cap} tiểu thương trên sân!", new Color(1f, 0.76f, 0.42f, 1f), 1.6f);
 			return;
 		}
 
 		if (IsLooterProfile(profile) && HasActiveLooterOnField(_allyUnits))
 		{
+			AudioManager.Instance?.PlaySfx("error", -14f);
 			if (_economy.GetRemainingCooldown(profile.Id) <= 0.02f)
 			{
 				_hud?.ShowEventBanner("Tý Chuột đang trên sân — chờ về Chợ hoặc bị hạ rồi gọi tiếp!", new Color(0.72f, 1f, 0.76f, 1f), 1.7f);
@@ -1600,15 +1960,20 @@ public partial class BattleMatchController : Node
 			return;
 		}
 
-		if (!_economy.TryDeployCharacter(profile)) return;
+		if (!_economy.TryDeployCharacter(profile))
+		{
+			AudioManager.Instance?.PlaySfx("error", -14f);
+			return;
+		}
 
 		_unitsDeployedCount++;
 		float hpAndDmgMult = 1f + _craftLevel * 0.12f;
-		int chosenLaneIdx = _allyLaneCursor % LaneYOffsets.Length;
+		int chosenLaneIdx = Is2v2Mode ? LocalSelectedLane : _allyLaneCursor % LaneYOffsets.Length;
 		float chosenFlankSide = IsLooterProfile(profile) ? ((_allyLooterFlankCursor % 2 == 0) ? -1f : 1f) : -1f;
-		var spawned = SpawnUnit(profile, isAlly: true, hpAndDmgMult, unitLevelOverride: 1 + _craftLevel, laneIdxOverride: chosenLaneIdx, flankSideOverride: chosenFlankSide);
+		var spawned = SpawnUnit(profile, isAlly: true, hpAndDmgMult, unitLevelOverride: 1 + _craftLevel, laneIdxOverride: chosenLaneIdx, flankSideOverride: chosenFlankSide, ownerSlot: LocalSlotIndex);
 		if (IsLooterProfile(profile)) SyncLooterActiveCapHud();
 
+		if (spawned != null) AudioManager.Instance?.PlaySpawnSfx();
 		if (IsOnlinePvp && spawned != null)
 		{
 			int netId = 0;
@@ -1625,20 +1990,22 @@ public partial class BattleMatchController : Node
 				spawned.PredictedSpawnTimeSec = _pvpElapsedSec;
 			}
 
-			_realtime.SendBattleAction("spawn_unit", new
+			var spawn = new Dictionary<string, object>
 			{
-				netId,
-				clientSpawnId,
-				charId = profile.Id,
-				statMult = hpAndDmgMult,
-				unitLevel = 1 + _craftLevel,
-				laneIdx = chosenLaneIdx,
-				flankSide = chosenFlankSide,
-				maxHp = spawned.MaxHp,
-				baseDmg = spawned.BaseDamage,
-				def = spawned.Defense,
-				sentAt = _realtime.EstimatedServerNowMs
-			});
+				["netId"] = netId,
+				["clientSpawnId"] = clientSpawnId,
+				["charId"] = profile.Id,
+				["statMult"] = hpAndDmgMult,
+				["unitLevel"] = 1 + _craftLevel,
+				["laneIdx"] = chosenLaneIdx,
+				["flankSide"] = chosenFlankSide,
+				["maxHp"] = spawned.MaxHp,
+				["baseDmg"] = spawned.BaseDamage,
+				["def"] = spawned.Defense,
+				["sentAt"] = _realtime.EstimatedServerNowMs
+			};
+			if (Is2v2Mode) spawn["ownerSlot"] = LocalSlotIndex;
+			_realtime.SendBattleAction("spawn_unit", spawn);
 		}
 	}
 
@@ -1677,10 +2044,17 @@ public partial class BattleMatchController : Node
 		int? laneIdxOverride = null,
 		float? flankSideOverride = null,
 		float latencyCatchupSec = 0f,
-		Vector2? explicitPosOverride = null)
+		Vector2? explicitPosOverride = null,
+		int ownerSlot = -1)
 	{
 		Node parent = (Node)_entitiesHost ?? GetParent();
 		if (parent == null) return null;
+		if (Is2v2Mode)
+		{
+			if (ownerSlot is < 0 or > 3 || IsAllySlot(ownerSlot) != isAlly) return null;
+			if (ActiveCount(ownerSlot) >= _playerSlots[ownerSlot].MaxUnits) return null;
+			laneIdxOverride = Mathf.Clamp(laneIdxOverride ?? _playerSlots[ownerSlot].SelectedLane, 0, 1);
+		}
 
 		bool isLooter = (profile?.Role?.Contains("Cướp bóc", StringComparison.OrdinalIgnoreCase) ?? false) || (profile?.Id == 4);
 		float flankSide;
@@ -1762,6 +2136,11 @@ public partial class BattleMatchController : Node
 		}
 
 		parent.AddChild(unit);
+		if (Is2v2Mode)
+		{
+			ConfigureDuoUnit(unit, ownerSlot, laneIdx, isAlly);
+			if (IsPvpHost && !explicitPosOverride.HasValue) _playerSlots[ownerSlot].UnitsDeployed++;
+		}
 
 		if (isAlly) _allyUnits.Add(unit);
 		else _enemyUnits.Add(unit);
@@ -1773,6 +2152,7 @@ public partial class BattleMatchController : Node
 		if (_isPaused || _matchEnded) return;
 		if (_data != null && _data.SelectedPlayType == PlayMatchType.Custom && !_data.CustomAllowConsumables) return;
 		if (slotIndex < 0 || slotIndex >= _equippedItems.Length) return;
+		if (Is2v2Mode) MarkInput(LocalSlotIndex);
 		if (_sharedItemCooldown > 0.05f) return;
 
 		var slot = _equippedItems[slotIndex];
@@ -1788,6 +2168,12 @@ public partial class BattleMatchController : Node
 			_data.TryConsumeItem(slot.ItemId, 1);
 		}
 
+		AudioManager.Instance?.PlaySfx(slot.ItemId switch
+		{
+			"item_tra_da" => "heal",
+			"item_giap_noi" => "shield",
+			_ => "boost"
+		}, -10f);
 		slot.UsesLeft--;
 		_sharedItemCooldown = SharedItemCooldownSeconds;
 
@@ -1860,12 +2246,16 @@ public partial class BattleMatchController : Node
 	private void OnUpgradePressed(string upgradeId)
 	{
 		if (_isPaused || _matchEnded || _economy == null) return;
+		if (Is2v2Mode) MarkInput(LocalSlotIndex);
 
 		switch (upgradeId)
 		{
 			case "garden":
-				if (_gardenLevel >= GardenCosts.Length) return;
-				if (!_economy.TrySpendMatchGold(GardenCosts[_gardenLevel])) return;
+				if (_gardenLevel >= GardenCosts.Length || !_economy.TrySpendMatchGold(GardenCosts[_gardenLevel]))
+				{
+					AudioManager.Instance?.PlaySfx("error", -14f);
+					return;
+				}
 				_gardenLevel++;
 				UpdateEconomyModifiers();
 				SpawnBoostFloatingText($"Vườn Củ Cải Lv.{_gardenLevel}", AllyBasePos + new Vector2(90, -210), new Color(0.58f, 1f, 0.56f, 1f));
@@ -1879,14 +2269,26 @@ public partial class BattleMatchController : Node
 			case "market":
 				if (_allyDefenseBranch == MarketDefenseBranchId.TomatoBase || _allyDefenseTier <= 0)
 				{
-					if (_economy.MatchGold < MarketDefenseCatalog.BranchUnlockCost) return;
+					if (_economy.MatchGold < MarketDefenseCatalog.BranchUnlockCost)
+					{
+						AudioManager.Instance?.PlaySfx("error", -14f);
+						return;
+					}
 					OpenDefenseBranchPicker();
 					return;
 				}
 				int maxBranchTier = MarketDefenseCatalog.GetMaxTier(_allyDefenseBranch);
-				if (_allyDefenseTier >= maxBranchTier) return;
+				if (_allyDefenseTier >= maxBranchTier)
+				{
+					AudioManager.Instance?.PlaySfx("error", -14f);
+					return;
+				}
 				int nextCost = MarketDefenseCatalog.GetNextUpgradeCost(_allyDefenseBranch, _allyDefenseTier);
-				if (!_economy.TrySpendMatchGold(nextCost)) return;
+				if (!_economy.TrySpendMatchGold(nextCost))
+				{
+					AudioManager.Instance?.PlaySfx("error", -14f);
+					return;
+				}
 
 				_allyDefenseTier++;
 				if (_allyDefenseTier >= 2 && _marketLevel < 3)
@@ -1908,8 +2310,11 @@ public partial class BattleMatchController : Node
 				break;
 
 			case "market_hp":
-				if (_marketHpLevel >= MarketHpCosts.Length) return;
-				if (!_economy.TrySpendMatchGold(MarketHpCosts[_marketHpLevel])) return;
+				if (_marketHpLevel >= MarketHpCosts.Length || !_economy.TrySpendMatchGold(MarketHpCosts[_marketHpLevel]))
+				{
+					AudioManager.Instance?.PlaySfx("error", -14f);
+					return;
+				}
 				_marketHpLevel++;
 				_allyMaxHp += 500;
 				_allyHp = Mathf.Min(_allyMaxHp, _allyHp + 500);
@@ -1924,8 +2329,11 @@ public partial class BattleMatchController : Node
 				break;
 
 			case "market_storage":
-				if (_marketStorageLevel >= MarketStorageCosts.Length) return;
-				if (!_economy.TrySpendMatchGold(MarketStorageCosts[_marketStorageLevel])) return;
+				if (_marketStorageLevel >= MarketStorageCosts.Length || !_economy.TrySpendMatchGold(MarketStorageCosts[_marketStorageLevel]))
+				{
+					AudioManager.Instance?.PlaySfx("error", -14f);
+					return;
+				}
 				_marketStorageLevel++;
 				var curStorageCfg = MarketDefenseCatalog.GetConfig(_allyDefenseBranch, _allyDefenseTier);
 				_allyDefenseAmmo = GetEffectiveAmmoCapacity(curStorageCfg, isAlly: true);
@@ -1940,8 +2348,11 @@ public partial class BattleMatchController : Node
 				break;
 
 			case "craft":
-				if (_craftLevel >= CraftCosts.Length) return;
-				if (!_economy.TrySpendMatchGold(CraftCosts[_craftLevel])) return;
+				if (_craftLevel >= CraftCosts.Length || !_economy.TrySpendMatchGold(CraftCosts[_craftLevel]))
+				{
+					AudioManager.Instance?.PlaySfx("error", -14f);
+					return;
+				}
 				_craftLevel++;
 				UpdateEconomyModifiers();
 				int newAllyLv = 1 + _craftLevel;
@@ -1963,8 +2374,11 @@ public partial class BattleMatchController : Node
 				break;
 
 			case "cash_booth":
-				if (_cashBoothLevel >= CashBoothCosts.Length) return;
-				if (!_economy.TrySpendMatchGold(CashBoothCosts[_cashBoothLevel])) return;
+				if (_cashBoothLevel >= CashBoothCosts.Length || !_economy.TrySpendMatchGold(CashBoothCosts[_cashBoothLevel]))
+				{
+					AudioManager.Instance?.PlaySfx("error", -14f);
+					return;
+				}
 				_cashBoothLevel++;
 				SpawnBoostFloatingText($"+15% Tiền lẻ", AllyBasePos + new Vector2(85, -215), new Color(1f, 0.92f, 0.42f, 1f));
 				_hud?.ShowEventBanner($"Quầy Tiền Lẻ Lv.{_cashBoothLevel} · +15% Tiền lẻ hạ địch & tự thu mỗi 4s", new Color(1f, 0.92f, 0.46f, 1f), 2.2f);
@@ -1975,8 +2389,11 @@ public partial class BattleMatchController : Node
 				break;
 
 			case "repair":
-				if (_quickRepairCooldown > 0.05f || _allyHp >= _allyMaxHp) return;
-				if (!_economy.TrySpendMatchGold(QuickRepairCost)) return;
+				if (_quickRepairCooldown > 0.05f || _allyHp >= _allyMaxHp || !_economy.TrySpendMatchGold(QuickRepairCost))
+				{
+					AudioManager.Instance?.PlaySfx("error", -14f);
+					return;
+				}
 				_quickRepairCooldown = QuickRepairCooldownSeconds;
 				int actualHealed = Mathf.Min(QuickRepairHealAmount, _allyMaxHp - _allyHp);
 				_allyHp = Mathf.Min(_allyMaxHp, _allyHp + QuickRepairHealAmount);
@@ -1990,13 +2407,24 @@ public partial class BattleMatchController : Node
 				break;
 
 			case "sale":
-				if (_defenseBurstCooldown > 0.05f || _allyBurstRemaining > 0.05f) return;
-				if (!_economy.TrySpendMatchGold(MarketDefenseCatalog.BurstSkillCost)) return;
+				if (_defenseBurstCooldown > 0.05f || _allyBurstRemaining > 0.05f || !_economy.TrySpendMatchGold(MarketDefenseCatalog.BurstSkillCost))
+				{
+					AudioManager.Instance?.PlaySfx("error", -14f);
+					return;
+				}
 				_defenseBurstCooldown = MarketDefenseCatalog.BurstSkillCooldown;
 				TriggerDefenseBurstSkill();
 				break;
+			default:
+				return;
 		}
 
+		AudioManager.Instance?.PlaySfx(upgradeId switch
+		{
+			"repair" => "heal",
+			"sale" => "burst",
+			_ => "upgrade"
+		}, -9f, 0f);
 		SyncAllHudState();
 	}
 
@@ -2026,10 +2454,15 @@ public partial class BattleMatchController : Node
 		_pausedByBranchPicker = false;
 		_isPaused = false;
 		if (_economy != null) _economy.IsPaused = _matchEnded;
+		if (Is2v2Mode) MarkInput(LocalSlotIndex);
 
 		if (_matchEnded || _economy == null) return;
 		if (_allyDefenseBranch != MarketDefenseBranchId.TomatoBase && _allyDefenseTier > 0) return;
-		if (!_economy.TrySpendMatchGold(MarketDefenseCatalog.BranchUnlockCost)) return;
+		if (!_economy.TrySpendMatchGold(MarketDefenseCatalog.BranchUnlockCost))
+		{
+			AudioManager.Instance?.PlaySfx("error", -14f);
+			return;
+		}
 
 		_allyDefenseBranch = branchId;
 		_allyDefenseTier = 1;
@@ -2045,6 +2478,7 @@ public partial class BattleMatchController : Node
 		SyncBaseWorldHpBars();
 		SyncAllHudState();
 		SpawnBoostFloatingText("2 Thủ Chợ · +600 Máu", AllyBasePos + new Vector2(85, -215), new Color(0.56f, 0.96f, 1f, 1f));
+		AudioManager.Instance?.PlaySfx("upgrade", -10f, 0f);
 		_hud?.ShowEventBanner($"Chợ Lv.2 · 2 Thủ Chợ ra trận · Nhánh {cfg.BranchName}!", new Color(0.64f, 0.96f, 1f, 1f), 2.6f);
 		if (IsOnlinePvp)
 		{
@@ -2089,10 +2523,11 @@ public partial class BattleMatchController : Node
 		}
 	}
 
-	private void DamageAllyBase(int dmg)
+	private void DamageAllyBase(int dmg, BattleUnit attacker)
 	{
 		if (_matchEnded) return;
 		int effDmg = Mathf.Max(1, dmg);
+		if (Is2v2Mode && IsPvpHost) RecordHit(attacker, Mathf.Min(_allyHp, effDmg), hitBase: true);
 		_allyBaseDamagedAlertTimer = 3.5f;
 		_hud?.FlashAllyBaseDamage();
 		_camera?.TriggerShake(4.8f, 0.14f);
@@ -2114,10 +2549,12 @@ public partial class BattleMatchController : Node
 		}
 	}
 
-	private void DamageEnemyBase(int dmg)
+	private void DamageEnemyBase(int dmg, BattleUnit attacker)
 	{
 		if (_matchEnded) return;
 		int effDmg = Mathf.Max(1, dmg);
+		if (Is2v2Mode && IsPvpHost) RecordHit(attacker, Mathf.Min(_enemyHp, effDmg), hitBase: true);
+		AudioManager.Instance?.PlaySfx("base_hit", -13f, 0.1f);
 		SpawnFloatingText($"-{effDmg}", EnemyBasePos + new Vector2(-110, -140), new Color(1f, 0.90f, 0.34f, 1f));
 
 		if (IsPvpClient)
@@ -2232,7 +2669,7 @@ public partial class BattleMatchController : Node
 			}
 		}
 
-		_hud?.ShowMatchResult(victory);
+		_hud?.ShowMatchResult(victory, isDraw);
 	}
 
 	private static object BuildServerSummaryPayload(MatchSummaryData summary, int selfTeam)
@@ -2289,8 +2726,7 @@ public partial class BattleMatchController : Node
 
 		PlayMatchType effectivePlayType = playType
 			?? (IsOnlinePvp ? _realtime.ActivePlayType : _data.SelectedPlayType);
-		TeamMode effectiveTeamMode = IsOnlinePvp ? _realtime.ActiveTeamMode : _data.SelectedTeamMode;
-		bool isDuo = effectiveTeamMode == TeamMode.Duo2v2 || (IsOnlinePvp && (_realtime?.ActivePlayers?.Count ?? 0) > 2);
+		bool isDuo = Is2v2Mode;
 
 		string selfName = _data.PlayerName;
 		int selfLevel = _data.PlayerLevel;
@@ -2308,34 +2744,36 @@ public partial class BattleMatchController : Node
 		var allyRows = new List<MatchSummaryPlayerRow>();
 		var enemyRows = new List<MatchSummaryPlayerRow>();
 
-		if (IsOnlinePvp && _realtime?.ActivePlayers != null && _realtime.ActivePlayers.Count > 0)
+		if (Is2v2Mode)
 		{
-			var remoteAllies = new List<RealtimePlayerDto>();
-			var remoteEnemies = new List<RealtimePlayerDto>();
-			foreach (var p in _realtime.ActivePlayers)
+			// SelfRow is allyRows[0], including for the second seat and a team-2 host.
+			for (int i = 0; i < _playerSlots.Length; i++)
 			{
-				if (p == null) continue;
-				bool isMe = !string.IsNullOrEmpty(selfPlayerId) && p.Id == selfPlayerId;
-				if (isMe) continue;
-				if (p.Team == myTeam) remoteAllies.Add(p);
-				else remoteEnemies.Add(p);
+				var slot = _playerSlots[i];
+				bool self = i == LocalSlotIndex;
+				bool ally = IsAllySlot(i);
+				var row = new MatchSummaryPlayerRow
+				{
+					PlayerId = self ? selfPlayerId : _roster[i]?.Id ?? string.Empty,
+					DisplayName = SlotName(i),
+					Level = self ? selfLevel : Mathf.Max(1, _roster[i]?.Level ?? (selfLevel - 1)),
+					AvatarStyleIndex = PlayerAvatarCatalog.ClampIndex(SlotAvatar(i)),
+					Team = i / 2 + 1,
+					UnitsDeployed = slot.UnitsDeployed,
+					Kills = slot.Kills,
+					// The existing summary DTO exposes a single combined damage column.
+					Damage = Mathf.RoundToInt(slot.DamageDealt + slot.BaseDamageDealt),
+					MarketLevel = ally ? _marketLevel : _enemyMarketLevel,
+					RankPointsDelta = ally ? rpDelta : oppRpDelta,
+					IsSelf = self,
+					IsAllyTeam = ally
+				};
+				if (self) allyRows.Insert(0, row);
+				else (ally ? allyRows : enemyRows).Add(row);
 			}
-
-			// Chia tỉ lệ chỉ số hợp lý cho đồng đội 2v2 dựa theo số quân triển khai
-			int mateDeploys = 0;
-			foreach (var mate in remoteAllies)
-			{
-				if (!string.IsNullOrEmpty(mate.Id) && _deployedCountByPlayerId.TryGetValue(mate.Id, out int c))
-					mateDeploys += c;
-			}
-			int totalAllyDeploys = Mathf.Max(1, _unitsDeployedCount + mateDeploys);
-			float selfShare = remoteAllies.Count == 0
-				? 1.0f
-				: (mateDeploys > 0 ? Mathf.Clamp((float)_unitsDeployedCount / totalAllyDeploys, 0.30f, 0.78f) : 0.60f);
-
-			int selfKills = remoteAllies.Count == 0 ? _enemiesDefeatedCount : Mathf.RoundToInt(_enemiesDefeatedCount * selfShare);
-			int selfDmg = remoteAllies.Count == 0 ? teamAllyDmg : Mathf.RoundToInt(teamAllyDmg * selfShare);
-
+		}
+		else if (IsOnlinePvp && _realtime?.ActivePlayers != null && _realtime.ActivePlayers.Count > 0)
+		{
 			var selfRow = new MatchSummaryPlayerRow
 			{
 				PlayerId = selfPlayerId,
@@ -2344,8 +2782,8 @@ public partial class BattleMatchController : Node
 				AvatarStyleIndex = selfAvatar,
 				Team = myTeam,
 				UnitsDeployed = _unitsDeployedCount,
-				Kills = selfKills,
-				Damage = selfDmg,
+				Kills = _enemiesDefeatedCount,
+				Damage = teamAllyDmg,
 				MarketLevel = _marketLevel,
 				RankPointsDelta = rpDelta,
 				IsSelf = true,
@@ -2353,53 +2791,9 @@ public partial class BattleMatchController : Node
 			};
 			allyRows.Add(selfRow);
 
-			int remAllyKills = Mathf.Max(0, _enemiesDefeatedCount - selfKills);
-			int remAllyDmg = Mathf.Max(0, teamAllyDmg - selfDmg);
-			for (int i = 0; i < remoteAllies.Count; i++)
+			foreach (var opp in _realtime.ActivePlayers)
 			{
-				var mate = remoteAllies[i];
-				int k = i == remoteAllies.Count - 1 ? remAllyKills : remAllyKills / remoteAllies.Count;
-				int d = i == remoteAllies.Count - 1 ? remAllyDmg : remAllyDmg / remoteAllies.Count;
-				int mateDeployed = !string.IsNullOrEmpty(mate.Id) && _deployedCountByPlayerId.TryGetValue(mate.Id, out int mc) ? mc : 0;
-				allyRows.Add(new MatchSummaryPlayerRow
-				{
-					PlayerId = mate.Id ?? string.Empty,
-					DisplayName = string.IsNullOrWhiteSpace(mate.DisplayName) ? "Đồng đội" : mate.DisplayName,
-					Level = Mathf.Max(1, mate.Level),
-					AvatarStyleIndex = PlayerAvatarCatalog.ClampIndex(mate.AvatarStyleIndex),
-					Team = myTeam,
-					UnitsDeployed = mateDeployed,
-					Kills = k,
-					Damage = d,
-					MarketLevel = _marketLevel,
-					RankPointsDelta = rpDelta,
-					IsSelf = false,
-					IsAllyTeam = true
-				});
-			}
-
-			int totalEnemyDeploys = 0;
-			foreach (var e in remoteEnemies)
-			{
-				if (!string.IsNullOrEmpty(e.Id) && _deployedCountByPlayerId.TryGetValue(e.Id, out int c))
-					totalEnemyDeploys += c;
-			}
-			int remainingEnemyKills = _alliesDefeatedCount;
-			int remainingEnemyDmg = _totalEnemyDamageDealt;
-			for (int i = 0; i < remoteEnemies.Count; i++)
-			{
-				var opp = remoteEnemies[i];
-				float share;
-				if (remoteEnemies.Count == 1) share = 1f;
-				else if (totalEnemyDeploys > 0 && !string.IsNullOrEmpty(opp.Id) && _deployedCountByPlayerId.TryGetValue(opp.Id, out int oc))
-					share = Mathf.Clamp((float)oc / totalEnemyDeploys, 0.25f, 0.75f);
-				else share = 1f / remoteEnemies.Count;
-
-				int k = i == remoteEnemies.Count - 1 ? remainingEnemyKills : Mathf.RoundToInt(_alliesDefeatedCount * share);
-				int d = i == remoteEnemies.Count - 1 ? remainingEnemyDmg : Mathf.RoundToInt(_totalEnemyDamageDealt * share);
-				remainingEnemyKills = Mathf.Max(0, remainingEnemyKills - k);
-				remainingEnemyDmg = Mathf.Max(0, remainingEnemyDmg - d);
-
+				if (opp == null || opp.Team == myTeam || opp.Id == selfPlayerId) continue;
 				int oppDeployed = !string.IsNullOrEmpty(opp.Id) && _deployedCountByPlayerId.TryGetValue(opp.Id, out int od) ? od : 0;
 				enemyRows.Add(new MatchSummaryPlayerRow
 				{
@@ -2409,8 +2803,8 @@ public partial class BattleMatchController : Node
 					AvatarStyleIndex = PlayerAvatarCatalog.ClampIndex(opp.AvatarStyleIndex),
 					Team = oppTeam,
 					UnitsDeployed = oppDeployed,
-					Kills = k,
-					Damage = d,
+					Kills = _alliesDefeatedCount,
+					Damage = _totalEnemyDamageDealt,
 					MarketLevel = _enemyMarketLevel,
 					RankPointsDelta = oppRpDelta,
 					IsSelf = false,
@@ -2436,23 +2830,6 @@ public partial class BattleMatchController : Node
 				IsSelf = true,
 				IsAllyTeam = true
 			});
-			if (isDuo)
-			{
-				allyRows.Add(new MatchSummaryPlayerRow
-				{
-					DisplayName = effectivePlayType == PlayMatchType.Bot ? GameCatalog.GetActiveBotAllyName() : "Đồng đội",
-					Level = Mathf.Max(1, selfLevel - 1),
-					AvatarStyleIndex = effectivePlayType == PlayMatchType.Bot ? GameCatalog.GetActiveBotAllyAvatar() : 2,
-					Team = myTeam,
-					UnitsDeployed = Mathf.Max(0, _unitsDeployedCount / 2),
-					Kills = Mathf.Max(0, _enemiesDefeatedCount / 2),
-					Damage = Mathf.Max(0, teamAllyDmg / 2),
-					MarketLevel = _marketLevel,
-					RankPointsDelta = rpDelta,
-					IsSelf = false,
-					IsAllyTeam = true
-				});
-			}
 		}
 
 		if (enemyRows.Count == 0)
@@ -2471,23 +2848,6 @@ public partial class BattleMatchController : Node
 				IsSelf = false,
 				IsAllyTeam = false
 			});
-			if (isDuo)
-			{
-				enemyRows.Add(new MatchSummaryPlayerRow
-				{
-					DisplayName = effectivePlayType == PlayMatchType.Bot ? GameCatalog.GetActiveBotEnemyName(1) : "Chị Tư Sạp Rau",
-					Level = Mathf.Max(1, selfLevel - 2),
-					AvatarStyleIndex = effectivePlayType == PlayMatchType.Bot ? GameCatalog.GetActiveBotEnemyAvatar(1) : 3,
-					Team = oppTeam,
-					UnitsDeployed = Mathf.Max(0, _enemyUnitsDeployedCount / 2),
-					Kills = Mathf.Max(0, _alliesDefeatedCount / 2),
-					Damage = Mathf.Max(0, _totalEnemyDamageDealt / 2),
-					MarketLevel = _enemyMarketLevel,
-					RankPointsDelta = oppRpDelta,
-					IsSelf = false,
-					IsAllyTeam = false
-				});
-			}
 		}
 
 		// Chọn MVP ở đội thắng & SVP ở đội thua
@@ -2572,6 +2932,7 @@ public partial class BattleMatchController : Node
 		}
 		_totalGoldEarned += amount;
 		_economy.AddKillGold(amount);
+		AudioManager.Instance?.PlaySfx("cash", -16f, 0.04f);
 		_hud?.SpawnFlyingBillFromWorld(worldDropPos, amount, showRewardPopup: true);
 	}
 
@@ -2707,43 +3068,52 @@ public partial class BattleMatchController : Node
 		bool hostIsTeam1 = _realtime.ActiveYourTeam == 1;
 		float mirrorSumX = AllyBasePos.X + EnemyBasePos.X;
 
-		var packedUnits = new List<int[]>(_allyUnits.Count + _enemyUnits.Count);
+		var packedUnits = new List<object>(_allyUnits.Count + _enemyUnits.Count);
 		PackUnitsForHostSync(_allyUnits, teamNumber: hostIsTeam1 ? 1 : 2, mirrorToTeam1Space: !hostIsTeam1, mirrorSumX, packedUnits);
 		PackUnitsForHostSync(_enemyUnits, teamNumber: hostIsTeam1 ? 2 : 1, mirrorToTeam1Space: !hostIsTeam1, mirrorSumX, packedUnits);
 
 		// Luôn chuẩn hóa theo hệ tọa độ chuẩn Đội 1 (t1 = Đội 1, t2 = Đội 2) để cả Đồng đội Đội 1 lẫn Đội 2 giải mã chính xác trong 2v2
-		_realtime.SendBattleAction("state_sync", new
+		var snapshot = new Dictionary<string, object>
 		{
-			t1Hp = hostIsTeam1 ? _allyHp : _enemyHp,
-			t1Max = hostIsTeam1 ? _allyMaxHp : _enemyMaxHp,
-			t2Hp = hostIsTeam1 ? _enemyHp : _allyHp,
-			t2Max = hostIsTeam1 ? _enemyMaxHp : _allyMaxHp,
-			timeRem = _isUnlimitedMatchTime ? -1f : _matchTimeRemaining,
-			flagOwner = hostIsTeam1 ? _midFlagOwner : -_midFlagOwner,
-			flagProg = hostIsTeam1 ? _midFlagCaptureProgress : -_midFlagCaptureProgress,
-			t1Lv = hostIsTeam1 ? _marketLevel : _enemyMarketLevel,
-			t2Lv = hostIsTeam1 ? _enemyMarketLevel : _marketLevel,
-			t1Ammo = hostIsTeam1 ? _allyDefenseAmmo : _enemyDefenseAmmo,
-			t2Ammo = hostIsTeam1 ? _enemyDefenseAmmo : _allyDefenseAmmo,
-			t1Br = hostIsTeam1 ? (int)_allyDefenseBranch : (int)_enemyDefenseBranch,
-			t1Tier = hostIsTeam1 ? _allyDefenseTier : _enemyDefenseTier,
-			t2Br = hostIsTeam1 ? (int)_enemyDefenseBranch : (int)_allyDefenseBranch,
-			t2Tier = hostIsTeam1 ? _enemyDefenseTier : _allyDefenseTier,
-			t1Garden = hostIsTeam1 ? _gardenLevel : -1,
-			t1Craft = hostIsTeam1 ? _craftLevel : _enemyCraftLevel,
-			t1Storage = hostIsTeam1 ? _marketStorageLevel : _enemyMarketStorageLevel,
-			t1HpLv = hostIsTeam1 ? _marketHpLevel : -1,
-			t1Cash = hostIsTeam1 ? _cashBoothLevel : -1,
-			t2Garden = hostIsTeam1 ? -1 : _gardenLevel,
-			t2Craft = hostIsTeam1 ? _enemyCraftLevel : _craftLevel,
-			t2Storage = hostIsTeam1 ? _enemyMarketStorageLevel : _marketStorageLevel,
-			t2HpLv = hostIsTeam1 ? -1 : _marketHpLevel,
-			t2Cash = hostIsTeam1 ? -1 : _cashBoothLevel,
-			u = packedUnits
-		});
+			["t1Hp"] = hostIsTeam1 ? _allyHp : _enemyHp,
+			["t1Max"] = hostIsTeam1 ? _allyMaxHp : _enemyMaxHp,
+			["t2Hp"] = hostIsTeam1 ? _enemyHp : _allyHp,
+			["t2Max"] = hostIsTeam1 ? _enemyMaxHp : _allyMaxHp,
+			["timeRem"] = _isUnlimitedMatchTime ? -1f : _matchTimeRemaining,
+			["flagOwner"] = hostIsTeam1 ? _midFlagOwner : -_midFlagOwner,
+			["flagProg"] = hostIsTeam1 ? _midFlagCaptureProgress : -_midFlagCaptureProgress,
+			["t1Lv"] = hostIsTeam1 ? _marketLevel : _enemyMarketLevel,
+			["t2Lv"] = hostIsTeam1 ? _enemyMarketLevel : _marketLevel,
+			["t1Ammo"] = hostIsTeam1 ? _allyDefenseAmmo : _enemyDefenseAmmo,
+			["t2Ammo"] = hostIsTeam1 ? _enemyDefenseAmmo : _allyDefenseAmmo,
+			["t1Br"] = hostIsTeam1 ? (int)_allyDefenseBranch : (int)_enemyDefenseBranch,
+			["t1Tier"] = hostIsTeam1 ? _allyDefenseTier : _enemyDefenseTier,
+			["t2Br"] = hostIsTeam1 ? (int)_enemyDefenseBranch : (int)_allyDefenseBranch,
+			["t2Tier"] = hostIsTeam1 ? _enemyDefenseTier : _allyDefenseTier,
+			["t1Garden"] = hostIsTeam1 ? _gardenLevel : -1,
+			["t1Craft"] = hostIsTeam1 ? _craftLevel : _enemyCraftLevel,
+			["t1Storage"] = hostIsTeam1 ? _marketStorageLevel : _enemyMarketStorageLevel,
+			["t1HpLv"] = hostIsTeam1 ? _marketHpLevel : -1,
+			["t1Cash"] = hostIsTeam1 ? _cashBoothLevel : -1,
+			["t2Garden"] = hostIsTeam1 ? -1 : _gardenLevel,
+			["t2Craft"] = hostIsTeam1 ? _enemyCraftLevel : _craftLevel,
+			["t2Storage"] = hostIsTeam1 ? _enemyMarketStorageLevel : _marketStorageLevel,
+			["t2HpLv"] = hostIsTeam1 ? -1 : _marketHpLevel,
+			["t2Cash"] = hostIsTeam1 ? -1 : _cashBoothLevel,
+			["u"] = packedUnits
+		};
+		if (Is2v2Mode)
+		{
+			snapshot["slotCtrl"] = Array.ConvertAll(_playerSlots, slot => (int)slot.ControlMode);
+			snapshot["slotStats"] = Array.ConvertAll(_playerSlots, slot => new[]
+			{
+				slot.UnitsDeployed, slot.Kills, Mathf.RoundToInt(slot.DamageDealt), Mathf.RoundToInt(slot.BaseDamageDealt)
+			});
+		}
+		_realtime.SendBattleAction("state_sync", snapshot);
 	}
 
-	private void PackUnitsForHostSync(List<BattleUnit> list, int teamNumber, bool mirrorToTeam1Space, float mirrorSumX, List<int[]> dest)
+	private void PackUnitsForHostSync(List<BattleUnit> list, int teamNumber, bool mirrorToTeam1Space, float mirrorSumX, List<object> dest)
 	{
 		for (int i = 0; i < list.Count; i++)
 		{
@@ -2759,7 +3129,7 @@ public partial class BattleMatchController : Node
 
 			float canonicalX = mirrorToTeam1Space ? (mirrorSumX - u.GlobalPosition.X) : u.GlobalPosition.X;
 
-			dest.Add(new[]
+			var fields = new[]
 			{
 				u.NetUnitId,
 				teamNumber,
@@ -2771,7 +3141,18 @@ public partial class BattleMatchController : Node
 				u.UnitLevel,
 				flags,
 				u.PendingClientSpawnId
-			});
+			};
+			if (!Is2v2Mode) dest.Add(fields);
+			else
+			{
+				// Keep the original ten integers intact; progress is a normalized float.
+				var extended = new object[fields.Length + 3];
+				Array.Copy(fields, extended, fields.Length);
+				extended[10] = u.OwnerSlot;
+				extended[11] = u.LaneIndex;
+				extended[12] = u.PathProgress;
+				dest.Add(extended);
+			}
 		}
 	}
 
@@ -2791,13 +3172,14 @@ public partial class BattleMatchController : Node
 		return null;
 	}
 
-	private BattleUnit FindPredictedAllyByClientSpawnId(int clientSpawnId)
+	private BattleUnit FindPredictedAllyByClientSpawnId(int clientSpawnId, int ownerSlot)
 	{
 		if (clientSpawnId <= 0) return null;
 		for (int i = 0; i < _allyUnits.Count; i++)
 		{
 			var u = _allyUnits[i];
-			if (IsInstanceValid(u) && !u.IsDead && u.NetUnitId <= 0 && u.PendingClientSpawnId == clientSpawnId)
+			if (IsInstanceValid(u) && !u.IsDead && u.NetUnitId <= 0 && u.PendingClientSpawnId == clientSpawnId
+				&& (!Is2v2Mode || u.OwnerSlot == ownerSlot))
 				return u;
 		}
 		return null;
@@ -2898,16 +3280,25 @@ public partial class BattleMatchController : Node
 			_hud?.FlashAllyBaseDamage();
 		}
 
+		if (!unlimitedFromHost && _matchElapsedSeconds < 0.5f && timeRem <= 90f && !_suddenDeathAnnounced)
+		{
+			// Vào lại trận PvP đang ở giai đoạn Giờ chợ tan: đánh dấu im lặng để không hú lại còi urgent.
+			_suddenDeathAnnounced = true;
+		}
 		if (!unlimitedFromHost && Mathf.Abs(_matchTimeRemaining - timeRem) > 0.15f)
 		{
 			_matchTimeRemaining = timeRem;
 		}
-		_midFlagOwner = myScreenIsTeam1 ? hostFlagOwner : -hostFlagOwner;
+		int newOwner = myScreenIsTeam1 ? hostFlagOwner : -hostFlagOwner;
+		if (newOwner != 0 && newOwner != _midFlagOwner)
+			AudioManager.Instance?.PlaySfx(newOwner > 0 ? "flag" : "lost", -9f, 0f);
+		_midFlagOwner = newOwner;
 		_midFlagCaptureProgress = myScreenIsTeam1 ? hostFlagProg : -hostFlagProg;
 		_midFlagVisual?.SetState(_midFlagOwner, _midFlagCaptureProgress);
 		SyncBaseWorldHpBars();
 
 		// Đối chiếu & tự phục hồi toàn bộ danh sách lính theo ảnh chụp chuẩn từ Host
+		if (Is2v2Mode) ApplySlotSnapshot(data);
 		if (data.ValueKind == JsonValueKind.Object && data.TryGetProperty("u", out var unitsEl) && unitsEl.ValueKind == JsonValueKind.Array)
 		{
 			float mirrorSumX = AllyBasePos.X + EnemyBasePos.X;
@@ -2927,6 +3318,10 @@ public partial class BattleMatchController : Node
 				int lv = item[7].GetInt32();
 				int flags = item[8].GetInt32();
 				int cSpawnId = item.GetArrayLength() >= 10 ? item[9].GetInt32() : 0;
+				bool extended = Is2v2Mode && item.GetArrayLength() >= 13;
+				int owner = extended ? item[10].GetInt32() : (team == 1 ? 0 : 2);
+				if (Is2v2Mode && (owner is < 0 or > 3 || owner / 2 + 1 != team)) continue;
+				int? lane = extended ? Mathf.Clamp(item[11].GetInt32(), 0, 1) : null;
 
 				if (netId <= 0) continue;
 				aliveNetIds.Add(netId);
@@ -2940,7 +3335,7 @@ public partial class BattleMatchController : Node
 				BattleUnit unit = FindUnitByNetId(netId);
 				if (unit == null && isAllyOnMyScreen && cSpawnId > 0)
 				{
-					unit = FindPredictedAllyByClientSpawnId(cSpawnId);
+					unit = FindPredictedAllyByClientSpawnId(cSpawnId, owner);
 					if (unit != null)
 					{
 						unit.NetUnitId = netId;
@@ -2949,7 +3344,7 @@ public partial class BattleMatchController : Node
 
 				if (unit == null)
 				{
-					var profile = ResolveRemoteCharacterProfile(null, charId);
+					var profile = ResolveRemoteCharacterProfile(Is2v2Mode ? _roster[owner]?.Id : null, charId);
 					if (profile != null)
 					{
 						unit = SpawnUnit(
@@ -2957,6 +3352,7 @@ public partial class BattleMatchController : Node
 							isAlly: isAllyOnMyScreen,
 							statMult: 1f,
 							unitLevelOverride: Mathf.Max(1, lv),
+							laneIdxOverride: lane, ownerSlot: owner,
 							explicitPosOverride: new Vector2(targetX, targetY));
 						if (unit != null)
 						{
@@ -2967,6 +3363,12 @@ public partial class BattleMatchController : Node
 				}
 
 				unit?.ReconcileFromHostSnapshot(targetX, targetY, hp, maxHp, lv, isAttacking, looterPhase);
+				if (extended && unit != null)
+				{
+					if (unit.OwnerSlot != owner || unit.LaneIndex != lane.Value)
+						ConfigureDuoUnit(unit, owner, lane.Value, isAllyOnMyScreen);
+					unit.ApplyPathProgressSync(item[12].GetSingle());
+				}
 			}
 
 			ReconcileDeadUnitsFromHost(_allyUnits, aliveNetIds, isEnemyList: false);
@@ -3017,6 +3419,41 @@ public partial class BattleMatchController : Node
 
 		bool fromAllyTeam = act.SenderTeam == _realtime.ActiveYourTeam;
 		JsonElement data = act.Data;
+		int senderSlot = -1;
+		if (Is2v2Mode && act.Action is not ("state_sync" or "base_hp_sync"))
+		{
+			senderSlot = SlotFor(act.SenderId);
+			if (senderSlot < 0 || senderSlot == LocalSlotIndex || senderSlot / 2 + 1 != act.SenderTeam ||
+				data.ValueKind != JsonValueKind.Object) return;
+			switch (act.Action)
+			{
+				case "team_ping":
+					string ping = ReadJsonString(data, "pingType");
+					if (PingPosition(ping) is not Vector2 pos) return;
+					MarkInput(senderSlot);
+					if (fromAllyTeam)
+					{
+						var world = new Vector2(ReadJsonFloat(data, "x", pos.X), ReadJsonFloat(data, "y", pos.Y));
+						TacticalPingReceived?.Invoke(ping, SlotName(senderSlot), world, senderSlot);
+					}
+					return;
+				case "sticker":
+					string sticker = ReadJsonString(data, "stickerId");
+					if (string.IsNullOrWhiteSpace(sticker)) return;
+					MarkInput(senderSlot);
+					StickerReceived?.Invoke(sticker, SlotName(senderSlot), senderSlot, act.SenderTeam);
+					return;
+				case "upgrade_stat" when ReadJsonString(data, "stat") is "market_hp" or "market_storage" or "garden" or "craft" or "cash_booth":
+				case "quick_repair":
+				case "defense_branch":
+				case "defense_burst":
+				case "use_item" when GameCatalog.FindConsumable(ReadJsonString(data, "itemId")) != null:
+					MarkInput(senderSlot);
+					break;
+				case "spawn_unit": break;
+				default: return;
+			}
+		}
 
 		switch (act.Action)
 		{
@@ -3033,6 +3470,15 @@ public partial class BattleMatchController : Node
 				int remoteBaseDmg = ReadJsonInt(data, "baseDmg", 0);
 				int remoteDef = ReadJsonInt(data, "def", -1);
 
+				if (Is2v2Mode)
+				{
+					if (ReadJsonInt(data, "ownerSlot", senderSlot) != senderSlot || laneIdx is < 0 or > 1) return;
+					if (ReadJsonInt(data, "charId", -1) < 0) return;
+					var ids = _roster[senderSlot]?.Loadout?.CharacterIds;
+					if (ids is { Count: > 0 } && !ids.Contains(charId)) return;
+					// Other clients' unnumbered spawns arrive in the host snapshot.
+					if (IsPvpClient && netId <= 0) return;
+				}
 				if (IsPvpClient && netId > 0 && FindUnitByNetId(netId) != null)
 				{
 					return;
@@ -3048,13 +3494,18 @@ public partial class BattleMatchController : Node
 
 				var profile = ResolveRemoteCharacterProfile(act.SenderId, charId);
 				if (profile == null) return;
+				if (Is2v2Mode)
+				{
+					if (profile.Id != charId) return;
+					MarkInput(senderSlot);
+				}
 
 				var teamList = fromAllyTeam ? _allyUnits : _enemyUnits;
 				PruneDeadUnits(teamList);
-				if (teamList.Count >= MaxUnitsPerTeam) return;
+				if (!Is2v2Mode && teamList.Count >= MaxUnitsPerTeam) return;
 				if (IsLooterProfile(profile) && HasActiveLooterOnField(teamList)) return;
 
-				var spawned = SpawnUnit(profile, isAlly: fromAllyTeam, statMult, unitLevel, laneIdx, flankSide, latencySec);
+				var spawned = SpawnUnit(profile, isAlly: fromAllyTeam, statMult, unitLevel, laneIdx, flankSide, latencySec, ownerSlot: senderSlot);
 				if (spawned != null)
 				{
 					if (remoteMaxHp >= 40 && remoteBaseDmg >= 4)
@@ -3072,6 +3523,12 @@ public partial class BattleMatchController : Node
 
 					if (IsPvpHost)
 					{
+						if (Is2v2Mode)
+						{
+							var sender = _playerSlots[senderSlot];
+							sender.SelectedLane = spawned.LaneIndex;
+							sender.Economy.TryDeployCharacter(profile);
+						}
 						spawned.NetUnitId = ++_nextNetUnitId;
 						spawned.PendingClientSpawnId = clientSpawnId;
 						// Phản hồi ảnh chụp ngay lập tức để các máy Client khớp netId & không tạo trễ
@@ -3350,6 +3807,7 @@ public partial class BattleMatchController : Node
 						_hud?.ShowEventBanner($"Đối thủ kích hoạt {meta.Name}!", new Color(1f, 0.82f, 0.64f, 1f), 1.8f);
 					}
 				}
+				if (Is2v2Mode && fromAllyTeam) ShowTeamSupport();
 				break;
 			}
 		}
@@ -3373,6 +3831,12 @@ public partial class BattleMatchController : Node
 					maxExisting = _enemyUnits[i].NetUnitId;
 			}
 			_nextNetUnitId = maxExisting;
+			if (Is2v2Mode)
+			{
+				// Grant human slots a fresh grace period on authority migration.
+				foreach (var slot in _playerSlots)
+					if (slot.ControlMode == SlotControlMode.Human) slot.LastActivityTime = _pvpElapsedSec;
+			}
 			SendHostStateSync();
 			_hud?.ShowEventBanner("Bạn đã tiếp quản đồng bộ trận đấu!", new Color(0.64f, 0.96f, 1f, 1f), 2.2f);
 		}
@@ -3381,6 +3845,15 @@ public partial class BattleMatchController : Node
 	private void OnRealtimePlayerForfeited(string playerId, string displayName, int team, string reason)
 	{
 		if (!IsOnlinePvp || _matchEnded) return;
+		if (Is2v2Mode && IsPvpHost && reason == "disconnect")
+		{
+			int index = SlotFor(playerId);
+			if (index >= 0)
+			{
+				_playerSlots[index].IsDisconnected = true;
+				_playerSlots[index].ControlMode = SlotControlMode.AfkBotTakeover;
+			}
+		}
 		bool sameTeam = team == _realtime.ActiveYourTeam;
 		string name = string.IsNullOrWhiteSpace(displayName) ? "Người chơi" : displayName;
 		if (sameTeam)
@@ -3419,6 +3892,7 @@ public partial class BattleMatchController : Node
 	private void OnRealtimePlayerReconnected(string playerId)
 	{
 		if (!IsOnlinePvp || _matchEnded) return;
+		if (Is2v2Mode) MarkInput(SlotFor(playerId));
 		_hud?.ShowEventBanner("Người chơi đã kết nối lại trận đấu!", new Color(0.56f, 1f, 0.72f, 1f), 2.2f);
 	}
 
@@ -3470,7 +3944,7 @@ public partial class BattleMatchController : Node
 			playType: endedPlayType);
 
 		_data?.ApplyServerMatchFinished(finishDto);
-		_hud?.ShowMatchResult(victory);
+		_hud?.ShowMatchResult(victory, isDraw);
 		_realtime?.ClearBattleState();
 	}
 
@@ -3529,6 +4003,13 @@ public partial class BattleMatchController : Node
 	{
 		if (_hud == null || _economy == null) return;
 
+		if (Is2v2Mode)
+		{
+			int mate = LocalSlotIndex ^ 1;
+			var slot = _playerSlots[mate];
+			TeammateStatusChanged?.Invoke(SlotName(mate), ActiveCount(mate), slot.MaxUnits,
+				slot.ControlMode == SlotControlMode.AfkBotTakeover, slot.Avatar);
+		}
 		_hud.UpdateMatchHeader(
 			_allyHp, _allyMaxHp, _marketLevel,
 			_enemyHp, _enemyMaxHp, _enemyMarketLevel,
@@ -3804,15 +4285,24 @@ public partial class BattleMatchController : Node
 		_ => name
 	};
 
-	private static BattleUnit FindNearestTarget(BattleUnit attacker, List<BattleUnit> enemies)
+	private BattleUnit FindNearestTarget(BattleUnit attacker, List<BattleUnit> enemies)
 	{
 		BattleUnit best = null;
 		float bestDist = float.MaxValue;
+		bool dualLanes = Is2v2Mode && HasDualLanes;
 		for (int i = 0; i < enemies.Count; i++)
 		{
 			var e = enemies[i];
 			if (!IsInstanceValid(e) || !e.IsTargetableByUnit(attacker)) continue;
-			float dx = Mathf.Abs(e.GlobalPosition.X - attacker.GlobalPosition.X);
+			float dx;
+			if (dualLanes)
+			{
+				if (!_dualLaneNav.CanUnitsEngage(attacker, e)) continue;
+				dx = e.GlobalPosition.DistanceTo(attacker.GlobalPosition);
+				// StepUnit only tests X, so enforce the true range here.
+				if (dx > attacker.AttackRange) continue;
+			}
+			else dx = Mathf.Abs(e.GlobalPosition.X - attacker.GlobalPosition.X);
 			if (dx < bestDist)
 			{
 				bestDist = dx;
@@ -4003,6 +4493,12 @@ public partial class BattleMatchController : Node
 
 	private void SpawnFoodImpactVfx(Vector2 worldPos, MarketDefenseBranchId branch, Color color, float radius)
 	{
+		AudioManager.Instance?.PlaySfx(branch switch
+		{
+			MarketDefenseBranchId.IceFreeze => "ice",
+			MarketDefenseBranchId.DurianBurst => "burst",
+			_ => "splat"
+		}, -13f, 0.09f);
 		Node parent = (Node)_entitiesHost ?? GetParent();
 		if (parent == null) return;
 
@@ -4030,6 +4526,7 @@ public partial class BattleMatchController : Node
 
 	private void SpawnUnitRangedProjectile(BattleUnit attacker, Vector2 to, Color fallbackColor)
 	{
+		AudioManager.Instance?.PlaySfx("throw", -15f, 0.07f);
 		float dir = attacker != null && attacker.IsAlly ? 1f : -1f;
 		Vector2 from = attacker != null
 			? attacker.GlobalPosition + new Vector2(dir * 32f, -38f)
@@ -4065,6 +4562,7 @@ public partial class BattleMatchController : Node
 
 	private void SpawnSpeedRushBurst(Vector2 worldPos)
 	{
+		AudioManager.Instance?.PlaySfx("boost", -15f, 0.07f);
 		Node parent = (Node)_entitiesHost ?? GetParent();
 		if (parent == null) return;
 		var burst = new SpeedRushBurstVfx
@@ -4346,6 +4844,7 @@ public partial class BattleMatchController : Node
 
 	private void SpawnIceShardBurst(Vector2 worldPos)
 	{
+		AudioManager.Instance?.PlaySfx("ice", -15f, 0.07f);
 		Node parent = (Node)_entitiesHost ?? GetParent();
 		if (parent == null) return;
 		var burst = new IceShardBurstVfx
@@ -4484,6 +4983,7 @@ public partial class BattleMatchController : Node
 
 	private void SpawnFlowerPetalBurst(Vector2 worldPos)
 	{
+		AudioManager.Instance?.PlaySfx("flower", -15f, 0.07f);
 		Node parent = (Node)_entitiesHost ?? GetParent();
 		if (parent == null) return;
 		var burst = new FlowerPetalBurstVfx
@@ -4583,6 +5083,7 @@ public partial class BattleMatchController : Node
 
 	private void SpawnBushPopLeafBurst(Vector2 worldPos)
 	{
+		AudioManager.Instance?.PlaySfx("rustle", -15f, 0.07f);
 		Node parent = (Node)_entitiesHost ?? GetParent();
 		if (parent == null) return;
 		var burst = new BushPopLeafBurstVfx

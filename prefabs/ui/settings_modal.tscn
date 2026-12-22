@@ -1,13 +1,14 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/UI/SettingsModal.cs" id="1_script"]
-[ext_resource type="FontFile" uid="uid://cjd25dmr5o11b" path="res://assets/fonts/FZ-Orcish.ttf" id="3_font"]
+[ext_resource type="FontFile" path="res://assets/fonts/Nunito-ExtraBold.ttf" id="3_font"]
+[ext_resource type="FontFile" path="res://assets/fonts/Nunito-SemiBold.ttf" id="font_nunito_body"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/avarta_modal_profile/modal_ui/panel_modal_avatar_frame.png" id="4_modal_bg"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/avarta_modal_profile/modal_ui/banner_modal_title.png" id="5_title_banner"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_close_normal.png" id="6_btn_close"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/inventory_ui/panels/box_detail_desc.png" id="7_desc_box"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/avarta_modal_profile/modal_ui/btn_cancel.png" id="8_btn_teal"]
-[ext_resource type="Texture2D" path="res://assets/sprites/ui/battle/btn_pill_red_bamboo.png" id="9_btn_red"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/inventory_ui/tabs_buttons/btn_badge_red.png" id="9_btn_red"]
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_modal_bg"]
 content_margin_left = 0.0
@@ -22,9 +23,9 @@ texture_margin_bottom = 68.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_body_box"]
 content_margin_left = 40.0
-content_margin_top = 28.0
+content_margin_top = 46.0
 content_margin_right = 40.0
-content_margin_bottom = 26.0
+content_margin_bottom = 28.0
 texture = ExtResource("7_desc_box")
 texture_margin_left = 34.0
 texture_margin_top = 34.0
@@ -90,10 +91,10 @@ shadow_size = 3
 shadow_offset = Vector2(0, 2)
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxFlat_lang_btn"]
-content_margin_left = 20.0
-content_margin_top = 8.0
-content_margin_right = 20.0
-content_margin_bottom = 10.0
+content_margin_left = 22.0
+content_margin_top = 11.0
+content_margin_right = 22.0
+content_margin_bottom = 11.0
 texture = ExtResource("8_btn_teal")
 texture_margin_left = 32.0
 texture_margin_top = 20.0
@@ -101,10 +102,10 @@ texture_margin_right = 32.0
 texture_margin_bottom = 20.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxFlat_lang_hover"]
-content_margin_left = 20.0
-content_margin_top = 8.0
-content_margin_right = 20.0
-content_margin_bottom = 10.0
+content_margin_left = 22.0
+content_margin_top = 11.0
+content_margin_right = 22.0
+content_margin_bottom = 11.0
 texture = ExtResource("8_btn_teal")
 texture_margin_left = 32.0
 texture_margin_top = 20.0
@@ -113,26 +114,26 @@ texture_margin_bottom = 20.0
 modulate_color = Color(1.08, 1.08, 1.08, 1)
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxFlat_logout_btn"]
-content_margin_left = 24.0
-content_margin_top = 14.0
-content_margin_right = 24.0
-content_margin_bottom = 20.0
+content_margin_left = 28.0
+content_margin_top = 12.0
+content_margin_right = 28.0
+content_margin_bottom = 11.0
 texture = ExtResource("9_btn_red")
-texture_margin_left = 40.0
-texture_margin_top = 18.0
-texture_margin_right = 40.0
-texture_margin_bottom = 20.0
+texture_margin_left = 42.0
+texture_margin_top = 16.0
+texture_margin_right = 42.0
+texture_margin_bottom = 16.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxFlat_logout_hover"]
-content_margin_left = 24.0
-content_margin_top = 14.0
-content_margin_right = 24.0
-content_margin_bottom = 20.0
+content_margin_left = 28.0
+content_margin_top = 12.0
+content_margin_right = 28.0
+content_margin_bottom = 11.0
 texture = ExtResource("9_btn_red")
-texture_margin_left = 40.0
-texture_margin_top = 18.0
-texture_margin_right = 40.0
-texture_margin_bottom = 20.0
+texture_margin_left = 42.0
+texture_margin_top = 16.0
+texture_margin_right = 42.0
+texture_margin_bottom = 16.0
 modulate_color = Color(1.08, 1.08, 1.08, 1)
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_sep"]
@@ -167,7 +168,7 @@ grow_vertical = 2
 mouse_filter = 2
 
 [node name="DialogFrame" type="Control" parent="Center"]
-custom_minimum_size = Vector2(1080, 916)
+custom_minimum_size = Vector2(1200, 910)
 layout_mode = 2
 mouse_filter = 0
 
@@ -202,14 +203,15 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_bottom = -6.0
+offset_top = 2.0
+offset_bottom = 0.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_colors/font_color = Color(1, 0.98, 0.9, 1)
 theme_override_colors/font_outline_color = Color(0.28, 0.13, 0.03, 0.96)
 theme_override_constants/outline_size = 6
 theme_override_fonts/font = ExtResource("3_font")
-theme_override_font_sizes/font_size = 44
+theme_override_font_sizes/font_size = 48
 text = "Cài đặt"
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -219,10 +221,10 @@ layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -84.0
-offset_top = 2.0
-offset_right = 2.0
-offset_bottom = 88.0
+offset_left = -86.0
+offset_top = 22.0
+offset_right = -8.0
+offset_bottom = 100.0
 grow_horizontal = 0
 focus_mode = 0
 mouse_default_cursor_shape = 2
@@ -236,10 +238,10 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 64.0
-offset_top = 114.0
-offset_right = -64.0
-offset_bottom = -56.0
+offset_left = 58.0
+offset_top = 112.0
+offset_right = -58.0
+offset_bottom = -52.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_styles/panel = SubResource("StyleBoxTexture_body_box")
@@ -249,25 +251,25 @@ layout_mode = 2
 theme_override_constants/separation = 12
 alignment = 1
 
-[node name="RowVolume" type="HBoxContainer" parent="Center/DialogFrame/BodyRoot/MainVBox"]
+[node name="RowBgm" type="HBoxContainer" parent="Center/DialogFrame/BodyRoot/MainVBox"]
 custom_minimum_size = Vector2(0, 68)
 layout_mode = 2
-theme_override_constants/separation = 22
+theme_override_constants/separation = 18
 alignment = 1
 
-[node name="Label" type="Label" parent="Center/DialogFrame/BodyRoot/MainVBox/RowVolume"]
-custom_minimum_size = Vector2(240, 0)
+[node name="Label" type="Label" parent="Center/DialogFrame/BodyRoot/MainVBox/RowBgm"]
+custom_minimum_size = Vector2(210, 0)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.98, 0.96, 0.88, 1)
 theme_override_colors/font_outline_color = Color(0.02, 0.1, 0.13, 0.9)
 theme_override_constants/outline_size = 3
-theme_override_fonts/font = ExtResource("3_font")
+theme_override_fonts/font = ExtResource("font_nunito_body")
 theme_override_font_sizes/font_size = 36
-text = "Âm lượng"
+text = "Nhạc nền"
 vertical_alignment = 1
 
-[node name="VolumeSlider" type="HSlider" parent="Center/DialogFrame/BodyRoot/MainVBox/RowVolume"]
-custom_minimum_size = Vector2(0, 46)
+[node name="BgmVolumeSlider" type="HSlider" parent="Center/DialogFrame/BodyRoot/MainVBox/RowBgm"]
+custom_minimum_size = Vector2(0, 50)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 4
@@ -275,46 +277,21 @@ focus_mode = 0
 theme_override_styles/slider = SubResource("StyleBoxFlat_slider_bg")
 theme_override_styles/grabber_area = SubResource("StyleBoxFlat_slider_fill")
 theme_override_styles/grabber_area_highlight = SubResource("StyleBoxFlat_slider_fill")
-value = 100.0
+value = 80.0
 
-[node name="VolumeValueLabel" type="Label" parent="Center/DialogFrame/BodyRoot/MainVBox/RowVolume"]
-custom_minimum_size = Vector2(110, 0)
+[node name="BgmValueLabel" type="Label" parent="Center/DialogFrame/BodyRoot/MainVBox/RowBgm"]
+custom_minimum_size = Vector2(102, 0)
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.88, 0.44, 1)
 theme_override_colors/font_outline_color = Color(0.02, 0.1, 0.13, 0.9)
 theme_override_constants/outline_size = 3
 theme_override_fonts/font = ExtResource("3_font")
-theme_override_font_sizes/font_size = 34
-text = "100%"
+theme_override_font_sizes/font_size = 36
+text = "80%"
 horizontal_alignment = 2
 vertical_alignment = 1
 
-[node name="Sep1" type="HSeparator" parent="Center/DialogFrame/BodyRoot/MainVBox"]
-layout_mode = 2
-theme_override_styles/separator = SubResource("StyleBoxFlat_sep")
-
-[node name="RowSound" type="HBoxContainer" parent="Center/DialogFrame/BodyRoot/MainVBox"]
-custom_minimum_size = Vector2(0, 68)
-layout_mode = 2
-theme_override_constants/separation = 22
-alignment = 1
-
-[node name="Label" type="Label" parent="Center/DialogFrame/BodyRoot/MainVBox/RowSound"]
-custom_minimum_size = Vector2(240, 0)
-layout_mode = 2
-theme_override_colors/font_color = Color(0.98, 0.96, 0.88, 1)
-theme_override_colors/font_outline_color = Color(0.02, 0.1, 0.13, 0.9)
-theme_override_constants/outline_size = 3
-theme_override_fonts/font = ExtResource("3_font")
-theme_override_font_sizes/font_size = 36
-text = "Âm thanh"
-vertical_alignment = 1
-
-[node name="Spacer" type="Control" parent="Center/DialogFrame/BodyRoot/MainVBox/RowSound"]
-layout_mode = 2
-size_flags_horizontal = 3
-
-[node name="SoundSwitchBtn" type="Button" parent="Center/DialogFrame/BodyRoot/MainVBox/RowSound"]
+[node name="BgmSwitchBtn" type="Button" parent="Center/DialogFrame/BodyRoot/MainVBox/RowBgm"]
 custom_minimum_size = Vector2(132, 62)
 layout_mode = 2
 size_flags_vertical = 4
@@ -323,8 +300,73 @@ mouse_default_cursor_shape = 2
 theme_override_styles/normal = SubResource("StyleBoxFlat_switch_on")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_switch_on")
 theme_override_styles/hover = SubResource("StyleBoxFlat_switch_on")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_focus")
 
-[node name="Knob" type="Panel" parent="Center/DialogFrame/BodyRoot/MainVBox/RowSound/SoundSwitchBtn"]
+[node name="Knob" type="Panel" parent="Center/DialogFrame/BodyRoot/MainVBox/RowBgm/BgmSwitchBtn"]
+layout_mode = 0
+offset_left = 66.0
+offset_top = 6.0
+offset_right = 126.0
+offset_bottom = 56.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_knob")
+
+[node name="Sep1" type="HSeparator" parent="Center/DialogFrame/BodyRoot/MainVBox"]
+layout_mode = 2
+theme_override_styles/separator = SubResource("StyleBoxFlat_sep")
+
+[node name="RowSfx" type="HBoxContainer" parent="Center/DialogFrame/BodyRoot/MainVBox"]
+custom_minimum_size = Vector2(0, 68)
+layout_mode = 2
+theme_override_constants/separation = 18
+alignment = 1
+
+[node name="Label" type="Label" parent="Center/DialogFrame/BodyRoot/MainVBox/RowSfx"]
+custom_minimum_size = Vector2(210, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.98, 0.96, 0.88, 1)
+theme_override_colors/font_outline_color = Color(0.02, 0.1, 0.13, 0.9)
+theme_override_constants/outline_size = 3
+theme_override_fonts/font = ExtResource("font_nunito_body")
+theme_override_font_sizes/font_size = 36
+text = "Hiệu ứng"
+vertical_alignment = 1
+
+[node name="SfxVolumeSlider" type="HSlider" parent="Center/DialogFrame/BodyRoot/MainVBox/RowSfx"]
+custom_minimum_size = Vector2(0, 50)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+focus_mode = 0
+theme_override_styles/slider = SubResource("StyleBoxFlat_slider_bg")
+theme_override_styles/grabber_area = SubResource("StyleBoxFlat_slider_fill")
+theme_override_styles/grabber_area_highlight = SubResource("StyleBoxFlat_slider_fill")
+value = 80.0
+
+[node name="SfxValueLabel" type="Label" parent="Center/DialogFrame/BodyRoot/MainVBox/RowSfx"]
+custom_minimum_size = Vector2(102, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.88, 0.44, 1)
+theme_override_colors/font_outline_color = Color(0.02, 0.1, 0.13, 0.9)
+theme_override_constants/outline_size = 3
+theme_override_fonts/font = ExtResource("3_font")
+theme_override_font_sizes/font_size = 36
+text = "80%"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="SfxSwitchBtn" type="Button" parent="Center/DialogFrame/BodyRoot/MainVBox/RowSfx"]
+custom_minimum_size = Vector2(132, 62)
+layout_mode = 2
+size_flags_vertical = 4
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_styles/normal = SubResource("StyleBoxFlat_switch_on")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_switch_on")
+theme_override_styles/hover = SubResource("StyleBoxFlat_switch_on")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_focus")
+
+[node name="Knob" type="Panel" parent="Center/DialogFrame/BodyRoot/MainVBox/RowSfx/SfxSwitchBtn"]
 layout_mode = 0
 offset_left = 66.0
 offset_top = 6.0
@@ -344,13 +386,13 @@ theme_override_constants/separation = 22
 alignment = 1
 
 [node name="Label" type="Label" parent="Center/DialogFrame/BodyRoot/MainVBox/RowRedDot"]
-custom_minimum_size = Vector2(360, 0)
+custom_minimum_size = Vector2(400, 0)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.98, 0.96, 0.88, 1)
 theme_override_colors/font_outline_color = Color(0.02, 0.1, 0.13, 0.9)
 theme_override_constants/outline_size = 3
-theme_override_fonts/font = ExtResource("3_font")
-theme_override_font_sizes/font_size = 35
+theme_override_fonts/font = ExtResource("font_nunito_body")
+theme_override_font_sizes/font_size = 37
 text = "Chấm đỏ nhắc nhở"
 vertical_alignment = 1
 
@@ -389,13 +431,13 @@ theme_override_constants/separation = 22
 alignment = 1
 
 [node name="Label" type="Label" parent="Center/DialogFrame/BodyRoot/MainVBox/RowPushNotify"]
-custom_minimum_size = Vector2(400, 0)
+custom_minimum_size = Vector2(440, 0)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.98, 0.96, 0.88, 1)
 theme_override_colors/font_outline_color = Color(0.02, 0.1, 0.13, 0.9)
 theme_override_constants/outline_size = 3
-theme_override_fonts/font = ExtResource("3_font")
-theme_override_font_sizes/font_size = 35
+theme_override_fonts/font = ExtResource("font_nunito_body")
+theme_override_font_sizes/font_size = 37
 text = "Thông báo điện thoại"
 vertical_alignment = 1
 
@@ -434,13 +476,13 @@ theme_override_constants/separation = 22
 alignment = 1
 
 [node name="Label" type="Label" parent="Center/DialogFrame/BodyRoot/MainVBox/RowLanguage"]
-custom_minimum_size = Vector2(240, 0)
+custom_minimum_size = Vector2(260, 0)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.98, 0.96, 0.88, 1)
 theme_override_colors/font_outline_color = Color(0.02, 0.1, 0.13, 0.9)
 theme_override_constants/outline_size = 3
-theme_override_fonts/font = ExtResource("3_font")
-theme_override_font_sizes/font_size = 36
+theme_override_fonts/font = ExtResource("font_nunito_body")
+theme_override_font_sizes/font_size = 38
 text = "Ngôn ngữ"
 vertical_alignment = 1
 
@@ -449,7 +491,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 
 [node name="LangBtn" type="Button" parent="Center/DialogFrame/BodyRoot/MainVBox/RowLanguage"]
-custom_minimum_size = Vector2(276, 74)
+custom_minimum_size = Vector2(304, 80)
 layout_mode = 2
 size_flags_vertical = 4
 focus_mode = 0
@@ -464,15 +506,15 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_top = 2.0
-offset_bottom = -4.0
+offset_top = 0.0
+offset_bottom = 0.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_colors/font_color = Color(1, 0.99, 0.95, 1)
 theme_override_colors/font_outline_color = Color(0.04, 0.18, 0.24, 0.92)
 theme_override_constants/outline_size = 3
 theme_override_fonts/font = ExtResource("3_font")
-theme_override_font_sizes/font_size = 30
+theme_override_font_sizes/font_size = 34
 text = "Tiếng Việt"
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -482,19 +524,19 @@ layout_mode = 2
 theme_override_styles/separator = SubResource("StyleBoxFlat_sep")
 
 [node name="LogoutRow" type="CenterContainer" parent="Center/DialogFrame/BodyRoot/MainVBox"]
-custom_minimum_size = Vector2(0, 92)
+custom_minimum_size = Vector2(0, 98)
 layout_mode = 2
 
 [node name="LogoutBtn" type="Button" parent="Center/DialogFrame/BodyRoot/MainVBox/LogoutRow"]
-custom_minimum_size = Vector2(326, 82)
+custom_minimum_size = Vector2(360, 88)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
 theme_override_colors/font_color = Color(1, 0.98, 0.92, 1)
 theme_override_colors/font_outline_color = Color(0.32, 0.04, 0.06, 0.92)
-theme_override_constants/outline_size = 3
+theme_override_constants/outline_size = 4
 theme_override_fonts/font = ExtResource("3_font")
-theme_override_font_sizes/font_size = 28
+theme_override_font_sizes/font_size = 33
 theme_override_styles/normal = SubResource("StyleBoxFlat_logout_btn")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_logout_btn")
 theme_override_styles/hover = SubResource("StyleBoxFlat_logout_hover")

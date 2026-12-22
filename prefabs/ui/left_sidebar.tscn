@@ -5,7 +5,7 @@
 [ext_resource type="Script" uid="uid://q8sf68eptkfl" path="res://scripts/UI/SidebarTab.cs" id="2_7oy6l"]
 [ext_resource type="Texture2D" uid="uid://dc1gqy3e2o4vg" path="res://assets/sprites/ui/buttons/btn_sidebar.png" id="3_hnh47"]
 [ext_resource type="Texture2D" uid="uid://4beyi1ue0wtk" path="res://assets/sprites/ui/buttons/icon_01_sanh_chua_mot_cot.png" id="4_qx0kb"]
-[ext_resource type="FontFile" uid="uid://cjd25dmr5o11b" path="res://assets/fonts/FZ-Orcish.ttf" id="5_qmxam"]
+[ext_resource type="FontFile" path="res://assets/fonts/Nunito-ExtraBold.ttf" id="5_qmxam"]
 [ext_resource type="Texture2D" uid="uid://brkqhx435snn" path="res://assets/sprites/ui/buttons/icon_02_nhan_vat_non_la.png" id="7_uo5cp"]
 [ext_resource type="Texture2D" uid="uid://0q274cvkgepu" path="res://assets/sprites/ui/buttons/icon_03_su_kien_dau_lan.png" id="8_paoah"]
 [ext_resource type="Texture2D" uid="uid://7aj47ost680j" path="res://assets/sprites/ui/buttons/icon_04_cua_hang_ghe_cho_noi.png" id="9_r2148"]
@@ -17,7 +17,7 @@
 layout_mode = 3
 anchors_preset = 9
 anchor_bottom = 1.0
-offset_right = 356.0
+offset_right = 372.0
 grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("1_sidebar_script")
@@ -26,7 +26,7 @@ script = ExtResource("1_sidebar_script")
 layout_mode = 1
 anchors_preset = 9
 anchor_bottom = 1.0
-offset_right = 235.0
+offset_right = 248.0
 grow_vertical = 2
 mouse_filter = 2
 texture = ExtResource("1_bw1qk")
@@ -37,10 +37,10 @@ layout_mode = 1
 anchors_preset = 9
 anchor_bottom = 1.0
 offset_left = -8.0
-offset_top = 144.0
-offset_right = 348.0
+offset_top = 132.0
+offset_right = 364.0
 grow_vertical = 2
-theme_override_constants/separation = 22
+theme_override_constants/separation = 18
 
 [node name="Tab0_Sanh" type="Control" parent="TabsVBox" unique_id=1667004933]
 custom_minimum_size = Vector2(350, 134)

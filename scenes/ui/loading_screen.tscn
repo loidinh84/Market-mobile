@@ -3,7 +3,8 @@
 [ext_resource type="Script" uid="uid://7o0lj8bddssf" path="res://scripts/UI/LoadingScreen.cs" id="1_5fj0j"]
 [ext_resource type="PackedScene" uid="uid://cqikuvhbt1mqq" path="res://prefabs/ui/game_background.tscn" id="1_q4fso"]
 [ext_resource type="PackedScene" uid="uid://xb5wn208lxi0" path="res://prefabs/ui/game_title.tscn" id="2_5fj0j"]
-[ext_resource type="SpriteFrames" path="res://resources/sprite_frames/chu_tu_frames.tres" id="4_s2kth"]
+[ext_resource type="FontFile" path="res://assets/fonts/Nunito-ExtraBold.ttf" id="3_font_bold"]
+[ext_resource type="FontFile" path="res://assets/fonts/Nunito-SemiBold.ttf" id="4_font_body"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_3ydn5"]
 bg_color = Color(1, 1, 1, 0.87058824)
@@ -49,22 +50,21 @@ layout_mode = 2
 
 [node name="StatusLabel" type="Label" parent="CenterContainer/MainVBox" unique_id=1601781698]
 layout_mode = 2
-theme_override_font_sizes/font_size = 30
-text = "Đang tải tiến trình..."
+theme_override_colors/font_color = Color(1, 0.97, 0.88, 1)
+theme_override_colors/font_outline_color = Color(0.08, 0.05, 0.02, 0.9)
+theme_override_constants/outline_size = 5
+theme_override_fonts/font = ExtResource("4_font_body")
+theme_override_font_sizes/font_size = 32
+text = "Đang khởi động trò chơi..."
 horizontal_alignment = 1
 
 [node name="ProgressBar" type="ProgressBar" parent="CenterContainer/MainVBox" unique_id=1344456142]
-custom_minimum_size = Vector2(0, 45)
+custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
 theme_override_constants/outline_size = 5
+theme_override_fonts/font = ExtResource("3_font_bold")
 theme_override_font_sizes/font_size = 30
 theme_override_styles/background = SubResource("StyleBoxFlat_3ydn5")
 theme_override_styles/fill = SubResource("StyleBoxFlat_7n77a")
-
-[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=235639335]
-position = Vector2(-972, -518)
-sprite_frames = ExtResource("4_s2kth")
-animation = &"walk"
-frame_progress = 0.7517742

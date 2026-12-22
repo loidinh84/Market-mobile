@@ -1,11 +1,11 @@
 [gd_scene format=3 uid="uid://ps2cwmwtip0p"]
 
 [ext_resource type="Texture2D" uid="uid://cy8gr4eifo602" path="res://assets/sprites/icons/avatar_character.png" id="1_avatar"]
-[ext_resource type="Texture2D" path="res://assets/sprites/ui/shop_ui/icons/icon_lock_shop.png" id="2_locked"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/character_ui/icons/icon_slot_lock.png" id="2_locked"]
 [ext_resource type="PackedScene" uid="uid://cdr7dhulrq3ux" path="res://prefabs/ui/shop_price_button.tscn" id="3_pricebtn"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/shop_ui/cards/card_shop_unlocked.png" id="4_card_unlocked"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/shop_ui/ribbons_buttons/ribbon_nameplate_unlocked.png" id="5_ribbon"]
-[ext_resource type="FontFile" uid="uid://cjd25dmr5o11b" path="res://assets/fonts/FZ-Orcish.ttf" id="6_font"]
+[ext_resource type="FontFile" path="res://assets/fonts/Nunito-ExtraBold.ttf" id="6_font"]
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_root"]
 
@@ -18,9 +18,9 @@ corner_radius_bottom_left = 6
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_ribbon"]
 content_margin_left = 34.0
-content_margin_top = 8.0
+content_margin_top = 13.0
 content_margin_right = 34.0
-content_margin_bottom = 18.0
+content_margin_bottom = 12.0
 texture = ExtResource("5_ribbon")
 
 [node name="ShopCharacterCard" type="PanelContainer" unique_id=1887090191]
@@ -74,17 +74,42 @@ texture = ExtResource("1_avatar")
 expand_mode = 1
 stretch_mode = 6
 
-[node name="LockIcon" type="TextureRect" parent="CardRoot" unique_id=1571472115]
+[node name="LockIcon" type="Control" parent="CardRoot" unique_id=1571472115]
 visible = false
 layout_mode = 1
-anchors_preset = 1
-anchor_left = 1.0
+anchors_preset = 0
+offset_left = -14.0
+offset_top = -14.0
+offset_right = 42.0
+offset_bottom = 58.0
+rotation = -0.15
+pivot_offset = Vector2(28, 36)
+mouse_filter = 2
+
+[node name="Shadow" type="TextureRect" parent="CardRoot/LockIcon"]
+modulate = Color(0.02, 0.01, 0.05, 0.56)
+layout_mode = 1
+anchors_preset = 15
 anchor_right = 1.0
-offset_left = -74.0
-offset_top = 24.0
-offset_right = -24.0
-offset_bottom = 86.0
-grow_horizontal = 0
+anchor_bottom = 1.0
+offset_left = 4.0
+offset_top = 6.0
+offset_right = 4.0
+offset_bottom = 6.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("2_locked")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Face" type="TextureRect" parent="CardRoot/LockIcon"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 mouse_filter = 2
 texture = ExtResource("2_locked")
 expand_mode = 1
@@ -115,7 +140,7 @@ theme_override_constants/shadow_offset_y = 2
 theme_override_constants/outline_size = 5
 theme_override_constants/shadow_outline_size = 2
 theme_override_fonts/font = ExtResource("6_font")
-theme_override_font_sizes/font_size = 30
+theme_override_font_sizes/font_size = 34
 text = "Bà Bảy"
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -127,14 +152,14 @@ anchors_preset = 12
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 14.0
-offset_top = -90.0
-offset_right = -14.0
-offset_bottom = -28.0
+offset_left = 6.0
+offset_top = -94.0
+offset_right = -6.0
+offset_bottom = -22.0
 grow_horizontal = 2
 grow_vertical = 0
 mouse_filter = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 6
 alignment = 1
 
 [node name="SamplePriceButton" parent="CardRoot/ActionsRow" unique_id=1655023642 instance=ExtResource("3_pricebtn")]

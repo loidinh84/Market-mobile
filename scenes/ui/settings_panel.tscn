@@ -1,6 +1,7 @@
 [gd_scene format=3 uid="uid://doo0fbyyhpvuf"]
 
-[ext_resource type="FontFile" uid="uid://cjd25dmr5o11b" path="res://assets/fonts/FZ-Orcish.ttf" id="1_font"]
+[ext_resource type="FontFile" path="res://assets/fonts/Nunito-ExtraBold.ttf" id="1_font"]
+[ext_resource type="FontFile" path="res://assets/fonts/Nunito-SemiBold.ttf" id="font_nunito_body"]
 [ext_resource type="Script" uid="uid://bnshi5qdlbwhf" path="res://scripts/UI/SettingsPanel.cs" id="2_script"]
 [ext_resource type="Texture2D" uid="uid://oidnwue2t2oo" path="res://assets/sprites/ui/buttons/icon_05_tui_do_gom_bat_trang.png" id="3_backpack"]
 [ext_resource type="Texture2D" path="res://assets/sprites/icons/animation_chest/chest_full_00.png" id="4_chest"]
@@ -28,10 +29,10 @@ texture_margin_right = 44.0
 texture_margin_bottom = 44.0
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_tag_chip"]
-content_margin_left = 22.0
-content_margin_top = 8.0
-content_margin_right = 22.0
-content_margin_bottom = 9.0
+content_margin_left = 24.0
+content_margin_top = 10.0
+content_margin_right = 24.0
+content_margin_bottom = 8.0
 bg_color = Color(0.03, 0.16, 0.21, 0.84)
 border_width_left = 2
 border_width_top = 2
@@ -44,10 +45,10 @@ corner_radius_bottom_right = 8
 corner_radius_bottom_left = 8
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_qty_chip"]
-content_margin_left = 24.0
-content_margin_top = 8.0
-content_margin_right = 24.0
-content_margin_bottom = 9.0
+content_margin_left = 26.0
+content_margin_top = 10.0
+content_margin_right = 26.0
+content_margin_bottom = 8.0
 bg_color = Color(0.16, 0.10, 0.03, 0.84)
 border_width_left = 2
 border_width_top = 2
@@ -76,45 +77,45 @@ corner_radius_bottom_right = 8
 corner_radius_bottom_left = 8
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_btn_open_normal"]
-content_margin_left = 20.0
-content_margin_top = 8.0
-content_margin_right = 20.0
-content_margin_bottom = 10.0
+content_margin_left = 22.0
+content_margin_top = 12.0
+content_margin_right = 22.0
+content_margin_bottom = 12.0
 texture = ExtResource("13_btn_open")
-texture_margin_left = 36.0
-texture_margin_top = 18.0
-texture_margin_right = 36.0
-texture_margin_bottom = 18.0
+texture_margin_left = 38.0
+texture_margin_top = 0.0
+texture_margin_right = 38.0
+texture_margin_bottom = 0.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_btn_open_hover"]
-content_margin_left = 20.0
-content_margin_top = 8.0
-content_margin_right = 20.0
-content_margin_bottom = 10.0
+content_margin_left = 22.0
+content_margin_top = 12.0
+content_margin_right = 22.0
+content_margin_bottom = 12.0
 texture = ExtResource("13_btn_open")
-texture_margin_left = 36.0
-texture_margin_top = 18.0
-texture_margin_right = 36.0
-texture_margin_bottom = 18.0
+texture_margin_left = 38.0
+texture_margin_top = 0.0
+texture_margin_right = 38.0
+texture_margin_bottom = 0.0
 modulate_color = Color(1.08, 1.08, 1.08, 1)
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_btn_open_pressed"]
-content_margin_left = 20.0
-content_margin_top = 10.0
-content_margin_right = 20.0
-content_margin_bottom = 8.0
+content_margin_left = 22.0
+content_margin_top = 13.0
+content_margin_right = 22.0
+content_margin_bottom = 11.0
 texture = ExtResource("13_btn_open")
-texture_margin_left = 36.0
-texture_margin_top = 18.0
-texture_margin_right = 36.0
-texture_margin_bottom = 18.0
+texture_margin_left = 38.0
+texture_margin_top = 0.0
+texture_margin_right = 38.0
+texture_margin_bottom = 0.0
 modulate_color = Color(0.88, 0.88, 0.88, 1)
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_open_all_normal"]
-content_margin_left = 18.0
-content_margin_top = 8.0
-content_margin_right = 18.0
-content_margin_bottom = 10.0
+content_margin_left = 20.0
+content_margin_top = 12.0
+content_margin_right = 20.0
+content_margin_bottom = 12.0
 bg_color = Color(0.84, 0.56, 0.10, 0.98)
 border_width_left = 3
 border_width_top = 3
@@ -127,10 +128,10 @@ corner_radius_bottom_right = 18
 corner_radius_bottom_left = 18
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_open_all_hover"]
-content_margin_left = 18.0
-content_margin_top = 8.0
-content_margin_right = 18.0
-content_margin_bottom = 10.0
+content_margin_left = 20.0
+content_margin_top = 12.0
+content_margin_right = 20.0
+content_margin_bottom = 12.0
 bg_color = Color(0.92, 0.64, 0.14, 1)
 border_width_left = 3
 border_width_top = 3
@@ -143,10 +144,10 @@ corner_radius_bottom_right = 18
 corner_radius_bottom_left = 18
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_open_all_pressed"]
-content_margin_left = 18.0
-content_margin_top = 10.0
-content_margin_right = 18.0
-content_margin_bottom = 8.0
+content_margin_left = 20.0
+content_margin_top = 13.0
+content_margin_right = 20.0
+content_margin_bottom = 11.0
 bg_color = Color(0.70, 0.45, 0.06, 1)
 border_width_left = 3
 border_width_top = 3
@@ -159,10 +160,10 @@ corner_radius_bottom_right = 18
 corner_radius_bottom_left = 18
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_tab_active"]
-content_margin_left = 14.0
-content_margin_top = 10.0
-content_margin_right = 14.0
-content_margin_bottom = 10.0
+content_margin_left = 16.0
+content_margin_top = 15.0
+content_margin_right = 16.0
+content_margin_bottom = 7.0
 texture = ExtResource("15_tab_active")
 texture_margin_left = 32.0
 texture_margin_top = 16.0
@@ -170,10 +171,10 @@ texture_margin_right = 32.0
 texture_margin_bottom = 6.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_tab_inactive"]
-content_margin_left = 14.0
-content_margin_top = 12.0
-content_margin_right = 14.0
-content_margin_bottom = 8.0
+content_margin_left = 16.0
+content_margin_top = 16.0
+content_margin_right = 16.0
+content_margin_bottom = 6.0
 texture = ExtResource("16_tab_inactive")
 texture_margin_left = 32.0
 texture_margin_top = 16.0
@@ -181,10 +182,10 @@ texture_margin_right = 32.0
 texture_margin_bottom = 6.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_tab_hover"]
-content_margin_left = 14.0
-content_margin_top = 12.0
-content_margin_right = 14.0
-content_margin_bottom = 8.0
+content_margin_left = 16.0
+content_margin_top = 16.0
+content_margin_right = 16.0
+content_margin_bottom = 6.0
 texture = ExtResource("16_tab_inactive")
 texture_margin_left = 32.0
 texture_margin_top = 16.0
@@ -257,10 +258,10 @@ layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -780.0
-offset_top = 20.0
+offset_left = -846.0
+offset_top = 18.0
 offset_right = -44.0
-offset_bottom = 100.0
+offset_bottom = 104.0
 grow_horizontal = 0
 theme_override_constants/separation = 18
 alignment = 2
@@ -319,7 +320,7 @@ offset_bottom = -44.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_colors/font_color = Color(0.86, 0.96, 0.94, 0.88)
-theme_override_fonts/font = ExtResource("1_font")
+theme_override_fonts/font = ExtResource("font_nunito_body")
 theme_override_font_sizes/font_size = 28
 text = "Chọn một món trong túi để xem chi tiết"
 horizontal_alignment = 1
@@ -340,34 +341,35 @@ layout_mode = 1
 anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
-offset_left = -226.0
-offset_top = -34.0
-offset_right = 226.0
+offset_left = -238.0
+offset_top = -36.0
+offset_right = 238.0
 offset_bottom = 42.0
 grow_horizontal = 2
 mouse_filter = 2
 
-[node name="BannerBg" type="TextureRect" parent="UpperStage/InspectorCard/DetailContent/TitleBanner"]
+[node name="BannerBg" type="NinePatchRect" parent="UpperStage/InspectorCard/DetailContent/TitleBanner"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-mouse_filter = 2
 texture = ExtResource("11_detail_banner")
-expand_mode = 1
-stretch_mode = 5
+patch_margin_left = 48
+patch_margin_top = 16
+patch_margin_right = 48
+patch_margin_bottom = 16
 
 [node name="DetailTitle" type="Label" parent="UpperStage/InspectorCard/DetailContent/TitleBanner"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 58.0
-offset_top = 8.0
-offset_right = -58.0
-offset_bottom = -10.0
+offset_left = 46.0
+offset_top = 4.0
+offset_right = -46.0
+offset_bottom = -4.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_colors/font_color = Color(1, 0.99, 0.95, 1)
@@ -519,8 +521,8 @@ size_flags_horizontal = 3
 theme_override_colors/font_color = Color(1, 0.91, 0.48, 1)
 theme_override_colors/font_outline_color = Color(0.10, 0.06, 0.01, 0.92)
 theme_override_constants/outline_size = 3
-theme_override_fonts/font = ExtResource("1_font")
-theme_override_font_sizes/font_size = 26
+theme_override_fonts/font = ExtResource("font_nunito_body")
+theme_override_font_sizes/font_size = 28
 text = "Ngẫu nhiên Vàng, Rau & Tiêu thụ"
 vertical_alignment = 1
 autowrap_mode = 3
@@ -528,8 +530,8 @@ autowrap_mode = 3
 [node name="DescHeader" type="Label" parent="UpperStage/InspectorCard/DetailContent/InfoStack"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.68, 0.90, 0.86, 0.84)
-theme_override_fonts/font = ExtResource("1_font")
-theme_override_font_sizes/font_size = 22
+theme_override_fonts/font = ExtResource("font_nunito_body")
+theme_override_font_sizes/font_size = 24
 text = "Công dụng chi tiết"
 
 [node name="DetailDesc" type="Label" parent="UpperStage/InspectorCard/DetailContent/InfoStack"]
@@ -539,8 +541,8 @@ theme_override_colors/font_color = Color(0.93, 0.98, 0.97, 0.96)
 theme_override_colors/font_outline_color = Color(0.02, 0.11, 0.14, 0.72)
 theme_override_constants/outline_size = 2
 theme_override_constants/line_spacing = 5
-theme_override_fonts/font = ExtResource("1_font")
-theme_override_font_sizes/font_size = 26
+theme_override_fonts/font = ExtResource("font_nunito_body")
+theme_override_font_sizes/font_size = 28
 text = "Mô tả chi tiết."
 vertical_alignment = 0
 autowrap_mode = 3
@@ -573,7 +575,7 @@ theme_override_colors/font_pressed_color = Color(0.92, 0.98, 0.92, 1)
 theme_override_colors/font_outline_color = Color(0.04, 0.22, 0.06, 0.98)
 theme_override_constants/outline_size = 5
 theme_override_fonts/font = ExtResource("1_font")
-theme_override_font_sizes/font_size = 28
+theme_override_font_sizes/font_size = 30
 theme_override_styles/normal = SubResource("StyleBoxTexture_btn_open_normal")
 theme_override_styles/pressed = SubResource("StyleBoxTexture_btn_open_pressed")
 theme_override_styles/hover = SubResource("StyleBoxTexture_btn_open_hover")
@@ -582,7 +584,7 @@ text = "Mở Túi Quà"
 
 [node name="OpenAllBtn" type="Button" parent="UpperStage/InspectorCard/DetailContent/ActionRow"]
 visible = false
-custom_minimum_size = Vector2(184, 72)
+custom_minimum_size = Vector2(188, 72)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
@@ -592,7 +594,7 @@ theme_override_colors/font_pressed_color = Color(0.96, 0.92, 0.80, 1)
 theme_override_colors/font_outline_color = Color(0.28, 0.11, 0.01, 0.98)
 theme_override_constants/outline_size = 5
 theme_override_fonts/font = ExtResource("1_font")
-theme_override_font_sizes/font_size = 26
+theme_override_font_sizes/font_size = 28
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn_open_all_normal")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_open_all_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_btn_open_all_hover")
@@ -604,7 +606,7 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 352.0
+offset_left = 374.0
 offset_top = 116.0
 offset_right = -566.0
 offset_bottom = -24.0
@@ -759,7 +761,15 @@ grow_vertical = 2
 horizontal_scroll_mode = 0
 vertical_scroll_mode = 1
 
-[node name="ItemsRow" type="GridContainer" parent="BottomDock/TrayPanel/TrayContent/Scroll"]
+[node name="ScrollMargin" type="MarginContainer" parent="BottomDock/TrayPanel/TrayContent/Scroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/margin_left = 4
+theme_override_constants/margin_top = 4
+theme_override_constants/margin_right = 22
+theme_override_constants/margin_bottom = 8
+
+[node name="ItemsRow" type="GridContainer" parent="BottomDock/TrayPanel/TrayContent/Scroll/ScrollMargin"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/h_separation = 16
@@ -782,7 +792,7 @@ layout_mode = 2
 theme_override_colors/font_color = Color(0.92, 0.98, 0.96, 0.95)
 theme_override_colors/font_outline_color = Color(0.03, 0.14, 0.18, 0.9)
 theme_override_constants/outline_size = 3
-theme_override_fonts/font = ExtResource("1_font")
+theme_override_fonts/font = ExtResource("font_nunito_body")
 theme_override_font_sizes/font_size = 28
 text = "Túi đồ hiện đang trống."
 horizontal_alignment = 1

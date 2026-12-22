@@ -343,6 +343,14 @@ public partial class EventsScreen : Control
 	}
 
 	/// <summary>
+	/// Nhảy thẳng vào màn chi tiết sự kiện Chợ Xuân 2026 (Rương May Mắn) khi người chơi bấm trực tiếp từ ảnh sự kiện ngoài Sảnh.
+	/// </summary>
+	public void OpenSpringGachaEventDirect()
+	{
+		ShowGachaDetail(animate: true);
+	}
+
+	/// <summary>
 	/// Tạm dừng animation rương, ẩn các modal đang mở và đặt lại về danh sách poster khi rời tab Sự kiện.
 	/// </summary>
 	public void OnDeactivatedInShell()
@@ -1536,6 +1544,7 @@ public partial class EventsScreen : Control
 
 	private void StartGachaCutsceneWithRewards(List<GachaRewardResult> rewards, bool fromHallReward)
 	{
+		AudioManager.Instance?.PlaySfx("chest", -10f, 0f);
 		GachaRarity highestRarity = GachaRarity.Common;
 		foreach (var r in rewards)
 		{
@@ -1833,6 +1842,7 @@ public partial class EventsScreen : Control
 			return;
 		}
 
+		AudioManager.Instance?.PlaySfx("reward", -10f, 0f);
 		if (_hallTitleLabel != null)
 		{
 			_hallTitleLabel.Text = highestRarity >= GachaRarity.Epic
@@ -2151,6 +2161,7 @@ public partial class EventsScreen : Control
 		if (_data.TryBuyGachaTickets(qty, currency))
 		{
 			MobileUiHelper.HapticMedium();
+			AudioManager.Instance?.PlaySfx("shop", -10f, 0f);
 			CloseBuyTicketModal();
 			ShowToast($"Đã đổi thành công +{qty} Vé Rương May Mắn!");
 		}
@@ -2176,6 +2187,7 @@ public partial class EventsScreen : Control
 			if (res.Success && res.Data != null)
 			{
 				MobileUiHelper.HapticMedium();
+				AudioManager.Instance?.PlaySfx("shop", -10f, 0f);
 				_data.ApplyServerBuyGachaTickets(res.Data, currency);
 				CloseBuyTicketModal();
 				ShowToast($"Đã đổi thành công +{quantity} Vé Rương May Mắn!");
@@ -2219,6 +2231,7 @@ public partial class EventsScreen : Control
 
 	private void OpenRewardModal(List<GachaRewardResult> rewards, bool allowMysteryFlip = true, string title = "Phần Quà Mở Rương")
 	{
+		AudioManager.Instance?.PlaySfx("reward", -10f, 0f);
 		if (_rewardModal == null || _rewardsGrid == null || _rewardItemScene == null) return;
 
 		if (_rewardTitleLabel != null)
@@ -2305,23 +2318,30 @@ public partial class EventsScreen : Control
 			{
 				iconRect.Texture = LoadIcon(reward.IconPath);
 				iconRect.Modulate = reward.IconTint;
-				if (isHallLayout)
-				{
-					iconRect.CustomMinimumSize = rewards.Count == 1 ? new Vector2(82f, 82f) : new Vector2(66f, 66f);
-				}
+				iconRect.CustomMinimumSize = isHallLayout
+					? (rewards.Count == 1 ? new Vector2(74f, 74f) : new Vector2(62f, 62f))
+					: new Vector2(60f, 60f);
 			}
 			if (item.FindChild("AmountLabel", true, false) is Label amountLabel)
 			{
 				amountLabel.Text = reward.AmountText;
+				amountLabel.AddThemeFontSizeOverride("font_size", 24);
 				amountLabel.AddThemeColorOverride("font_color", GetRarityAccentColor(reward.Rarity));
 			}
+			// Chỉ hiển thị hình ảnh + số lượng gọn trong thẻ quà; đè tay lên thẻ để xem tên & chi tiết
 			if (item.FindChild("NameLabel", true, false) is Label nameLabel)
 			{
 				nameLabel.Text = reward.Name;
+				nameLabel.Visible = false;
 			}
 			if (item.FindChild("NoteLabel", true, false) is Label noteLabel)
 			{
 				noteLabel.Text = reward.Note;
+				noteLabel.Visible = false;
+			}
+			if (frontCard != null)
+			{
+				MobileUiHelper.AttachHoldTooltip(frontCard, $"{reward.Name} ({reward.AmountText})", reward.Note);
 			}
 
 			if (allowMysteryFlip)
@@ -2403,6 +2423,7 @@ public partial class EventsScreen : Control
 
 	private void FlipMysteryRewardCard(PanelContainer card, Control frontWrap, Control cardBack, bool slowDramatic = true)
 	{
+		AudioManager.Instance?.PlaySfx("flip", -10f, 0f);
 		card.PivotOffset = card.Size / 2f;
 		float baseY = card.Position.Y;
 		float outDur = slowDramatic ? 0.36f : 0.24f;
@@ -2597,8 +2618,10 @@ public partial class EventsScreen : Control
 	private Texture2D LoadIcon(string path)
 	{
 		if (string.IsNullOrEmpty(path)) return null;
+		if (path.StartsWith(RemoteAssetCache.RemotePrefix, StringComparison.Ordinal))
+			return RemoteAssetCache.LoadTexture(path);
 		if (_iconCache.TryGetValue(path, out var cached)) return cached;
-		var loaded = GD.Load<Texture2D>(path);
+		var loaded = RemoteAssetCache.LoadTexture(path);
 		if (loaded != null) _iconCache[path] = loaded;
 		return loaded;
 	}
@@ -2678,16 +2701,7 @@ public partial class EventsScreen : Control
 
 	private void ShowToast(string message)
 	{
-		if (_toastBanner == null || _toastLabel == null) return;
-		_toastLabel.Text = message;
-		_toastBanner.Visible = true;
-		_toastBanner.Modulate = new Color(1f, 1f, 1f, 0f);
-
-		_toastTween?.Kill();
-		_toastTween = _toastBanner.CreateTween();
-		_toastTween.TweenProperty(_toastBanner, "modulate:a", 1f, 0.16f);
-		_toastTween.TweenInterval(2.2f);
-		_toastTween.TweenProperty(_toastBanner, "modulate:a", 0f, 0.24f);
-		_toastTween.TweenCallback(Callable.From(() => _toastBanner.Visible = false));
+		if (_toastBanner != null) _toastBanner.Visible = false;
+		MobileUiHelper.ShowCenterToast(this, message);
 	}
 }

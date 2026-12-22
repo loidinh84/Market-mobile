@@ -23,68 +23,71 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/shop_ui/tabs/tab_shop_inactive.png" id="21_tab_inactive"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/shop_ui/ribbons_buttons/btn_arrow_left.png" id="22_arrow_left"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/shop_ui/ribbons_buttons/btn_arrow_right.png" id="23_arrow_right"]
-[ext_resource type="FontFile" uid="uid://cjd25dmr5o11b" path="res://assets/fonts/FZ-Orcish.ttf" id="24_font_orcish"]
-[ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_confirm_active.png" id="26_confirm_active"]
-[ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_cancel_active.png" id="27_cancel_active"]
+[ext_resource type="FontFile" path="res://assets/fonts/Nunito-ExtraBold.ttf" id="24_font_orcish"]
+[ext_resource type="FontFile" path="res://assets/fonts/Nunito-SemiBold.ttf" id="font_nunito_body"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/inventory_ui/tabs_buttons/btn_open_gift.png" id="26_confirm_active"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/inventory_ui/tabs_buttons/btn_badge_red.png" id="27_cancel_active"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/inventory_ui/tabs_buttons/btn_open_gift.png" id="28_btn_bamboo_green"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/avarta_modal_profile/modal_ui/panel_modal_avatar_frame.png" id="29_modal_frame"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/inventory_ui/tabs_buttons/btn_badge_amber.png" id="30_btn_amber"]
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_shop_panel"]
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_tab_active"]
 content_margin_left = 30.0
-content_margin_top = 14.0
+content_margin_top = 18.0
 content_margin_right = 30.0
-content_margin_bottom = 16.0
+content_margin_bottom = 12.0
 texture = ExtResource("20_tab_active")
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_tab_inactive"]
 content_margin_left = 30.0
-content_margin_top = 14.0
+content_margin_top = 18.0
 content_margin_right = 30.0
-content_margin_bottom = 16.0
+content_margin_bottom = 12.0
 texture = ExtResource("21_tab_inactive")
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_tab_hover"]
 content_margin_left = 30.0
-content_margin_top = 14.0
+content_margin_top = 18.0
 content_margin_right = 30.0
-content_margin_bottom = 16.0
+content_margin_bottom = 12.0
 texture = ExtResource("21_tab_inactive")
 modulate_color = Color(1.12, 1.12, 1.12, 1)
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxFlat_btn_post_trade"]
-content_margin_left = 24.0
-content_margin_top = 10.0
-content_margin_right = 24.0
+content_margin_left = 28.0
+content_margin_top = 12.0
+content_margin_right = 28.0
 content_margin_bottom = 12.0
 texture = ExtResource("28_btn_bamboo_green")
-texture_margin_left = 36.0
-texture_margin_top = 18.0
-texture_margin_right = 36.0
-texture_margin_bottom = 18.0
+texture_margin_left = 38.0
+texture_margin_top = 0.0
+texture_margin_right = 38.0
+texture_margin_bottom = 0.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_btn_post_trade_hover"]
-content_margin_left = 24.0
-content_margin_top = 10.0
-content_margin_right = 24.0
+content_margin_left = 28.0
+content_margin_top = 12.0
+content_margin_right = 28.0
 content_margin_bottom = 12.0
 texture = ExtResource("28_btn_bamboo_green")
-texture_margin_left = 36.0
-texture_margin_top = 18.0
-texture_margin_right = 36.0
-texture_margin_bottom = 18.0
+texture_margin_left = 38.0
+texture_margin_top = 0.0
+texture_margin_right = 38.0
+texture_margin_bottom = 0.0
 modulate_color = Color(1.08, 1.08, 1.08, 1)
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_btn_post_trade_pressed"]
-content_margin_left = 24.0
-content_margin_top = 12.0
-content_margin_right = 24.0
-content_margin_bottom = 10.0
+content_margin_left = 28.0
+content_margin_top = 13.0
+content_margin_right = 28.0
+content_margin_bottom = 11.0
 texture = ExtResource("28_btn_bamboo_green")
-texture_margin_left = 36.0
-texture_margin_top = 18.0
-texture_margin_right = 36.0
-texture_margin_bottom = 18.0
+texture_margin_left = 38.0
+texture_margin_top = 0.0
+texture_margin_right = 38.0
+texture_margin_bottom = 0.0
 modulate_color = Color(0.88, 0.88, 0.88, 1)
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_toast"]
@@ -101,118 +104,127 @@ shadow_color = Color(0, 0, 0, 0.28)
 shadow_size = 10
 shadow_offset = Vector2(0, 4)
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_buy_dialog"]
-content_margin_left = 36.0
-content_margin_top = 30.0
-content_margin_right = 36.0
-content_margin_bottom = 26.0
-bg_color = Color(0.18, 0.12, 0.32, 0.98)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.35, 0.61, 0.88, 0.7)
-corner_radius_top_left = 22
-corner_radius_top_right = 22
-corner_radius_bottom_right = 22
-corner_radius_bottom_left = 22
+[sub_resource type="StyleBoxTexture" id="StyleBoxFlat_buy_dialog"]
+content_margin_left = 54.0
+content_margin_top = 46.0
+content_margin_right = 54.0
+content_margin_bottom = 44.0
+texture = ExtResource("29_modal_frame")
+texture_margin_left = 68.0
+texture_margin_top = 68.0
+texture_margin_right = 68.0
+texture_margin_bottom = 68.0
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_buy_preview"]
-content_margin_left = 18.0
+content_margin_left = 20.0
 content_margin_top = 18.0
-content_margin_right = 18.0
+content_margin_right = 20.0
 content_margin_bottom = 18.0
-bg_color = Color(0.12, 0.08, 0.22, 0.88)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.42, 0.32, 0.64, 0.7)
+bg_color = Color(0.02, 0.12, 0.17, 0.72)
 corner_radius_top_left = 18
 corner_radius_top_right = 18
 corner_radius_bottom_right = 18
 corner_radius_bottom_left = 18
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_qty_btn"]
-content_margin_left = 12.0
-content_margin_top = 4.0
-content_margin_right = 12.0
-content_margin_bottom = 4.0
-bg_color = Color(0.28, 0.2, 0.48, 1)
+content_margin_left = 14.0
+content_margin_top = 6.0
+content_margin_right = 14.0
+content_margin_bottom = 6.0
+bg_color = Color(0.05, 0.24, 0.30, 0.96)
 border_width_left = 2
 border_width_top = 2
 border_width_right = 2
 border_width_bottom = 2
-border_color = Color(0.55, 0.45, 0.82, 0.9)
+border_color = Color(0.92, 0.78, 0.42, 0.82)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_qty_btn_disabled"]
+content_margin_left = 14.0
+content_margin_top = 6.0
+content_margin_right = 14.0
+content_margin_bottom = 6.0
+bg_color = Color(0.04, 0.13, 0.17, 0.56)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.48, 0.44, 0.34, 0.38)
 corner_radius_top_left = 10
 corner_radius_top_right = 10
 corner_radius_bottom_right = 10
 corner_radius_bottom_left = 10
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxFlat_btn_cancel"]
-content_margin_left = 24.0
-content_margin_top = 10.0
-content_margin_right = 24.0
-content_margin_bottom = 8.0
+content_margin_left = 26.0
+content_margin_top = 13.0
+content_margin_right = 26.0
+content_margin_bottom = 12.0
 texture = ExtResource("27_cancel_active")
+texture_margin_left = 38.0
+texture_margin_top = 0.0
+texture_margin_right = 38.0
+texture_margin_bottom = 0.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxFlat_btn_buy"]
 content_margin_left = 26.0
-content_margin_top = 10.0
+content_margin_top = 13.0
 content_margin_right = 26.0
-content_margin_bottom = 8.0
+content_margin_bottom = 12.0
 texture = ExtResource("26_confirm_active")
+texture_margin_left = 38.0
+texture_margin_top = 0.0
+texture_margin_right = 38.0
+texture_margin_bottom = 0.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxFlat_btn_buy_pressed"]
 content_margin_left = 26.0
-content_margin_top = 10.0
+content_margin_top = 14.0
 content_margin_right = 26.0
-content_margin_bottom = 8.0
+content_margin_bottom = 12.0
 texture = ExtResource("26_confirm_active")
+texture_margin_left = 38.0
+texture_margin_top = 0.0
+texture_margin_right = 38.0
+texture_margin_bottom = 0.0
+modulate_color = Color(0.88, 0.88, 0.88, 1)
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_fail_detail"]
 content_margin_left = 26.0
 content_margin_top = 20.0
 content_margin_right = 26.0
 content_margin_bottom = 20.0
-bg_color = Color(0.12, 0.08, 0.22, 0.88)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.48, 0.25, 0.35, 0.7)
-corner_radius_top_left = 14
-corner_radius_top_right = 14
-corner_radius_bottom_right = 14
-corner_radius_bottom_left = 14
+bg_color = Color(0.02, 0.12, 0.17, 0.72)
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_right = 16
+corner_radius_bottom_left = 16
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_orange"]
+[sub_resource type="StyleBoxTexture" id="StyleBoxFlat_btn_orange"]
 content_margin_left = 26.0
-content_margin_top = 10.0
+content_margin_top = 13.0
 content_margin_right = 26.0
-content_margin_bottom = 10.0
-bg_color = Color(0.9, 0.55, 0.15, 1)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(1, 0.9, 0.6, 1)
-corner_radius_top_left = 12
-corner_radius_top_right = 12
-corner_radius_bottom_right = 12
-corner_radius_bottom_left = 12
+content_margin_bottom = 12.0
+texture = ExtResource("30_btn_amber")
+texture_margin_left = 38.0
+texture_margin_top = 0.0
+texture_margin_right = 38.0
+texture_margin_bottom = 0.0
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_option_btn"]
 content_margin_left = 18.0
-content_margin_top = 10.0
+content_margin_top = 12.0
 content_margin_right = 20.0
-content_margin_bottom = 10.0
-bg_color = Color(0.16, 0.11, 0.31, 0.98)
+content_margin_bottom = 8.0
+bg_color = Color(0.03, 0.16, 0.21, 0.96)
 border_width_left = 2
 border_width_top = 2
 border_width_right = 2
 border_width_bottom = 2
-border_color = Color(0.55, 0.45, 0.85, 0.92)
+border_color = Color(0.90, 0.76, 0.40, 0.75)
 corner_radius_top_left = 12
 corner_radius_top_right = 12
 corner_radius_bottom_right = 12
@@ -248,50 +260,90 @@ corner_radius_top_right = 10
 corner_radius_bottom_right = 10
 corner_radius_bottom_left = 10
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_buy_qty_warm_disabled"]
+content_margin_left = 10.0
+content_margin_top = 4.0
+content_margin_right = 10.0
+content_margin_bottom = 4.0
+bg_color = Color(0.46, 0.35, 0.24, 0.45)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.32, 0.22, 0.14, 0.35)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_btn_huy_normal"]
-content_margin_left = 18.0
-content_margin_top = 6.0
-content_margin_right = 18.0
-content_margin_bottom = 16.0
-texture = ExtResource("18_btn_huy")
+content_margin_left = 24.0
+content_margin_top = 12.0
+content_margin_right = 24.0
+content_margin_bottom = 12.0
+texture = ExtResource("27_cancel_active")
+texture_margin_left = 38.0
+texture_margin_top = 0.0
+texture_margin_right = 38.0
+texture_margin_bottom = 0.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_btn_huy_hover"]
-content_margin_left = 18.0
-content_margin_top = 6.0
-content_margin_right = 18.0
-content_margin_bottom = 16.0
-texture = ExtResource("18_btn_huy")
+content_margin_left = 24.0
+content_margin_top = 12.0
+content_margin_right = 24.0
+content_margin_bottom = 12.0
+texture = ExtResource("27_cancel_active")
+texture_margin_left = 38.0
+texture_margin_top = 0.0
+texture_margin_right = 38.0
+texture_margin_bottom = 0.0
 modulate_color = Color(1.08, 1.08, 1.08, 1)
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_btn_huy_pressed"]
-content_margin_left = 18.0
-content_margin_top = 10.0
-content_margin_right = 18.0
-content_margin_bottom = 12.0
-texture = ExtResource("18_btn_huy")
+content_margin_left = 24.0
+content_margin_top = 13.0
+content_margin_right = 24.0
+content_margin_bottom = 11.0
+texture = ExtResource("27_cancel_active")
+texture_margin_left = 38.0
+texture_margin_top = 0.0
+texture_margin_right = 38.0
+texture_margin_bottom = 0.0
 modulate_color = Color(0.86, 0.86, 0.86, 1)
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_btn_mua_normal"]
-content_margin_left = 18.0
-content_margin_top = 6.0
-content_margin_right = 18.0
-content_margin_bottom = 16.0
-texture = ExtResource("19_btn_mua")
+content_margin_left = 24.0
+content_margin_top = 12.0
+content_margin_right = 24.0
+content_margin_bottom = 12.0
+texture = ExtResource("26_confirm_active")
+texture_margin_left = 38.0
+texture_margin_top = 0.0
+texture_margin_right = 38.0
+texture_margin_bottom = 0.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_btn_mua_hover"]
-content_margin_left = 18.0
-content_margin_top = 6.0
-content_margin_right = 18.0
-content_margin_bottom = 16.0
-texture = ExtResource("19_btn_mua")
+content_margin_left = 24.0
+content_margin_top = 12.0
+content_margin_right = 24.0
+content_margin_bottom = 12.0
+texture = ExtResource("26_confirm_active")
+texture_margin_left = 38.0
+texture_margin_top = 0.0
+texture_margin_right = 38.0
+texture_margin_bottom = 0.0
 modulate_color = Color(1.08, 1.08, 1.08, 1)
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_btn_mua_pressed"]
-content_margin_left = 18.0
-content_margin_top = 10.0
-content_margin_right = 18.0
-content_margin_bottom = 12.0
-texture = ExtResource("19_btn_mua")
+content_margin_left = 24.0
+content_margin_top = 13.0
+content_margin_right = 24.0
+content_margin_bottom = 11.0
+texture = ExtResource("26_confirm_active")
+texture_margin_left = 38.0
+texture_margin_top = 0.0
+texture_margin_right = 38.0
+texture_margin_bottom = 0.0
 modulate_color = Color(0.86, 0.86, 0.86, 1)
 
 [node name="ShopScreen" type="Control" unique_id=1529583373]
@@ -316,10 +368,10 @@ layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -780.0
-offset_top = 20.0
+offset_left = -846.0
+offset_top = 18.0
 offset_right = -44.0
-offset_bottom = 100.0
+offset_bottom = 104.0
 grow_horizontal = 0
 theme_override_constants/separation = 18
 alignment = 2
@@ -395,7 +447,7 @@ theme_override_styles/focus = SubResource("StyleBoxEmpty_transparent")
 text = "Vật phẩm"
 
 [node name="TabSkins" type="Button" parent="ShopPanel/MainVBox/TabsHeader/TabsMargin/SubTabsHBox" unique_id=2069201317]
-custom_minimum_size = Vector2(256, 78)
+custom_minimum_size = Vector2(278, 78)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
@@ -433,7 +485,7 @@ mouse_filter = 2
 
 [node name="PostTradeBtn" type="Button" parent="ShopPanel/MainVBox/TabsHeader/TabsMargin/SubTabsHBox" unique_id=1943235949]
 visible = false
-custom_minimum_size = Vector2(256, 70)
+custom_minimum_size = Vector2(256, 72)
 layout_mode = 2
 size_flags_horizontal = 0
 size_flags_vertical = 4
@@ -444,17 +496,13 @@ theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
 theme_override_colors/font_pressed_color = Color(0.92, 0.98, 0.92, 1)
 theme_override_colors/font_outline_color = Color(0.05, 0.24, 0.08, 0.95)
 theme_override_constants/outline_size = 4
-theme_override_constants/h_separation = 10
-theme_override_constants/icon_max_width = 24
 theme_override_fonts/font = ExtResource("24_font_orcish")
-theme_override_font_sizes/font_size = 27
+theme_override_font_sizes/font_size = 28
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn_post_trade")
 theme_override_styles/pressed = SubResource("StyleBoxTexture_btn_post_trade_pressed")
 theme_override_styles/hover = SubResource("StyleBoxTexture_btn_post_trade_hover")
 theme_override_styles/focus = SubResource("StyleBoxEmpty_transparent")
 text = "Đăng trao đổi"
-icon = ExtResource("14_add")
-expand_icon = true
 
 [node name="BodyMargin" type="MarginContainer" parent="ShopPanel/MainVBox" unique_id=1258644050]
 layout_mode = 2
@@ -488,7 +536,7 @@ mouse_filter = 2
 theme_override_colors/font_color = Color(0.95, 0.98, 0.94, 0.96)
 theme_override_colors/font_outline_color = Color(0.03, 0.14, 0.2, 0.92)
 theme_override_constants/outline_size = 3
-theme_override_fonts/font = ExtResource("24_font_orcish")
+theme_override_fonts/font = ExtResource("font_nunito_body")
 theme_override_font_sizes/font_size = 26
 text = "Trao đổi vật phẩm giữa người chơi — chọn sạp để đổi hoặc tự treo sạp của bạn"
 vertical_alignment = 1
@@ -507,17 +555,17 @@ vertical_scroll_mode = 1
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
-theme_override_constants/margin_left = 16
-theme_override_constants/margin_top = 20
-theme_override_constants/margin_right = 20
+theme_override_constants/margin_left = 22
+theme_override_constants/margin_top = 22
+theme_override_constants/margin_right = 26
 theme_override_constants/margin_bottom = 24
 
 [node name="CardsGrid" type="GridContainer" parent="ShopPanel/MainVBox/BodyMargin/BodyArea/CardsScroll/CardsHost" unique_id=64533810]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 0
-theme_override_constants/h_separation = 24
-theme_override_constants/v_separation = 26
+theme_override_constants/h_separation = 28
+theme_override_constants/v_separation = 28
 columns = 4
 
 [node name="LeftSidebar" parent="." unique_id=622567063 instance=ExtResource("2_sidebar")]
@@ -526,15 +574,16 @@ ActiveTabIndex = 3
 
 [node name="ToastBanner" type="PanelContainer" parent="." unique_id=264986860]
 visible = false
+custom_minimum_size = Vector2(720, 64)
 layout_mode = 1
 anchors_preset = 7
 anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -140.0
-offset_top = -114.0
-offset_right = 560.0
+offset_left = -360.0
+offset_top = -124.0
+offset_right = 360.0
 offset_bottom = -52.0
 grow_horizontal = 2
 grow_vertical = 0
@@ -548,6 +597,7 @@ theme_override_font_sizes/font_size = 26
 text = "Giao dịch thành công!"
 horizontal_alignment = 1
 vertical_alignment = 1
+autowrap_mode = 3
 
 [node name="BuyConfirmModal" type="Control" parent="." unique_id=939520302]
 visible = false
@@ -705,6 +755,7 @@ theme_override_constants/icon_max_width = 22
 theme_override_styles/normal = SubResource("StyleBoxFlat_buy_qty_warm")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_buy_qty_warm")
 theme_override_styles/hover = SubResource("StyleBoxFlat_buy_qty_warm")
+theme_override_styles/disabled = SubResource("StyleBoxFlat_buy_qty_warm_disabled")
 icon = ExtResource("15_remove")
 icon_alignment = 1
 expand_icon = true
@@ -725,6 +776,7 @@ theme_override_constants/icon_max_width = 22
 theme_override_styles/normal = SubResource("StyleBoxFlat_buy_qty_warm")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_buy_qty_warm")
 theme_override_styles/hover = SubResource("StyleBoxFlat_buy_qty_warm")
+theme_override_styles/disabled = SubResource("StyleBoxFlat_buy_qty_warm_disabled")
 icon = ExtResource("14_add")
 icon_alignment = 1
 expand_icon = true
@@ -832,7 +884,7 @@ grow_vertical = 2
 mouse_filter = 2
 
 [node name="DialogBox" type="PanelContainer" parent="InsufficientFundsModal/Center" unique_id=2119297055]
-custom_minimum_size = Vector2(680, 540)
+custom_minimum_size = Vector2(780, 620)
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_buy_dialog")
 
@@ -847,12 +899,12 @@ layout_mode = 2
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(1, 0.42, 0.42, 1)
-theme_override_font_sizes/font_size = 40
+theme_override_font_sizes/font_size = 44
 text = "Không đủ Vàng"
 horizontal_alignment = 1
 
 [node name="CloseBtn" type="Button" parent="InsufficientFundsModal/Center/DialogBox/DialogVBox/HeaderHBox" unique_id=591839150]
-custom_minimum_size = Vector2(46, 46)
+custom_minimum_size = Vector2(66, 66)
 layout_mode = 2
 mouse_default_cursor_shape = 2
 icon = ExtResource("7_close")
@@ -939,13 +991,13 @@ theme_override_constants/separation = 26
 alignment = 1
 
 [node name="CloseModalBtn" type="Button" parent="InsufficientFundsModal/Center/DialogBox/DialogVBox/ActionsHBox" unique_id=358488615]
-custom_minimum_size = Vector2(215, 66)
+custom_minimum_size = Vector2(248, 76)
 layout_mode = 2
 mouse_default_cursor_shape = 2
 theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_colors/font_outline_color = Color(0.32, 0.04, 0.04, 0.85)
 theme_override_constants/outline_size = 4
-theme_override_font_sizes/font_size = 30
+theme_override_font_sizes/font_size = 33
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn_cancel")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_cancel")
 theme_override_styles/hover = SubResource("StyleBoxFlat_btn_cancel")
@@ -953,11 +1005,11 @@ text = "Để sau"
 
 [node name="ActionBtn" type="Button" parent="InsufficientFundsModal/Center/DialogBox/DialogVBox/ActionsHBox" unique_id=245995794]
 visible = false
-custom_minimum_size = Vector2(265, 66)
+custom_minimum_size = Vector2(290, 76)
 layout_mode = 2
 mouse_default_cursor_shape = 2
 theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_font_sizes/font_size = 30
+theme_override_font_sizes/font_size = 33
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn_orange")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_orange")
 theme_override_styles/hover = SubResource("StyleBoxFlat_btn_orange")
@@ -991,7 +1043,7 @@ grow_vertical = 2
 mouse_filter = 2
 
 [node name="DialogBox" type="PanelContainer" parent="PostTradeModal/Center" unique_id=544294499]
-custom_minimum_size = Vector2(760, 590)
+custom_minimum_size = Vector2(860, 660)
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_buy_dialog")
 
@@ -1006,12 +1058,12 @@ layout_mode = 2
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(1, 0.88, 0.35, 1)
-theme_override_font_sizes/font_size = 40
+theme_override_font_sizes/font_size = 44
 text = "Đăng sạp Chợ phiên"
 horizontal_alignment = 1
 
 [node name="CloseBtn" type="Button" parent="PostTradeModal/Center/DialogBox/DialogVBox/HeaderHBox" unique_id=1595165592]
-custom_minimum_size = Vector2(46, 46)
+custom_minimum_size = Vector2(66, 66)
 layout_mode = 2
 mouse_default_cursor_shape = 2
 icon = ExtResource("7_close")
@@ -1065,6 +1117,7 @@ theme_override_constants/icon_max_width = 24
 theme_override_styles/normal = SubResource("StyleBoxFlat_qty_btn")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_qty_btn")
 theme_override_styles/hover = SubResource("StyleBoxFlat_qty_btn")
+theme_override_styles/disabled = SubResource("StyleBoxFlat_qty_btn_disabled")
 icon = ExtResource("15_remove")
 icon_alignment = 1
 expand_icon = true
@@ -1085,6 +1138,7 @@ theme_override_constants/icon_max_width = 24
 theme_override_styles/normal = SubResource("StyleBoxFlat_qty_btn")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_qty_btn")
 theme_override_styles/hover = SubResource("StyleBoxFlat_qty_btn")
+theme_override_styles/disabled = SubResource("StyleBoxFlat_qty_btn_disabled")
 icon = ExtResource("14_add")
 icon_alignment = 1
 expand_icon = true
@@ -1130,6 +1184,7 @@ theme_override_constants/icon_max_width = 24
 theme_override_styles/normal = SubResource("StyleBoxFlat_qty_btn")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_qty_btn")
 theme_override_styles/hover = SubResource("StyleBoxFlat_qty_btn")
+theme_override_styles/disabled = SubResource("StyleBoxFlat_qty_btn_disabled")
 icon = ExtResource("15_remove")
 icon_alignment = 1
 expand_icon = true
@@ -1150,6 +1205,7 @@ theme_override_constants/icon_max_width = 24
 theme_override_styles/normal = SubResource("StyleBoxFlat_qty_btn")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_qty_btn")
 theme_override_styles/hover = SubResource("StyleBoxFlat_qty_btn")
+theme_override_styles/disabled = SubResource("StyleBoxFlat_qty_btn_disabled")
 icon = ExtResource("14_add")
 icon_alignment = 1
 expand_icon = true

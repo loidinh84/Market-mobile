@@ -1,7 +1,8 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/UI/DailyLoginModal.cs" id="1_script"]
-[ext_resource type="FontFile" uid="uid://cjd25dmr5o11b" path="res://assets/fonts/FZ-Orcish.ttf" id="2_font"]
+[ext_resource type="FontFile" path="res://assets/fonts/Nunito-ExtraBold.ttf" id="2_font"]
+[ext_resource type="FontFile" path="res://assets/fonts/Nunito-SemiBold.ttf" id="font_nunito_body"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/avarta_modal_profile/modal_ui/panel_modal_avatar_frame.png" id="3_modal_bg"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/avarta_modal_profile/modal_ui/banner_modal_title.png" id="4_title_banner"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/avarta_modal_profile/modal_ui/panel_grid_tray.png" id="5_grid_tray"]
@@ -77,7 +78,7 @@ texture = ExtResource("10_btn_close_pressed")
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_claim_normal"]
 content_margin_left = 36.0
-content_margin_top = 10.0
+content_margin_top = 14.0
 content_margin_right = 36.0
 content_margin_bottom = 12.0
 texture = ExtResource("7_btn_confirm")
@@ -88,7 +89,7 @@ texture_margin_bottom = 18.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_claim_hover"]
 content_margin_left = 36.0
-content_margin_top = 10.0
+content_margin_top = 14.0
 content_margin_right = 36.0
 content_margin_bottom = 12.0
 texture = ExtResource("7_btn_confirm")
@@ -100,9 +101,9 @@ modulate_color = Color(1.08, 1.08, 1.08, 1)
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_claim_pressed"]
 content_margin_left = 36.0
-content_margin_top = 12.0
+content_margin_top = 14.0
 content_margin_right = 36.0
-content_margin_bottom = 10.0
+content_margin_bottom = 12.0
 texture = ExtResource("7_btn_confirm")
 texture_margin_left = 36.0
 texture_margin_top = 18.0
@@ -112,7 +113,7 @@ modulate_color = Color(0.86, 0.86, 0.86, 1)
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_claim_disabled"]
 content_margin_left = 36.0
-content_margin_top = 10.0
+content_margin_top = 14.0
 content_margin_right = 36.0
 content_margin_bottom = 12.0
 texture = ExtResource("7_btn_confirm")
@@ -242,7 +243,7 @@ layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.88, 0.48, 1)
 theme_override_colors/font_outline_color = Color(0.02, 0.08, 0.1, 0.9)
 theme_override_constants/outline_size = 3
-theme_override_fonts/font = ExtResource("2_font")
+theme_override_fonts/font = ExtResource("font_nunito_body")
 theme_override_font_sizes/font_size = 28
 text = "Đã nhận: 0 / 14 ngày"
 vertical_alignment = 1
@@ -253,7 +254,7 @@ size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.88, 0.97, 0.98, 0.96)
 theme_override_colors/font_outline_color = Color(0.02, 0.08, 0.1, 0.8)
 theme_override_constants/outline_size = 3
-theme_override_fonts/font = ExtResource("2_font")
+theme_override_fonts/font = ExtResource("font_nunito_body")
 theme_override_font_sizes/font_size = 26
 text = "Đăng nhập mỗi ngày nhận quà · Nhấn giữ vào vật phẩm để xem chi tiết!"
 vertical_alignment = 1
@@ -322,7 +323,7 @@ layout_mode = 2
 theme_override_colors/font_color = Color(0.58, 0.96, 0.78, 1)
 theme_override_colors/font_outline_color = Color(0.02, 0.08, 0.1, 0.85)
 theme_override_constants/outline_size = 2
-theme_override_fonts/font = ExtResource("2_font")
+theme_override_fonts/font = ExtResource("font_nunito_body")
 theme_override_font_sizes/font_size = 24
 text = "Hôm nay bạn có thể nhận thưởng điểm danh!"
 

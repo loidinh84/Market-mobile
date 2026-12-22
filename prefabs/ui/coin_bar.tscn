@@ -2,53 +2,67 @@
 
 [ext_resource type="Script" path="res://scripts/UI/CoinBar.cs" id="1_script"]
 [ext_resource type="Texture2D" uid="uid://bhpfaoskgd5o1" path="res://assets/sprites/icons/coin.png" id="2_coin"]
-[ext_resource type="FontFile" uid="uid://cjd25dmr5o11b" path="res://assets/fonts/FZ-Orcish.ttf" id="3_font"]
+[ext_resource type="FontFile" path="res://assets/fonts/Nunito-ExtraBold.ttf" id="3_font"]
 [ext_resource type="Texture2D" uid="uid://c6316kqnef77g" path="res://assets/sprites/icons/Add.svg" id="4_add"]
-[ext_resource type="Texture2D" uid="uid://drwdfpnrp27h6" path="res://assets/sprites/ui/currency_bar_bamboo_socket.png" id="5_socket_bg"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/currency_bar_bamboo_pill.png" id="5_pill_bg"]
 
-[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_currency"]
-content_margin_left = 12.0
-content_margin_top = 4.0
-content_margin_right = 16.0
-content_margin_bottom = 4.0
-texture = ExtResource("5_socket_bg")
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_root"]
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_btn"]
 
 [node name="CoinBar" type="PanelContainer"]
-custom_minimum_size = Vector2(356, 78)
-offset_right = 356.0
-offset_bottom = 78.0
+custom_minimum_size = Vector2(392, 86)
+offset_right = 392.0
+offset_bottom = 86.0
 size_flags_vertical = 4
-theme_override_styles/panel = SubResource("StyleBoxTexture_currency")
+theme_override_styles/panel = SubResource("StyleBoxEmpty_root")
 script = ExtResource("1_script")
 
-[node name="HBox" type="HBoxContainer" parent="."]
+[node name="Root" type="Control" parent="."]
 layout_mode = 2
-theme_override_constants/separation = 10
+mouse_filter = 2
 
-[node name="CoinIcon" type="TextureRect" parent="HBox"]
-custom_minimum_size = Vector2(52, 52)
-layout_mode = 2
-size_flags_horizontal = 4
-size_flags_vertical = 4
-texture = ExtResource("2_coin")
+[node name="PillBg" type="TextureRect" parent="Root"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 38.0
+offset_top = 8.0
+offset_bottom = -8.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("5_pill_bg")
 expand_mode = 1
-stretch_mode = 5
 
-[node name="CoinNumber" type="Label" parent="HBox"]
+[node name="HBox" type="HBoxContainer" parent="Root"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 84.0
+offset_top = 8.0
+offset_right = -18.0
+offset_bottom = -8.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="CoinNumber" type="Label" parent="Root/HBox"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(1, 0.98, 0.92, 1)
-theme_override_colors/font_outline_color = Color(0.02, 0.1, 0.12, 0.75)
-theme_override_constants/outline_size = 2
+theme_override_colors/font_outline_color = Color(0.02, 0.1, 0.12, 0.78)
+theme_override_constants/outline_size = 3
 theme_override_fonts/font = ExtResource("3_font")
-theme_override_font_sizes/font_size = 36
+theme_override_font_sizes/font_size = 40
 text = "123,456"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="AddCoinBtn" type="Button" parent="HBox"]
+[node name="AddCoinBtn" type="Button" parent="Root/HBox"]
 visible = false
 custom_minimum_size = Vector2(40, 40)
 layout_mode = 2
@@ -62,3 +76,45 @@ theme_override_styles/focus = SubResource("StyleBoxEmpty_btn")
 icon = ExtResource("4_add")
 flat = true
 expand_icon = true
+
+[node name="IconOverlay" type="Control" parent="Root"]
+layout_mode = 1
+anchors_preset = 4
+anchor_top = 0.5
+anchor_bottom = 0.5
+offset_left = 6.0
+offset_top = -38.0
+offset_right = 82.0
+offset_bottom = 38.0
+grow_vertical = 2
+pivot_offset = Vector2(38, 38)
+mouse_filter = 2
+
+[node name="CoinIconShadow" type="TextureRect" parent="Root/IconOverlay"]
+modulate = Color(0.02, 0.04, 0.06, 0.45)
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 3.0
+offset_top = 5.0
+offset_right = 3.0
+offset_bottom = 5.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("2_coin")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="CoinIcon" type="TextureRect" parent="Root/IconOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("2_coin")
+expand_mode = 1
+stretch_mode = 5

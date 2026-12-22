@@ -11,10 +11,33 @@ namespace MarketMobile.Utils;
 /// 1. Tính lề vùng an toàn (DisplaySafeArea) để HUD không bị tai thỏ / camera đục lỗ che khuất.
 /// 2. Tự động trượt container lên khi bàn phím ảo bật để không che ô LineEdit đang nhập.
 /// </summary>
-public static class MobileUiHelper
+public static partial class MobileUiHelper
 {
 	public static bool IsMobilePlatform =>
 		OS.HasFeature("android") || OS.HasFeature("ios") || OS.HasFeature("mobile");
+
+	/// <summary>
+	/// Tải Texture2D luôn mới nhất khi chạy bản Debug/Editor trên máy (tránh trường hợp Godot chưa kịp
+	/// re-import file ảnh vừa chỉnh sửa trong .godot/imported/), còn khi xuất APK vẫn dùng GD.Load chuẩn.
+	/// </summary>
+	public static Texture2D LoadTextureFresh(string resPath)
+	{
+		if (string.IsNullOrWhiteSpace(resPath)) return null;
+		if (!IsMobilePlatform && (OS.HasFeature("editor") || OS.IsDebugBuild()))
+		{
+			string absPath = ProjectSettings.GlobalizePath(resPath);
+			if (System.IO.File.Exists(absPath))
+			{
+				var img = Image.LoadFromFile(absPath);
+				if (img != null && !img.IsEmpty())
+				{
+					img.GenerateMipmaps();
+					return ImageTexture.CreateFromImage(img);
+				}
+			}
+		}
+		return GD.Load<Texture2D>(resPath);
+	}
 
 	private static ulong _lastHapticMs = 0;
 	private static ulong _lastBackConsumedFrame = ulong.MaxValue;
@@ -249,12 +272,29 @@ public static class MobileUiHelper
 		host.AddChild(controller);
 	}
 
-	private static readonly Font SharedOrcishFont = GD.Load<Font>("res://assets/fonts/FZ-Orcish.ttf");
+	public const string DisplayFontPath = "res://assets/fonts/Nunito-ExtraBold.ttf";
+	public const string BoldFontPath = "res://assets/fonts/Nunito-Bold.ttf";
+	public const string BodyFontPath = "res://assets/fonts/Nunito-SemiBold.ttf";
+
+	private static Font _displayFont;
+	private static Font _boldFont;
+	private static Font _bodyFont;
+
+	/// <summary>Font tiêu đề, nút bấm, tab, HUD số (Nunito ExtraBold).</summary>
+	public static Font DisplayFont => _displayFont ??= GD.Load<Font>(DisplayFontPath);
+
+	/// <summary>Font mặc định độ đậm vừa (Nunito Bold).</summary>
+	public static Font BoldFont => _boldFont ??= GD.Load<Font>(BoldFontPath);
+
+	/// <summary>Font nội dung mô tả, chat, phụ đề, ô nhập liệu (Nunito SemiBold).</summary>
+	public static Font BodyFont => _bodyFont ??= GD.Load<Font>(BodyFontPath);
+
+	private static Font SharedOrcishFont => DisplayFont;
 	private static readonly Texture2D TexConfirmFrame = GD.Load<Texture2D>("res://assets/sprites/ui/avarta_modal_profile/modal_ui/panel_modal_avatar_frame.png");
 	private static readonly Texture2D TexConfirmBanner = GD.Load<Texture2D>("res://assets/sprites/ui/inventory_ui/tabs_buttons/banner_detail_title.png");
 	private static readonly Texture2D TexConfirmGreenBtn = GD.Load<Texture2D>("res://assets/sprites/ui/inventory_ui/tabs_buttons/btn_open_gift.png");
-	private static readonly Texture2D TexCancelRedBtn = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/btn_cancel_active.png");
-	private static readonly Texture2D TexAmberWoodBtn = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/btn_modal_tab_active.png");
+	private static readonly Texture2D TexCancelRedBtn = GD.Load<Texture2D>("res://assets/sprites/ui/inventory_ui/tabs_buttons/btn_badge_red.png");
+	private static readonly Texture2D TexAmberWoodBtn = GD.Load<Texture2D>("res://assets/sprites/ui/inventory_ui/tabs_buttons/btn_badge_amber.png");
 
 	public static readonly string[] GameplayTips =
 	{
@@ -264,7 +304,7 @@ public static class MobileUiHelper
 		"Mẹo: Mang theo Trà Đá Hồi Sức hoặc Nước Mía Tăng Lực trong Túi đồ để lật kèo giao tranh!",
 		"Mẹo: Dùng Bùa X2 Doanh Thu trước trận để nhân đôi Vàng thưởng khi giành chiến thắng!",
 		"Mẹo: Chiếm giữ Cờ Sạp Trung Tâm giúp tăng +20% tốc độ hồi Củ Cải cho toàn đội!",
-		"Mẹo: Ở tab Nhân vật, bạn có thể vuốt ngang trực tiếp trên sân khấu để đổi tiểu thương nhanh!",
+		"Mẹo: Ở mục Nhân vật, bạn có thể vuốt ngang trực tiếp trên sân khấu để đổi tiểu thương nhanh!",
 		"Mẹo: Nâng cấp Sát thương & Máu cho nhân vật chủ lực trước khi vào đấu Xếp hạng!",
 		"Mẹo: Điểm danh đủ 14 ngày liên tiếp ngoài Sảnh để nhận rương quà mốc Ngày 7 và Ngày 14!",
 		"Mẹo: Rút Rương May Mắn tích điểm bảo hiểm — mở càng nhiều càng nhanh chạm mốc thưởng lớn!"
@@ -324,7 +364,7 @@ public static class MobileUiHelper
 		label.OffsetRight = -padX;
 		label.OffsetTop = padY;
 		label.OffsetBottom = -padY;
-		if (SharedOrcishFont != null) label.AddThemeFontOverride("font", SharedOrcishFont);
+		if (BodyFont != null) label.AddThemeFontOverride("font", BodyFont);
 		label.AddThemeFontSizeOverride("font_size", fontSize);
 		label.AddThemeColorOverride("font_color", new Color(1f, 0.96f, 0.86f, 0.96f));
 		label.AddThemeColorOverride("font_outline_color", new Color(0.01f, 0.06f, 0.09f, 0.90f));
@@ -354,13 +394,13 @@ public static class MobileUiHelper
 	private static void StyleSmoothScrollBar(ScrollBar bar, bool isVertical)
 	{
 		if (bar == null || !GodotObject.IsInstanceValid(bar)) return;
-		bar.CustomMinimumSize = isVertical ? new Vector2(12f, 0f) : new Vector2(0f, 12f);
+		bar.CustomMinimumSize = isVertical ? new Vector2(16f, 0f) : new Vector2(0f, 14f);
 
 		var emptyTrack = new StyleBoxEmpty
 		{
-			ContentMarginLeft = isVertical ? 4f : 0f,
+			ContentMarginLeft = isVertical ? 8f : 0f,
 			ContentMarginRight = isVertical ? 2f : 0f,
-			ContentMarginTop = isVertical ? 4f : 4f,
+			ContentMarginTop = isVertical ? 4f : 6f,
 			ContentMarginBottom = isVertical ? 4f : 2f
 		};
 
@@ -371,8 +411,8 @@ public static class MobileUiHelper
 			CornerRadiusTopRight = 4,
 			CornerRadiusBottomRight = 4,
 			CornerRadiusBottomLeft = 4,
-			BorderWidthLeft = isVertical ? 3 : 0,
-			BorderWidthRight = isVertical ? 3 : 0,
+			BorderWidthLeft = isVertical ? 5 : 0,
+			BorderWidthRight = isVertical ? 2 : 0,
 			BorderWidthTop = isVertical ? 0 : 3,
 			BorderWidthBottom = isVertical ? 0 : 3,
 			BorderColor = Colors.Transparent
@@ -409,6 +449,408 @@ public static class MobileUiHelper
 		ShadowSize = 10,
 		ShadowOffset = new Vector2(0f, 4f)
 	};
+
+	private static readonly Dictionary<ulong, Tween> CenterToastTweens = new();
+	private static readonly Dictionary<ulong, Tween> RightSlideTweens = new();
+	private static GradientTexture2D _cachedToastScrimTex;
+
+	private static GradientTexture2D GetToastScrimTexture()
+	{
+		if (_cachedToastScrimTex != null) return _cachedToastScrimTex;
+		var grad = new Gradient
+		{
+			Offsets = new[] { 0.0f, 0.14f, 0.86f, 1.0f },
+			Colors = new[]
+			{
+				new Color(0.02f, 0.08f, 0.12f, 0.0f),
+				new Color(0.02f, 0.08f, 0.12f, 0.78f),
+				new Color(0.02f, 0.08f, 0.12f, 0.78f),
+				new Color(0.02f, 0.08f, 0.12f, 0.0f)
+			}
+		};
+		_cachedToastScrimTex = new GradientTexture2D
+		{
+			Gradient = grad,
+			FillFrom = new Vector2(0f, 0.5f),
+			FillTo = new Vector2(1f, 0.5f),
+			Width = 256,
+			Height = 8
+		};
+		return _cachedToastScrimTex;
+	}
+
+	/// <summary>
+	/// Hiển thị thông báo ngắn thống nhất toàn game: đặt ở giữa màn hình với dải nền mờ tan hai đầu đơn giản,
+	/// không khung viền cứng, tự co giãn theo 1-2 dòng chữ và mờ dần êm ái, không chặn thao tác chạm.
+	/// </summary>
+	public static void ShowCenterToast(Node host, string message, float holdSeconds = 2.15f)
+	{
+		if (host == null || !GodotObject.IsInstanceValid(host) || string.IsNullOrWhiteSpace(message)) return;
+
+		var layer = host.GetNodeOrNull<CanvasLayer>("UnifiedCenterToastLayer");
+		PanelContainer toastPanel;
+		Label toastLabel;
+
+		if (layer == null)
+		{
+			layer = new CanvasLayer
+			{
+				Name = "UnifiedCenterToastLayer",
+				Layer = 140
+			};
+			host.AddChild(layer);
+
+			var root = new Control
+			{
+				Name = "ToastRoot",
+				MouseFilter = Control.MouseFilterEnum.Ignore
+			};
+			root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+			layer.AddChild(root);
+
+			toastPanel = new PanelContainer
+			{
+				Name = "ToastPanel",
+				MouseFilter = Control.MouseFilterEnum.Ignore,
+				Visible = false
+			};
+			toastPanel.AnchorLeft = 0.5f;
+			toastPanel.AnchorRight = 0.5f;
+			toastPanel.AnchorTop = 0.43f;
+			toastPanel.AnchorBottom = 0.43f;
+			toastPanel.GrowHorizontal = Control.GrowDirection.Both;
+			toastPanel.GrowVertical = Control.GrowDirection.Both;
+			toastPanel.CustomMinimumSize = new Vector2(760f, 0f);
+			toastPanel.AddThemeStyleboxOverride("panel", new StyleBoxTexture
+			{
+				Texture = GetToastScrimTexture(),
+				ContentMarginLeft = 86f,
+				ContentMarginRight = 86f,
+				ContentMarginTop = 18f,
+				ContentMarginBottom = 18f
+			});
+
+			toastLabel = new Label
+			{
+				Name = "ToastLabel",
+				HorizontalAlignment = HorizontalAlignment.Center,
+				VerticalAlignment = VerticalAlignment.Center,
+				AutowrapMode = TextServer.AutowrapMode.WordSmart,
+				CustomMinimumSize = new Vector2(580f, 0f),
+				MouseFilter = Control.MouseFilterEnum.Ignore
+			};
+			if (BodyFont != null) toastLabel.AddThemeFontOverride("font", BodyFont);
+			toastLabel.AddThemeFontSizeOverride("font_size", 27);
+			toastLabel.AddThemeColorOverride("font_color", new Color(1f, 0.97f, 0.88f, 0.98f));
+			toastLabel.AddThemeColorOverride("font_outline_color", new Color(0.01f, 0.06f, 0.09f, 0.92f));
+			toastLabel.AddThemeConstantOverride("outline_size", 4);
+			toastPanel.AddChild(toastLabel);
+			root.AddChild(toastPanel);
+		}
+		else
+		{
+			toastPanel = layer.GetNodeOrNull<PanelContainer>("ToastRoot/ToastPanel");
+			toastLabel = layer.GetNodeOrNull<Label>("ToastRoot/ToastPanel/ToastLabel");
+			if (toastPanel == null || toastLabel == null) return;
+		}
+
+		toastLabel.Text = message.Trim();
+		toastPanel.Visible = true;
+		toastPanel.Modulate = new Color(1f, 1f, 1f, 0f);
+		toastPanel.OffsetLeft = -440f;
+		toastPanel.OffsetRight = 440f;
+		toastPanel.OffsetTop = -28f;
+		toastPanel.OffsetBottom = 46f;
+
+		ulong key = toastPanel.GetInstanceId();
+		if (CenterToastTweens.TryGetValue(key, out var existing) && existing != null && existing.IsValid())
+		{
+			existing.Kill();
+		}
+
+		var tw = toastPanel.CreateTween();
+		tw.TweenProperty(toastPanel, "modulate:a", 1f, 0.16f)
+			.SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+		tw.Parallel().TweenProperty(toastPanel, "offset_top", -40f, 0.18f)
+			.SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+		tw.Parallel().TweenProperty(toastPanel, "offset_bottom", 34f, 0.18f)
+			.SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+		tw.TweenInterval(Mathf.Max(0.8f, holdSeconds));
+		tw.TweenProperty(toastPanel, "modulate:a", 0f, 0.30f)
+			.SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
+		tw.Parallel().TweenProperty(toastPanel, "offset_top", -52f, 0.30f)
+			.SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
+		tw.Parallel().TweenProperty(toastPanel, "offset_bottom", 22f, 0.30f)
+			.SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
+		tw.TweenCallback(Callable.From(() =>
+		{
+			if (GodotObject.IsInstanceValid(toastPanel))
+			{
+				toastPanel.Visible = false;
+			}
+			CenterToastTweens.Remove(key);
+		}));
+		CenterToastTweens[key] = tw;
+	}
+
+	/// <summary>
+	/// Hiển thị thông báo tương tác trượt từ cạnh PHẢI sang (chuyên dùng cho Lời mời vào phòng / Lời mời kết bạn),
+	/// kèm thanh đếm ngược tự động thu gọn về cạnh phải sau khi hết thời gian hoặc khi người chơi bấm nút.
+	/// </summary>
+	public static void ShowRightSlideActionBanner(
+		Node host,
+		string title,
+		string body,
+		string primaryText,
+		Action onPrimary,
+		string secondaryText = "Bỏ qua",
+		Action onSecondary = null,
+		float topOffset = 256f,
+		float autoDismissSeconds = 14f)
+	{
+		if (host == null || !GodotObject.IsInstanceValid(host)) return;
+
+		var layer = host.GetNodeOrNull<CanvasLayer>("RightSlideNotificationLayer");
+		if (layer != null)
+		{
+			layer.QueueFree();
+		}
+
+		layer = new CanvasLayer
+		{
+			Name = "RightSlideNotificationLayer",
+			Layer = 135
+		};
+		host.AddChild(layer);
+
+		var root = new Control
+		{
+			Name = "SlideRoot",
+			MouseFilter = Control.MouseFilterEnum.Ignore
+		};
+		root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+		layer.AddChild(root);
+
+		const float cardWidth = 612f;
+		float safeRight = GetSafeAreaMargins(host).Z;
+		float targetRight = -(24f + safeRight);
+		float targetLeft = targetRight - cardWidth;
+		float offscreenLeft = 36f;
+		float offscreenRight = offscreenLeft + cardWidth;
+
+		var card = new PanelContainer
+		{
+			Name = "InviteSlideCard",
+			CustomMinimumSize = new Vector2(cardWidth, 0f),
+			MouseFilter = Control.MouseFilterEnum.Stop
+		};
+		card.AnchorLeft = 1f;
+		card.AnchorRight = 1f;
+		card.AnchorTop = 0f;
+		card.AnchorBottom = 0f;
+		card.GrowHorizontal = Control.GrowDirection.Begin;
+		card.GrowVertical = Control.GrowDirection.End;
+		card.OffsetLeft = offscreenLeft;
+		card.OffsetRight = offscreenRight;
+		card.OffsetTop = topOffset;
+		card.OffsetBottom = topOffset + 188f;
+		card.Modulate = new Color(1f, 1f, 1f, 0f);
+		card.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+		{
+			BgColor = new Color(0.03f, 0.14f, 0.19f, 0.94f),
+			BorderColor = new Color(0.96f, 0.80f, 0.40f, 0.82f),
+			BorderWidthLeft = 4,
+			BorderWidthTop = 2,
+			BorderWidthRight = 2,
+			BorderWidthBottom = 2,
+			CornerRadiusTopLeft = 18,
+			CornerRadiusTopRight = 18,
+			CornerRadiusBottomRight = 18,
+			CornerRadiusBottomLeft = 18,
+			ContentMarginLeft = 24f,
+			ContentMarginRight = 22f,
+			ContentMarginTop = 18f,
+			ContentMarginBottom = 16f,
+			ShadowColor = new Color(0f, 0f, 0f, 0.42f),
+			ShadowSize = 14,
+			ShadowOffset = new Vector2(-2f, 5f)
+		});
+		root.AddChild(card);
+
+		var vbox = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+		vbox.AddThemeConstantOverride("separation", 12);
+		card.AddChild(vbox);
+
+		var titleLbl = new Label
+		{
+			Text = title ?? "Lời mời",
+			MouseFilter = Control.MouseFilterEnum.Ignore
+		};
+		if (DisplayFont != null) titleLbl.AddThemeFontOverride("font", DisplayFont);
+		titleLbl.AddThemeFontSizeOverride("font_size", 28);
+		titleLbl.AddThemeColorOverride("font_color", new Color(1f, 0.88f, 0.44f, 1f));
+		titleLbl.AddThemeColorOverride("font_outline_color", new Color(0.02f, 0.08f, 0.11f, 0.90f));
+		titleLbl.AddThemeConstantOverride("outline_size", 3);
+		vbox.AddChild(titleLbl);
+
+		var bodyLbl = new Label
+		{
+			Text = body ?? string.Empty,
+			AutowrapMode = TextServer.AutowrapMode.WordSmart,
+			MouseFilter = Control.MouseFilterEnum.Ignore
+		};
+		if (BodyFont != null) bodyLbl.AddThemeFontOverride("font", BodyFont);
+		bodyLbl.AddThemeFontSizeOverride("font_size", 24);
+		bodyLbl.AddThemeColorOverride("font_color", new Color(0.95f, 0.98f, 0.96f, 0.96f));
+		vbox.AddChild(bodyLbl);
+
+		var btnRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End };
+		btnRow.AddThemeConstantOverride("separation", 16);
+		vbox.AddChild(btnRow);
+
+		void DismissAnimated(Action afterAction = null)
+		{
+			if (!GodotObject.IsInstanceValid(card)) return;
+			ulong k = card.GetInstanceId();
+			if (RightSlideTweens.TryGetValue(k, out var oldTw) && oldTw != null && oldTw.IsValid())
+			{
+				oldTw.Kill();
+			}
+			var outTw = card.CreateTween();
+			outTw.SetParallel(true);
+			outTw.TweenProperty(card, "offset_left", offscreenLeft, 0.22f)
+				.SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.In);
+			outTw.TweenProperty(card, "offset_right", offscreenRight, 0.22f)
+				.SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.In);
+			outTw.TweenProperty(card, "modulate:a", 0f, 0.20f);
+			outTw.Chain().TweenCallback(Callable.From(() =>
+			{
+				RightSlideTweens.Remove(k);
+				if (GodotObject.IsInstanceValid(layer)) layer.QueueFree();
+				afterAction?.Invoke();
+			}));
+			RightSlideTweens[k] = outTw;
+		}
+
+		StyleBox MakeActionBtnStyle(string texPath, Color fallbackBg)
+		{
+			var tex = GD.Load<Texture2D>(texPath);
+			if (tex != null)
+			{
+				return new StyleBoxTexture
+				{
+					Texture = tex,
+					TextureMarginLeft = 38,
+					TextureMarginRight = 38,
+					TextureMarginTop = 0,
+					TextureMarginBottom = 0,
+					ContentMarginLeft = 22,
+					ContentMarginRight = 22,
+					ContentMarginTop = 10,
+					ContentMarginBottom = 10
+				};
+			}
+			return CreateSoftFrostedStyle(fallbackBg, padH: 22f, padV: 10f, radius: 14);
+		}
+
+		if (!string.IsNullOrEmpty(secondaryText))
+		{
+			var secBtn = new Button
+			{
+				Text = secondaryText,
+				CustomMinimumSize = new Vector2(182f, 66f),
+				FocusMode = Control.FocusModeEnum.None,
+				MouseDefaultCursorShape = Control.CursorShape.PointingHand
+			};
+			if (DisplayFont != null) secBtn.AddThemeFontOverride("font", DisplayFont);
+			secBtn.AddThemeFontSizeOverride("font_size", 27);
+			secBtn.AddThemeColorOverride("font_color", new Color(1f, 0.96f, 0.92f, 1f));
+			secBtn.AddThemeColorOverride("font_outline_color", new Color(0.24f, 0.04f, 0.04f, 0.92f));
+			secBtn.AddThemeConstantOverride("outline_size", 3);
+			var secStyle = MakeActionBtnStyle("res://assets/sprites/ui/inventory_ui/tabs_buttons/btn_badge_red.png", new Color(0.62f, 0.20f, 0.22f, 0.96f));
+			secBtn.AddThemeStyleboxOverride("normal", secStyle);
+			secBtn.AddThemeStyleboxOverride("hover", secStyle);
+			secBtn.AddThemeStyleboxOverride("pressed", secStyle);
+			secBtn.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+			secBtn.Pressed += () =>
+			{
+				HapticLight();
+				DismissAnimated(onSecondary);
+			};
+			UIButtonHelper.AttachBounceEffect(secBtn, pressedScale: 0.95f);
+			btnRow.AddChild(secBtn);
+		}
+
+		if (!string.IsNullOrEmpty(primaryText))
+		{
+			var priBtn = new Button
+			{
+				Text = primaryText,
+				CustomMinimumSize = new Vector2(218f, 66f),
+				FocusMode = Control.FocusModeEnum.None,
+				MouseDefaultCursorShape = Control.CursorShape.PointingHand
+			};
+			if (DisplayFont != null) priBtn.AddThemeFontOverride("font", DisplayFont);
+			priBtn.AddThemeFontSizeOverride("font_size", 28);
+			priBtn.AddThemeColorOverride("font_color", new Color(1f, 0.99f, 0.94f, 1f));
+			priBtn.AddThemeColorOverride("font_outline_color", new Color(0.05f, 0.22f, 0.08f, 0.94f));
+			priBtn.AddThemeConstantOverride("outline_size", 3);
+			var priStyle = MakeActionBtnStyle("res://assets/sprites/ui/inventory_ui/tabs_buttons/btn_open_gift.png", new Color(0.16f, 0.64f, 0.36f, 0.96f));
+			priBtn.AddThemeStyleboxOverride("normal", priStyle);
+			priBtn.AddThemeStyleboxOverride("hover", priStyle);
+			priBtn.AddThemeStyleboxOverride("pressed", priStyle);
+			priBtn.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+			priBtn.Pressed += () =>
+			{
+				HapticMedium();
+				DismissAnimated(onPrimary);
+			};
+			UIButtonHelper.AttachBounceEffect(priBtn, pressedScale: 0.95f);
+			btnRow.AddChild(priBtn);
+		}
+
+		// Thanh đếm ngược mỏng phía đáy thẻ
+		var timerTrack = new ColorRect
+		{
+			CustomMinimumSize = new Vector2(0f, 4f),
+			Color = new Color(1f, 1f, 1f, 0.14f),
+			MouseFilter = Control.MouseFilterEnum.Ignore
+		};
+		vbox.AddChild(timerTrack);
+
+		var timerFill = new ColorRect
+		{
+			Color = new Color(1f, 0.84f, 0.38f, 0.90f),
+			MouseFilter = Control.MouseFilterEnum.Ignore
+		};
+		timerFill.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+		timerTrack.AddChild(timerFill);
+
+		ulong cardKey = card.GetInstanceId();
+		var tw = card.CreateTween();
+		tw.TweenProperty(card, "offset_left", targetLeft, 0.28f)
+			.SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+		tw.Parallel().TweenProperty(card, "offset_right", targetRight, 0.28f)
+			.SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+		tw.Parallel().TweenProperty(card, "modulate:a", 1f, 0.20f);
+		if (autoDismissSeconds > 0f)
+		{
+			tw.TweenProperty(timerFill, "anchor_right", 0f, autoDismissSeconds)
+				.SetTrans(Tween.TransitionType.Linear);
+			tw.TweenCallback(Callable.From(() => DismissAnimated(onSecondary)));
+		}
+		RightSlideTweens[cardKey] = tw;
+	}
+
+	public static void HideRightSlideActionBanner(Node host)
+	{
+		if (host == null || !GodotObject.IsInstanceValid(host)) return;
+		var layer = host.GetNodeOrNull<CanvasLayer>("RightSlideNotificationLayer");
+		if (layer != null)
+		{
+			layer.QueueFree();
+		}
+	}
 
 	public static string GetGameplayTip(int index)
 	{
@@ -558,6 +1000,91 @@ public static class MobileUiHelper
 		button.AddChild(controller);
 	}
 
+	private static Texture2D _floatingLockTex;
+
+	/// <summary>
+	/// Gắn ổ khóa 3D nổi (kèm bóng đổ, xoay nhẹ -0.15 rad) đè lên góc trên-trái của tab hoặc thẻ
+	/// đồng bộ phong cách với thẻ nhân vật trong Cửa hàng và thẻ bản đồ.
+	/// </summary>
+	public static Control AttachFloatingLockBadge(
+		Control host,
+		Vector2 size,
+		Vector2 offset,
+		float rotation = -0.15f,
+		int zIndex = 0,
+		string badgeName = "FloatingLockBadge")
+	{
+		if (host == null) return null;
+		_floatingLockTex ??= GD.Load<Texture2D>("res://assets/sprites/ui/character_ui/icons/icon_slot_lock.png");
+		if (_floatingLockTex == null) return null;
+
+		host.ClipContents = false;
+
+		// Nếu host là Container (vd PanelContainer), bọc thêm 1 Control rỗng full-rect để không bị Container ép kích thước badge
+		Control mountTarget = host;
+		if (host is Container)
+		{
+			var layer = host.GetNodeOrNull<Control>("FloatingLockLayer");
+			if (layer == null)
+			{
+				layer = new Control
+				{
+					Name = "FloatingLockLayer",
+					ClipContents = false,
+					MouseFilter = Control.MouseFilterEnum.Ignore
+				};
+				host.AddChild(layer);
+			}
+			mountTarget = layer;
+		}
+
+		var existing = mountTarget.GetNodeOrNull<Control>(badgeName);
+		if (existing != null)
+		{
+			mountTarget.RemoveChild(existing);
+			existing.QueueFree();
+		}
+
+		var badge = new Control
+		{
+			Name = badgeName,
+			Position = offset,
+			Size = size,
+			PivotOffset = size * 0.5f,
+			Rotation = rotation,
+			ZIndex = zIndex,
+			MouseFilter = Control.MouseFilterEnum.Ignore
+		};
+
+		var shadow = new TextureRect
+		{
+			Name = "Shadow",
+			Texture = _floatingLockTex,
+			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+			StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+			Position = new Vector2(3.5f, 5f),
+			Size = size,
+			Modulate = new Color(0.02f, 0.01f, 0.05f, 0.54f),
+			MouseFilter = Control.MouseFilterEnum.Ignore
+		};
+		badge.AddChild(shadow);
+
+		var face = new TextureRect
+		{
+			Name = "Face",
+			Texture = _floatingLockTex,
+			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+			StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+			Position = Vector2.Zero,
+			Size = size,
+			MouseFilter = Control.MouseFilterEnum.Ignore
+		};
+		badge.AddChild(face);
+
+		mountTarget.AddChild(badge);
+		return badge;
+	}
+
 	/// <summary>
 	/// Hiệu ứng bay icon Vàng / Rau theo đường cong Bezier từ vị trí nhận quà lên thẳng thanh CoinBar / RauBar.
 	/// </summary>
@@ -593,39 +1120,41 @@ public static class MobileUiHelper
 		rng.Randomize();
 
 		float maxDuration = 0f;
+		const float iconDim = 30f;
+		const float halfIcon = iconDim * 0.5f;
 		for (int i = 0; i < clampedCount; i++)
 		{
 			var icon = new TextureRect
 			{
 				Texture = tex,
-				CustomMinimumSize = new Vector2(44, 44),
-				Size = new Vector2(44, 44),
+				CustomMinimumSize = new Vector2(iconDim, iconDim),
+				Size = new Vector2(iconDim, iconDim),
 				ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
 				StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
 				MouseFilter = Control.MouseFilterEnum.Ignore,
-				PivotOffset = new Vector2(22, 22),
-				Scale = new Vector2(0.4f, 0.4f),
+				PivotOffset = new Vector2(halfIcon, halfIcon),
+				Scale = new Vector2(0.38f, 0.38f),
 				Modulate = new Color(1, 1, 1, 0)
 			};
-			Vector2 spawnCenter = startGlobalPos - new Vector2(22, 22);
+			Vector2 spawnCenter = startGlobalPos - new Vector2(halfIcon, halfIcon);
 			icon.Position = spawnCenter;
 			holder.AddChild(icon);
 
 			float angle = rng.RandfRange(0f, Mathf.Tau);
-			float spread = rng.RandfRange(34f, 82f);
+			float spread = rng.RandfRange(24f, 58f);
 			Vector2 burstPos = spawnCenter + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * spread;
-			Vector2 endPos = targetGlobalPos - new Vector2(22, 22);
-			Vector2 midControl = (burstPos + endPos) * 0.5f + new Vector2(rng.RandfRange(-90f, 90f), rng.RandfRange(-120f, -40f));
+			Vector2 endPos = targetGlobalPos - new Vector2(halfIcon, halfIcon);
+			Vector2 midControl = (burstPos + endPos) * 0.5f + new Vector2(rng.RandfRange(-68f, 68f), rng.RandfRange(-96f, -32f));
 
-			float delay = i * 0.048f;
-			float burstDur = 0.16f;
-			float flyDur = rng.RandfRange(0.44f, 0.58f);
+			float delay = i * 0.045f;
+			float burstDur = 0.15f;
+			float flyDur = rng.RandfRange(0.42f, 0.54f);
 			maxDuration = Mathf.Max(maxDuration, delay + burstDur + flyDur + 0.12f);
 
 			var tw = icon.CreateTween();
 			tw.TweenInterval(delay);
 			tw.TweenProperty(icon, "modulate:a", 1f, 0.08f);
-			tw.Parallel().TweenProperty(icon, "scale", new Vector2(1.12f, 1.12f), burstDur)
+			tw.Parallel().TweenProperty(icon, "scale", new Vector2(0.96f, 0.96f), burstDur)
 				.SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
 			tw.Parallel().TweenProperty(icon, "position", burstPos, burstDur)
 				.SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
@@ -636,7 +1165,7 @@ public static class MobileUiHelper
 				float u = 1f - t;
 				Vector2 p = (u * u * burstPos) + (2f * u * t * midControl) + (t * t * endPos);
 				icon.Position = p;
-				float s = Mathf.Lerp(1.12f, 0.62f, t * t);
+				float s = Mathf.Lerp(0.96f, 0.48f, t * t);
 				icon.Scale = new Vector2(s, s);
 			}), 0f, 1f, flyDur).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.In);
 
@@ -799,6 +1328,147 @@ public static class MobileUiHelper
 		return container;
 	}
 
+	private static Texture2D _volumeSliderKnobNormal;
+	private static Texture2D _volumeSliderKnobHighlight;
+
+	/// <summary>
+	/// Tạo kiểu thanh trượt âm lượng đồng bộ giao diện tre-vàng:
+	/// rãnh bo tròn dày dễ chạm, thanh màu vàng ánh kim và núm tròn viền vàng nhân ngà có bóng đổ nổi khối.
+	/// </summary>
+	public static void StyleVolumeSlider(HSlider slider)
+	{
+		if (slider == null) return;
+
+		var track = new StyleBoxFlat
+		{
+			BgColor = new Color(0.02f, 0.11f, 0.15f, 0.94f),
+			BorderColor = new Color(0.86f, 0.72f, 0.36f, 0.45f),
+			BorderWidthLeft = 2,
+			BorderWidthTop = 2,
+			BorderWidthRight = 2,
+			BorderWidthBottom = 2,
+			CornerRadiusTopLeft = 9,
+			CornerRadiusTopRight = 9,
+			CornerRadiusBottomRight = 9,
+			CornerRadiusBottomLeft = 9,
+			ContentMarginTop = 8f,
+			ContentMarginBottom = 8f
+		};
+
+		var fill = new StyleBoxFlat
+		{
+			BgColor = new Color(0.96f, 0.74f, 0.20f, 1f),
+			BorderColor = new Color(1f, 0.92f, 0.56f, 0.90f),
+			BorderWidthLeft = 2,
+			BorderWidthTop = 2,
+			BorderWidthRight = 1,
+			BorderWidthBottom = 1,
+			CornerRadiusTopLeft = 9,
+			CornerRadiusTopRight = 9,
+			CornerRadiusBottomRight = 9,
+			CornerRadiusBottomLeft = 9,
+			ContentMarginTop = 8f,
+			ContentMarginBottom = 8f
+		};
+
+		var fillHighlight = new StyleBoxFlat
+		{
+			BgColor = new Color(1f, 0.80f, 0.26f, 1f),
+			BorderColor = new Color(1f, 0.96f, 0.68f, 0.96f),
+			BorderWidthLeft = 2,
+			BorderWidthTop = 2,
+			BorderWidthRight = 1,
+			BorderWidthBottom = 1,
+			CornerRadiusTopLeft = 9,
+			CornerRadiusTopRight = 9,
+			CornerRadiusBottomRight = 9,
+			CornerRadiusBottomLeft = 9,
+			ContentMarginTop = 8f,
+			ContentMarginBottom = 8f
+		};
+
+		slider.CustomMinimumSize = new Vector2(slider.CustomMinimumSize.X, Mathf.Max(slider.CustomMinimumSize.Y, 44f));
+		slider.MouseDefaultCursorShape = Control.CursorShape.PointingHand;
+		slider.AddThemeStyleboxOverride("slider", track);
+		slider.AddThemeStyleboxOverride("grabber_area", fill);
+		slider.AddThemeStyleboxOverride("grabber_area_highlight", fillHighlight);
+		slider.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+
+		_volumeSliderKnobNormal ??= BuildVolumeKnobTexture(40, highlighted: false);
+		_volumeSliderKnobHighlight ??= BuildVolumeKnobTexture(44, highlighted: true);
+
+		slider.AddThemeIconOverride("grabber", _volumeSliderKnobNormal);
+		slider.AddThemeIconOverride("grabber_highlight", _volumeSliderKnobHighlight);
+		slider.AddThemeIconOverride("grabber_disabled", _volumeSliderKnobNormal);
+	}
+
+	private static Texture2D BuildVolumeKnobTexture(int size, bool highlighted)
+	{
+		var img = Image.CreateEmpty(size, size, false, Image.Format.Rgba8);
+		float cx = size * 0.5f;
+		float cy = size * 0.5f - 1f;
+		float outerR = size * 0.5f - 3f;
+		float rimWidth = 4.2f;
+		float innerR = outerR - rimWidth;
+		float dotR = highlighted ? 5.2f : 4.4f;
+
+		var goldTop = highlighted ? new Color(1f, 0.94f, 0.58f, 1f) : new Color(1f, 0.88f, 0.44f, 1f);
+		var goldBot = new Color(0.68f, 0.44f, 0.10f, 1f);
+		var ivoryTop = new Color(1f, 0.99f, 0.94f, 1f);
+		var ivoryBot = new Color(0.92f, 0.87f, 0.74f, 1f);
+		var centerDot = highlighted ? new Color(0.96f, 0.68f, 0.14f, 1f) : new Color(0.88f, 0.62f, 0.16f, 1f);
+
+		for (int y = 0; y < size; y++)
+		{
+			for (int x = 0; x < size; x++)
+			{
+				float px = x + 0.5f;
+				float py = y + 0.5f;
+
+				// Soft drop shadow offset +2px Y
+				float sd = new Vector2(px - cx, py - (cy + 2.2f)).Length();
+				float shadowAlpha = Mathf.Clamp((outerR + 1.8f - sd) / 3.2f, 0f, 1f) * 0.42f;
+				Color outCol = new Color(0.02f, 0.06f, 0.08f, shadowAlpha);
+
+				float d = new Vector2(px - cx, py - cy).Length();
+				float circleCov = Mathf.Clamp(outerR + 0.5f - d, 0f, 1f);
+				if (circleCov > 0f)
+				{
+					float tVert = Mathf.Clamp((py - (cy - outerR)) / (outerR * 2f), 0f, 1f);
+					Color rimCol = goldTop.Lerp(goldBot, tVert);
+					Color faceCol = ivoryTop.Lerp(ivoryBot, tVert);
+
+					// Chấm tâm vàng ánh kim tạo điểm nhấn cơ học tinh tế
+					float dotCov = Mathf.Clamp(dotR + 0.5f - d, 0f, 1f);
+					if (dotCov > 0f)
+					{
+						faceCol = faceCol.Lerp(centerDot, dotCov);
+					}
+
+					float innerCov = Mathf.Clamp(innerR + 0.5f - d, 0f, 1f);
+					Color knobCol = rimCol.Lerp(faceCol, innerCov);
+					knobCol.A = circleCov;
+
+					// Alpha-composite knob over soft shadow
+					float invA = 1f - knobCol.A;
+					float finalA = knobCol.A + outCol.A * invA;
+					if (finalA > 0.001f)
+					{
+						outCol = new Color(
+							(knobCol.R * knobCol.A + outCol.R * outCol.A * invA) / finalA,
+							(knobCol.G * knobCol.A + outCol.G * outCol.A * invA) / finalA,
+							(knobCol.B * knobCol.A + outCol.B * outCol.A * invA) / finalA,
+							finalA);
+					}
+				}
+
+				img.SetPixel(x, y, outCol);
+			}
+		}
+
+		return ImageTexture.CreateFromImage(img);
+	}
+
 	/// <summary>
 	/// Hiện hộp thoại xác nhận phong cách tre vàng cho các giao dịch giá trị cao (tiêu Rau, mua tướng/trang phục, đăng sạp).
 	/// </summary>
@@ -821,7 +1491,7 @@ public static class MobileUiHelper
 		var layer = new CanvasLayer
 		{
 			Name = "GlobalConfirmDialogLayer",
-			Layer = 118
+			Layer = 124
 		};
 		root.AddChild(layer);
 
@@ -962,7 +1632,7 @@ public static class MobileUiHelper
 			AutowrapMode = TextServer.AutowrapMode.WordSmart,
 			MouseFilter = Control.MouseFilterEnum.Ignore
 		};
-		if (SharedOrcishFont != null) msgLbl.AddThemeFontOverride("font", SharedOrcishFont);
+		if (BodyFont != null) msgLbl.AddThemeFontOverride("font", BodyFont);
 		msgLbl.AddThemeFontSizeOverride("font_size", 27);
 		msgLbl.AddThemeColorOverride("font_color", new Color(0.95f, 0.99f, 0.97f, 0.98f));
 		msgLbl.AddThemeColorOverride("font_outline_color", new Color(0.02f, 0.11f, 0.14f, 0.92f));
@@ -1004,10 +1674,14 @@ public static class MobileUiHelper
 			? new StyleBoxTexture
 			{
 				Texture = TexCancelRedBtn,
-				TextureMarginLeft = 26,
-				TextureMarginTop = 12,
-				TextureMarginRight = 26,
-				TextureMarginBottom = 12
+				TextureMarginLeft = 38,
+				TextureMarginTop = 0,
+				TextureMarginRight = 38,
+				TextureMarginBottom = 0,
+				ContentMarginLeft = 24,
+				ContentMarginRight = 24,
+				ContentMarginTop = 12,
+				ContentMarginBottom = 11
 			}
 			: CreateSoftFrostedStyle(new Color(0.58f, 0.15f, 0.17f, 0.94f), padH: 20f, padV: 10f, radius: 18);
 		cancelBtn.AddThemeStyleboxOverride("normal", cancelStyle);
@@ -1035,10 +1709,14 @@ public static class MobileUiHelper
 			var okStyle = new StyleBoxTexture
 			{
 				Texture = TexConfirmGreenBtn,
-				TextureMarginLeft = 36,
-				TextureMarginTop = 18,
-				TextureMarginRight = 36,
-				TextureMarginBottom = 18
+				TextureMarginLeft = 38,
+				TextureMarginTop = 0,
+				TextureMarginRight = 38,
+				TextureMarginBottom = 0,
+				ContentMarginLeft = 24,
+				ContentMarginRight = 24,
+				ContentMarginTop = 12,
+				ContentMarginBottom = 11
 			};
 			confirmBtn.AddThemeStyleboxOverride("normal", okStyle);
 			confirmBtn.AddThemeStyleboxOverride("hover", okStyle);
@@ -1077,32 +1755,57 @@ internal sealed partial class HoldRepeatController : Node
 {
 	private Button _btn;
 	private Action _onStep;
+	private bool _isSubscribed = false;
 	private bool _holding = false;
 	private float _heldSec = 0f;
 	private float _repeatCooldown = 0f;
 
 	public void Configure(Button btn, Action onStep)
 	{
+		Unsubscribe();
 		_btn = btn;
 		_onStep = onStep;
+		if (IsInsideTree())
+		{
+			Subscribe();
+		}
+	}
+
+	public override void _EnterTree()
+	{
+		Subscribe();
 	}
 
 	public override void _Ready()
 	{
-		if (_btn == null) return;
-		_btn.ButtonDown += OnDown;
-		_btn.ButtonUp += OnUp;
-		_btn.MouseExited += OnUp;
+		Subscribe();
 	}
 
 	public override void _ExitTree()
 	{
+		_holding = false;
+		Unsubscribe();
+	}
+
+	private void Subscribe()
+	{
+		if (_isSubscribed || _btn == null || !IsInstanceValid(_btn)) return;
+		_btn.ButtonDown += OnDown;
+		_btn.ButtonUp += OnUp;
+		_btn.MouseExited += OnUp;
+		_isSubscribed = true;
+	}
+
+	private void Unsubscribe()
+	{
+		if (!_isSubscribed) return;
 		if (_btn != null && IsInstanceValid(_btn))
 		{
 			_btn.ButtonDown -= OnDown;
 			_btn.ButtonUp -= OnUp;
 			_btn.MouseExited -= OnUp;
 		}
+		_isSubscribed = false;
 	}
 
 	private void OnDown()
@@ -1540,7 +2243,7 @@ internal sealed partial class ElasticOverscrollController : Node
 
 internal sealed partial class GlobalMobileUxController : Node
 {
-	private static readonly Font BannerFont = GD.Load<Font>("res://assets/fonts/FZ-Orcish.ttf");
+	private static Font BannerFont => MobileUiHelper.BoldFont;
 	private CanvasLayer _netLayer;
 	private PanelContainer _netBanner;
 	private Label _netLabel;
@@ -2010,5 +2713,292 @@ internal sealed partial class AutoHideScrollbarController : Node
 		_currentAlpha = alpha;
 		if (IsInstanceValid(_vBar)) _vBar.Modulate = new Color(1f, 1f, 1f, alpha);
 		if (IsInstanceValid(_hBar)) _hBar.Modulate = new Color(1f, 1f, 1f, alpha);
+	}
+}
+
+public static partial class MobileUiHelper
+{
+	private static CanvasLayer _holdTooltipLayer;
+	private static PanelContainer _holdTooltipBox;
+	private static Label _holdTooltipTitle;
+	private static Label _holdTooltipDesc;
+	private static ulong _lastHoldTooltipHiddenMs = 0;
+
+	/// <summary>
+	/// Trả về true nếu người chơi vừa xem tooltip bằng thao tác nhấn giữ (hoặc tooltip đang mở),
+	/// giúp chặn click mua/chọn nhầm khi nhấc ngón tay khỏi thẻ.
+	/// </summary>
+	public static bool WasHoldTooltipTriggeredRecently(ulong windowMs = 380)
+	{
+		if (GodotObject.IsInstanceValid(_holdTooltipBox) && _holdTooltipBox.Visible) return true;
+		ulong now = Time.GetTicksMsec();
+		return _lastHoldTooltipHiddenMs > 0 && now >= _lastHoldTooltipHiddenMs && (now - _lastHoldTooltipHiddenMs) <= windowMs;
+	}
+
+	/// <summary>
+	/// Gắn popover xem chi tiết khi nhấn giữ (đè tay >= 0.24s) cho mọi thẻ phần thưởng / vật phẩm trên toàn game.
+	/// Không chặn cử chỉ cuộn danh sách (hủy ngay nếu ngón tay kéo > 16px).
+	/// </summary>
+	public static void AttachHoldTooltip(Control target, string title, string description = null)
+	{
+		if (target == null || string.IsNullOrWhiteSpace(title)) return;
+		if (target.MouseFilter == Control.MouseFilterEnum.Ignore)
+		{
+			target.MouseFilter = Control.MouseFilterEnum.Pass;
+		}
+		target.TooltipText = string.IsNullOrWhiteSpace(description) ? title : $"{title} — {description}";
+
+		var existing = target.GetNodeOrNull<HoldTooltipTrigger>("_HoldTooltipTrigger");
+		if (existing != null)
+		{
+			existing.UpdateText(title, description);
+			return;
+		}
+
+		var trigger = new HoldTooltipTrigger
+		{
+			Name = "_HoldTooltipTrigger"
+		};
+		trigger.Configure(target, title, description);
+		target.AddChild(trigger);
+	}
+
+	internal static void ShowHoldTooltipFor(Control anchor, string title, string description)
+	{
+		if (!GodotObject.IsInstanceValid(anchor) || !anchor.IsInsideTree()) return;
+		var root = anchor.GetTree()?.Root;
+		if (root == null) return;
+
+		if (!GodotObject.IsInstanceValid(_holdTooltipLayer))
+		{
+			_holdTooltipLayer = new CanvasLayer
+			{
+				Name = "GlobalHoldTooltipLayer",
+				Layer = 126
+			};
+			root.AddChild(_holdTooltipLayer);
+
+			_holdTooltipBox = new PanelContainer
+			{
+				MouseFilter = Control.MouseFilterEnum.Ignore,
+				Visible = false
+			};
+			_holdTooltipBox.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+			{
+				BgColor = new Color(0.03f, 0.14f, 0.17f, 0.96f),
+				BorderColor = new Color(0.95f, 0.78f, 0.36f, 0.95f),
+				BorderWidthLeft = 2,
+				BorderWidthTop = 2,
+				BorderWidthRight = 2,
+				BorderWidthBottom = 2,
+				CornerRadiusTopLeft = 14,
+				CornerRadiusTopRight = 14,
+				CornerRadiusBottomRight = 14,
+				CornerRadiusBottomLeft = 14,
+				ContentMarginLeft = 18,
+				ContentMarginTop = 10,
+				ContentMarginRight = 18,
+				ContentMarginBottom = 10,
+				ShadowColor = new Color(0, 0, 0, 0.42f),
+				ShadowSize = 10,
+				ShadowOffset = new Vector2(0, 4)
+			});
+			_holdTooltipLayer.AddChild(_holdTooltipBox);
+
+			var vbox = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+			vbox.AddThemeConstantOverride("separation", 4);
+			_holdTooltipBox.AddChild(vbox);
+
+			_holdTooltipTitle = new Label
+			{
+				HorizontalAlignment = HorizontalAlignment.Center,
+				MouseFilter = Control.MouseFilterEnum.Ignore
+			};
+			_holdTooltipTitle.AddThemeFontOverride("font", DisplayFont);
+			_holdTooltipTitle.AddThemeFontSizeOverride("font_size", 24);
+			_holdTooltipTitle.AddThemeColorOverride("font_color", new Color(1f, 0.94f, 0.62f, 1f));
+			vbox.AddChild(_holdTooltipTitle);
+
+			_holdTooltipDesc = new Label
+			{
+				HorizontalAlignment = HorizontalAlignment.Center,
+				AutowrapMode = TextServer.AutowrapMode.WordSmart,
+				CustomMinimumSize = new Vector2(240f, 0f),
+				MouseFilter = Control.MouseFilterEnum.Ignore
+			};
+			_holdTooltipDesc.AddThemeFontOverride("font", BodyFont);
+			_holdTooltipDesc.AddThemeFontSizeOverride("font_size", 20);
+			_holdTooltipDesc.AddThemeColorOverride("font_color", new Color(0.92f, 0.96f, 0.95f, 0.94f));
+			vbox.AddChild(_holdTooltipDesc);
+		}
+
+		_holdTooltipTitle.Text = title;
+		bool hasDesc = !string.IsNullOrWhiteSpace(description);
+		_holdTooltipDesc.Visible = hasDesc;
+		_holdTooltipDesc.Text = description ?? string.Empty;
+		_holdTooltipBox.Visible = true;
+		_holdTooltipBox.ResetSize();
+
+		Rect2 rect = anchor.GetGlobalRect();
+		Vector2 boxSize = _holdTooltipBox.GetCombinedMinimumSize();
+		Vector2 vpSize = anchor.GetViewportRect().Size;
+
+		float x = Mathf.Clamp(rect.Position.X + (rect.Size.X - boxSize.X) * 0.5f, 16f, Mathf.Max(16f, vpSize.X - boxSize.X - 16f));
+		float y = rect.Position.Y - boxSize.Y - 12f;
+		if (y < 16f) y = rect.Position.Y + rect.Size.Y + 12f;
+		y = Mathf.Clamp(y, 16f, Mathf.Max(16f, vpSize.Y - boxSize.Y - 16f));
+
+		_holdTooltipBox.Position = new Vector2(x, y);
+		_holdTooltipBox.Modulate = new Color(1f, 1f, 1f, 0f);
+		var tw = _holdTooltipBox.CreateTween();
+		tw.TweenProperty(_holdTooltipBox, "modulate:a", 1f, 0.10f);
+	}
+
+	internal static void HideHoldTooltip()
+	{
+		if (GodotObject.IsInstanceValid(_holdTooltipBox) && _holdTooltipBox.Visible)
+		{
+			_holdTooltipBox.Visible = false;
+			_lastHoldTooltipHiddenMs = Time.GetTicksMsec();
+		}
+	}
+}
+
+internal partial class HoldTooltipTrigger : Node
+{
+	private const float HoldSeconds = 0.24f;
+	private Control _target;
+	private string _title;
+	private string _desc;
+	private bool _isSubscribed;
+	private bool _pressing;
+	private bool _shown;
+	private float _elapsed;
+	private Vector2 _startPos;
+
+	public void Configure(Control target, string title, string desc)
+	{
+		Unsubscribe();
+		_target = target;
+		_title = title;
+		_desc = desc;
+		if (IsInsideTree())
+		{
+			Subscribe();
+		}
+	}
+
+	public void UpdateText(string title, string desc)
+	{
+		_title = title;
+		_desc = desc;
+	}
+
+	public override void _EnterTree()
+	{
+		Subscribe();
+	}
+
+	public override void _Ready()
+	{
+		Subscribe();
+	}
+
+	public override void _ExitTree()
+	{
+		_pressing = false;
+		if (_shown)
+		{
+			_shown = false;
+			MobileUiHelper.HideHoldTooltip();
+		}
+		Unsubscribe();
+	}
+
+	private void Subscribe()
+	{
+		if (_isSubscribed || _target == null || !IsInstanceValid(_target)) return;
+		_target.GuiInput += OnTargetGuiInput;
+		_isSubscribed = true;
+	}
+
+	private void Unsubscribe()
+	{
+		if (!_isSubscribed) return;
+		if (_target != null && IsInstanceValid(_target))
+		{
+			_target.GuiInput -= OnTargetGuiInput;
+		}
+		_isSubscribed = false;
+	}
+
+	private void OnTargetGuiInput(InputEvent @event)
+	{
+		if (@event is InputEventMouseButton mb && mb.ButtonIndex == MouseButton.Left)
+		{
+			if (mb.Pressed) StartPress(mb.GlobalPosition);
+			else EndPress();
+		}
+		else if (@event is InputEventScreenTouch st)
+		{
+			if (st.Pressed) StartPress(st.Position);
+			else EndPress();
+		}
+	}
+
+	public override void _Input(InputEvent @event)
+	{
+		if (!_pressing) return;
+		if (@event is InputEventMouseButton mb && mb.ButtonIndex == MouseButton.Left && !mb.Pressed)
+		{
+			EndPress();
+		}
+		else if (@event is InputEventScreenTouch st && !st.Pressed)
+		{
+			EndPress();
+		}
+		else if (@event is InputEventMouseMotion mm && _startPos.DistanceTo(mm.Position) > 16f && !_shown)
+		{
+			EndPress();
+		}
+		else if (@event is InputEventScreenDrag sd && _startPos.DistanceTo(sd.Position) > 16f && !_shown)
+		{
+			EndPress();
+		}
+	}
+
+	public override void _Process(double delta)
+	{
+		if (!_pressing || _shown) return;
+		if (!IsInstanceValid(_target) || !_target.IsVisibleInTree())
+		{
+			EndPress();
+			return;
+		}
+		_elapsed += (float)delta;
+		if (_elapsed >= HoldSeconds)
+		{
+			_shown = true;
+			MobileUiHelper.HapticLight();
+			MobileUiHelper.ShowHoldTooltipFor(_target, _title, _desc);
+		}
+	}
+
+	private void StartPress(Vector2 pos)
+	{
+		_pressing = true;
+		_shown = false;
+		_elapsed = 0f;
+		_startPos = pos;
+	}
+
+	private void EndPress()
+	{
+		_pressing = false;
+		if (_shown)
+		{
+			_shown = false;
+			MobileUiHelper.HideHoldTooltip();
+		}
 	}
 }

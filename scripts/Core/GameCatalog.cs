@@ -34,6 +34,7 @@ public sealed class MapMeta
 	public string Subtitle { get; init; }
 	public string TexturePath { get; init; }
 	public string ScenePath { get; init; } = "res://scenes/gameplay/map_01_market_village.tscn";
+	public string ScenePath2v2 { get; init; } = "";
 	public Color BannerTint { get; init; } = Colors.White;
 	public Color TitleColor { get; init; } = Colors.White;
 	public bool AllowInRanked { get; init; } = true;
@@ -257,7 +258,7 @@ public static class GameCatalog
 		},
 		new()
 		{
-			Id = "item_boost_spawn", Name = "Giảm Spawn", Tag = "Chiến thuật",
+			Id = "item_boost_spawn", Name = "Gọi quân nhanh", Tag = "Chiến thuật",
 			Summary = "-45% hồi chiêu gọi quân (15s)",
 			Description = "Rút ngắn 45% thời gian chờ triển khai toàn bộ tiểu thương trong 15 giây để dồn đợt tổng công.",
 			Price = 220, Currency = CurrencyType.Gold,
@@ -275,21 +276,27 @@ public static class GameCatalog
 		}
 	};
 
+	/// <summary>
+	/// Khóa tạm thời tính năng Trang phục ở cả màn Nhân vật và Cửa hàng cho tới khi hoàn tất bộ skin riêng cho từng nhân vật.
+	/// Đổi thành false khi sẵn sàng mở bán & trang bị skin.
+	/// </summary>
+	public static readonly bool IsSkinsFeatureLocked = true;
+
 	public static readonly SkinItemMeta[] Skins =
 	{
 		new()
 		{
 			Id = "outfit_default", Name = "Áo Dài Đỏ", Tag = "Mặc định",
 			Summary = "Trang phục gốc Bà Bảy",
-			Description = "Bộ áo dài truyền thống đã mở sẵn và đồng bộ với tab Nhân vật.",
+			Description = "Bộ áo dài truyền thống đã mở sẵn và đồng bộ với mục Nhân vật.",
 			Price = 0, Currency = CurrencyType.Gold,
 			IconPath = "res://assets/sprites/icons/ao_dai.png", IconTint = Colors.White
 		},
 		new()
 		{
 			Id = "hat_pink", Name = "Nón Hoa Hồng", Tag = "Phụ kiện",
-			Summary = "Đồng bộ tab Nhân vật",
-			Description = "Chiếc nón thanh lịch dành riêng cho Bà Bảy. Mua 1 lần dùng chung ở cả hai tab.",
+			Summary = "Đồng bộ mục Nhân vật",
+			Description = "Chiếc nón thanh lịch dành riêng cho Bà Bảy. Mua 1 lần dùng chung ở cả hai mục.",
 			Price = 1500, Currency = CurrencyType.Gold,
 			IconPath = "res://assets/sprites/icons/hat_pink.png", IconTint = Colors.White
 		},
@@ -346,6 +353,7 @@ public static class GameCatalog
 			Subtitle = "Bản đồ chuẩn · Nhịp độ cân bằng",
 			TexturePath = "res://assets/sprites/ui/maps/map_cho_dau_moi.png",
 			ScenePath = "res://scenes/gameplay/map_1.tscn",
+			ScenePath2v2 = "res://scenes/gameplay/map_2v2_cho_phien.tscn",
 			BannerTint = Colors.White,
 			TitleColor = new Color(1.0f, 0.94f, 0.60f, 1f),
 			AllowInRanked = true
@@ -425,6 +433,8 @@ public static class GameCatalog
 		}
 	};
 
+	public const string Default2v2ScenePath = "res://scenes/gameplay/map_2v2_cho_phien.tscn";
+
 	public static MapMeta FindMap(string mapId)
 	{
 		if (!string.IsNullOrEmpty(mapId))
@@ -435,6 +445,18 @@ public static class GameCatalog
 			}
 		}
 		return Maps[0];
+	}
+
+	public static string GetScenePathForMode(string mapId, TeamMode mode)
+	{
+		var map = FindMap(mapId);
+		if (mode == TeamMode.Duo2v2)
+		{
+			return !string.IsNullOrWhiteSpace(map.ScenePath2v2)
+				? map.ScenePath2v2
+				: Default2v2ScenePath;
+		}
+		return map.ScenePath;
 	}
 
 	public static string GetPlayTypeShortLabel(PlayMatchType type) => type switch
@@ -543,42 +565,24 @@ public static class GameCatalog
 	{
 		new()
 		{
-			Id = "capybara",
-			Name = "Capybara",
-			CoverPath = "res://assets/sprites/stickers/packs/capybara/capybara_01.png",
+			Id = "vit_non_la",
+			Name = "Vịt Nón Lá",
+			CoverPath = "res://assets/sprites/stickers/packs/vit_non_la/vit_non_la_01.png",
 			Items = BuildStickerPackItems(
-				"capybara", "capybara",
-				"Thả tim", "Sinh nhật", "Đánh đàn", "Vui sướng",
-				"Chào nha", "Kính hồng", "Siêu ngầu", "Trà sữa",
-				"Bánh quy", "Ăn kem", "Ôm dâu", "Burger",
-				"Ngủ ngon", "Bánh kem", "Cõng ếch", "Cười tít",
-				"Mũ ếch", "Bánh donut", "Dưa hấu", "Đeo kính",
-				"Làm việc", "Đọc sách", "Xếp sách", "Anh em"
+				"vit_non_la", "vit_non_la",
+				"Xin chào", "Thả tim", "Cười tít", "Cố lên!",
+				"Ngại quá", "Quá đỉnh", "Ngủ khò", "Hết tiền"
 			)
 		},
 		new()
 		{
-			Id = "duck",
-			Name = "Vịt Vàng",
-			CoverPath = "res://assets/sprites/stickers/packs/duck/duck_01.png",
+			Id = "cu_cai_cho",
+			Name = "Bé Củ Cải",
+			CoverPath = "res://assets/sprites/stickers/packs/cu_cai_cho/cu_cai_cho_01.png",
 			Items = BuildStickerPackItems(
-				"duck", "duck",
-				"Ôm tim", "Mũ ếch", "Xin chào", "Mũ hoa cúc",
-				"Hoa tulip", "Ngủ khò", "Kính tim", "Trà sữa",
-				"Áo mưa", "Vương miện", "Quàng khăn", "Ôm gấu",
-				"Nở trứng", "Mũ cói", "Hoa cúc", "Thư giãn",
-				"Phao bơi", "Hoan hô", "Đọc sách", "Nơ hồng"
-			)
-		},
-		new()
-		{
-			Id = "pochacco",
-			Name = "Pochacco",
-			CoverPath = "res://assets/sprites/stickers/packs/pochacco/pochacco_01.png",
-			Items = BuildStickerPackItems(
-				"pochacco", "pochacco",
-				"Ngơ ngác", "Dỏng tai", "Mơ màng",
-				"Tức giận", "Tặng tim", "Toát mồ hôi"
+				"cu_cai_cho", "cu_cai_cho",
+				"Đắt hàng!", "Chiến thôi!", "Cứu tui!", "Chốt đơn!",
+				"Ngon lành!", "Hú hồn!", "Cạn lời...", "Vô địch!"
 			)
 		}
 	};
@@ -591,7 +595,7 @@ public static class GameCatalog
 		"Sẵn sàng rồi nè!",
 		"Hay quá bạn ơi!",
 		"Cố lên nào!",
-		"Thiếu 1 slot nữa!",
+		"Thiếu 1 người nữa!",
 		"Trận hay, cảm ơn nha!"
 	};
 
@@ -719,6 +723,7 @@ public static class GameCatalog
 						Subtitle = existing.Subtitle,
 						TexturePath = existing.TexturePath,
 						ScenePath = existing.ScenePath,
+						ScenePath2v2 = existing.ScenePath2v2,
 						BannerTint = existing.BannerTint,
 						TitleColor = existing.TitleColor,
 						AllowInRanked = mp.AllowInRanked,
@@ -765,6 +770,32 @@ public static class GameCatalog
 					IconTint = existing.IconTint,
 					IsConsumable = existing.IsConsumable
 				};
+			}
+		}
+
+		if (dto.Config != null)
+		{
+			var remoteIconIds = RemoteAssetCache.SyncFromBootstrap(dto.Config);
+			for (int i = 0; i < Consumables.Length; i++)
+			{
+				var existing = Consumables[i];
+				RemoteAssetCache.RegisterFallback(existing.Id, existing.IconPath);
+				if (remoteIconIds.Contains(existing.Id))
+				{
+					Consumables[i] = new ConsumableItemMeta
+					{
+						Id = existing.Id,
+						Name = existing.Name,
+						Tag = existing.Tag,
+						Summary = existing.Summary,
+						Description = existing.Description,
+						Price = existing.Price,
+						Currency = existing.Currency,
+						IconPath = RemoteAssetCache.RemotePrefix + existing.Id,
+						IconTint = Colors.White,
+						IsConsumable = existing.IsConsumable
+					};
+				}
 			}
 		}
 	}

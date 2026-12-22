@@ -16,7 +16,7 @@ public partial class DailyLoginModal : Control
 	[Signal]
 	public delegate void RewardClaimedEventHandler(int day, string rewardSummary);
 
-	private static readonly Font OrcishFont = GD.Load<Font>("res://assets/fonts/FZ-Orcish.ttf");
+	private static readonly Font OrcishFont = GD.Load<Font>("res://assets/fonts/Nunito-ExtraBold.ttf");
 	private static readonly Texture2D TexSlotNormal = GD.Load<Texture2D>("res://assets/sprites/ui/inventory_ui/slots/slot_inv_normal.png");
 	private static readonly Texture2D TexSlotSelected = GD.Load<Texture2D>("res://assets/sprites/ui/inventory_ui/slots/slot_inv_selected.png");
 	private static readonly Texture2D TexSlotMilestone = GD.Load<Texture2D>("res://assets/sprites/ui/victory_lose/summary/panels/slot_reward_box.png");
@@ -93,6 +93,7 @@ public partial class DailyLoginModal : Control
 		}
 		if (_closeBtn != null)
 		{
+			AudioManager.SuppressAutoClick(_closeBtn);
 			_closeBtn.Pressed += CloseModal;
 		}
 		if (_claimBtn != null)
@@ -173,6 +174,7 @@ public partial class DailyLoginModal : Control
 	public void CloseModal()
 	{
 		if (!Visible || _isClaiming) return;
+		AudioManager.Instance?.PlayModalCloseSfx();
 		CancelHoldPopover();
 		_todayPulseTween?.Kill();
 		_modalTween?.Kill();
@@ -818,6 +820,7 @@ public partial class DailyLoginModal : Control
 			MobileUiHelper.HapticMedium();
 			_inspectedDay = claimedDay;
 			RefreshAll($"Nhận thành công quà Ngày {claimedDay}: {rewardSummary}!", new Color(0.54f, 1f, 0.72f));
+			AudioManager.Instance?.PlaySfx("reward", -10f, 0f);
 			EmitSignal(SignalName.RewardClaimed, claimedDay, rewardSummary);
 		}
 		else

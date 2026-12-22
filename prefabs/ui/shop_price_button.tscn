@@ -1,8 +1,8 @@
 [gd_scene format=3 uid="uid://cdr7dhulrq3ux"]
 
-[ext_resource type="Texture2D" path="res://assets/sprites/ui/shop_ui/icons/icon_coin_small.png" id="1_coin"]
-[ext_resource type="Texture2D" path="res://assets/sprites/ui/shop_ui/ribbons_buttons/btn_price_gold.png" id="2_btn_gold"]
-[ext_resource type="FontFile" uid="uid://cjd25dmr5o11b" path="res://assets/fonts/FZ-Orcish.ttf" id="3_font"]
+[ext_resource type="Texture2D" uid="uid://bhpfaoskgd5o1" path="res://assets/sprites/icons/coin.png" id="1_coin"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/inventory_ui/tabs_buttons/btn_badge_teal.png" id="2_btn_gold"]
+[ext_resource type="FontFile" path="res://assets/fonts/Nunito-ExtraBold.ttf" id="3_font"]
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_pill"]
 content_margin_left = 0.0
@@ -10,33 +10,19 @@ content_margin_top = 0.0
 content_margin_right = 0.0
 content_margin_bottom = 0.0
 texture = ExtResource("2_btn_gold")
-texture_margin_left = 26.0
-texture_margin_top = 18.0
-texture_margin_right = 26.0
-texture_margin_bottom = 18.0
+texture_margin_left = 38.0
+texture_margin_top = 0.0
+texture_margin_right = 38.0
+texture_margin_bottom = 0.0
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_icon_badge"]
-content_margin_left = 4.0
-content_margin_top = 4.0
-content_margin_right = 4.0
-content_margin_bottom = 4.0
-bg_color = Color(0.16, 0.08, 0.02, 0.90)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(1, 0.93, 0.66, 0.88)
-corner_radius_top_left = 24
-corner_radius_top_right = 24
-corner_radius_bottom_right = 24
-corner_radius_bottom_left = 24
+[sub_resource type="StyleBoxEmpty" id="StyleBoxFlat_icon_badge"]
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_hit"]
 
 [node name="ShopPriceButton" type="PanelContainer" unique_id=1929524269]
-custom_minimum_size = Vector2(146, 58)
+custom_minimum_size = Vector2(150, 66)
 offset_right = 166.0
-offset_bottom = 58.0
+offset_bottom = 66.0
 size_flags_horizontal = 4
 mouse_default_cursor_shape = 2
 theme_override_styles/panel = SubResource("StyleBoxTexture_pill")
@@ -44,15 +30,15 @@ theme_override_styles/panel = SubResource("StyleBoxTexture_pill")
 [node name="InnerMargin" type="MarginContainer" parent="." unique_id=785118126]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/margin_left = 12
-theme_override_constants/margin_top = 5
-theme_override_constants/margin_right = 14
-theme_override_constants/margin_bottom = 7
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 4
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 5
 
 [node name="ContentHBox" type="HBoxContainer" parent="InnerMargin" unique_id=530130917]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 6
 alignment = 1
 
 [node name="IconBadge" type="PanelContainer" parent="InnerMargin/ContentHBox"]
@@ -63,7 +49,7 @@ mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_icon_badge")
 
 [node name="CurrencyIcon" type="TextureRect" parent="InnerMargin/ContentHBox/IconBadge" unique_id=971254769]
-custom_minimum_size = Vector2(28, 28)
+custom_minimum_size = Vector2(32, 32)
 layout_mode = 2
 size_flags_horizontal = 4
 size_flags_vertical = 4

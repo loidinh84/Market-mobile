@@ -1,7 +1,8 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/UI/FirstTimeNameModal.cs" id="1_script"]
-[ext_resource type="FontFile" uid="uid://cjd25dmr5o11b" path="res://assets/fonts/FZ-Orcish.ttf" id="2_font"]
+[ext_resource type="FontFile" path="res://assets/fonts/Nunito-ExtraBold.ttf" id="2_font"]
+[ext_resource type="FontFile" path="res://assets/fonts/Nunito-SemiBold.ttf" id="font_nunito_body"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/avarta_modal_profile/modal_ui/panel_modal_avatar_frame.png" id="3_modal_bg"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/avarta_modal_profile/modal_ui/banner_modal_title.png" id="4_title_banner"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/avarta_modal_profile/modal_ui/frame_avatar_preview.png" id="5_avatar_frame"]
@@ -69,10 +70,10 @@ corner_radius_bottom_right = 14
 corner_radius_bottom_left = 14
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_secondary_normal"]
-content_margin_left = 18.0
-content_margin_top = 8.0
-content_margin_right = 18.0
-content_margin_bottom = 10.0
+content_margin_left = 20.0
+content_margin_top = 12.0
+content_margin_right = 20.0
+content_margin_bottom = 12.0
 texture = ExtResource("7_btn_secondary")
 texture_margin_left = 32.0
 texture_margin_top = 20.0
@@ -80,10 +81,10 @@ texture_margin_right = 32.0
 texture_margin_bottom = 20.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_secondary_hover"]
-content_margin_left = 18.0
-content_margin_top = 8.0
-content_margin_right = 18.0
-content_margin_bottom = 10.0
+content_margin_left = 20.0
+content_margin_top = 12.0
+content_margin_right = 20.0
+content_margin_bottom = 12.0
 texture = ExtResource("7_btn_secondary")
 texture_margin_left = 32.0
 texture_margin_top = 20.0
@@ -92,10 +93,10 @@ texture_margin_bottom = 20.0
 modulate_color = Color(1.08, 1.08, 1.08, 1)
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_secondary_pressed"]
-content_margin_left = 18.0
-content_margin_top = 10.0
-content_margin_right = 18.0
-content_margin_bottom = 8.0
+content_margin_left = 20.0
+content_margin_top = 13.0
+content_margin_right = 20.0
+content_margin_bottom = 11.0
 texture = ExtResource("7_btn_secondary")
 texture_margin_left = 32.0
 texture_margin_top = 20.0
@@ -104,10 +105,10 @@ texture_margin_bottom = 20.0
 modulate_color = Color(0.88, 0.88, 0.88, 1)
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_confirm_normal"]
-content_margin_left = 22.0
-content_margin_top = 8.0
-content_margin_right = 22.0
-content_margin_bottom = 10.0
+content_margin_left = 24.0
+content_margin_top = 12.0
+content_margin_right = 24.0
+content_margin_bottom = 12.0
 texture = ExtResource("8_btn_confirm")
 texture_margin_left = 32.0
 texture_margin_top = 20.0
@@ -115,10 +116,10 @@ texture_margin_right = 32.0
 texture_margin_bottom = 20.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_confirm_hover"]
-content_margin_left = 22.0
-content_margin_top = 8.0
-content_margin_right = 22.0
-content_margin_bottom = 10.0
+content_margin_left = 24.0
+content_margin_top = 12.0
+content_margin_right = 24.0
+content_margin_bottom = 12.0
 texture = ExtResource("8_btn_confirm")
 texture_margin_left = 32.0
 texture_margin_top = 20.0
@@ -127,10 +128,10 @@ texture_margin_bottom = 20.0
 modulate_color = Color(1.08, 1.08, 1.08, 1)
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_confirm_pressed"]
-content_margin_left = 22.0
-content_margin_top = 10.0
-content_margin_right = 22.0
-content_margin_bottom = 8.0
+content_margin_left = 24.0
+content_margin_top = 13.0
+content_margin_right = 24.0
+content_margin_bottom = 11.0
 texture = ExtResource("8_btn_confirm")
 texture_margin_left = 32.0
 texture_margin_top = 20.0
@@ -285,7 +286,7 @@ layout_mode = 2
 theme_override_colors/font_color = Color(0.88, 0.97, 0.98, 0.96)
 theme_override_colors/font_outline_color = Color(0.02, 0.08, 0.10, 0.85)
 theme_override_constants/outline_size = 2
-theme_override_fonts/font = ExtResource("2_font")
+theme_override_fonts/font = ExtResource("font_nunito_body")
 theme_override_font_sizes/font_size = 25
 text = "Hãy đặt tên hiển thị trong game để mọi người nhận ra bạn trong trận đấu và bảng xếp hạng. Lần đặt tên đầu tiên hoàn toàn miễn phí!"
 autowrap_mode = 3
@@ -330,7 +331,7 @@ size_flags_horizontal = 3
 theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_colors/font_placeholder_color = Color(0.62, 0.78, 0.82, 0.72)
 theme_override_colors/caret_color = Color(1, 0.90, 0.48, 1)
-theme_override_fonts/font = ExtResource("2_font")
+theme_override_fonts/font = ExtResource("font_nunito_body")
 theme_override_font_sizes/font_size = 31
 theme_override_styles/normal = SubResource("StyleBoxFlat_line_edit")
 theme_override_styles/focus = SubResource("StyleBoxFlat_line_edit_focus")
@@ -359,7 +360,7 @@ layout_mode = 2
 theme_override_colors/font_color = Color(0.76, 0.94, 0.96, 0.92)
 theme_override_colors/font_outline_color = Color(0.02, 0.08, 0.10, 0.85)
 theme_override_constants/outline_size = 2
-theme_override_fonts/font = ExtResource("2_font")
+theme_override_fonts/font = ExtResource("font_nunito_body")
 theme_override_font_sizes/font_size = 25
 text = "Bạn vẫn có thể đổi tên sau này bằng Thẻ đổi tên trong Hồ sơ."
 horizontal_alignment = 1

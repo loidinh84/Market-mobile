@@ -110,6 +110,9 @@ public partial class PlayerDataManager : Node
     [Signal]
     public delegate void PushNotificationSettingChangedEventHandler(bool enabled);
 
+    [Signal]
+    public delegate void PrivacySettingsChangedEventHandler();
+
     private const string SaveFilePath = "user://save_data.json";
     private const string DefaultPlayerName = "Nguyễn Văn A";
     private const string DefaultPlayerId = "123467";
@@ -139,6 +142,7 @@ public partial class PlayerDataManager : Node
     public int EffectiveGachaPityLimit { get; private set; } = GachaPityLimit;
     public int EffectiveRankRequiredLevel { get; private set; } = RankRequiredLevel;
     public int AvatarStyleIndex { get; private set; } = 0;
+    public int AvatarFrameIndex { get; private set; } = 0;
     public int PlayerLevel { get; private set; } = 12;
     public int PlayerExp { get; private set; } = 1450;
     public int PlayerExpToNextLevel => 500 + PlayerLevel * 125;
@@ -174,6 +178,63 @@ public partial class PlayerDataManager : Node
     public bool ShowRedDotReminders { get; private set; } = true;
     public bool PushNotificationsEnabled { get; private set; } = true;
     public bool HasPromptedNotificationPermission { get; private set; } = false;
+    public bool PrivacyPublicProfile { get; private set; } = true;
+    public bool PrivacyShowMatchHistory { get; private set; } = true;
+    public bool PrivacyShowRankStats { get; private set; } = true;
+    public bool PrivacyShowCharacters { get; private set; } = true;
+    public bool PrivacyAllowFriendRequests { get; private set; } = true;
+
+    public PrivacySettingsDto GetPrivacySettingsDto() => new()
+    {
+        PublicProfile = PrivacyPublicProfile,
+        ShowMatchHistory = PrivacyShowMatchHistory,
+        ShowRankStats = PrivacyShowRankStats,
+        ShowCharacters = PrivacyShowCharacters,
+        AllowFriendRequests = PrivacyAllowFriendRequests
+    };
+
+    public void SetPrivacySettings(
+        bool publicProfile,
+        bool showMatchHistory,
+        bool showRankStats,
+        bool showCharacters,
+        bool allowFriendRequests,
+        bool syncToServer = true)
+    {
+        bool changed =
+            PrivacyPublicProfile != publicProfile ||
+            PrivacyShowMatchHistory != showMatchHistory ||
+            PrivacyShowRankStats != showRankStats ||
+            PrivacyShowCharacters != showCharacters ||
+            PrivacyAllowFriendRequests != allowFriendRequests;
+
+        PrivacyPublicProfile = publicProfile;
+        PrivacyShowMatchHistory = showMatchHistory;
+        PrivacyShowRankStats = showRankStats;
+        PrivacyShowCharacters = showCharacters;
+        PrivacyAllowFriendRequests = allowFriendRequests;
+
+        if (!changed) return;
+
+        SaveToDisk();
+        EmitSignal(SignalName.PrivacySettingsChanged);
+
+        if (syncToServer && IsOnlineSession && ApiClient.Instance != null)
+        {
+            _ = SyncPrivacySettingsToServerAsync(GetPrivacySettingsDto());
+        }
+    }
+
+    private async Task SyncPrivacySettingsToServerAsync(PrivacySettingsDto dto)
+    {
+        var api = ApiClient.Instance;
+        if (api == null) return;
+        var res = await api.UpdatePrivacySettingsAsync(dto);
+        if (!res.Success)
+        {
+            GD.PushWarning($"[PlayerDataManager] Đồng bộ quyền riêng tư thất bại: {res.Message}");
+        }
+    }
 
     public void SetShowRedDotReminders(bool enabled)
     {
@@ -222,6 +283,11 @@ public partial class PlayerDataManager : Node
             : DailyLoginCatalog.TotalDays;
 
     public bool IsRankedUnlocked => PlayerLevel >= EffectiveRankRequiredLevel;
+    public string PendingDuoRematchTeammateId { get; private set; } = string.Empty;
+    public string PendingDuoRematchTeammateName { get; private set; } = string.Empty;
+    public string PendingDuoRematchMapId { get; private set; } = string.Empty;
+    public PlayMatchType PendingDuoRematchPlayType { get; private set; } = PlayMatchType.Normal;
+
     public PlayMatchType SelectedPlayType { get; private set; } = PlayMatchType.Normal;
     public TeamMode SelectedTeamMode { get; private set; } = TeamMode.Solo1v1;
     public string SelectedMapId { get; private set; } = "map_cho_dau_moi";
@@ -309,6 +375,7 @@ public partial class PlayerDataManager : Node
         public string PlayerName { get; set; } = DefaultPlayerName;
         public string PlayerId { get; set; } = DefaultPlayerId;
         public int AvatarStyleIndex { get; set; } = 0;
+        public int AvatarFrameIndex { get; set; } = 0;
         public int PlayerLevel { get; set; } = 12;
         public int PlayerExp { get; set; } = 1450;
         public int CurrentSeasonRankIndex { get; set; } = 3;
@@ -347,6 +414,11 @@ public partial class PlayerDataManager : Node
         public bool ShowRedDotReminders { get; set; } = true;
         public bool PushNotificationsEnabled { get; set; } = true;
         public bool HasPromptedNotificationPermission { get; set; } = false;
+        public bool PrivacyPublicProfile { get; set; } = true;
+        public bool PrivacyShowMatchHistory { get; set; } = true;
+        public bool PrivacyShowRankStats { get; set; } = true;
+        public bool PrivacyShowCharacters { get; set; } = true;
+        public bool PrivacyAllowFriendRequests { get; set; } = true;
         public Dictionary<string, int> Items { get; set; } = new();
         public List<string> RecentItems { get; set; } = new();
         public List<string> UnlockedExtraSkins { get; set; } = new();
@@ -483,11 +555,40 @@ public partial class PlayerDataManager : Node
         }
     }
 
+    public void QueueDuoRematch(string teammateId, string teammateName, string mapId, PlayMatchType playType)
+    {
+        PendingDuoRematchTeammateId = teammateId?.Trim() ?? string.Empty;
+        PendingDuoRematchTeammateName = teammateName?.Trim() ?? string.Empty;
+        PendingDuoRematchMapId = mapId?.Trim() ?? string.Empty;
+        PendingDuoRematchPlayType = playType;
+    }
+
+    public bool TryConsumeDuoRematch(out string teammateId, out string teammateName, out string mapId, out PlayMatchType playType)
+    {
+        teammateId = PendingDuoRematchTeammateId;
+        teammateName = PendingDuoRematchTeammateName;
+        mapId = PendingDuoRematchMapId;
+        playType = PendingDuoRematchPlayType;
+        ClearDuoRematch();
+        return !string.IsNullOrWhiteSpace(teammateId);
+    }
+
+    private void ClearDuoRematch()
+    {
+        PendingDuoRematchTeammateId = string.Empty;
+        PendingDuoRematchTeammateName = string.Empty;
+        PendingDuoRematchMapId = string.Empty;
+        PendingDuoRematchPlayType = PlayMatchType.Normal;
+    }
+
     private void InitializeDefaults()
     {
         PlayerName = DefaultPlayerName;
         PlayerId = DefaultPlayerId;
         AvatarStyleIndex = 0;
+        AvatarFrameIndex = 0;
+        PlayerAvatarFrameCatalog.SetDynamicUnlockedFrames(Array.Empty<int>());
+        ClearDuoRematch();
         PlayerLevel = 12;
         PlayerExp = 1450;
         CurrentSeasonRankIndex = 3;
@@ -522,6 +623,11 @@ public partial class PlayerDataManager : Node
         CustomStartingWhiteRadish = 0;
         CustomAllowConsumables = true;
         CustomIsPrivate = false;
+        PrivacyPublicProfile = true;
+        PrivacyShowMatchHistory = true;
+        PrivacyShowRankStats = true;
+        PrivacyShowCharacters = true;
+        PrivacyAllowFriendRequests = true;
         _itemQuantities.Clear();
         _itemQuantities["gift_tan_thu"] = 1;
         _itemQuantities["gift_loc_cho"] = 1;
@@ -546,8 +652,8 @@ public partial class PlayerDataManager : Node
     {
         new CharacterProfile { Id = 0, Name = "Bà Bảy", Role = "Cận chiến", Damage = 15, Health = 250, Defense = 20, Price = 0, IsUnlocked = true, Tint = Colors.White, RedRadishCost = 3, WhiteRadishCost = 0, DeployCooldownSeconds = 2.0f },
         new CharacterProfile { Id = 1, Name = "Chú Tư Bán Cá", Role = "Đỡ đòn", Damage = 10, Health = 420, Defense = 40, Price = 2500, Currency = CurrencyType.Gold, AltPrice = 200, AltCurrency = CurrencyType.Rau, IsUnlocked = false, Tint = new Color(0.9f, 0.95f, 1.0f), RedRadishCost = 0, WhiteRadishCost = 2, DeployCooldownSeconds = 3.5f },
-        new CharacterProfile { Id = 2, Name = "Bé Ba Bán Hoa", Role = "Xạ thủ", Damage = 35, Health = 180, Defense = 15, Price = 5000, Currency = CurrencyType.Gold, IsUnlocked = false, Tint = new Color(1.0f, 0.9f, 0.95f), RedRadishCost = 3, WhiteRadishCost = 2, DeployCooldownSeconds = 5.0f },
-        new CharacterProfile { Id = 3, Name = "Cậu Năm Shipper", Role = "Sát thủ", Damage = 45, Health = 210, Defense = 10, Price = 500, Currency = CurrencyType.Rau, IsUnlocked = false, Tint = new Color(0.95f, 1.0f, 0.9f), RedRadishCost = 4, WhiteRadishCost = 3, DeployCooldownSeconds = 6.0f },
+        new CharacterProfile { Id = 2, Name = "Bé Ba Bán Hoa", Role = "Xạ thủ", Damage = 35, Health = 180, Defense = 15, Price = 5000, Currency = CurrencyType.Gold, IsUnlocked = false, Tint = Colors.White, RedRadishCost = 3, WhiteRadishCost = 2, DeployCooldownSeconds = 5.0f },
+        new CharacterProfile { Id = 3, Name = "Cậu Năm Shipper", Role = "Sát thủ", Damage = 45, Health = 210, Defense = 10, Price = 500, Currency = CurrencyType.Rau, IsUnlocked = false, Tint = Colors.White, RedRadishCost = 4, WhiteRadishCost = 3, DeployCooldownSeconds = 6.0f },
         new CharacterProfile { Id = 4, Name = "Tý Chuột", Role = "Cướp bóc", Damage = 18, Health = 175, Defense = 10, Price = 3500, Currency = CurrencyType.Gold, AltPrice = 250, AltCurrency = CurrencyType.Rau, IsUnlocked = false, Tint = Colors.White, RedRadishCost = 2, WhiteRadishCost = 2, DeployCooldownSeconds = 7.5f },
         new CharacterProfile { Id = 5, Name = "Ông Chín Bán Kem", Role = "Khống chế", Damage = 22, Health = 230, Defense = 18, Price = 4200, Currency = CurrencyType.Gold, AltPrice = 300, AltCurrency = CurrencyType.Rau, IsUnlocked = false, Tint = Colors.White, RedRadishCost = 2, WhiteRadishCost = 3, DeployCooldownSeconds = 5.5f },
     };
@@ -573,6 +679,15 @@ public partial class PlayerDataManager : Node
         else Coins += amount;
 
         EmitSignal(SignalName.CurrenciesChanged, Coins, Rau);
+        SaveToDisk();
+    }
+
+    public void AddGachaTickets(int count)
+    {
+        if (count <= 0) return;
+        GachaTickets += count;
+        EmitSignal(SignalName.GachaStateChanged, GachaTickets, GachaPityCount);
+        EmitSignal(SignalName.InventoryChanged);
         SaveToDisk();
     }
 
@@ -1476,18 +1591,43 @@ public partial class PlayerDataManager : Node
         return true;
     }
 
+    public void UnlockAvatarFramesFromServer(IEnumerable<int> frameIndices)
+    {
+        if (frameIndices == null) return;
+        foreach (int index in frameIndices)
+        {
+            PlayerAvatarFrameCatalog.UnlockDynamicFrame(index);
+        }
+    }
+
     public void SetAvatarStyle(int styleIndex)
     {
-        int clamped = PlayerAvatarCatalog.ClampIndex(styleIndex);
-        if (AvatarStyleIndex == clamped) return;
+        SetAvatarAndFrame(styleIndex, AvatarFrameIndex);
+    }
 
-        AvatarStyleIndex = clamped;
+    public void SetAvatarFrame(int frameIndex)
+    {
+        SetAvatarAndFrame(AvatarStyleIndex, frameIndex);
+    }
+
+    public void SetAvatarAndFrame(int styleIndex, int frameIndex)
+    {
+        int clampedStyle = PlayerAvatarCatalog.ClampIndex(styleIndex);
+        int clampedFrame = PlayerAvatarFrameCatalog.ClampIndex(frameIndex);
+        if (!PlayerAvatarFrameCatalog.IsUnlocked(clampedFrame))
+        {
+            clampedFrame = PlayerAvatarFrameCatalog.IsUnlocked(AvatarFrameIndex) ? AvatarFrameIndex : 0;
+        }
+        if (AvatarStyleIndex == clampedStyle && AvatarFrameIndex == clampedFrame) return;
+
+        AvatarStyleIndex = clampedStyle;
+        AvatarFrameIndex = clampedFrame;
         SaveToDisk();
         EmitSignal(SignalName.ProfileChanged, PlayerName, AvatarStyleIndex);
 
         if (IsOnlineSession && ApiClient.Instance != null)
         {
-            _ = ApiClient.Instance.UpdateAvatarAsync(clamped);
+            _ = ApiClient.Instance.UpdateAvatarAsync(clampedStyle, clampedFrame);
         }
     }
 
@@ -2291,7 +2431,7 @@ public partial class PlayerDataManager : Node
                 if (r == null) continue;
                 GachaRarity rarity = ParseGachaRarity(r.Rarity);
                 string type = (r.RewardType ?? string.Empty).Trim().ToLowerInvariant();
-                string noteSuffix = r.TriggeredPity ? " · Bảo hiểm Pity!" : string.Empty;
+                string noteSuffix = r.TriggeredPity ? " · Đảm bảo mốc hiếm!" : string.Empty;
 
                 if (type == "coins")
                 {
@@ -2813,6 +2953,9 @@ public partial class PlayerDataManager : Node
                 LastMatchSummary.RauDelta = dto.Rewards.RauDelta;
                 LastMatchSummary.ExpDelta = dto.Rewards.ExpDelta;
                 LastMatchSummary.RpDelta = dto.Rewards.RpDelta;
+                LastMatchSummary.PartyBonusApplied = dto.Rewards.PartyBonusApplied;
+                LastMatchSummary.PartyBonusCoins = Mathf.Max(0, dto.Rewards.PartyBonusCoins);
+                LastMatchSummary.PartyBonusExp = Mathf.Max(0, dto.Rewards.PartyBonusExp);
                 if (LastMatchSummary.SelfRow != null)
                 {
                     LastMatchSummary.SelfRow.RankPointsDelta = dto.Rewards.RpDelta;
@@ -2855,6 +2998,7 @@ public partial class PlayerDataManager : Node
         PlayerId = !string.IsNullOrWhiteSpace(p.PlayerCode) ? p.PlayerCode.Trim() : DefaultPlayerId;
         PlayerName = !string.IsNullOrWhiteSpace(p.DisplayName) ? p.DisplayName.Trim() : DefaultPlayerName;
         AvatarStyleIndex = PlayerAvatarCatalog.ClampIndex(p.AvatarStyleIndex);
+        AvatarFrameIndex = PlayerAvatarFrameCatalog.ClampIndex(p.AvatarFrameIndex);
         PlayerLevel = Mathf.Max(1, p.Level);
         PlayerExp = Mathf.Max(0, p.Exp);
         Coins = (int)Math.Clamp(p.Coins, 0L, int.MaxValue);
@@ -2973,6 +3117,8 @@ public partial class PlayerDataManager : Node
 
         // Đồng bộ quà nhận một lần từ server
         _redeemedGiftcodes.Clear();
+        const string framePrefix = "avatar_frame_unlock:";
+        var unlockedFrames = new List<int>();
         if (dto.OneTimeClaims != null)
         {
             var claims = new HashSet<string>(dto.OneTimeClaims, StringComparer.OrdinalIgnoreCase);
@@ -2984,12 +3130,20 @@ public partial class PlayerDataManager : Node
 
             foreach (string key in claims)
             {
-                if (key.StartsWith("giftcode:", StringComparison.OrdinalIgnoreCase) && key.Length > 9)
+                if (string.IsNullOrWhiteSpace(key)) continue;
+                if (key.StartsWith(framePrefix, StringComparison.OrdinalIgnoreCase)
+                    && int.TryParse(key.AsSpan(framePrefix.Length), out int frameIndex))
+                {
+                    unlockedFrames.Add(frameIndex);
+                }
+                else if (key.StartsWith("giftcode:", StringComparison.OrdinalIgnoreCase) && key.Length > 9)
                 {
                     _redeemedGiftcodes.Add(key.Substring(9).Trim().ToUpperInvariant());
                 }
             }
         }
+
+        PlayerAvatarFrameCatalog.SetDynamicUnlockedFrames(unlockedFrames);
 
         // Đồng bộ trạng thái đặt tên lần đầu & điểm danh 14 ngày từ server
         NeedsInitialNameSetup = dto.NeedsInitialNameSetup || PendingInitialNameSetup;
@@ -3009,6 +3163,15 @@ public partial class PlayerDataManager : Node
             }
         }
 
+        if (dto.PrivacySettings != null)
+        {
+            PrivacyPublicProfile = dto.PrivacySettings.PublicProfile;
+            PrivacyShowMatchHistory = dto.PrivacySettings.ShowMatchHistory;
+            PrivacyShowRankStats = dto.PrivacySettings.ShowRankStats;
+            PrivacyShowCharacters = dto.PrivacySettings.ShowCharacters;
+            PrivacyAllowFriendRequests = dto.PrivacySettings.AllowFriendRequests;
+        }
+
         SaveToDisk();
         EmitSignal(SignalName.CurrenciesChanged, Coins, Rau);
         EmitSignal(SignalName.SelectedCharacterChanged, SelectedCharacterIndex);
@@ -3018,6 +3181,7 @@ public partial class PlayerDataManager : Node
         EmitSignal(SignalName.ProfileChanged, PlayerName, AvatarStyleIndex);
         EmitSignal(SignalName.SeasonRewardsChanged);
         EmitSignal(SignalName.DailyLoginChanged, DailyLoginClaimedDays, CanClaimDailyLoginToday);
+        EmitSignal(SignalName.PrivacySettingsChanged);
     }
 
     public void SaveToDisk()
@@ -3029,6 +3193,7 @@ public partial class PlayerDataManager : Node
                 PlayerName = PlayerName,
                 PlayerId = PlayerId,
                 AvatarStyleIndex = AvatarStyleIndex,
+                AvatarFrameIndex = AvatarFrameIndex,
                 PlayerLevel = PlayerLevel,
                 PlayerExp = PlayerExp,
                 CurrentSeasonRankIndex = CurrentSeasonRankIndex,
@@ -3067,6 +3232,11 @@ public partial class PlayerDataManager : Node
                 ShowRedDotReminders = ShowRedDotReminders,
                 PushNotificationsEnabled = PushNotificationsEnabled,
                 HasPromptedNotificationPermission = HasPromptedNotificationPermission,
+                PrivacyPublicProfile = PrivacyPublicProfile,
+                PrivacyShowMatchHistory = PrivacyShowMatchHistory,
+                PrivacyShowRankStats = PrivacyShowRankStats,
+                PrivacyShowCharacters = PrivacyShowCharacters,
+                PrivacyAllowFriendRequests = PrivacyAllowFriendRequests,
                 Items = new Dictionary<string, int>(_itemQuantities),
                 RecentItems = new List<string>(_recentItemIds),
                 UnlockedExtraSkins = new List<string>(_unlockedExtraSkins),
@@ -3127,6 +3297,7 @@ public partial class PlayerDataManager : Node
                 PlayerId = dto.PlayerId.Trim();
             }
             AvatarStyleIndex = PlayerAvatarCatalog.ClampIndex(dto.AvatarStyleIndex);
+            AvatarFrameIndex = PlayerAvatarFrameCatalog.ClampIndex(dto.AvatarFrameIndex);
             PlayerLevel = Mathf.Max(1, dto.PlayerLevel);
             PlayerExp = Mathf.Max(0, dto.PlayerExp);
             CurrentSeasonRankIndex = Mathf.Clamp(dto.CurrentSeasonRankIndex, 0, 6);
@@ -3186,6 +3357,11 @@ public partial class PlayerDataManager : Node
             ShowRedDotReminders = dto.ShowRedDotReminders;
             PushNotificationsEnabled = dto.PushNotificationsEnabled;
             HasPromptedNotificationPermission = dto.HasPromptedNotificationPermission;
+            PrivacyPublicProfile = dto.PrivacyPublicProfile;
+            PrivacyShowMatchHistory = dto.PrivacyShowMatchHistory;
+            PrivacyShowRankStats = dto.PrivacyShowRankStats;
+            PrivacyShowCharacters = dto.PrivacyShowCharacters;
+            PrivacyAllowFriendRequests = dto.PrivacyAllowFriendRequests;
 
             _itemQuantities.Clear();
             if (dto.Items != null)

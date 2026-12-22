@@ -79,6 +79,7 @@ public partial class LoginScreen : Control
 
 	public override void _Ready()
 	{
+		AudioManager.Instance?.PlayBgm("lobby");
 		_isMobile = OS.HasFeature("android") || OS.HasFeature("ios") || OS.HasFeature("mobile");
 
 		_centerContainer = GetNode<CenterContainer>("CenterContainer");
@@ -216,7 +217,7 @@ public partial class LoginScreen : Control
 				MobileUiHelper.HapticLight();
 				if (_statusLabel != null)
 				{
-					_statusLabel.Text = "Bấm Back lần nữa để thoát game";
+					_statusLabel.Text = "Bấm Quay lại lần nữa để thoát game";
 					_statusLabel.AddThemeColorOverride("font_color", new Color(1f, 0.90f, 0.56f, 1f));
 				}
 			}
@@ -1130,7 +1131,7 @@ public partial class LoginScreen : Control
 		var api = GetApiClient();
 		if (api == null)
 		{
-			ShowStatus("Lỗi khởi tạo ApiClient!", ColorError);
+			ShowStatus("Không thể khởi động kết nối, vui lòng mở lại game!", ColorError);
 			return;
 		}
 
@@ -1296,7 +1297,7 @@ public partial class LoginScreen : Control
 		var api = GetApiClient();
 		if (api == null)
 		{
-			ShowStatus("Lỗi khởi tạo ApiClient!", ColorError);
+			ShowStatus("Không thể khởi động kết nối, vui lòng mở lại game!", ColorError);
 			return;
 		}
 
@@ -1349,7 +1350,7 @@ public partial class LoginScreen : Control
 		var api = GetApiClient();
 		if (api == null)
 		{
-			ShowStatus("Lỗi khởi tạo ApiClient!", ColorError);
+			ShowStatus("Không thể khởi động kết nối, vui lòng mở lại game!", ColorError);
 			return;
 		}
 
@@ -1388,7 +1389,7 @@ public partial class LoginScreen : Control
 			return "Không kết nối được máy chủ! Bấm 'Máy chủ ⚙' góc trên phải để kiểm tra hoặc đổi địa chỉ.";
 		}
 		return string.IsNullOrWhiteSpace(fallbackMessage)
-			? "Không kết nối được tới máy chủ! Vui lòng kiểm tra Internet và thử lại."
+			? "Không kết nối được mạng! Kiểm tra Wi-Fi/4G rồi thử lại nhé."
 			: fallbackMessage;
 	}
 

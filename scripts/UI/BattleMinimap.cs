@@ -32,6 +32,51 @@ public partial class BattleMinimap : Control
 	private float _pingTimer = 0f;
 	private const float PingDuration = 0.36f;
 
+	private const float TacticalDuration = 3.2f;
+	private readonly List<(Vector2 World, Color Tint, float Age)> _signals = new(4);
+	private Vector2[] _topLane, _bottomLane;
+
+	public void ConfigureDualLanes(Curve2D topCurve, Curve2D bottomCurve)
+	{
+		_topLane = _bottomLane = null;
+		if (topCurve is { PointCount: >= 2 } && bottomCurve is { PointCount: >= 2 } &&
+			topCurve.GetBakedLength() > 0f && bottomCurve.GetBakedLength() > 0f)
+		{
+			_topLane = topCurve.Tessellate();
+			_bottomLane = bottomCurve.Tessellate();
+		}
+		QueueRedraw();
+	}
+
+	private void DrawLane(Vector2[] points)
+	{
+		Span<Vector2> path = points.Length <= 256 ? stackalloc Vector2[points.Length] : new Vector2[points.Length];
+		for (int i = 0; i < points.Length; i++) path[i] = WorldToMini(points[i]);
+		DrawPolyline(path, new Color("96522c"), 13f, true);
+		DrawPolyline(path, new Color("edbe71"), 9f, true);
+	}
+
+	internal static Color PingColor(string pingType) => pingType switch
+	{
+		"push_top" => new Color("62caff"),
+		"push_bottom" => new Color("40ffbf"),
+		"defend_base" => new Color("ff7043"),
+		_ => new Color("ffdf24")
+	};
+
+	public void ShowTacticalPing(string pingType, Vector2 worldPos)
+	{
+		if (_signals.Count == 4) _signals.RemoveAt(0);
+		_signals.Add((worldPos, PingColor(pingType), 0f));
+		QueueRedraw();
+	}
+
+	internal void ResetTeamOverlay()
+	{
+		_signals.Clear();
+		ConfigureDualLanes(null, null);
+	}
+
 	public override void _Ready()
 	{
 		MouseFilter = MouseFilterEnum.Stop;
@@ -40,6 +85,17 @@ public partial class BattleMinimap : Control
 
 	public override void _Process(double delta)
 	{
+		if (_signals.Count > 0)
+		{
+			for (int i = _signals.Count - 1; i >= 0; i--)
+			{
+				var signal = _signals[i];
+				signal.Age += (float)delta;
+				if (signal.Age >= TacticalDuration) _signals.RemoveAt(i);
+				else _signals[i] = signal;
+			}
+			QueueRedraw();
+		}
 		if (_pingTimer > 0f)
 		{
 			_pingTimer = Mathf.Max(0f, _pingTimer - (float)delta);
@@ -168,13 +224,21 @@ public partial class BattleMinimap : Control
 		DrawRect(islandRect, new Color(0.38f, 0.68f, 0.30f, 1f), filled: true);
 		DrawRect(islandRect, new Color(0.78f, 0.68f, 0.44f, 0.85f), filled: false, width: 2f);
 
-		// 3. Con đường đất giao tranh ngang giữa đảo + ngã tư giữa
-		float roadY = WorldToMini(new Vector2(_midFlagPos.X, _midFlagPos.Y)).Y;
-		float roadH = Mathf.Max(18f, Size.Y * 0.18f);
-		var roadRect = new Rect2(Size.X * 0.06f, roadY - roadH * 0.5f, Size.X * 0.88f, roadH);
-		DrawRect(roadRect, new Color(0.86f, 0.72f, 0.48f, 1f), filled: true);
-		var plazaRect = new Rect2(Size.X * 0.36f, Size.Y * 0.16f, Size.X * 0.28f, Size.Y * 0.68f);
-		DrawRect(plazaRect, new Color(0.86f, 0.72f, 0.48f, 0.92f), filled: true);
+		if (_topLane != null && _bottomLane != null)
+		{
+			DrawLane(_topLane);
+			DrawLane(_bottomLane);
+		}
+		else
+		{
+			// 3. Con đường đất giao tranh ngang giữa đảo + ngã tư giữa
+			float roadY = WorldToMini(new Vector2(_midFlagPos.X, _midFlagPos.Y)).Y;
+			float roadH = Mathf.Max(18f, Size.Y * 0.18f);
+			var roadRect = new Rect2(Size.X * 0.06f, roadY - roadH * 0.5f, Size.X * 0.88f, roadH);
+			DrawRect(roadRect, new Color(0.86f, 0.72f, 0.48f, 1f), filled: true);
+			var plazaRect = new Rect2(Size.X * 0.36f, Size.Y * 0.16f, Size.X * 0.28f, Size.Y * 0.68f);
+			DrawRect(plazaRect, new Color(0.86f, 0.72f, 0.48f, 0.92f), filled: true);
+		}
 
 		// 4. Điểm Cờ Sạp Trung Tâm ở giữa đường
 		Vector2 midPt = WorldToMini(_midFlagPos);
@@ -212,6 +276,15 @@ public partial class BattleMinimap : Control
 		Rect2 camRect = new Rect2(camTL, (camBR - camTL).Max(new Vector2(12f, 10f)));
 		DrawRect(camRect, new Color(1f, 0.92f, 0.42f, 0.16f), filled: true);
 		DrawRect(camRect, new Color(1f, 0.94f, 0.50f, 0.98f), filled: false, width: 2.6f);
+
+		foreach (var signal in _signals)
+		{
+			Vector2 center = WorldToMini(signal.World);
+			float phase = signal.Age / 0.8f % 1f;
+			DrawArc(center, 7f + 23f * phase, 0, Mathf.Tau, 32, new Color(signal.Tint, 1f - phase), 3f, true);
+			DrawCircle(center, 6f, new Color("422218"));
+			DrawCircle(center, 4.5f, signal.Tint);
+		}
 
 		// 8. Vòng sáng phản hồi tại vị trí người chơi vừa chạm
 		if (_pingTimer > 0f)
