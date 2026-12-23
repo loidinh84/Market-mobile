@@ -33,10 +33,21 @@ public partial class MatchSummaryScreen : Control
 	private Label _titleLabel;
 	private Label _subtitleLabel;
 
+	private ScrollContainer _mainContentScroll;
 	private VBoxContainer _mainContent;
 	private Control _tableHeaderBar;
 	private VBoxContainer _rowsVBox;
 	private Control _bottomCardsRow;
+	private PanelContainer _rankCard;
+	private PanelContainer _rewardsCard;
+	private VBoxContainer _rankVBox;
+	private Control _rankInfoRow;
+	private Label _rankSectionTitle;
+	private Control _slotsRow;
+	private StyleBox _styleBottomCardNormal;
+	private StyleBox _styleBottomCardCompact;
+	private StyleBox _styleRewardSlotNormal;
+	private StyleBox _styleRewardSlotCompact;
 	private Action _applySafeAreaAction;
 	private bool _isCompactSummaryLayout = false;
 
@@ -79,6 +90,7 @@ public partial class MatchSummaryScreen : Control
 	private Action _onHistoryBackCallback;
 	private readonly HashSet<string> _likedPlayerKeys = new(StringComparer.OrdinalIgnoreCase);
 	private readonly HashSet<string> _friendRequestedPlayerKeys = new(StringComparer.OrdinalIgnoreCase);
+	private readonly HashSet<string> _reportedPlayerKeys = new(StringComparer.OrdinalIgnoreCase);
 	private string _likedMatchId = string.Empty;
 
 	/// <summary>
@@ -142,62 +154,65 @@ public partial class MatchSummaryScreen : Control
 		UIButtonHelper.AttachToAllButtons(this);
 
 		var headerBanner = GetNodeOrNull<Control>("HeaderBanner");
-		var mainContent = GetNodeOrNull<Control>("MainContent");
 		var actionsRow = GetNodeOrNull<Control>("ActionsRow");
+		WrapMainContentInScroll();
+
 		float baseHeaderLeft = headerBanner?.OffsetLeft ?? 0f;
-		float baseHeaderRight = headerBanner?.OffsetRight ?? 776f;
-		float baseHeaderTop = headerBanner?.OffsetTop ?? 26f;
-		float baseHeaderBottom = headerBanner?.OffsetBottom ?? 204f;
-		float baseMainLeft = mainContent?.OffsetLeft ?? 224f;
-		float baseMainRight = mainContent?.OffsetRight ?? -224f;
-		float baseMainTop = mainContent?.OffsetTop ?? 242f;
-		float baseMainBottom = mainContent?.OffsetBottom ?? -132f;
-		float baseActionsLeft = actionsRow?.OffsetLeft ?? -824f;
-		float baseActionsRight = actionsRow?.OffsetRight ?? -224f;
-		float baseActionsTop = actionsRow?.OffsetTop ?? -120f;
-		float baseActionsBottom = actionsRow?.OffsetBottom ?? -26f;
+		float baseHeaderRight = headerBanner?.OffsetRight ?? 1020f;
+		float baseHeaderTop = headerBanner?.OffsetTop ?? 24f;
+		float baseHeaderBottom = headerBanner?.OffsetBottom ?? 198f;
+		const float baseMainLeft = 84f;
+		const float baseMainRight = -84f;
+		const float baseMainTop = 216f;
+		const float baseMainBottom = -114f;
+		float baseActionsLeft = actionsRow?.OffsetLeft ?? -840f;
+		const float baseActionsRight = -84f;
+		float baseActionsTop = actionsRow?.OffsetTop ?? -104f;
+		float baseActionsBottom = actionsRow?.OffsetBottom ?? -16f;
 
 		void ApplySummarySafeArea()
 		{
 			if (!IsInstanceValid(this) || !IsInsideTree()) return;
 			Vector4 safe = MarketMobile.Utils.MobileUiHelper.GetSafeAreaMargins(this);
 			float headerLeftExtra = MarketMobile.Utils.MobileUiHelper.ComputeExtraInset(safe.X, builtInMargin: 28f, extraGap: 8f, maxExtra: 90f);
-			float topExtra = MarketMobile.Utils.MobileUiHelper.ComputeExtraInset(safe.Y, builtInMargin: 26f, extraGap: 4f, maxExtra: 20f);
-			float bottomExtra = MarketMobile.Utils.MobileUiHelper.ComputeExtraInset(safe.W, builtInMargin: 26f, extraGap: 6f, maxExtra: 32f);
-			float sideLeftExtra = MarketMobile.Utils.MobileUiHelper.ComputeExtraInset(safe.X, builtInMargin: 180f, extraGap: 6f, maxExtra: 54f);
-			float sideRightExtra = MarketMobile.Utils.MobileUiHelper.ComputeExtraInset(safe.Z, builtInMargin: 180f, extraGap: 6f, maxExtra: 54f);
+			float topExtra = MarketMobile.Utils.MobileUiHelper.ComputeExtraInset(safe.Y, builtInMargin: 20f, extraGap: 4f, maxExtra: 20f);
+			float bottomExtra = MarketMobile.Utils.MobileUiHelper.ComputeExtraInset(safe.W, builtInMargin: 18f, extraGap: 6f, maxExtra: 32f);
+			float sideLeftExtra = MarketMobile.Utils.MobileUiHelper.ComputeExtraInset(safe.X, builtInMargin: 84f, extraGap: 6f, maxExtra: 64f);
+			float sideRightExtra = MarketMobile.Utils.MobileUiHelper.ComputeExtraInset(safe.Z, builtInMargin: 84f, extraGap: 6f, maxExtra: 64f);
 
-			float compactHeaderShift = _isCompactSummaryLayout ? -14f : 0f;
-			float effectiveMainTop = (_isCompactSummaryLayout ? 190f : baseMainTop) + topExtra;
-			float effectiveMainBottom = (_isCompactSummaryLayout ? -114f : baseMainBottom) - bottomExtra;
+			float effectiveHeaderTop = (_isCompactSummaryLayout ? 12f : baseHeaderTop) + topExtra;
+			float effectiveHeaderBottom = (_isCompactSummaryLayout ? 142f : baseHeaderBottom) + topExtra;
+			float effectiveMainTop = (_isCompactSummaryLayout ? 154f : baseMainTop) + topExtra;
+			float effectiveMainBottom = (_isCompactSummaryLayout ? -108f : baseMainBottom) - bottomExtra;
 
 			if (headerBanner != null && IsInstanceValid(headerBanner))
 			{
 				headerBanner.OffsetLeft = baseHeaderLeft + headerLeftExtra;
-				headerBanner.OffsetRight = baseHeaderRight + headerLeftExtra;
-				headerBanner.OffsetTop = baseHeaderTop + topExtra + compactHeaderShift;
-				headerBanner.OffsetBottom = baseHeaderBottom + topExtra + compactHeaderShift;
+				headerBanner.OffsetRight = (_isCompactSummaryLayout ? 860f : baseHeaderRight) + headerLeftExtra;
+				headerBanner.OffsetTop = effectiveHeaderTop;
+				headerBanner.OffsetBottom = effectiveHeaderBottom;
 			}
-			if (mainContent != null && IsInstanceValid(mainContent))
+			Control contentContainer = (Control)_mainContentScroll ?? _mainContent;
+			if (contentContainer != null && IsInstanceValid(contentContainer))
 			{
-				mainContent.OffsetLeft = baseMainLeft + sideLeftExtra;
-				mainContent.OffsetRight = baseMainRight - sideRightExtra;
-				mainContent.OffsetTop = effectiveMainTop;
-				mainContent.OffsetBottom = effectiveMainBottom;
+				contentContainer.OffsetLeft = baseMainLeft + sideLeftExtra;
+				contentContainer.OffsetRight = baseMainRight - sideRightExtra;
+				contentContainer.OffsetTop = effectiveMainTop;
+				contentContainer.OffsetBottom = effectiveMainBottom;
 			}
 			if (actionsRow != null && IsInstanceValid(actionsRow))
 			{
 				actionsRow.OffsetLeft = baseActionsLeft - sideRightExtra;
 				actionsRow.OffsetRight = baseActionsRight - sideRightExtra;
-				actionsRow.OffsetTop = (_isCompactSummaryLayout ? -104f : baseActionsTop) - bottomExtra;
-				actionsRow.OffsetBottom = (_isCompactSummaryLayout ? -16f : baseActionsBottom) - bottomExtra;
+				actionsRow.OffsetTop = (_isCompactSummaryLayout ? -94f : baseActionsTop) - bottomExtra;
+				actionsRow.OffsetBottom = (_isCompactSummaryLayout ? -12f : baseActionsBottom) - bottomExtra;
 			}
 			if (_matchStatusStrip != null && IsInstanceValid(_matchStatusStrip))
 			{
-				_matchStatusStrip.OffsetLeft = -(740f + sideRightExtra);
-				_matchStatusStrip.OffsetRight = -(184f + sideRightExtra);
-				_matchStatusStrip.OffsetTop = (_isCompactSummaryLayout ? 54f : 70f) + topExtra;
-				_matchStatusStrip.OffsetBottom = (_isCompactSummaryLayout ? 148f : 166f) + topExtra;
+				_matchStatusStrip.OffsetLeft = -(680f + sideRightExtra);
+				_matchStatusStrip.OffsetRight = -(84f + sideRightExtra);
+				_matchStatusStrip.OffsetTop = (_isCompactSummaryLayout ? 28f : 62f) + topExtra;
+				_matchStatusStrip.OffsetBottom = (_isCompactSummaryLayout ? 128f : 162f) + topExtra;
 			}
 		}
 		_applySafeAreaAction = ApplySummarySafeArea;
@@ -245,10 +260,87 @@ public partial class MatchSummaryScreen : Control
 		_styleRowDefeatNormal = CreateRowStyle(SummaryBase + "panels/row_player_defeat_normal.png");
 		_styleRowDefeatSelf = CreateRowStyle(SummaryBase + "panels/row_player_defeat_self.png");
 
-		_styleRowMvpCompact = CreateRowStyle(SummaryBase + "panels/row_player_mvp.png", padV: 6f);
-		_styleRowNormalCompact = CreateRowStyle(SummaryBase + "panels/row_player_normal.png", padV: 6f);
-		_styleRowDefeatNormalCompact = CreateRowStyle(SummaryBase + "panels/row_player_defeat_normal.png", padV: 6f);
-		_styleRowDefeatSelfCompact = CreateRowStyle(SummaryBase + "panels/row_player_defeat_self.png", padV: 6f);
+		_styleRowMvpCompact = CreateRowStyle(SummaryBase + "panels/row_player_mvp.png", padV: 9f);
+		_styleRowNormalCompact = CreateRowStyle(SummaryBase + "panels/row_player_normal.png", padV: 9f);
+		_styleRowDefeatNormalCompact = CreateRowStyle(SummaryBase + "panels/row_player_defeat_normal.png", padV: 9f);
+		_styleRowDefeatSelfCompact = CreateRowStyle(SummaryBase + "panels/row_player_defeat_self.png", padV: 9f);
+
+		// Dùng StyleBoxFlat sắc nét (viền mỏng đồng tone với HeaderBar) thay cho 9-slice viền dày bị mờ mipmap & nén méo
+		static StyleBoxFlat MakeBottomCardStyle(float padH, float padV) => new()
+		{
+			BgColor = new Color(0.05f, 0.21f, 0.26f, 0.94f),
+			BorderColor = new Color(0.32f, 0.66f, 0.68f, 0.72f),
+			BorderWidthLeft = 2,
+			BorderWidthTop = 2,
+			BorderWidthRight = 2,
+			BorderWidthBottom = 3,
+			CornerRadiusTopLeft = 16,
+			CornerRadiusTopRight = 16,
+			CornerRadiusBottomRight = 16,
+			CornerRadiusBottomLeft = 16,
+			ContentMarginLeft = padH,
+			ContentMarginTop = padV,
+			ContentMarginRight = padH,
+			ContentMarginBottom = padV
+		};
+		static StyleBoxFlat MakeRewardSlotStyle(float padH, float padV) => new()
+		{
+			BgColor = new Color(0.04f, 0.16f, 0.21f, 0.95f),
+			BorderColor = new Color(0.95f, 0.77f, 0.34f, 0.94f),
+			BorderWidthLeft = 2,
+			BorderWidthTop = 2,
+			BorderWidthRight = 2,
+			BorderWidthBottom = 3,
+			CornerRadiusTopLeft = 14,
+			CornerRadiusTopRight = 14,
+			CornerRadiusBottomRight = 14,
+			CornerRadiusBottomLeft = 14,
+			ContentMarginLeft = padH,
+			ContentMarginTop = padV,
+			ContentMarginRight = padH,
+			ContentMarginBottom = padV
+		};
+		_styleBottomCardNormal = MakeBottomCardStyle(26f, 18f);
+		_styleBottomCardCompact = MakeBottomCardStyle(24f, 16f);
+		_styleRewardSlotNormal = MakeRewardSlotStyle(14f, 12f);
+		_styleRewardSlotCompact = MakeRewardSlotStyle(12f, 10f);
+	}
+
+	private void WrapMainContentInScroll()
+	{
+		if (_mainContent == null || _mainContentScroll != null) return;
+
+		int childIndex = _mainContent.GetIndex();
+		_mainContentScroll = new ScrollContainer
+		{
+			Name = "MainContentScroll",
+			HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+			VerticalScrollMode = ScrollContainer.ScrollMode.Auto,
+			ClipContents = true,
+			FollowFocus = false
+		};
+		_mainContentScroll.SetAnchorsPreset(LayoutPreset.FullRect);
+		AddChild(_mainContentScroll);
+		MoveChild(_mainContentScroll, childIndex);
+
+		RemoveChild(_mainContent);
+		_mainContent.SetAnchorsPreset(LayoutPreset.TopWide);
+		_mainContent.OffsetLeft = 0f;
+		_mainContent.OffsetTop = 0f;
+		_mainContent.OffsetRight = 0f;
+		_mainContent.OffsetBottom = 0f;
+		_mainContent.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+		_mainContent.SizeFlagsVertical = SizeFlags.ShrinkBegin;
+		_mainContentScroll.AddChild(_mainContent);
+		_mainContent.AddChild(new Control
+		{
+			Name = "BottomScrollPad",
+			CustomMinimumSize = new Vector2(0, 10),
+			MouseFilter = MouseFilterEnum.Ignore
+		});
+
+		MobileUiHelper.AttachAutoHideSmoothScrollbar(_mainContentScroll);
+		MobileUiHelper.AttachElasticOverscroll(_mainContentScroll);
 	}
 
 	private static StyleBoxTexture CreateRowStyle(string path, float padV = 14f) => new()
@@ -258,7 +350,7 @@ public partial class MatchSummaryScreen : Control
 		TextureMarginTop = 22,
 		TextureMarginRight = 26,
 		TextureMarginBottom = 22,
-		ContentMarginLeft = 18,
+		ContentMarginLeft = 28,
 		ContentMarginTop = padV,
 		ContentMarginRight = 24,
 		ContentMarginBottom = padV
@@ -285,13 +377,20 @@ public partial class MatchSummaryScreen : Control
 			_colLikeHeaderSpacer = new Control
 			{
 				Name = "ColLikeSpacer",
-				CustomMinimumSize = new Vector2(106, 0),
+				CustomMinimumSize = new Vector2(226, 0),
 				Visible = false,
 				MouseFilter = MouseFilterEnum.Ignore
 			};
 			headerCols.AddChild(_colLikeHeaderSpacer);
 		}
 
+		_rankCard = GetNodeOrNull<PanelContainer>("MainContent/BottomCardsRow/RankCard");
+		_rewardsCard = GetNodeOrNull<PanelContainer>("MainContent/BottomCardsRow/RewardsCard");
+		_rankVBox = GetNodeOrNull<VBoxContainer>("MainContent/BottomCardsRow/RankCard/RankVBox");
+		_rankInfoRow = GetNodeOrNull<Control>("MainContent/BottomCardsRow/RankCard/RankVBox/RankInfoRow");
+		_rankSectionTitle = GetNodeOrNull<Label>("MainContent/BottomCardsRow/RankCard/RankVBox/SectionTitle");
+		if (_bottomCardsRow != null) _bottomCardsRow.SizeFlagsVertical = SizeFlags.ShrinkBegin;
+		if (_rankInfoRow != null) _rankInfoRow.SizeFlagsVertical = SizeFlags.ShrinkCenter;
 		_rankBadgeIcon = GetNodeOrNull<TextureRect>("MainContent/BottomCardsRow/RankCard/RankVBox/RankInfoRow/RankBadgeIcon");
 		_rankNameLabel = GetNodeOrNull<Label>("MainContent/BottomCardsRow/RankCard/RankVBox/RankInfoRow/RankTextVBox/RankNameLabel");
 		_rankPointsLabel = GetNodeOrNull<Label>("MainContent/BottomCardsRow/RankCard/RankVBox/RankInfoRow/RankTextVBox/RankPointsRow/RankPointsLabel");
@@ -302,6 +401,7 @@ public partial class MatchSummaryScreen : Control
 
 		_rewardsVBox = GetNodeOrNull<VBoxContainer>("MainContent/BottomCardsRow/RewardsCard/RewardsVBox");
 		_rewardsSectionTitle = GetNodeOrNull<Label>("MainContent/BottomCardsRow/RewardsCard/RewardsVBox/SectionTitle");
+		_slotsRow = GetNodeOrNull<Control>("MainContent/BottomCardsRow/RewardsCard/RewardsVBox/SlotsRow");
 		BuildPartyBonusBanner();
 		_coinsSlot = GetNodeOrNull<Control>("MainContent/BottomCardsRow/RewardsCard/RewardsVBox/SlotsRow/CoinsSlot");
 		_rauSlot = GetNodeOrNull<Control>("MainContent/BottomCardsRow/RewardsCard/RewardsVBox/SlotsRow/RauSlot");
@@ -324,47 +424,65 @@ public partial class MatchSummaryScreen : Control
 	{
 		if (GetNodeOrNull<HBoxContainer>("ActionsRow") is not HBoxContainer actionsRow) return;
 
-		static StyleBoxFlat MakeRematchStyle(Color bg, Color border, int borderBottom = 4) => new()
+		var amberTex = GD.Load<Texture2D>("res://assets/sprites/ui/inventory_ui/tabs_buttons/btn_badge_amber.png");
+		StyleBox MakeRematchStyle(Color modulate)
 		{
-			BgColor = bg,
-			BorderColor = border,
-			BorderWidthLeft = 2,
-			BorderWidthTop = 2,
-			BorderWidthRight = 2,
-			BorderWidthBottom = borderBottom,
-			CornerRadiusTopLeft = 20,
-			CornerRadiusTopRight = 20,
-			CornerRadiusBottomRight = 20,
-			CornerRadiusBottomLeft = 20,
-			ContentMarginLeft = 32,
-			ContentMarginRight = 32,
-			ContentMarginTop = 12,
-			ContentMarginBottom = 12,
-			ShadowColor = new Color(0.05f, 0.04f, 0.02f, 0.42f),
-			ShadowSize = 6,
-			ShadowOffset = new Vector2(0, 3)
-		};
+			if (amberTex != null)
+			{
+				return new StyleBoxTexture
+				{
+					Texture = amberTex,
+					TextureMarginLeft = 36f,
+					TextureMarginRight = 36f,
+					TextureMarginTop = 18f,
+					TextureMarginBottom = 18f,
+					ContentMarginLeft = 36f,
+					ContentMarginRight = 36f,
+					ContentMarginTop = 14f,
+					ContentMarginBottom = 13f,
+					ModulateColor = modulate
+				};
+			}
+			return new StyleBoxFlat
+			{
+				BgColor = new Color(0.86f, 0.54f, 0.10f, 0.98f) * modulate,
+				BorderColor = new Color(1.0f, 0.86f, 0.42f, 0.96f),
+				BorderWidthLeft = 2,
+				BorderWidthTop = 2,
+				BorderWidthRight = 2,
+				BorderWidthBottom = 3,
+				CornerRadiusTopLeft = 18,
+				CornerRadiusTopRight = 18,
+				CornerRadiusBottomRight = 18,
+				CornerRadiusBottomLeft = 18,
+				ContentMarginLeft = 32,
+				ContentMarginRight = 32,
+				ContentMarginTop = 12,
+				ContentMarginBottom = 12
+			};
+		}
 
 		_rematchDuoBtn = new Button
 		{
 			Name = "RematchDuoBtn",
 			Text = "Chơi tiếp tổ đội",
-			CustomMinimumSize = new Vector2(332, 92),
+			CustomMinimumSize = new Vector2(348, 92),
 			FocusMode = FocusModeEnum.None,
 			MouseDefaultCursorShape = CursorShape.PointingHand,
 			Visible = false
 		};
 		if (OrcishFont != null) _rematchDuoBtn.AddThemeFontOverride("font", OrcishFont);
-		_rematchDuoBtn.AddThemeFontSizeOverride("font_size", 31);
+		_rematchDuoBtn.AddThemeFontSizeOverride("font_size", 32);
 		_rematchDuoBtn.AddThemeColorOverride("font_color", new Color(1f, 0.99f, 0.94f, 1f));
 		_rematchDuoBtn.AddThemeColorOverride("font_hover_color", Colors.White);
 		_rematchDuoBtn.AddThemeColorOverride("font_pressed_color", new Color(1f, 0.95f, 0.82f, 1f));
 		_rematchDuoBtn.AddThemeColorOverride("font_outline_color", new Color(0.32f, 0.14f, 0.02f, 0.95f));
 		_rematchDuoBtn.AddThemeConstantOverride("outline_size", 5);
-		_rematchDuoBtn.AddThemeStyleboxOverride("normal", MakeRematchStyle(new Color(0.86f, 0.54f, 0.10f, 0.98f), new Color(1.0f, 0.86f, 0.42f, 0.96f)));
-		_rematchDuoBtn.AddThemeStyleboxOverride("hover", MakeRematchStyle(new Color(0.94f, 0.62f, 0.14f, 1f), new Color(1.0f, 0.92f, 0.56f, 1f)));
-		_rematchDuoBtn.AddThemeStyleboxOverride("pressed", MakeRematchStyle(new Color(0.72f, 0.42f, 0.06f, 0.98f), new Color(1.0f, 0.82f, 0.36f, 0.96f), borderBottom: 2));
+		_rematchDuoBtn.AddThemeStyleboxOverride("normal", MakeRematchStyle(Colors.White));
+		_rematchDuoBtn.AddThemeStyleboxOverride("hover", MakeRematchStyle(new Color(1.08f, 1.08f, 1.08f, 1f)));
+		_rematchDuoBtn.AddThemeStyleboxOverride("pressed", MakeRematchStyle(new Color(0.86f, 0.86f, 0.86f, 1f)));
 		_rematchDuoBtn.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+		UIButtonHelper.AttachBounceEffect(_rematchDuoBtn, 0.95f);
 
 		actionsRow.AddChild(_rematchDuoBtn);
 	}
@@ -470,8 +588,8 @@ public partial class MatchSummaryScreen : Control
 				|| string.Equals(summary.TeamModeLabel, "2v2", StringComparison.OrdinalIgnoreCase)
 				|| string.Equals(summary.TeamModeLabel, "Duo2v2", StringComparison.OrdinalIgnoreCase);
 			if (_colLikeHeaderSpacer != null) _colLikeHeaderSpacer.Visible = is2v2;
-			ApplyCompactLayoutMode(isCompact);
-			_rowsVBox.AddThemeConstantOverride("separation", isCompact ? 5 : 16);
+			ApplyCompactLayoutMode(isCompact, showRankCol);
+			_rowsVBox.AddThemeConstantOverride("separation", isCompact ? 8 : 16);
 
 			var mvpStyle = isCompact ? _styleRowMvpCompact : _styleRowMvp;
 			var allyStyle = isCompact ? _styleRowNormalCompact : _styleRowNormal;
@@ -486,7 +604,7 @@ public partial class MatchSummaryScreen : Control
 					bool gold = row.IsMvp || (!isCompact && row.IsSelf);
 					_rowsVBox.AddChild(BuildPlayerRow(row, gold ? mvpStyle : allyStyle, isGoldHighlight: gold, showSelfStar: row.IsSelf, isCompact: isCompact, showDetailStats: hasDetailStats, showRankCol: showRankCol, showLikeAction: is2v2));
 				}
-				if (isCompact) _rowsVBox.AddChild(BuildTeamDivider("ĐỘI ĐỊCH · THẤT BẠI", new Color(1.0f, 0.56f, 0.52f, 0.95f)));
+				if (isCompact) _rowsVBox.AddChild(BuildTeamDivider("ĐỘI ĐỊCH · THẤT BẠI", new Color(1.0f, 0.56f, 0.52f, 0.95f), topGap: 6));
 				foreach (var row in enemyRows)
 				{
 					_rowsVBox.AddChild(BuildPlayerRow(row, isCompact ? enemyStyle : _styleRowNormal, isGoldHighlight: false, showSelfStar: false, isCompact: isCompact, showDetailStats: hasDetailStats, showRankCol: showRankCol, showLikeAction: is2v2));
@@ -500,7 +618,7 @@ public partial class MatchSummaryScreen : Control
 					bool gold = row.IsMvp && isCompact;
 					_rowsVBox.AddChild(BuildPlayerRow(row, gold ? mvpStyle : enemyStyle, isGoldHighlight: gold, showSelfStar: false, isCompact: isCompact, showDetailStats: hasDetailStats, showRankCol: showRankCol, showLikeAction: is2v2));
 				}
-				if (isCompact) _rowsVBox.AddChild(BuildTeamDivider("ĐỘI TA · THẤT BẠI", new Color(0.48f, 0.92f, 0.90f, 1f)));
+				if (isCompact) _rowsVBox.AddChild(BuildTeamDivider("ĐỘI TA · THẤT BẠI", new Color(0.48f, 0.92f, 0.90f, 1f), topGap: 6));
 				foreach (var row in allyRows)
 				{
 					// Ở 2v2, Đội Ta luôn dùng sắc xanh ngọc để phân tách rõ 2 phe thay vì trùng màu đỏ của Đội Địch
@@ -510,11 +628,17 @@ public partial class MatchSummaryScreen : Control
 			}
 		}
 
-		// 3. Rank & EXP card
+		// 3. Rank & EXP card — ở chế độ không cộng điểm hạng (Đấu máy / Đấu thường / Custom), ẩn phần Xếp hạng trống để thẻ gọn đẹp
 		int rankIdx = Mathf.Clamp(summary.RankTierAfter, 0, ProfileModal.RankTiers.Length - 1);
 		var rankInfo = ProfileModal.RankTiers[rankIdx];
 		var rankTex = GD.Load<Texture2D>(rankInfo.TexturePath);
 
+		if (_rankInfoRow != null) _rankInfoRow.Visible = showRankCol;
+		if (_rankSectionTitle != null) _rankSectionTitle.Text = showRankCol ? "Xếp hạng" : "Kinh nghiệm";
+		if (_rankVBox != null)
+		{
+			_rankVBox.Alignment = showRankCol ? BoxContainer.AlignmentMode.Begin : BoxContainer.AlignmentMode.Center;
+		}
 		if (_rankBadgeIcon != null && rankTex != null) _rankBadgeIcon.Texture = rankTex;
 		if (_rankNameLabel != null) _rankNameLabel.Text = rankInfo.Name;
 		if (_rankPointsLabel != null) _rankPointsLabel.Text = $"{summary.RankPointsAfter:N0} điểm";
@@ -570,7 +694,7 @@ public partial class MatchSummaryScreen : Control
 		}
 		if (showPartyBonus && _partyBonusLabel != null)
 		{
-			_partyBonusLabel.Text = $"🤝 Thưởng Tổ Đội Bạn Bè: +20% Vàng (+{Mathf.Max(0, summary.PartyBonusCoins)}) · +15% EXP (+{Mathf.Max(0, summary.PartyBonusExp)})";
+			_partyBonusLabel.Text = $"Thưởng Tổ Đội Bạn Bè: +20% Vàng (+{Mathf.Max(0, summary.PartyBonusCoins)}) · +15% EXP (+{Mathf.Max(0, summary.PartyBonusExp)})";
 		}
 		if (_coinsSlot != null) _coinsSlot.Visible = summary.CoinsDelta != 0 || (summary.RauDelta == 0 && !showRankCol);
 		if (_rauSlot != null) _rauSlot.Visible = summary.RauDelta != 0;
@@ -624,25 +748,63 @@ public partial class MatchSummaryScreen : Control
 			.SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
 	}
 
-	private void ApplyCompactLayoutMode(bool isCompact)
+	private void ApplyCompactLayoutMode(bool isCompact, bool showRankCol)
 	{
 		_isCompactSummaryLayout = isCompact;
-		_mainContent?.AddThemeConstantOverride("separation", isCompact ? 10 : 16);
-		_rewardsVBox?.AddThemeConstantOverride("separation", isCompact ? 8 : 14);
+		_mainContent?.AddThemeConstantOverride("separation", isCompact ? 12 : 16);
+		_rankVBox?.AddThemeConstantOverride("separation", isCompact ? 8 : 12);
+		_rewardsVBox?.AddThemeConstantOverride("separation", isCompact ? 8 : 12);
+		if (_headerIcon != null)
+		{
+			_headerIcon.CustomMinimumSize = isCompact ? new Vector2(86, 86) : new Vector2(114, 114);
+		}
+		if (_titleLabel != null)
+		{
+			_titleLabel.AddThemeFontSizeOverride("font_size", isCompact ? 46 : 56);
+		}
+		if (_subtitleLabel != null)
+		{
+			_subtitleLabel.AddThemeFontSizeOverride("font_size", isCompact ? 21 : 24);
+		}
 		if (_tableHeaderBar != null)
 		{
 			_tableHeaderBar.CustomMinimumSize = new Vector2(0, isCompact ? 50 : 62);
 		}
+		var cardStyle = isCompact ? _styleBottomCardCompact : _styleBottomCardNormal;
+		if (cardStyle != null)
+		{
+			_rankCard?.AddThemeStyleboxOverride("panel", cardStyle);
+			_rewardsCard?.AddThemeStyleboxOverride("panel", cardStyle);
+		}
+		// Khóa chiều cao cân đối cho dải thẻ đáy để 2 thẻ thoáng, căn giữa đẹp và 4 dòng người chơi không bị chật
+		float bottomCardHeight = isCompact
+			? (showRankCol ? 226f : 198f)
+			: (showRankCol ? 240f : 206f);
+		if (_rankCard != null) _rankCard.CustomMinimumSize = new Vector2(0, bottomCardHeight);
+		if (_rewardsCard != null) _rewardsCard.CustomMinimumSize = new Vector2(0, bottomCardHeight);
+		if (_slotsRow != null) _slotsRow.SizeFlagsVertical = SizeFlags.ExpandFill;
+
+		if (_rankSectionTitle != null) _rankSectionTitle.AddThemeFontSizeOverride("font_size", isCompact ? 25 : 30);
+		if (_rewardsSectionTitle != null) _rewardsSectionTitle.AddThemeFontSizeOverride("font_size", isCompact ? 25 : 30);
 		if (_rankBadgeIcon != null)
 		{
-			_rankBadgeIcon.CustomMinimumSize = isCompact ? new Vector2(78, 78) : new Vector2(104, 104);
+			_rankBadgeIcon.CustomMinimumSize = isCompact ? new Vector2(64, 64) : new Vector2(92, 92);
 		}
-		Vector2 rewardSlotSize = isCompact ? new Vector2(154, 126) : new Vector2(184, 182);
-		Vector2 rewardIconSize = isCompact ? new Vector2(52, 48) : new Vector2(62, 58);
+		if (_rankNameLabel != null) _rankNameLabel.AddThemeFontSizeOverride("font_size", isCompact ? 28 : 34);
+		if (_rankPointsLabel != null) _rankPointsLabel.AddThemeFontSizeOverride("font_size", isCompact ? 22 : 26);
+		if (_rankDeltaLabel != null) _rankDeltaLabel.AddThemeFontSizeOverride("font_size", isCompact ? 22 : 26);
+		if (_expProgressText != null) _expProgressText.AddThemeFontSizeOverride("font_size", isCompact ? 23 : 26);
+		if (_expGainLabel != null) _expGainLabel.AddThemeFontSizeOverride("font_size", isCompact ? 23 : 26);
+		if (_expBar != null) _expBar.CustomMinimumSize = new Vector2(0, isCompact ? 26 : 28);
+
+		Vector2 rewardSlotSize = isCompact ? new Vector2(148, 114) : new Vector2(172, 138);
+		Vector2 rewardIconSize = isCompact ? new Vector2(54, 48) : new Vector2(62, 56);
+		var slotStyle = isCompact ? _styleRewardSlotCompact : _styleRewardSlotNormal;
 		foreach (var slot in new[] { _coinsSlot, _rauSlot, _rankSlot })
 		{
 			if (slot == null) continue;
 			slot.CustomMinimumSize = rewardSlotSize;
+			if (slotStyle != null) slot.AddThemeStyleboxOverride("panel", slotStyle);
 			if (slot.GetNodeOrNull<TextureRect>("VBox/Icon") is TextureRect iconRect)
 			{
 				iconRect.CustomMinimumSize = rewardIconSize;
@@ -654,23 +816,33 @@ public partial class MatchSummaryScreen : Control
 		}
 		if (_homeBtn != null)
 		{
-			_homeBtn.CustomMinimumSize = isCompact ? new Vector2(300, 82) : new Vector2(316, 92);
+			_homeBtn.CustomMinimumSize = isCompact ? new Vector2(290, 78) : new Vector2(316, 88);
+			_homeBtn.AddThemeFontSizeOverride("font_size", isCompact ? 30 : 34);
 		}
 		if (_rematchDuoBtn != null)
 		{
-			_rematchDuoBtn.CustomMinimumSize = isCompact ? new Vector2(316, 82) : new Vector2(332, 92);
+			_rematchDuoBtn.CustomMinimumSize = isCompact ? new Vector2(326, 78) : new Vector2(348, 88);
+			_rematchDuoBtn.AddThemeFontSizeOverride("font_size", isCompact ? 29 : 32);
 		}
 		_applySafeAreaAction?.Invoke();
 	}
 
-	private static Control BuildTeamDivider(string text, Color accentColor)
+	private static Control BuildTeamDivider(string text, Color accentColor, int topGap = 0)
 	{
+		var margin = new MarginContainer
+		{
+			MouseFilter = MouseFilterEnum.Ignore
+		};
+		margin.AddThemeConstantOverride("margin_top", topGap);
+		margin.AddThemeConstantOverride("margin_bottom", 2);
+
 		var row = new HBoxContainer
 		{
-			CustomMinimumSize = new Vector2(0, 22),
+			CustomMinimumSize = new Vector2(0, 24),
 			MouseFilter = MouseFilterEnum.Ignore
 		};
 		row.AddThemeConstantOverride("separation", 10);
+		margin.AddChild(row);
 
 		var dot = new Panel
 		{
@@ -692,7 +864,7 @@ public partial class MatchSummaryScreen : Control
 			MouseFilter = MouseFilterEnum.Ignore
 		};
 		if (OrcishFont != null) lbl.AddThemeFontOverride("font", OrcishFont);
-		lbl.AddThemeFontSizeOverride("font_size", 18);
+		lbl.AddThemeFontSizeOverride("font_size", 19);
 		lbl.AddThemeColorOverride("font_color", accentColor);
 		row.AddChild(lbl);
 
@@ -706,14 +878,14 @@ public partial class MatchSummaryScreen : Control
 		};
 		row.AddChild(line);
 
-		return row;
+		return margin;
 	}
 
 	private Control BuildPlayerRow(MatchSummaryPlayerRow row, StyleBoxTexture rowStyle, bool isGoldHighlight, bool showSelfStar, bool isCompact = false, bool showDetailStats = true, bool showRankCol = true, bool showLikeAction = false)
 	{
 		var panel = new PanelContainer
 		{
-			CustomMinimumSize = new Vector2(0, isCompact ? 72 : 142),
+			CustomMinimumSize = new Vector2(0, isCompact ? 92 : 136),
 			SizeFlagsHorizontal = SizeFlags.ExpandFill
 		};
 		if (rowStyle != null) panel.AddThemeStyleboxOverride("panel", rowStyle);
@@ -727,13 +899,13 @@ public partial class MatchSummaryScreen : Control
 		{
 			SizeFlagsHorizontal = SizeFlags.ExpandFill
 		};
-		playerGroup.AddThemeConstantOverride("separation", isCompact ? 10 : 16);
+		playerGroup.AddThemeConstantOverride("separation", isCompact ? 12 : 16);
 		hbox.AddChild(playerGroup);
 
 		// Huy hiệu MVP / SVP
 		var badgeWrap = new Control
 		{
-			CustomMinimumSize = isCompact ? new Vector2(46, 52) : new Vector2(82, 96),
+			CustomMinimumSize = isCompact ? new Vector2(56, 62) : new Vector2(82, 96),
 			SizeFlagsVertical = SizeFlags.ShrinkCenter,
 			MouseFilter = MouseFilterEnum.Ignore
 		};
@@ -754,7 +926,7 @@ public partial class MatchSummaryScreen : Control
 		}
 
 		// Avatar frame + ảnh đại diện
-		int avatarSz = isCompact ? 56 : 106;
+		int avatarSz = isCompact ? 68 : 106;
 		var avatarWrap = new Control
 		{
 			CustomMinimumSize = new Vector2(avatarSz, avatarSz),
@@ -794,7 +966,7 @@ public partial class MatchSummaryScreen : Control
 
 		if (showSelfStar && _texBadgeStarGreen != null)
 		{
-			int starSz = isCompact ? 24 : 30;
+			int starSz = isCompact ? 26 : 30;
 			var starIcon = new TextureRect
 			{
 				Texture = _texBadgeStarGreen,
@@ -846,7 +1018,7 @@ public partial class MatchSummaryScreen : Control
 			SizeFlagsVertical = SizeFlags.ShrinkCenter,
 			Alignment = BoxContainer.AlignmentMode.Center
 		};
-		nameCol.AddThemeConstantOverride("separation", isCompact ? 3 : 6);
+		nameCol.AddThemeConstantOverride("separation", isCompact ? 5 : 6);
 		playerGroup.AddChild(nameCol);
 
 		string displayName = isCompact && row.IsSelf ? $"{row.DisplayName} (Bạn)" : row.DisplayName;
@@ -856,7 +1028,7 @@ public partial class MatchSummaryScreen : Control
 			TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis
 		};
 		nameLabel.AddThemeFontOverride("font", OrcishFont);
-		nameLabel.AddThemeFontSizeOverride("font_size", isCompact ? 24 : 34);
+		nameLabel.AddThemeFontSizeOverride("font_size", isCompact ? 26 : 34);
 		nameLabel.AddThemeColorOverride("font_color", Colors.White);
 		nameLabel.AddThemeColorOverride("font_outline_color", isGoldHighlight ? new Color(0.28f, 0.14f, 0.02f, 0.92f) : new Color(0.04f, 0.12f, 0.18f, 0.92f));
 		nameLabel.AddThemeConstantOverride("outline_size", isCompact ? 3 : 4);
@@ -868,8 +1040,8 @@ public partial class MatchSummaryScreen : Control
 		};
 		levelPill.AddThemeStyleboxOverride("panel", MobileUiHelper.CreateSoftFrostedStyle(
 			isGoldHighlight ? new Color(0.24f, 0.14f, 0.03f, 0.56f) : new Color(0.03f, 0.12f, 0.17f, 0.62f),
-			padH: isCompact ? 10f : 16f,
-			padV: isCompact ? 1f : 4f,
+			padH: isCompact ? 12f : 16f,
+			padV: isCompact ? 2f : 4f,
 			radius: 12));
 		nameCol.AddChild(levelPill);
 
@@ -878,20 +1050,17 @@ public partial class MatchSummaryScreen : Control
 			Text = $"Cấp {Mathf.Max(1, row.Level)}"
 		};
 		levelLabel.AddThemeFontOverride("font", OrcishFont);
-		levelLabel.AddThemeFontSizeOverride("font_size", isCompact ? 16 : 22);
+		levelLabel.AddThemeFontSizeOverride("font_size", isCompact ? 18 : 22);
 		levelLabel.AddThemeColorOverride("font_color", isGoldHighlight ? new Color(1f, 0.94f, 0.72f, 1f) : new Color(0.88f, 0.96f, 0.97f, 0.96f));
 		levelPill.AddChild(levelLabel);
 
 		if (showDetailStats)
 		{
-			// Cột 2: Quân đã gọi
-			hbox.AddChild(CreateStatCell($"{Mathf.Max(0, row.UnitsDeployed)}", 132, isCompact ? 29 : 36, isGoldHighlight));
-			// Cột 3: Hạ gục
-			hbox.AddChild(CreateStatCell($"{Mathf.Max(0, row.Kills)}", 126, isCompact ? 29 : 36, isGoldHighlight));
-			// Cột 4: Sát thương
-			hbox.AddChild(CreateStatCell($"{Mathf.Max(0, row.Damage):N0}", 184, isCompact ? 29 : 36, isGoldHighlight));
-			// Cột 5: Cấp chợ
-			hbox.AddChild(CreateStatCell($"Cấp {Mathf.Clamp(row.MarketLevel, 1, 3)}", 152, isCompact ? 27 : 33, isGoldHighlight));
+			// Khớp chính xác độ rộng từng cột với TableHeaderBar (142 / 136 / 196 / 162) để số thẳng hàng tuyệt đối
+			hbox.AddChild(CreateStatCell($"{Mathf.Max(0, row.UnitsDeployed)}", 142, isCompact ? 30 : 36, isGoldHighlight));
+			hbox.AddChild(CreateStatCell($"{Mathf.Max(0, row.Kills)}", 136, isCompact ? 30 : 36, isGoldHighlight));
+			hbox.AddChild(CreateStatCell($"{Mathf.Max(0, row.Damage):N0}", 196, isCompact ? 30 : 36, isGoldHighlight));
+			hbox.AddChild(CreateStatCell($"Cấp {Mathf.Clamp(row.MarketLevel, 1, 3)}", 162, isCompact ? 28 : 33, isGoldHighlight));
 		}
 
 		// Cột 6: Điểm hạng (+/- kèm mũi tên) — chỉ hiện ở chế độ Xếp hạng / có cộng trừ điểm hạng
@@ -899,7 +1068,7 @@ public partial class MatchSummaryScreen : Control
 		{
 			var rpCol = new HBoxContainer
 			{
-				CustomMinimumSize = new Vector2(174, 0),
+				CustomMinimumSize = new Vector2(186, 0),
 				Alignment = BoxContainer.AlignmentMode.Center
 			};
 			rpCol.AddThemeConstantOverride("separation", 8);
@@ -940,7 +1109,7 @@ public partial class MatchSummaryScreen : Control
 			{
 				hbox.AddChild(new Control
 				{
-					CustomMinimumSize = new Vector2(106, 0),
+					CustomMinimumSize = new Vector2(148, 0),
 					MouseFilter = MouseFilterEnum.Ignore
 				});
 			}
@@ -1002,11 +1171,11 @@ public partial class MatchSummaryScreen : Control
 	{
 		var wrap = new HBoxContainer
 		{
-			CustomMinimumSize = new Vector2(106, 0),
+			CustomMinimumSize = new Vector2(226, 0),
 			SizeFlagsVertical = SizeFlags.ShrinkCenter,
 			Alignment = BoxContainer.AlignmentMode.Center
 		};
-		wrap.AddThemeConstantOverride("separation", 6);
+		wrap.AddThemeConstantOverride("separation", 5);
 
 		string likeKey = !string.IsNullOrWhiteSpace(row.PlayerId)
 			? row.PlayerId
@@ -1016,14 +1185,14 @@ public partial class MatchSummaryScreen : Control
 
 		var likeBtn = new Button
 		{
-			Text = "👍",
-			CustomMinimumSize = new Vector2(46, 42),
+			Text = "Thích",
+			CustomMinimumSize = new Vector2(68, 40),
 			SizeFlagsVertical = SizeFlags.ShrinkCenter,
 			FocusMode = FocusModeEnum.None,
 			MouseDefaultCursorShape = CursorShape.PointingHand
 		};
 		if (OrcishFont != null) likeBtn.AddThemeFontOverride("font", OrcishFont);
-		likeBtn.AddThemeFontSizeOverride("font_size", 20);
+		likeBtn.AddThemeFontSizeOverride("font_size", 17);
 		likeBtn.AddThemeColorOverride("font_color", new Color(0.95f, 0.98f, 0.99f, 0.96f));
 		likeBtn.AddThemeColorOverride("font_hover_color", new Color(1.0f, 0.94f, 0.72f, 1f));
 		likeBtn.AddThemeColorOverride("font_pressed_color", new Color(1.0f, 0.92f, 0.62f, 1f));
@@ -1040,19 +1209,21 @@ public partial class MatchSummaryScreen : Control
 			CornerRadiusTopRight = 10,
 			CornerRadiusBottomRight = 10,
 			CornerRadiusBottomLeft = 10,
-			ContentMarginLeft = 4,
-			ContentMarginRight = 4,
-			ContentMarginTop = 2,
-			ContentMarginBottom = 2
+			ContentMarginLeft = 6,
+			ContentMarginRight = 6,
+			ContentMarginTop = 3,
+			ContentMarginBottom = 3
 		};
 
-		likeBtn.AddThemeStyleboxOverride("normal", MakeActionStyle(new Color(0.06f, 0.18f, 0.24f, 0.72f), new Color(0.74f, 0.88f, 0.92f, 0.42f)));
-		likeBtn.AddThemeStyleboxOverride("hover", MakeActionStyle(new Color(0.12f, 0.28f, 0.34f, 0.86f), new Color(1.0f, 0.86f, 0.42f, 0.78f)));
-		likeBtn.AddThemeStyleboxOverride("pressed", MakeActionStyle(new Color(0.42f, 0.28f, 0.06f, 0.90f), new Color(1.0f, 0.90f, 0.52f, 0.95f), 2));
+		likeBtn.AddThemeStyleboxOverride("normal", MakeActionStyle(new Color(0.06f, 0.18f, 0.24f, 0.78f), new Color(0.74f, 0.88f, 0.92f, 0.48f)));
+		likeBtn.AddThemeStyleboxOverride("hover", MakeActionStyle(new Color(0.12f, 0.28f, 0.34f, 0.88f), new Color(1.0f, 0.86f, 0.42f, 0.80f)));
+		likeBtn.AddThemeStyleboxOverride("pressed", MakeActionStyle(new Color(0.42f, 0.28f, 0.06f, 0.92f), new Color(1.0f, 0.90f, 0.52f, 0.95f), 2));
 
 		static void ApplyLikedVisual(Button btn)
 		{
 			var likedStyle = MakeActionStyle(new Color(0.84f, 0.58f, 0.12f, 0.95f), new Color(1.0f, 0.92f, 0.58f, 1f), 2);
+			btn.Text = "Đã thích";
+			btn.AddThemeFontSizeOverride("font_size", 14);
 			btn.AddThemeStyleboxOverride("normal", likedStyle);
 			btn.AddThemeStyleboxOverride("hover", likedStyle);
 			btn.AddThemeStyleboxOverride("pressed", likedStyle);
@@ -1087,7 +1258,7 @@ public partial class MatchSummaryScreen : Control
 				}
 				else
 				{
-					MobileUiHelper.ShowCenterToast(this, $"👍 Đã gửi lượt thích tới {targetName}!", 1.8f);
+					MobileUiHelper.ShowCenterToast(this, $"Đã gửi lượt thích tới {targetName}!", 1.8f);
 				}
 			};
 			UIButtonHelper.AttachBounceEffect(likeBtn);
@@ -1095,7 +1266,7 @@ public partial class MatchSummaryScreen : Control
 
 		wrap.AddChild(likeBtn);
 
-		// Nút Kết bạn nhanh ('➕') chỉ hiện cho người chơi thật online (không phải bản thân, không phải lịch sử)
+		// Nút Kết bạn nhanh chỉ hiện cho người chơi thật online (không phải bản thân, không phải lịch sử)
 		bool canQuickAddFriend = !_isHistoryMode
 			&& !row.IsSelf
 			&& Guid.TryParse(row.PlayerId, out _)
@@ -1108,25 +1279,26 @@ public partial class MatchSummaryScreen : Control
 
 			var addFriendBtn = new Button
 			{
-				Text = "➕",
-				CustomMinimumSize = new Vector2(46, 42),
+				Text = "+ Bạn",
+				CustomMinimumSize = new Vector2(70, 40),
 				SizeFlagsVertical = SizeFlags.ShrinkCenter,
 				FocusMode = FocusModeEnum.None,
 				MouseDefaultCursorShape = CursorShape.PointingHand
 			};
 			if (OrcishFont != null) addFriendBtn.AddThemeFontOverride("font", OrcishFont);
-			addFriendBtn.AddThemeFontSizeOverride("font_size", 20);
+			addFriendBtn.AddThemeFontSizeOverride("font_size", 17);
 			addFriendBtn.AddThemeColorOverride("font_color", new Color(0.95f, 0.98f, 0.99f, 0.96f));
 			addFriendBtn.AddThemeColorOverride("font_hover_color", new Color(0.68f, 1.0f, 0.78f, 1f));
 			addFriendBtn.AddThemeColorOverride("font_pressed_color", new Color(0.55f, 0.96f, 0.64f, 1f));
-			addFriendBtn.AddThemeStyleboxOverride("normal", MakeActionStyle(new Color(0.06f, 0.18f, 0.24f, 0.72f), new Color(0.74f, 0.88f, 0.92f, 0.42f)));
+			addFriendBtn.AddThemeStyleboxOverride("normal", MakeActionStyle(new Color(0.06f, 0.18f, 0.24f, 0.78f), new Color(0.74f, 0.88f, 0.92f, 0.48f)));
 			addFriendBtn.AddThemeStyleboxOverride("hover", MakeActionStyle(new Color(0.10f, 0.30f, 0.24f, 0.88f), new Color(0.55f, 0.96f, 0.64f, 0.84f)));
 			addFriendBtn.AddThemeStyleboxOverride("pressed", MakeActionStyle(new Color(0.12f, 0.42f, 0.24f, 0.92f), new Color(0.64f, 0.98f, 0.72f, 0.96f), 2));
 
 			static void ApplyFriendRequestedVisual(Button btn)
 			{
 				var doneStyle = MakeActionStyle(new Color(0.16f, 0.56f, 0.28f, 0.95f), new Color(0.58f, 0.98f, 0.66f, 1f), 2);
-				btn.Text = "✓";
+				btn.Text = "Đã gửi";
+				btn.AddThemeFontSizeOverride("font_size", 15);
 				btn.AddThemeStyleboxOverride("normal", doneStyle);
 				btn.AddThemeStyleboxOverride("hover", doneStyle);
 				btn.AddThemeStyleboxOverride("pressed", doneStyle);
@@ -1156,7 +1328,433 @@ public partial class MatchSummaryScreen : Control
 			wrap.AddChild(addFriendBtn);
 		}
 
+		// Nút Tố cáo cho mọi người chơi khác (kể cả Bot offline để demo đầy đủ trải nghiệm sau trận)
+		if (!row.IsSelf)
+		{
+			string reportKey = likeKey;
+			bool alreadyReported = _reportedPlayerKeys.Contains(reportKey);
+			var reportBtn = new Button
+			{
+				Text = alreadyReported ? "Đã báo" : "Tố cáo",
+				CustomMinimumSize = new Vector2(72, 40),
+				SizeFlagsVertical = SizeFlags.ShrinkCenter,
+				FocusMode = FocusModeEnum.None,
+				MouseDefaultCursorShape = alreadyReported ? CursorShape.Arrow : CursorShape.PointingHand
+			};
+			if (OrcishFont != null) reportBtn.AddThemeFontOverride("font", OrcishFont);
+			reportBtn.AddThemeFontSizeOverride("font_size", 15);
+			reportBtn.AddThemeColorOverride("font_color", new Color(1f, 0.78f, 0.74f, 0.96f));
+			reportBtn.AddThemeColorOverride("font_hover_color", new Color(1f, 0.92f, 0.88f, 1f));
+			reportBtn.AddThemeStyleboxOverride("normal", MakeActionStyle(new Color(0.28f, 0.08f, 0.08f, 0.78f), new Color(0.92f, 0.44f, 0.40f, 0.56f)));
+			reportBtn.AddThemeStyleboxOverride("hover", MakeActionStyle(new Color(0.42f, 0.12f, 0.12f, 0.90f), new Color(1f, 0.56f, 0.50f, 0.88f)));
+			reportBtn.AddThemeStyleboxOverride("pressed", MakeActionStyle(new Color(0.54f, 0.14f, 0.14f, 0.95f), new Color(1f, 0.66f, 0.58f, 0.95f), 2));
+
+			static void ApplyReportedVisual(Button btn)
+			{
+				var doneStyle = MakeActionStyle(new Color(0.26f, 0.16f, 0.16f, 0.82f), new Color(0.76f, 0.52f, 0.48f, 0.62f));
+				btn.Text = "Đã báo";
+				btn.AddThemeStyleboxOverride("normal", doneStyle);
+				btn.AddThemeStyleboxOverride("hover", doneStyle);
+				btn.AddThemeStyleboxOverride("pressed", doneStyle);
+				btn.AddThemeStyleboxOverride("disabled", doneStyle);
+				btn.AddThemeColorOverride("font_disabled_color", new Color(0.92f, 0.78f, 0.76f, 0.86f));
+				btn.Disabled = true;
+				btn.MouseDefaultCursorShape = CursorShape.Arrow;
+			}
+
+			if (alreadyReported)
+			{
+				ApplyReportedVisual(reportBtn);
+			}
+			else
+			{
+				reportBtn.Pressed += () => OpenReportPlayerDialog(row, reportKey, targetName, () => ApplyReportedVisual(reportBtn));
+				UIButtonHelper.AttachBounceEffect(reportBtn);
+			}
+			wrap.AddChild(reportBtn);
+		}
+
 		return wrap;
+	}
+
+	private void OpenReportPlayerDialog(MatchSummaryPlayerRow row, string reportKey, string targetName, Action markReported)
+	{
+		var texFrame = GD.Load<Texture2D>("res://assets/sprites/ui/avarta_modal_profile/modal_ui/panel_modal_avatar_frame.png");
+		var texBanner = GD.Load<Texture2D>("res://assets/sprites/ui/avarta_modal_profile/modal_ui/banner_modal_title.png");
+		var texCloseNorm = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/btn_close_normal.png");
+		var texClosePress = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/btn_close_pressed.png");
+		var texBtnRed = GD.Load<Texture2D>("res://assets/sprites/ui/inventory_ui/tabs_buttons/btn_badge_red.png");
+		var texBtnTeal = GD.Load<Texture2D>("res://assets/sprites/ui/inventory_ui/tabs_buttons/btn_badge_teal.png");
+
+		var backdrop = new ColorRect
+		{
+			Color = new Color(0.01f, 0.04f, 0.07f, 0f),
+			MouseFilter = MouseFilterEnum.Stop
+		};
+		AddChild(backdrop);
+		backdrop.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+
+		var center = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore };
+		backdrop.AddChild(center);
+		center.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+
+		var dialog = new Control
+		{
+			CustomMinimumSize = new Vector2(820f, 646f),
+			PivotOffset = new Vector2(410f, 323f),
+			Scale = new Vector2(0.90f, 0.90f),
+			Modulate = new Color(1f, 1f, 1f, 0f),
+			MouseFilter = MouseFilterEnum.Stop
+		};
+		center.AddChild(dialog);
+
+		void Dismiss()
+		{
+			if (!IsInstanceValid(backdrop)) return;
+			var outTw = CreateTween().SetParallel(true);
+			outTw.TweenProperty(backdrop, "color:a", 0f, 0.13f);
+			outTw.TweenProperty(dialog, "scale", new Vector2(0.92f, 0.92f), 0.13f);
+			outTw.TweenProperty(dialog, "modulate:a", 0f, 0.13f);
+			outTw.Chain().TweenCallback(Callable.From(() => { if (IsInstanceValid(backdrop)) backdrop.QueueFree(); }));
+		}
+
+		backdrop.GuiInput += ev =>
+		{
+			bool tap = (ev is InputEventMouseButton mb && mb.Pressed && mb.ButtonIndex == MouseButton.Left)
+				|| (ev is InputEventScreenTouch st && st.Pressed);
+			if (tap) { backdrop.AcceptEvent(); Dismiss(); }
+		};
+
+		var frameBg = new Panel { MouseFilter = MouseFilterEnum.Stop };
+		frameBg.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+		frameBg.OffsetTop = 34f;
+		frameBg.AddThemeStyleboxOverride("panel", texFrame != null
+			? new StyleBoxTexture { Texture = texFrame, TextureMarginLeft = 68, TextureMarginTop = 68, TextureMarginRight = 68, TextureMarginBottom = 68 }
+			: new StyleBoxFlat { BgColor = new Color(0.04f, 0.18f, 0.22f, 0.98f), BorderColor = new Color(0.96f, 0.78f, 0.34f, 0.95f), BorderWidthLeft = 3, BorderWidthTop = 3, BorderWidthRight = 3, BorderWidthBottom = 3, CornerRadiusTopLeft = 20, CornerRadiusTopRight = 20, CornerRadiusBottomLeft = 20, CornerRadiusBottomRight = 20 });
+		dialog.AddChild(frameBg);
+
+		// Banner tiêu đề cam đồng bộ toàn game
+		var titleBanner = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, ZIndex = 2 };
+		titleBanner.SetAnchorsPreset(LayoutPreset.CenterTop);
+		titleBanner.OffsetLeft = -230f;
+		titleBanner.OffsetTop = -4f;
+		titleBanner.OffsetRight = 230f;
+		titleBanner.OffsetBottom = 82f;
+		if (texBanner != null)
+		{
+			titleBanner.AddThemeStyleboxOverride("panel", new StyleBoxTexture
+			{
+				Texture = texBanner,
+				TextureMarginLeft = 64, TextureMarginTop = 18, TextureMarginRight = 64, TextureMarginBottom = 18,
+				ContentMarginLeft = 40, ContentMarginRight = 40, ContentMarginTop = 10, ContentMarginBottom = 14
+			});
+		}
+		dialog.AddChild(titleBanner);
+
+		var titleLbl = new Label
+		{
+			Text = "Tố Cáo Người Chơi",
+			HorizontalAlignment = HorizontalAlignment.Center,
+			VerticalAlignment = VerticalAlignment.Center
+		};
+		if (OrcishFont != null) titleLbl.AddThemeFontOverride("font", OrcishFont);
+		titleLbl.AddThemeFontSizeOverride("font_size", 32);
+		titleLbl.AddThemeColorOverride("font_color", new Color(1f, 0.98f, 0.90f, 1f));
+		titleLbl.AddThemeColorOverride("font_outline_color", new Color(0.28f, 0.12f, 0.02f, 0.96f));
+		titleLbl.AddThemeConstantOverride("outline_size", 5);
+		titleBanner.AddChild(titleLbl);
+
+		// Nút X đóng tròn đồng bộ góc trên-phải
+		var closeBtn = new Button { FocusMode = FocusModeEnum.None, MouseDefaultCursorShape = CursorShape.PointingHand, ZIndex = 3 };
+		closeBtn.SetAnchorsPreset(LayoutPreset.TopRight);
+		closeBtn.OffsetLeft = -74f; closeBtn.OffsetTop = 26f; closeBtn.OffsetRight = -6f; closeBtn.OffsetBottom = 94f;
+		if (texCloseNorm != null)
+		{
+			var csN = new StyleBoxTexture { Texture = texCloseNorm };
+			var csP = new StyleBoxTexture { Texture = texClosePress ?? texCloseNorm };
+			closeBtn.AddThemeStyleboxOverride("normal", csN);
+			closeBtn.AddThemeStyleboxOverride("hover", csN);
+			closeBtn.AddThemeStyleboxOverride("pressed", csP);
+			closeBtn.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+		}
+		AudioManager.SuppressAutoClick(closeBtn);
+		closeBtn.Pressed += Dismiss;
+		UIButtonHelper.AttachBounceEffect(closeBtn);
+		dialog.AddChild(closeBtn);
+
+		var vb = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+		vb.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+		vb.OffsetLeft = 64f; vb.OffsetTop = 102f; vb.OffsetRight = -64f; vb.OffsetBottom = -52f;
+		vb.AddThemeConstantOverride("separation", 16);
+		dialog.AddChild(vb);
+
+		// Thẻ thông tin đối tượng bị tố cáo
+		var targetCard = new PanelContainer();
+		targetCard.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+		{
+			BgColor = new Color(0.025f, 0.13f, 0.17f, 0.88f),
+			BorderColor = new Color(0.86f, 0.68f, 0.34f, 0.58f),
+			BorderWidthLeft = 2, BorderWidthTop = 2, BorderWidthRight = 2, BorderWidthBottom = 2,
+			CornerRadiusTopLeft = 14, CornerRadiusTopRight = 14, CornerRadiusBottomLeft = 14, CornerRadiusBottomRight = 14,
+			ContentMarginLeft = 18, ContentMarginRight = 18, ContentMarginTop = 12, ContentMarginBottom = 12
+		});
+		vb.AddChild(targetCard);
+
+		var targetRow = new HBoxContainer();
+		targetRow.AddThemeConstantOverride("separation", 16);
+		targetCard.AddChild(targetRow);
+
+		targetRow.AddChild(new TextureRect
+		{
+			Texture = PlayerAvatarCatalog.GetTexture(row.AvatarStyleIndex),
+			CustomMinimumSize = new Vector2(58f, 58f),
+			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+			StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+			SizeFlagsVertical = SizeFlags.ShrinkCenter
+		});
+
+		var targetInfo = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, Alignment = BoxContainer.AlignmentMode.Center };
+		var tName = new Label { Text = targetName };
+		if (OrcishFont != null) tName.AddThemeFontOverride("font", OrcishFont);
+		tName.AddThemeFontSizeOverride("font_size", 26);
+		tName.AddThemeColorOverride("font_color", new Color(1f, 0.96f, 0.84f, 1f));
+		targetInfo.AddChild(tName);
+
+		bool isAllyRow = _currentSummary != null && row.Team == 1;
+		var tSub = new Label { Text = $"{(isAllyRow ? "Đồng đội" : "Đối thủ")}  ·  Cấp {Math.Max(1, row.Level)}  ·  Chọn lý do phù hợp bên dưới" };
+		tSub.AddThemeFontSizeOverride("font_size", 18);
+		tSub.AddThemeColorOverride("font_color", new Color(0.76f, 0.88f, 0.86f, 0.88f));
+		targetInfo.AddChild(tSub);
+		targetRow.AddChild(targetInfo);
+
+		string selectedReason = "afk";
+		var reasonWidgets = new List<(string Code, Button Btn, Panel Dot)>();
+		(string Code, string Title, string Hint)[] reasons =
+		{
+			("afk", "Phá trận / AFK", "Đứng yên, thoát sớm hoặc cố tình thua"),
+			("toxic", "Ngôn từ xúc phạm", "Lời lẽ công kích, thiếu văn hóa"),
+			("cheat", "Gian lận / Lỗi game", "Dùng phần mềm lạ hoặc lợi dụng lỗi"),
+			("other", "Lý do khác", "Ghi rõ chi tiết tại ô mô tả bên dưới")
+		};
+
+		StyleBoxFlat ReasonCardStyle(bool active) => new()
+		{
+			BgColor = active ? new Color(0.46f, 0.14f, 0.12f, 0.96f) : new Color(0.03f, 0.16f, 0.21f, 0.90f),
+			BorderColor = active ? new Color(1f, 0.82f, 0.36f, 0.98f) : new Color(0.32f, 0.56f, 0.58f, 0.52f),
+			BorderWidthLeft = active ? 3 : 2, BorderWidthTop = active ? 3 : 2, BorderWidthRight = active ? 3 : 2, BorderWidthBottom = active ? 3 : 2,
+			CornerRadiusTopLeft = 14, CornerRadiusTopRight = 14, CornerRadiusBottomRight = 14, CornerRadiusBottomLeft = 14,
+			ContentMarginLeft = 16, ContentMarginRight = 16, ContentMarginTop = 12, ContentMarginBottom = 12
+		};
+
+		void RefreshReasons()
+		{
+			foreach (var (code, b, dot) in reasonWidgets)
+			{
+				bool act = code == selectedReason;
+				var st = ReasonCardStyle(act);
+				b.AddThemeStyleboxOverride("normal", st);
+				b.AddThemeStyleboxOverride("hover", st);
+				b.AddThemeStyleboxOverride("pressed", st);
+				dot.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+				{
+					BgColor = act ? new Color(1f, 0.84f, 0.28f, 1f) : new Color(0.08f, 0.22f, 0.26f, 0.90f),
+					BorderColor = act ? new Color(1f, 0.97f, 0.78f, 1f) : new Color(0.56f, 0.74f, 0.76f, 0.65f),
+					BorderWidthLeft = 2, BorderWidthTop = 2, BorderWidthRight = 2, BorderWidthBottom = 2,
+					CornerRadiusTopLeft = 10, CornerRadiusTopRight = 10, CornerRadiusBottomLeft = 10, CornerRadiusBottomRight = 10
+				});
+			}
+		}
+
+		var grid = new GridContainer { Columns = 2 };
+		grid.AddThemeConstantOverride("h_separation", 14);
+		grid.AddThemeConstantOverride("v_separation", 12);
+		foreach (var (code, titleText, hintText) in reasons)
+		{
+			string capturedCode = code;
+			var rb = new Button
+			{
+				SizeFlagsHorizontal = SizeFlags.ExpandFill,
+				CustomMinimumSize = new Vector2(0f, 92f),
+				FocusMode = FocusModeEnum.None,
+				MouseDefaultCursorShape = CursorShape.PointingHand
+			};
+			var inner = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+			inner.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+			inner.OffsetLeft = 16f; inner.OffsetRight = -14f; inner.OffsetTop = 10f; inner.OffsetBottom = -10f;
+			inner.AddThemeConstantOverride("separation", 12);
+			rb.AddChild(inner);
+
+			var dot = new Panel
+			{
+				CustomMinimumSize = new Vector2(20f, 20f),
+				SizeFlagsVertical = SizeFlags.ShrinkCenter,
+				MouseFilter = MouseFilterEnum.Ignore
+			};
+			inner.AddChild(dot);
+
+			var textCol = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, Alignment = BoxContainer.AlignmentMode.Center, MouseFilter = MouseFilterEnum.Ignore };
+			textCol.AddThemeConstantOverride("separation", 3);
+			var rt = new Label { Text = titleText, MouseFilter = MouseFilterEnum.Ignore };
+			if (OrcishFont != null) rt.AddThemeFontOverride("font", OrcishFont);
+			rt.AddThemeFontSizeOverride("font_size", 22);
+			rt.AddThemeColorOverride("font_color", Colors.White);
+			textCol.AddChild(rt);
+
+			var rh = new Label { Text = hintText, AutowrapMode = TextServer.AutowrapMode.WordSmart, MouseFilter = MouseFilterEnum.Ignore };
+			rh.AddThemeFontSizeOverride("font_size", 15);
+			rh.AddThemeColorOverride("font_color", new Color(0.84f, 0.90f, 0.88f, 0.82f));
+			textCol.AddChild(rh);
+			inner.AddChild(textCol);
+
+			rb.Pressed += () => { MobileUiHelper.HapticLight(); selectedReason = capturedCode; RefreshReasons(); };
+			UIButtonHelper.AttachBounceEffect(rb);
+			reasonWidgets.Add((code, rb, dot));
+			grid.AddChild(rb);
+		}
+		RefreshReasons();
+		vb.AddChild(grid);
+
+		// Ô ghi chú chi tiết kèm bộ đếm ký tự
+		var noteBox = new PanelContainer();
+		noteBox.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+		{
+			BgColor = new Color(0.02f, 0.11f, 0.14f, 0.92f),
+			BorderColor = new Color(0.46f, 0.68f, 0.68f, 0.56f),
+			BorderWidthLeft = 2, BorderWidthTop = 2, BorderWidthRight = 2, BorderWidthBottom = 2,
+			CornerRadiusTopLeft = 12, CornerRadiusTopRight = 12, CornerRadiusBottomLeft = 12, CornerRadiusBottomRight = 12,
+			ContentMarginLeft = 14, ContentMarginRight = 14, ContentMarginTop = 8, ContentMarginBottom = 8
+		});
+		vb.AddChild(noteBox);
+
+		var noteVBox = new VBoxContainer();
+		noteVBox.AddThemeConstantOverride("separation", 4);
+		noteBox.AddChild(noteVBox);
+
+		var noteEdit = new TextEdit
+		{
+			PlaceholderText = "Mô tả thêm tình huống vi phạm (không bắt buộc)...",
+			CustomMinimumSize = new Vector2(0f, 84f),
+			WrapMode = TextEdit.LineWrappingMode.Boundary
+		};
+		noteEdit.AddThemeFontSizeOverride("font_size", 19);
+		noteEdit.AddThemeColorOverride("font_color", Colors.White);
+		noteEdit.AddThemeColorOverride("font_placeholder_color", new Color(0.68f, 0.78f, 0.78f, 0.68f));
+		noteEdit.AddThemeStyleboxOverride("normal", new StyleBoxEmpty());
+		noteEdit.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+		noteVBox.AddChild(noteEdit);
+
+		var counterLbl = new Label { Text = "0/200", HorizontalAlignment = HorizontalAlignment.Right };
+		counterLbl.AddThemeFontSizeOverride("font_size", 15);
+		counterLbl.AddThemeColorOverride("font_color", new Color(0.76f, 0.86f, 0.84f, 0.72f));
+		noteEdit.TextChanged += () =>
+		{
+			if (noteEdit.Text.Length > 200)
+			{
+				noteEdit.Text = noteEdit.Text.Substring(0, 200);
+				noteEdit.SetCaretColumn(200);
+			}
+			counterLbl.Text = $"{noteEdit.Text.Length}/200";
+		};
+		noteVBox.AddChild(counterLbl);
+
+		var btnRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+		btnRow.AddThemeConstantOverride("separation", 24);
+		vb.AddChild(btnRow);
+
+		StyleBox MakeAssetBtn(Texture2D tex, Color fallbackBg) => tex != null
+			? new StyleBoxTexture
+			{
+				Texture = tex,
+				TextureMarginLeft = 36, TextureMarginTop = 0, TextureMarginRight = 36, TextureMarginBottom = 0,
+				ContentMarginLeft = 28, ContentMarginRight = 28, ContentMarginTop = 12, ContentMarginBottom = 11
+			}
+			: new StyleBoxFlat { BgColor = fallbackBg, CornerRadiusTopLeft = 14, CornerRadiusTopRight = 14, CornerRadiusBottomLeft = 14, CornerRadiusBottomRight = 14 };
+
+		var cancelBtn = new Button
+		{
+			Text = "Hủy",
+			CustomMinimumSize = new Vector2(196f, 64f),
+			FocusMode = FocusModeEnum.None,
+			MouseDefaultCursorShape = CursorShape.PointingHand
+		};
+		if (OrcishFont != null) cancelBtn.AddThemeFontOverride("font", OrcishFont);
+		cancelBtn.AddThemeFontSizeOverride("font_size", 25);
+		cancelBtn.AddThemeColorOverride("font_color", Colors.White);
+		cancelBtn.AddThemeColorOverride("font_outline_color", new Color(0.02f, 0.14f, 0.18f, 0.96f));
+		cancelBtn.AddThemeConstantOverride("outline_size", 4);
+		var tealSt = MakeAssetBtn(texBtnTeal, new Color(0.10f, 0.34f, 0.38f, 0.95f));
+		cancelBtn.AddThemeStyleboxOverride("normal", tealSt);
+		cancelBtn.AddThemeStyleboxOverride("hover", tealSt);
+		cancelBtn.AddThemeStyleboxOverride("pressed", tealSt);
+		cancelBtn.Pressed += Dismiss;
+		UIButtonHelper.AttachBounceEffect(cancelBtn);
+		btnRow.AddChild(cancelBtn);
+
+		var sendBtn = new Button
+		{
+			Text = "Gửi tố cáo",
+			CustomMinimumSize = new Vector2(236f, 64f),
+			FocusMode = FocusModeEnum.None,
+			MouseDefaultCursorShape = CursorShape.PointingHand
+		};
+		if (OrcishFont != null) sendBtn.AddThemeFontOverride("font", OrcishFont);
+		sendBtn.AddThemeFontSizeOverride("font_size", 25);
+		sendBtn.AddThemeColorOverride("font_color", Colors.White);
+		sendBtn.AddThemeColorOverride("font_outline_color", new Color(0.28f, 0.04f, 0.04f, 0.96f));
+		sendBtn.AddThemeConstantOverride("outline_size", 4);
+		var redSt = MakeAssetBtn(texBtnRed, new Color(0.68f, 0.18f, 0.16f, 0.95f));
+		sendBtn.AddThemeStyleboxOverride("normal", redSt);
+		sendBtn.AddThemeStyleboxOverride("hover", redSt);
+		sendBtn.AddThemeStyleboxOverride("pressed", redSt);
+		sendBtn.Pressed += () =>
+		{
+			if (!_reportedPlayerKeys.Add(reportKey)) return;
+			MobileUiHelper.HapticMedium();
+			string chosenReason = selectedReason;
+			string noteText = noteEdit.Text ?? string.Empty;
+			markReported?.Invoke();
+			Dismiss();
+
+			var api = ApiClient.Instance;
+			string matchId = _currentSummary?.MatchId;
+			if (api != null && api.HasSavedSession && Guid.TryParse(matchId, out _) && Guid.TryParse(row.PlayerId, out _))
+			{
+				_ = SendReportPlayerAsync(api, matchId, row.PlayerId, targetName, chosenReason, noteText);
+			}
+			else
+			{
+				MobileUiHelper.ShowCenterToast(this, $"Đã ghi nhận tố cáo {targetName}. Cảm ơn bạn!", 2.2f);
+			}
+		};
+		UIButtonHelper.AttachBounceEffect(sendBtn);
+		btnRow.AddChild(sendBtn);
+
+		var inTw = CreateTween().SetParallel(true);
+		inTw.TweenProperty(backdrop, "color:a", 0.72f, 0.16f);
+		inTw.TweenProperty(dialog, "scale", Vector2.One, 0.22f).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+		inTw.TweenProperty(dialog, "modulate:a", 1f, 0.16f);
+	}
+
+	private async Task SendReportPlayerAsync(ApiClient api, string matchId, string targetPlayerId, string targetName, string reason, string note)
+	{
+		try
+		{
+			var res = await api.ReportMatchPlayerAsync(matchId, targetPlayerId, reason, note);
+			if (!IsInstanceValid(this) || !IsInsideTree()) return;
+			string msg = !string.IsNullOrWhiteSpace(res.Data?.Message)
+				? res.Data.Message
+				: res.Success
+					? $"Đã gửi tố cáo {targetName}. Ban Quản Trị sẽ xem xét!"
+					: $"Đã ghi nhận tố cáo {targetName}.";
+			MobileUiHelper.ShowCenterToast(this, msg, 2.3f);
+		}
+		catch
+		{
+			if (IsInstanceValid(this) && IsInsideTree())
+			{
+				MobileUiHelper.ShowCenterToast(this, $"Đã ghi nhận tố cáo {targetName}.", 2.0f);
+			}
+		}
 	}
 
 	private async Task SendLikePlayerAsync(ApiClient api, string matchId, string targetPlayerId, string targetName)
@@ -1173,33 +1771,33 @@ public partial class MatchSummaryScreen : Control
 					_data?.UnlockAvatarFramesFromServer(data.NewlyUnlockedFrameIndices);
 					MobileUiHelper.ShowCenterToast(
 						this,
-						$"🎉 Mở khóa Khung Avatar Cặp Đôi mới! (+{data.AffinityDelta} Điểm Thân Thiết · Tổng {data.AffinityPoints})",
+						$"Mở khóa Khung Avatar Cặp Đôi mới! (+{data.AffinityDelta} Điểm Thân Thiết · Tổng {data.AffinityPoints})",
 						2.8f);
 				}
 				else if (data.AlreadyLiked)
 				{
 					MobileUiHelper.ShowCenterToast(
 						this,
-						$"👍 Bạn đã thích {targetName} trong trận này (Tổng {data.AffinityPoints} Điểm Thân Thiết)",
+						$"Bạn đã thích {targetName} trong trận này (Tổng {data.AffinityPoints} Điểm Thân Thiết)",
 						2.0f);
 				}
 				else if (data.AffinityDelta > 0)
 				{
 					MobileUiHelper.ShowCenterToast(
 						this,
-						$"👍 Đã thích {targetName}! +{data.AffinityDelta} Điểm Thân Thiết (Tổng {data.AffinityPoints})",
+						$"Đã thích {targetName}! +{data.AffinityDelta} Điểm Thân Thiết (Tổng {data.AffinityPoints})",
 						2.2f);
 				}
 				else
 				{
-					MobileUiHelper.ShowCenterToast(this, $"👍 Đã gửi lượt thích tới {targetName}!", 1.8f);
+					MobileUiHelper.ShowCenterToast(this, $"Đã gửi lượt thích tới {targetName}!", 1.8f);
 				}
 			}
 			else
 			{
 				string msg = !string.IsNullOrWhiteSpace(res?.Message)
 					? res.Message
-					: $"👍 Đã gửi lượt thích tới {targetName}!";
+					: $"Đã gửi lượt thích tới {targetName}!";
 				MobileUiHelper.ShowCenterToast(this, msg, 2.0f);
 			}
 		}
@@ -1208,7 +1806,7 @@ public partial class MatchSummaryScreen : Control
 			GD.PrintErr($"[MatchSummaryScreen] LikeMatchPlayerAsync error: {ex.Message}");
 			if (IsInstanceValid(this) && IsInsideTree())
 			{
-				MobileUiHelper.ShowCenterToast(this, $"👍 Đã gửi lượt thích tới {targetName}!", 1.8f);
+				MobileUiHelper.ShowCenterToast(this, $"Đã gửi lượt thích tới {targetName}!", 1.8f);
 			}
 		}
 	}
@@ -1232,8 +1830,8 @@ public partial class MatchSummaryScreen : Control
 			{
 				if (IsInstanceValid(addFriendBtn)) applyDoneVisual(addFriendBtn);
 				string toast = res.Data?.AutoAccepted == true
-					? $"🤝 Bạn và {targetName} đã trở thành bạn bè!"
-					: $"✓ Đã gửi lời mời kết bạn tới {targetName}!";
+					? $"Bạn và {targetName} đã trở thành bạn bè!"
+					: $"Đã gửi lời mời kết bạn tới {targetName}!";
 				MobileUiHelper.ShowCenterToast(this, toast, 2.2f);
 			}
 			else
@@ -1296,12 +1894,11 @@ public partial class MatchSummaryScreen : Control
 			htw.TweenProperty(headerBanner, "modulate:a", 1f, 0.22f);
 		}
 
-		var mainContent = GetNodeOrNull<Control>("MainContent");
-		if (mainContent != null)
+		if (_mainContent != null)
 		{
-			mainContent.Modulate = new Color(1, 1, 1, 0);
+			_mainContent.Modulate = new Color(1, 1, 1, 0);
 			var tween = CreateTween();
-			tween.TweenProperty(mainContent, "modulate:a", 1f, 0.26f)
+			tween.TweenProperty(_mainContent, "modulate:a", 1f, 0.26f)
 				.SetDelay(0.06f)
 				.SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
 		}
@@ -1319,12 +1916,11 @@ public partial class MatchSummaryScreen : Control
 			}
 		}
 
-		var slotsRow = GetNodeOrNull<Control>("MainContent/BottomCardsRow/RewardsCard/RewardsVBox/SlotsRow");
-		if (slotsRow != null)
+		if (_slotsRow != null)
 		{
-			for (int i = 0; i < slotsRow.GetChildCount(); i++)
+			for (int i = 0; i < _slotsRow.GetChildCount(); i++)
 			{
-				if (slotsRow.GetChild(i) is not Control slotCtrl) continue;
+				if (_slotsRow.GetChild(i) is not Control slotCtrl) continue;
 				slotCtrl.PivotOffset = slotCtrl.CustomMinimumSize * 0.5f;
 				slotCtrl.Scale = new Vector2(0.84f, 0.84f);
 				slotCtrl.Modulate = new Color(1, 1, 1, 0);
@@ -1379,19 +1975,19 @@ public partial class MatchSummaryScreen : Control
 			rt.ClearBattleState();
 		}
 
-		if (summary is { IsOnlinePvp: true } && teammate != null)
-		{
-			_data?.QueueDuoRematch(
-				teammate.PlayerId,
-				string.IsNullOrWhiteSpace(teammate.DisplayName) ? "Đồng đội" : teammate.DisplayName,
-				_data.SelectedMapId,
-				_data.SelectedPlayType);
-			GetTree().ChangeSceneToFile("res://scenes/ui/lobby_screen.tscn");
-			return;
-		}
+		var targetPlayType = _data?.SelectedPlayType ?? PlayMatchType.Bot;
+		string targetMapId = GameCatalog.ResolveMapForMode(_data?.SelectedMapId, TeamMode.Duo2v2, targetPlayType).Id;
 
-		// Trận offline 2v2 với Bot -> vào nhanh màn chuẩn bị trận 2v2 mới
-		GetTree().ChangeSceneToFile("res://scenes/ui/pre_match_prep_screen.tscn");
+		// Luôn quay về Sảnh và tự mở Phòng Chờ 2v2 (nếu đấu online có đồng đội thật sẽ tự tạo/ghép phòng & mời đồng đội)
+		bool hasRealTeammate = summary is { IsOnlinePvp: true } && teammate != null;
+		_data?.QueueDuoRematch(
+			hasRealTeammate ? teammate.PlayerId : string.Empty,
+			hasRealTeammate
+				? (string.IsNullOrWhiteSpace(teammate.DisplayName) ? "Đồng đội" : teammate.DisplayName)
+				: string.Empty,
+			targetMapId,
+			targetPlayType);
+		GetTree().ChangeSceneToFile("res://scenes/ui/lobby_screen.tscn");
 	}
 
 	private void BuildMatchStatusStrip()

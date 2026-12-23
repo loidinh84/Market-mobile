@@ -760,7 +760,9 @@ public partial class ShopScreen : Control
 							? "Vai trò Khống chế tầm trung: ném que kem lạnh làm chậm kẻ địch và tích đủ 4 tầng để Đóng Băng cứng tuyến đầu, mở đường cho đồng đội dồn sát thương."
 							: ch.Role.Contains("Sát thủ", StringComparison.OrdinalIgnoreCase)
 								? "Vai trò Sát thủ cận chiến: tốc chạy khởi đầu ngang đội hình; mỗi khi hạ gục 1 địch sẽ kích hoạt 'Vào số 3!' (+40% tốc chạy & +35% tốc đánh trong 2s) để càn quét liên hoàn."
-								: $"Vai trò {ch.Role}. Mở khóa để chọn ra trận và nâng cấp chỉ số tại mục Nhân vật.";
+								: ch.Role.Contains("Đỡ đòn", StringComparison.OrdinalIgnoreCase)
+									? "Vai trò Đỡ đòn tuyến đầu: máu & giáp dày; khi dưới 50% máu tự kích hoạt 'Chắn mâm!' (-30% sát thương trong 3.5s) và mỗi đòn đánh thứ 3 vả cá đẩy lùi địch."
+									: $"Vai trò {ch.Role}. Mở khóa để chọn ra trận và nâng cấp chỉ số tại mục Nhân vật.";
 					list.Add(new ShopEntry
 					{
 						Id = $"char_{ch.Id}",
@@ -2729,7 +2731,7 @@ public partial class ShopScreen : Control
 	{
 		TradeAssetType.Gold => "res://assets/sprites/icons/coin.png",
 		TradeAssetType.Rau => "res://assets/sprites/icons/rau.png",
-		_ => GameCatalog.FindConsumable(itemId)?.IconPath ?? "res://assets/sprites/ui/buttons/icon_04_cua_hang_ghe_cho_noi.png"
+		_ => GameCatalog.FindConsumable(itemId)?.IconPath ?? "res://assets/sprites/icons/battle/icon_item_gift_pouch.png"
 	};
 
 	private static Color GetTradeAssetTint(TradeAssetType type, string itemId) => type switch

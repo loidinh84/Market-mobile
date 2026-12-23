@@ -38,6 +38,8 @@ public sealed class MapMeta
 	public Color BannerTint { get; init; } = Colors.White;
 	public Color TitleColor { get; init; } = Colors.White;
 	public bool AllowInRanked { get; init; } = true;
+	public bool AllowIn1v1 { get; init; } = true;
+	public bool AllowIn2v2 { get; init; } = false;
 	public bool IsComingSoon { get; init; } = false;
 }
 
@@ -90,6 +92,8 @@ public sealed class FriendMeta
 	public string RelationshipStatus { get; init; } = "none";
 	public bool IsOnline { get; init; } = true;
 	public bool IsInMatch { get; init; } = false;
+	public int AffinityPoints { get; init; } = 0;
+	public int AffinityLevel { get; init; } = 0;
 
 	public string DisplayCode => !string.IsNullOrWhiteSpace(PlayerCode) ? PlayerCode : Id;
 }
@@ -186,56 +190,56 @@ public static class GameCatalog
 	{
 		new()
 		{
-			Id = "item_tra_da", Name = "Trà Đá Hồi Sức", Tag = "Tiêu hao",
-			Summary = "Hồi +40% Máu tức thì",
-			Description = "Ly trà đá mát lạnh giúp hồi nhanh 40% lượng máu khi giao tranh ở chợ.",
+			Id = "item_tra_da", Name = "Bình Trà Thảo Mộc", Tag = "Hồi phục",
+			Summary = "Hồi +45% Máu & giải khống chế",
+			Description = "Ấm trà thảo mộc thanh nhiệt hồi ngay 45% Máu và hóa giải toàn bộ đóng băng, làm chậm, suy yếu cho đội hình đang trên sân.",
 			Price = 150, Currency = CurrencyType.Gold,
-			IconPath = "res://assets/sprites/icons/social/emotion.png", IconTint = new Color(0.55f, 0.95f, 1.0f, 1f),
+			IconPath = "res://assets/sprites/icons/battle/icon_item_herbal_tea.png", IconTint = Colors.White,
 			IsConsumable = true
 		},
 		new()
 		{
-			Id = "item_gio_hang", Name = "Giỏ Hàng Siêu Tốc", Tag = "Bổ trợ",
-			Summary = "+25% Tốc chạy trong 15s",
-			Description = "Đẩy xe hàng nhẹ như bay, tăng tốc độ di chuyển và né đòn trong 15 giây.",
+			Id = "item_gio_hang", Name = "Trống Thúc Chợ", Tag = "Hào khí",
+			Summary = "+35% Tốc chạy & +20% Tốc đánh (14s)",
+			Description = "Hồi trống chợ vang dội thúc toàn quân xung phong, tăng 35% tốc chạy và 20% tốc độ ra đòn trong 14 giây.",
 			Price = 250, Currency = CurrencyType.Gold,
-			IconPath = "res://assets/sprites/ui/buttons/icon_04_cua_hang_ghe_cho_noi.png", IconTint = new Color(1.0f, 0.92f, 0.65f, 1f),
+			IconPath = "res://assets/sprites/icons/battle/icon_item_market_drum.png", IconTint = Colors.White,
 			IsConsumable = false
 		},
 		new()
 		{
-			Id = "item_nuoc_mia", Name = "Nước Mía Tăng Lực", Tag = "Tấn công",
-			Summary = "+20% Sát thương trong 20s",
-			Description = "Nạp năng lượng tức thì, giúp đòn đánh mạnh hơn 20% trong 20 giây.",
+			Id = "item_nuoc_mia", Name = "Ớt Hiểm Cay Nồng", Tag = "Tấn công",
+			Summary = "+30% Sát thương toàn đội (16s)",
+			Description = "Vị cay bùng lửa giúp toàn bộ tiểu thương phe ta tăng mạnh 30% sát thương đòn đánh trong 16 giây.",
 			Price = 200, Currency = CurrencyType.Gold,
-			IconPath = "res://assets/sprites/icons/upgrade.png", IconTint = new Color(1.0f, 0.85f, 0.35f, 1f),
+			IconPath = "res://assets/sprites/icons/battle/icon_item_chili_fire.png", IconTint = Colors.White,
 			IsConsumable = true
 		},
 		new()
 		{
-			Id = "item_bua_x2", Name = "Bùa X2 Doanh Thu", Tag = "Kinh tế",
-			Summary = "Nhân đôi Vàng thưởng trận",
-			Description = "Kích hoạt trước ván đấu để tăng 100% số Vàng nhận được khi thắng.",
+			Id = "item_bua_x2", Name = "Lộc Vàng Thần Tài", Tag = "Kinh tế",
+			Summary = "+60 Tiền lẻ & nhân đôi Tiền lẻ (20s)",
+			Description = "Thỉnh lộc khai trương: nhận ngay 60 Tiền lẻ tức thì và nhân đôi toàn bộ Tiền lẻ thu được trong 20 giây.",
 			Price = 80, Currency = CurrencyType.Rau,
-			IconPath = "res://assets/sprites/icons/coin.png", IconTint = Colors.White,
+			IconPath = "res://assets/sprites/icons/battle/icon_item_lucky_gold.png", IconTint = Colors.White,
 			IsConsumable = true
 		},
 		new()
 		{
-			Id = "item_hat_giong", Name = "Túi Hạt Giống Quý", Tag = "Thu hoạch",
-			Summary = "Thêm +30 Rau sau màn",
-			Description = "Gieo trồng sau giờ chợ, nhận thưởng thêm 30 Rau sạch cuối mỗi trận.",
+			Id = "item_hat_giong", Name = "Gánh Bội Thu", Tag = "Thu hoạch",
+			Summary = "+4 CCĐ, +2 CCT & +60% tốc sinh (10s)",
+			Description = "Gánh rau củ đầy ắp: thu hoạch tức thì 4 Củ cải Đỏ, 2 Củ cải Trắng và tăng +60% tốc sinh cả 2 loại trong 10 giây.",
 			Price = 400, Currency = CurrencyType.Gold,
-			IconPath = "res://assets/sprites/icons/rau.png", IconTint = Colors.White,
+			IconPath = "res://assets/sprites/icons/battle/icon_item_harvest_basket.png", IconTint = Colors.White,
 			IsConsumable = true
 		},
 		new()
 		{
-			Id = "item_giap_noi", Name = "Khiên Nắp Vung", Tag = "Phòng thủ",
-			Summary = "Giảm 25% sát thương nhận",
-			Description = "Nắp vung inox bền bỉ giúp giảm 25% sát thương phải chịu trong 15 giây.",
+			Id = "item_giap_noi", Name = "Chiêng Đồng Hộ Chợ", Tag = "Phòng thủ",
+			Summary = "Giảm 30% sát thương (14s) & +220 HP Chợ",
+			Description = "Tiếng chiêng đồng cổ tạo kết giới giảm 30% sát thương nhận trong 14 giây và lập tức gia cố +220 Máu cho Chợ Ta.",
 			Price = 120, Currency = CurrencyType.Rau,
-			IconPath = "res://assets/sprites/icons/role.png", IconTint = new Color(0.70f, 0.90f, 1.0f, 1f),
+			IconPath = "res://assets/sprites/icons/battle/icon_item_bronze_gong.png", IconTint = Colors.White,
 			IsConsumable = false
 		},
 		new()
@@ -267,11 +271,11 @@ public static class GameCatalog
 		},
 		new()
 		{
-			Id = "item_the_doi_ten", Name = "Thẻ Đổi Tên", Tag = "Hồ sơ",
+			Id = "item_the_doi_ten", Name = "Lệnh Bài Đổi Danh", Tag = "Hồ sơ",
 			Summary = "Đổi tên tiểu thương 1 lần",
-			Description = "Tấm thẻ giúp bạn đổi tên hiển thị mới trong Hồ Sơ Tiểu Thương (tốn 1 thẻ mỗi lần đổi).",
+			Description = "Lệnh bài khắc tên giúp bạn đổi danh hiệu hiển thị mới trong Hồ Sơ Tiểu Thương (tốn 1 Lệnh bài mỗi lần đổi).",
 			Price = 500, Currency = CurrencyType.Gold,
-			IconPath = "res://assets/sprites/ui/pen.png", IconTint = new Color(1.0f, 0.88f, 0.45f, 1f),
+			IconPath = "res://assets/sprites/icons/battle/icon_item_rename_scroll.png", IconTint = Colors.White,
 			IsConsumable = false
 		}
 	};
@@ -331,16 +335,16 @@ public static class GameCatalog
 		new()
 		{
 			Id = "gift_tan_thu", Name = "Túi Quà Tân Thủ", Tag = "Túi quà",
-			Summary = "+300 Vàng · +50 Rau · x2 Trà Đá",
-			Description = "Phần quà chào mừng tiểu thương mới ra chợ. Mở ngay để nhận Vàng, Rau sạch và Trà Đá Hồi Sức!",
+			Summary = "+300 Vàng · +50 Rau · x2 Bình Trà Thảo Mộc",
+			Description = "Phần quà chào mừng tiểu thương mới ra chợ. Mở ngay để nhận Vàng, Rau sạch và Bình Trà Thảo Mộc!",
 			IconPath = "res://assets/sprites/icons/animation_chest/chest_full_00.png", IconTint = Colors.White
 		},
 		new()
 		{
 			Id = "gift_loc_cho", Name = "Túi Lộc Phiên Chợ", Tag = "Quà may mắn",
-			Summary = "Ngẫu nhiên Vàng, Rau & Tiêu thụ",
-			Description = "Mở ra để nhận ngẫu nhiên Vàng, Rau sạch hoặc vật phẩm tiêu thụ hỗ trợ giao tranh.",
-			IconPath = "res://assets/sprites/ui/posters/coin_poster.png", IconTint = Colors.White
+			Summary = "Ngẫu nhiên Vàng, Rau & Vật phẩm",
+			Description = "Mở ra để nhận ngẫu nhiên Vàng, Rau sạch hoặc vật phẩm chiến thuật hỗ trợ giao tranh.",
+			IconPath = "res://assets/sprites/icons/battle/icon_item_gift_pouch.png", IconTint = Colors.White
 		}
 	};
 
@@ -350,75 +354,41 @@ public static class GameCatalog
 		{
 			Id = "map_cho_dau_moi",
 			Name = "Chợ Đầu Mối",
-			Subtitle = "Bản đồ chuẩn · Nhịp độ cân bằng",
+			Subtitle = "Bản đồ 1v1 · Nhịp độ cân bằng",
 			TexturePath = "res://assets/sprites/ui/maps/map_cho_dau_moi.png",
 			ScenePath = "res://scenes/gameplay/map_1.tscn",
-			ScenePath2v2 = "res://scenes/gameplay/map_2v2_cho_phien.tscn",
 			BannerTint = Colors.White,
 			TitleColor = new Color(1.0f, 0.94f, 0.60f, 1f),
-			AllowInRanked = true
+			AllowInRanked = true,
+			AllowIn1v1 = true,
+			AllowIn2v2 = false
 		},
 		new()
 		{
 			Id = "map_nga_tu_thu_duc",
 			Name = "Ngã Tư Thủ Đức",
-			Subtitle = "Chỉ mở Đấu Thường / Máy / Custom",
+			Subtitle = "Bản đồ 1v1 · Đấu Thường / Đấu Máy / Custom",
 			TexturePath = "res://assets/sprites/ui/maps/map_nga_tu_thu_duc.png",
 			ScenePath = "res://scenes/gameplay/map_01_market_village.tscn",
 			BannerTint = Colors.White,
 			TitleColor = new Color(1.0f, 0.86f, 0.56f, 1f),
-			AllowInRanked = false
+			AllowInRanked = false,
+			AllowIn1v1 = true,
+			AllowIn2v2 = false
 		},
 		new()
 		{
-			Id = "map_cho_ben_thanh",
-			Name = "Chợ Bến Thành",
-			Subtitle = "Bản đồ chuẩn · Giao tranh dồn dập",
-			TexturePath = "res://assets/sprites/ui/maps/map_cho_ben_thanh.png",
+			Id = "map_2v2_cho_phien",
+			Name = "Ngã Tư Chợ Phiên",
+			Subtitle = "Bản đồ 2v2 · Ngã tư 4 nhánh đồng đội",
+			TexturePath = "res://assets/sprites/ui/maps/map_2v2_cho_phien.png",
+			ScenePath = "res://scenes/gameplay/map_2v2_cho_phien.tscn",
+			ScenePath2v2 = "res://scenes/gameplay/map_2v2_cho_phien.tscn",
 			BannerTint = Colors.White,
-			TitleColor = new Color(1.0f, 0.88f, 0.68f, 1f),
-			AllowInRanked = true
-		},
-		new()
-		{
-			Id = "map_cho_noi_cai_rang",
-			Name = "Chợ Nổi Cái Răng",
-			Subtitle = "Bản đồ chuẩn · Giao tranh sông nước",
-			TexturePath = "res://assets/sprites/ui/maps/map_cho_dau_moi.png",
-			BannerTint = Colors.White,
-			TitleColor = new Color(0.82f, 0.96f, 1.0f, 1f),
-			AllowInRanked = true
-		},
-		new()
-		{
-			Id = "map_pho_co_hoi_an",
-			Name = "Phố Cổ Hội An",
-			Subtitle = "Bản đồ chuẩn · Đèn lồng rực rỡ",
-			TexturePath = "res://assets/sprites/ui/maps/map_cho_ben_thanh.png",
-			BannerTint = Colors.White,
-			TitleColor = new Color(1.0f, 0.90f, 0.52f, 1f),
-			AllowInRanked = true
-		},
-		new()
-		{
-			Id = "map_cho_dong_xuan",
-			Name = "Chợ Đồng Xuân",
-			Subtitle = "Bản đồ chuẩn · Nhịp độ cao",
-			TexturePath = "res://assets/sprites/ui/maps/map_nga_tu_thu_duc.png",
-			ScenePath = "res://scenes/gameplay/map_01_market_village.tscn",
-			BannerTint = Colors.White,
-			TitleColor = new Color(1.0f, 0.84f, 0.56f, 1f),
-			AllowInRanked = true
-		},
-		new()
-		{
-			Id = "map_cho_dem_da_lat",
-			Name = "Chợ Đêm Đà Lạt",
-			Subtitle = "Chỉ mở Đấu Thường / Máy / Custom",
-			TexturePath = "res://assets/sprites/ui/maps/map_cho_dau_moi.png",
-			BannerTint = Colors.White,
-			TitleColor = new Color(0.95f, 0.86f, 1.0f, 1f),
-			AllowInRanked = false
+			TitleColor = new Color(1.0f, 0.94f, 0.58f, 1f),
+			AllowInRanked = true,
+			AllowIn1v1 = false,
+			AllowIn2v2 = true
 		},
 		new()
 		{
@@ -429,32 +399,89 @@ public static class GameCatalog
 			BannerTint = Colors.White,
 			TitleColor = new Color(0.92f, 0.93f, 0.98f, 0.96f),
 			AllowInRanked = false,
+			AllowIn1v1 = true,
+			AllowIn2v2 = true,
 			IsComingSoon = true
 		}
 	};
 
+	public const string Default1v1MapId = "map_cho_dau_moi";
+	public const string Default2v2MapId = "map_2v2_cho_phien";
 	public const string Default2v2ScenePath = "res://scenes/gameplay/map_2v2_cho_phien.tscn";
+
+	public static MapMeta FindMapExact(string mapId)
+	{
+		if (string.IsNullOrWhiteSpace(mapId)) return null;
+		foreach (var m in Maps)
+		{
+			if (string.Equals(m.Id, mapId, StringComparison.Ordinal)) return m;
+		}
+		return null;
+	}
 
 	public static MapMeta FindMap(string mapId)
 	{
-		if (!string.IsNullOrEmpty(mapId))
+		return FindMapExact(mapId) ?? Maps[0];
+	}
+
+	public static bool IsMapAllowedForMode(MapMeta map, TeamMode mode)
+	{
+		if (map == null) return false;
+		return mode == TeamMode.Duo2v2 ? map.AllowIn2v2 : map.AllowIn1v1;
+	}
+
+	public static bool IsMapPlayableFor(MapMeta map, TeamMode mode, PlayMatchType playType = PlayMatchType.Normal)
+	{
+		if (map == null || map.IsComingSoon) return false;
+		if (!IsMapAllowedForMode(map, mode)) return false;
+		if (playType == PlayMatchType.Ranked && !map.AllowInRanked) return false;
+		return true;
+	}
+
+	public static MapMeta GetDefaultMapForMode(TeamMode mode, PlayMatchType playType = PlayMatchType.Normal)
+	{
+		string preferredId = mode == TeamMode.Duo2v2 ? Default2v2MapId : Default1v1MapId;
+		var preferred = FindMapExact(preferredId);
+		if (IsMapPlayableFor(preferred, mode, playType)) return preferred;
+
+		foreach (var m in Maps)
 		{
-			foreach (var m in Maps)
-			{
-				if (m.Id == mapId) return m;
-			}
+			if (IsMapPlayableFor(m, mode, playType)) return m;
+		}
+		foreach (var m in Maps)
+		{
+			if (!m.IsComingSoon && IsMapAllowedForMode(m, mode)) return m;
 		}
 		return Maps[0];
 	}
 
+	public static MapMeta ResolveMapForMode(string mapId, TeamMode mode, PlayMatchType playType = PlayMatchType.Normal)
+	{
+		var exact = FindMapExact(mapId);
+		if (IsMapPlayableFor(exact, mode, playType)) return exact;
+		return GetDefaultMapForMode(mode, playType);
+	}
+
+	public static List<MapMeta> GetMapsForMode(TeamMode mode, bool rankedOnly = false)
+	{
+		var list = new List<MapMeta>();
+		foreach (var m in Maps)
+		{
+			if (!IsMapAllowedForMode(m, mode)) continue;
+			if (rankedOnly && (!m.AllowInRanked || m.IsComingSoon)) continue;
+			list.Add(m);
+		}
+		return list;
+	}
+
 	public static string GetScenePathForMode(string mapId, TeamMode mode)
 	{
-		var map = FindMap(mapId);
+		var map = ResolveMapForMode(mapId, mode);
 		if (mode == TeamMode.Duo2v2)
 		{
-			return !string.IsNullOrWhiteSpace(map.ScenePath2v2)
-				? map.ScenePath2v2
-				: Default2v2ScenePath;
+			if (!string.IsNullOrWhiteSpace(map.ScenePath2v2)) return map.ScenePath2v2;
+			if (!string.IsNullOrWhiteSpace(map.ScenePath)) return map.ScenePath;
+			return Default2v2ScenePath;
 		}
 		return map.ScenePath;
 	}
@@ -727,6 +754,8 @@ public static class GameCatalog
 						BannerTint = existing.BannerTint,
 						TitleColor = existing.TitleColor,
 						AllowInRanked = mp.AllowInRanked,
+						AllowIn1v1 = mp.AllowIn1v1 ?? existing.AllowIn1v1,
+						AllowIn2v2 = mp.AllowIn2v2 ?? existing.AllowIn2v2,
 						IsComingSoon = mp.IsComingSoon
 					};
 					break;

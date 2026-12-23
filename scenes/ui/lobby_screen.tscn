@@ -45,15 +45,15 @@ texture_margin_bottom = 14.0
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_mapbtn"]
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxFlat_chat_preview"]
-content_margin_left = 24.0
+content_margin_left = 26.0
 content_margin_top = 14.0
-content_margin_right = 24.0
+content_margin_right = 26.0
 content_margin_bottom = 14.0
 texture = ExtResource("202_chat_frame")
 texture_margin_left = 44.0
-texture_margin_top = 44.0
+texture_margin_top = 40.0
 texture_margin_right = 44.0
-texture_margin_bottom = 44.0
+texture_margin_bottom = 40.0
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_chat_badge"]
 content_margin_left = 5.0
@@ -353,6 +353,7 @@ grow_vertical = 2
 mouse_filter = 2
 
 [node name="ChatPreviewBar" type="PanelContainer" parent="." unique_id=-1294967296]
+texture_filter = 1
 layout_mode = 1
 anchors_preset = 2
 anchor_top = 1.0

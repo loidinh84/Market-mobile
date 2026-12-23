@@ -14,11 +14,11 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/buttons/btn_close_normal.png" id="12_close"]
 [ext_resource type="Texture2D" uid="uid://cy8gr4eifo602" path="res://assets/sprites/icons/avatar_character.png" id="13_avatar"]
 [ext_resource type="Texture2D" uid="uid://pwj0gm25rqlh" path="res://assets/sprites/icons/ao_dai.png" id="14_aodai"]
-[ext_resource type="Texture2D" uid="uid://cvlo6rthho87x" path="res://assets/sprites/icons/social/emotion.png" id="15_emotion"]
+[ext_resource type="Texture2D" path="res://assets/sprites/icons/battle/icon_item_herbal_tea.png" id="15_emotion"]
 [ext_resource type="Texture2D" uid="uid://c6316kqnef77g" path="res://assets/sprites/icons/Add.svg" id="16_add"]
 [ext_resource type="Texture2D" uid="uid://c0qmyw32bvisi" path="res://assets/sprites/icons/remove.svg" id="17_remove"]
 [ext_resource type="Texture2D" uid="uid://dy06cpkpenosu" path="res://assets/sprites/icons/refresh.svg" id="19_refresh"]
-[ext_resource type="Texture2D" uid="uid://32v1ugfxvx62" path="res://assets/sprites/ui/posters/coin_poster.png" id="20_coin_poster"]
+[ext_resource type="Texture2D" path="res://assets/sprites/icons/battle/icon_item_gift_pouch.png" id="20_coin_poster"]
 [ext_resource type="Texture2D" uid="uid://c0y8xxfrqol7" path="res://assets/sprites/icons/check.svg" id="21_check"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/inventory_ui/tabs_buttons/btn_badge_red.png" id="22_cancel_active"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/inventory_ui/tabs_buttons/btn_open_gift.png" id="23_confirm_active"]
@@ -909,7 +909,6 @@ size_flags_horizontal = 4
 mouse_filter = 2
 
 [node name="RewardIcon" type="TextureRect" parent="ContentArea/GachaDetailView/BodySplit/StageCol/MilestoneArea/MilestoneTrack/MilestonesHBox/Milestone5Btn/VBox/ItemSlot" unique_id=1982340224]
-modulate = Color(0.55, 0.95, 1, 1)
 layout_mode = 0
 offset_left = 13.0
 offset_top = 2.0

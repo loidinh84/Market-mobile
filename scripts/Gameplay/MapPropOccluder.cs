@@ -4,25 +4,37 @@ using Godot;
 namespace MarketMobile.Gameplay;
 
 /// <summary>
-/// Tự động làm mờ (bán trong suốt, không biến mất) vật thể/nhà/cây/đá trên bản đồ
-/// khi có nhân vật đi qua phía sau hoặc chồng lên hình ảnh vật thể, rồi hiện rõ lại mượt mà khi nhân vật đi qua hết.
+/// Quản lý chiều sâu 2.5D thống nhất theo toạ độ chân mặt đất (Y) cho toàn bộ vật thể bản đồ
+/// (tảng đá, bụi tre, sạp hàng, nhà chợ, cổng chợ) và tự động làm mờ bán trong suốt
+/// khi có nhân vật hoặc Đoàn VIP đi khuất phía SAU vật thể, giúp nhân vật KHÔNG BAO GIỜ bị đè khuất.
 /// </summary>
 public partial class MapPropOccluder : StaticBody2D
 {
 	private static readonly List<Node2D> ActiveCharacters = new();
 	private static readonly Dictionary<Rid, Rect2> TextureContentRectCache = new();
 
+	/// <summary>
+	/// Quy đổi toạ độ chân chạm đất (World Y ∈ [-2600..+2600]) sang ZIndex tuyệt đối [20..2620]
+	/// (độ phân giải 2px/tầng, luôn nằm trên mặt đất/cầu Z=0..10 và dưới đạn/VFX/UI đầu nhân vật Z=2780..3020).
+	/// </summary>
+	public static int ComputeDepthZ(float groundFootY)
+	{
+		return 20 + Mathf.Clamp(Mathf.RoundToInt((groundFootY + 2600f) * 0.5f), 0, 2600);
+	}
+
 	[ExportGroup("Occlusion Fade")]
-	[Export] public bool EnableOcclusionFade { get; set; } = false;
-	[Export(PropertyHint.Range, "0.15,0.9,0.05")] public float OccludedAlpha { get; set; } = 0.40f;
+	[Export] public bool EnableOcclusionFade { get; set; } = true;
+	[Export(PropertyHint.Range, "0.15,0.9,0.05")] public float OccludedAlpha { get; set; } = 0.44f;
 	[Export(PropertyHint.Range, "1.0,25.0,0.5")] public float FadeSpeed { get; set; } = 10.0f;
-	[Export] public Vector2 DetectionPadding { get; set; } = new Vector2(20f, 18f);
+	[Export] public Vector2 DetectionPadding { get; set; } = new Vector2(6f, 6f);
 	[Export] public Rect2 ContentPixelRect { get; set; } = new Rect2(0, 0, 0, 0);
 
 	private Sprite2D _sprite;
 	private float _baseAlpha = 1.0f;
 	private float _currentAlpha = 1.0f;
 	private Rect2 _resolvedPixelRect;
+	private Rect2 _cachedWorldVisualRect;
+	private Vector2 _cachedPropGlobalPos;
 	private Vector2 _textureSize;
 	private bool _hasSpriteBounds;
 
@@ -43,17 +55,16 @@ public partial class MapPropOccluder : StaticBody2D
 
 	public override void _Ready()
 	{
-		if (!EnableOcclusionFade)
-		{
-			SetProcess(false);
-			return;
-		}
-
 		_sprite = GetNodeOrNull<Sprite2D>("Sprite2D")
 			?? GetNodeOrNull<Sprite2D>("Visual/Sprite2D")
 			?? FindSpriteRecursive(this);
 
-		if (_sprite == null || _sprite.Texture == null)
+		// Ghi đè toàn bộ z_index = 20 cũ trong các prefab đá/tre/nhà chợ sang chiều sâu 2.5D chính xác theo chân mặt đất!
+		ZAsRelative = false;
+		ZIndex = ComputeDepthZ(GlobalPosition.Y);
+		ResetChildSpritesToRelativeZero(this);
+
+		if (!EnableOcclusionFade || _sprite == null || _sprite.Texture == null)
 		{
 			SetProcess(false);
 			return;
@@ -62,6 +73,25 @@ public partial class MapPropOccluder : StaticBody2D
 		_baseAlpha = _sprite.Modulate.A > 0.01f ? _sprite.Modulate.A : 1.0f;
 		_currentAlpha = _baseAlpha;
 		ResolvePixelRect();
+		RefreshCachedWorldVisualRect();
+	}
+
+	private static void ResetChildSpritesToRelativeZero(Node root)
+	{
+		int count = root.GetChildCount();
+		for (int i = 0; i < count; i++)
+		{
+			Node child = root.GetChild(i);
+			if (child is Sprite2D s)
+			{
+				s.ZAsRelative = true;
+				s.ZIndex = 0;
+			}
+			if (child.GetChildCount() > 0 && child is not Control)
+			{
+				ResetChildSpritesToRelativeZero(child);
+			}
+		}
 	}
 
 	public override void _Process(double delta)
@@ -71,8 +101,15 @@ public partial class MapPropOccluder : StaticBody2D
 		float dt = (float)delta;
 		if (dt <= 0f) return;
 
+		// Nếu vật thể bị di chuyển vị trí sau _Ready (ví dụ nhà chợ spawn bằng code), cập nhật lại ZIndex & vùng nhìn
+		if (GlobalPosition.DistanceSquaredTo(_cachedPropGlobalPos) > 1f)
+		{
+			ZIndex = ComputeDepthZ(GlobalPosition.Y);
+			RefreshCachedWorldVisualRect();
+		}
+
 		bool occluded = IsAnyCharacterOverlapping();
-		float targetAlpha = occluded ? Mathf.Clamp(OccludedAlpha, 0.12f, _baseAlpha) : _baseAlpha;
+		float targetAlpha = occluded ? Mathf.Clamp(OccludedAlpha, 0.15f, _baseAlpha) : _baseAlpha;
 
 		if (!Mathf.IsEqualApprox(_currentAlpha, targetAlpha))
 		{
@@ -82,14 +119,21 @@ public partial class MapPropOccluder : StaticBody2D
 		}
 	}
 
+	private void RefreshCachedWorldVisualRect()
+	{
+		_cachedPropGlobalPos = GlobalPosition;
+		if (!_hasSpriteBounds) return;
+		_cachedWorldVisualRect = GetWorldVisualRect()
+			.GrowIndividual(DetectionPadding.X, DetectionPadding.Y, DetectionPadding.X, DetectionPadding.Y);
+	}
+
 	private bool IsAnyCharacterOverlapping()
 	{
 		if (ActiveCharacters.Count == 0) return false;
 
-		Rect2 propRect = GetWorldVisualRect();
+		Rect2 propRect = _cachedWorldVisualRect;
 		if (propRect.Size.X <= 0f || propRect.Size.Y <= 0f) return false;
-
-		propRect = propRect.GrowIndividual(DetectionPadding.X, DetectionPadding.Y, DetectionPadding.X, DetectionPadding.Y);
+		float propBaseY = GlobalPosition.Y;
 
 		for (int i = ActiveCharacters.Count - 1; i >= 0; i--)
 		{
@@ -101,11 +145,27 @@ public partial class MapPropOccluder : StaticBody2D
 			}
 
 			if (!character.Visible) continue;
-			if (character is BattleUnit battleUnit && battleUnit.IsDead) continue;
 
-			// Khung thân nhân vật (~64x180 quanh tâm nhân vật Mrs7 / BattleUnit)
-			Vector2 cPos = character.GlobalPosition;
-			Rect2 charRect = new Rect2(cPos.X - 32f, cPos.Y - 92f, 64f, 184f);
+			float charFootY;
+			Rect2 charRect;
+			if (character is BattleUnit battleUnit)
+			{
+				if (battleUnit.IsDead) continue;
+				Vector2 cPos = battleUnit.GlobalPosition;
+				charFootY = battleUnit.FootGlobalPosition.Y + battleUnit.CrowdSepOffsetY;
+				charRect = new Rect2(cPos.X - 30f, charFootY - 176f, 60f, 176f);
+			}
+			else
+			{
+				// Đoàn VIP / NPC khác có gốc tọa độ đặt ngay tại bàn chân
+				Vector2 cPos = character.GlobalPosition;
+				charFootY = cPos.Y;
+				charRect = new Rect2(cPos.X - 42f, charFootY - 210f, 84f, 210f);
+			}
+
+			// CHỈ làm mờ vật thể khi nhân vật đang thực sự đi KHUẤT PHÍA SAU vật thể (chân nhân vật cao hơn chân vật thể);
+			// còn khi nhân vật đứng phía TRƯỚC vật thể, nhân vật đã vẽ đè tự nhiên lên trước nhờ ComputeDepthZ!
+			if (charFootY >= propBaseY - 4f) continue;
 
 			if (propRect.Intersects(charRect))
 			{

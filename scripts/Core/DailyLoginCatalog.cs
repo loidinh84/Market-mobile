@@ -57,13 +57,13 @@ public static class DailyLoginCatalog
 		new()
 		{
 			Day = 2,
-			Title = "Trà Đá Hồi Sức",
+			Title = "Bình Trà Thảo Mộc",
 			AmountLabel = "x2",
-			DetailText = "x2 Trà Đá Hồi Sức",
+			DetailText = "x2 Bình Trà Thảo Mộc",
 			ItemId = "item_tra_da",
 			ItemAmount = 2,
-			IconPath = "res://assets/sprites/icons/social/emotion.png",
-			IconTint = new Color(0.55f, 0.95f, 1.0f, 1f)
+			IconPath = "res://assets/sprites/icons/battle/icon_item_herbal_tea.png",
+			IconTint = Colors.White
 		},
 		new()
 		{
@@ -86,13 +86,13 @@ public static class DailyLoginCatalog
 		new()
 		{
 			Day = 5,
-			Title = "Nước Mía Tăng Lực",
+			Title = "Ớt Hiểm Cay Nồng",
 			AmountLabel = "x2",
-			DetailText = "x2 Nước Mía Tăng Lực",
+			DetailText = "x2 Ớt Hiểm Cay Nồng",
 			ItemId = "item_nuoc_mia",
 			ItemAmount = 2,
-			IconPath = "res://assets/sprites/icons/upgrade.png",
-			IconTint = new Color(1.0f, 0.85f, 0.35f, 1f)
+			IconPath = "res://assets/sprites/icons/battle/icon_item_chili_fire.png",
+			IconTint = Colors.White
 		},
 		new()
 		{
@@ -112,7 +112,7 @@ public static class DailyLoginCatalog
 			Coins = 500,
 			ItemId = "gift_loc_cho",
 			ItemAmount = 1,
-			IconPath = "res://assets/sprites/icons/ruong_vang_cho.png",
+			IconPath = "res://assets/sprites/icons/battle/icon_item_gift_pouch.png",
 			IsMilestone = true,
 			MilestoneTag = "MỐC 7 NGÀY"
 		},
@@ -137,13 +137,13 @@ public static class DailyLoginCatalog
 		new()
 		{
 			Day = 10,
-			Title = "Bùa X2 Doanh Thu",
+			Title = "Lộc Vàng Thần Tài",
 			AmountLabel = "x2",
-			DetailText = "x2 Bùa X2 Doanh Thu",
+			DetailText = "x2 Lộc Vàng Thần Tài",
 			ItemId = "item_bua_x2",
 			ItemAmount = 2,
-			IconPath = "res://assets/sprites/icons/coin.png",
-			IconTint = new Color(1.0f, 0.90f, 0.45f, 1f)
+			IconPath = "res://assets/sprites/icons/battle/icon_item_lucky_gold.png",
+			IconTint = Colors.White
 		},
 		new()
 		{

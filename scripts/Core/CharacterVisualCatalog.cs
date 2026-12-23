@@ -43,6 +43,19 @@ public static class CharacterVisualCatalog
 			BattleOffset = Vector2.Zero,
 			HasCustomVisual = true
 		},
+		[1] = new CharacterVisualSpec
+		{
+			CharacterId = 1,
+			SpriteFramesPath = "res://resources/sprite_frames/chu_tu_frames.tres",
+			PortraitPath = "res://assets/sprites/icons/avatar_chu_tu.png",
+			StageIdleFramesPath = "res://resources/sprite_frames/chu_tu_idle_frames.tres",
+			StageIdleTexturePath = "res://assets/sprites/characters/ChuTuBanCa/IdleFront.png",
+			StageIdleScaleRatioVsMrs7 = 2.02f, // Khung 512px của Idle.png khớp chuẩn tỉ lệ Sảnh/Nhân vật với Bà Bảy (1024px)
+			NativeFacesRight = true,
+			ScaleRatioVsMrs7 = 2.02f, // Khung 512px (cao 466px) * 0.404 = ~188px khớp tuyệt đối với Bà Bảy & Ông Chín
+			BattleOffset = new Vector2(0f, 2f),
+			HasCustomVisual = true
+		},
 		[2] = new CharacterVisualSpec
 		{
 			CharacterId = 2,

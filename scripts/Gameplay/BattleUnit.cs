@@ -38,8 +38,78 @@ public partial class BattleUnit : Node2D
 	public int OwnerSlot { get; set; } = -1;
 	public int TeamId { get; set; } = 1;
 	public int LaneIndex { get; set; } = 0;
+	public BattleUnit FocusEnemyTarget { get; set; }
+	public Vector2? ManualRallyPoint { get; set; }
+	public int? PendingRebindLane { get; set; }
+	public bool ManualFocusBypassEnRoute { get; set; }
+	/// <summary>
+	/// Thời gian bứt thoát giao tranh (kiểu Rise of Kingdoms) sau lệnh kéo/chạm tay để quân rời khỏi đám đông đang đánh nhau.
+	/// </summary>
+	public float ManualDisengageTimer { get; set; } = 0f;
+	public BattleUnit CurrentCombatTarget { get; set; }
+	public BattleUnit LastAttackerUnit { get; private set; }
+	private float _lastAttackerTimer = 0f;
+
+	public void NotifyAttackedBy(BattleUnit attacker)
+	{
+		if (attacker == null || !IsInstanceValid(attacker) || attacker.IsDead || attacker.IsAlly == IsAlly) return;
+		LastAttackerUnit = attacker;
+		_lastAttackerTimer = 3.0f;
+	}
+
+	public BattleUnit GetActiveRetaliationTarget()
+	{
+		if (_lastAttackerTimer <= 0f || LastAttackerUnit == null || !IsInstanceValid(LastAttackerUnit) || LastAttackerUnit.IsDead)
+		{
+			LastAttackerUnit = null;
+			return null;
+		}
+		return LastAttackerUnit;
+	}
+
+	public void ClearManualOrder()
+	{
+		FocusEnemyTarget = null;
+		ManualRallyPoint = null;
+		PendingRebindLane = null;
+		ManualFocusBypassEnRoute = false;
+		ManualDisengageTimer = 0f;
+	}
+
+	/// <summary>
+	/// Tọa độ neo trên trục làn hiện tại để đo khoảng cách lệch làn (RTS Corridor Leash).
+	/// </summary>
+	public Vector2 GetLaneAnchorPoint()
+	{
+		if (FollowsLaneCurve && _laneCurve != null && _laneLength > 0.01f)
+		{
+			float closestOff = _laneCurve.GetClosestOffset(FootGlobalPosition);
+			return _laneCurve.SampleBaked(closestOff);
+		}
+		return new Vector2(FootGlobalPosition.X, _laneY);
+	}
+
+	/// <summary>
+	/// Vector hướng tiến chuẩn theo làn (phân biệt kẻ địch chắn trực diện phía trước với kẻ địch đi ngang / sau lưng).
+	/// </summary>
+	public Vector2 GetLaneForwardDirection()
+	{
+		if (FollowsLaneCurve && _laneCurve != null && _laneLength > 0.01f)
+		{
+			float offset = (_reverseDirection ? 1f - PathProgress : PathProgress) * _laneLength;
+			float step = Mathf.Min(18f, _laneLength * 0.03f);
+			float prevOff = Mathf.Clamp(offset - step, 0f, _laneLength);
+			float nextOff = Mathf.Clamp(offset + step, 0f, _laneLength);
+			Vector2 tangent = _laneCurve.SampleBaked(nextOff) - _laneCurve.SampleBaked(prevOff);
+			if (_reverseDirection) tangent = -tangent;
+			if (tangent.LengthSquared() > 0.001f) return tangent.Normalized();
+		}
+		if (_currentMoveDir.LengthSquared() > 0.001f) return _currentMoveDir.Normalized();
+		return new Vector2(IsAlly ? 1f : -1f, 0f);
+	}
 	public float PathProgress { get; private set; } = 0f;
 	public bool UseDualLaneCurve { get; private set; } = false;
+	public Vector2 CurveTargetPos { get; private set; } = Vector2.Zero;
 	public bool IsLocalPlayerOwned { get; set; } = true;
 	public int NetUnitId { get; set; } = 0;
 	public int PendingClientSpawnId { get; set; } = 0;
@@ -52,6 +122,7 @@ public partial class BattleUnit : Node2D
 	public bool IsRanged { get; private set; }
 	public bool IsCryoController { get; private set; }
 	public bool IsAssassin { get; private set; }
+	public bool IsTank { get; private set; }
 	public bool IsLooter { get; private set; }
 	public LooterPhase CurrentLooterPhase { get; private set; } = LooterPhase.None;
 	public int CarriedLootCash { get; private set; } = 0;
@@ -72,6 +143,7 @@ public partial class BattleUnit : Node2D
 	public bool IsSlowed => _slowTimer > 0.01f;
 	public bool IsWeakened => _weakenTimer > 0.01f;
 	public bool IsInKillRush => _killRushTimer > 0.01f;
+	public bool IsTrayGuardActive => _trayGuardTimer > 0.01f;
 	public bool HasBonusCashMark => _bonusCashTimer > 0.01f;
 	public float FreezeDurationAccumulated { get; private set; }
 
@@ -100,8 +172,12 @@ public partial class BattleUnit : Node2D
 	private Curve2D _laneCurve;
 	private float _laneLength;
 	private float _lateralOffsetY;
+	private float _curveFootOffsetY;
 	private bool _reverseDirection;
 	private bool FollowsLaneCurve => UseDualLaneCurve && !IsLooter;
+	public Vector2 FootGlobalPosition => GlobalPosition + new Vector2(0f, _curveFootOffsetY > 0.01f ? _curveFootOffsetY : 92f);
+	public float CrowdSepOffsetY => _crowdSepOffset.Y;
+	private Vector2 _crowdSepOffset = Vector2.Zero;
 	private float _centerRoadY = 1152f;
 	private bool _isAttacking;
 
@@ -112,13 +188,22 @@ public partial class BattleUnit : Node2D
 	private Vector2 _cachedLooterEnemy;
 	private Vector2? _cachedLooterBank;
 	private bool _cachedLooterTopFlank;
+	private bool _cachedLooterCrossMap;
 	private int _looterWaypointIdx = 1;
 	private float _bushHideTimer = 0f;
 	private float _stealTimer = 0f;
 	private bool _hasTriggeredSteal = false;
 	private float _defenderDetectDelay = 0f;
 	private float _currentFacingSign = 1f;
+	private Vector2 _currentMoveDir = Vector2.Right;
+	private float _walkDirLockTimer = 0f;
+	private int _walkDirMode = 0; // 0 = Horizontal ("walk"), 1 = Up ("walk_up"), 2 = Down ("walk_down")
+	private int _attackDirMode = 0; // 0 = Horizontal ("attack"), 1 = Up ("attack_up"), 2 = Down ("attack_down")
 	private Tween _turnFlipTween;
+	private Tween _verticalLungeTween;
+	private Tween _hitRecoilTween;
+	private Vector2 _spriteBaseScale = new(0.2f, 0.2f);
+	private bool _compactOverheadUi = false;
 	private float _hpBarBaseY = -112f;
 	private float _nameLabelBaseY = -138f;
 	private float _statusRowBaseY = -166f;
@@ -146,17 +231,45 @@ public partial class BattleUnit : Node2D
 	private float _killRushMoveBonusPct = 0f;
 	private float _killRushAtkBonusPct = 0f;
 
+	private bool _hasTriggeredTrayGuard = false;
+	private bool _trayGuardJustTriggered = false;
+	private float _trayGuardTimer = 0f;
+	private int _tankHitCounter = 0;
+
 	private float _bonusCashTimer = 0f;
 	private float _bonusCashPct = 0f;
 
 	public override void _EnterTree()
 	{
 		MapPropOccluder.RegisterCharacter(this);
+		SyncDepthZ();
 	}
 
 	public override void _ExitTree()
 	{
 		MapPropOccluder.UnregisterCharacter(this);
+	}
+
+	public override void _Process(double delta)
+	{
+		SyncDepthZ();
+		Sync2DSprintLean((float)delta);
+	}
+
+	private void Sync2DSprintLean(float dt)
+	{
+		if (_visualNode == null || !IsInstanceValid(_visualNode)) return;
+		if (_verticalLungeTween != null && _verticalLungeTween.IsValid() && _verticalLungeTween.IsRunning()) return;
+		bool sprintingHorizontal = !IsDead && !IsFrozen && !_isAttacking && _walkDirMode == 0
+			&& (IsInKillRush || (IsLooter && CurrentLooterPhase == LooterPhase.EscapingHome));
+		float targetRot = sprintingHorizontal ? _currentFacingSign * 0.055f : 0f;
+		_visualNode.Rotation = Mathf.Lerp(_visualNode.Rotation, targetRot, Mathf.Clamp(dt * 10f, 0f, 1f));
+	}
+
+	public void SyncDepthZ()
+	{
+		ZAsRelative = false;
+		ZIndex = MapPropOccluder.ComputeDepthZ(FootGlobalPosition.Y + _crowdSepOffset.Y);
 	}
 
 	public void Initialize(CharacterProfile profile, bool isAlly, float laneY, float statMultiplier = 1.0f, int unitLevel = 1, float flankSide = -1f, float centerRoadY = 1152f)
@@ -174,17 +287,24 @@ public partial class BattleUnit : Node2D
 		IsAssassin = role.Contains("Sát thủ", StringComparison.OrdinalIgnoreCase) || CharacterId == 3;
 		IsRanged = role.Contains("Xạ thủ", StringComparison.OrdinalIgnoreCase) || IsCryoController;
 		IsLooter = role.Contains("Cướp bóc", StringComparison.OrdinalIgnoreCase) || CharacterId == 4;
-		bool isTank = role.Contains("Đỡ đòn", StringComparison.OrdinalIgnoreCase);
+		IsTank = role.Contains("Đỡ đòn", StringComparison.OrdinalIgnoreCase) || CharacterId == 1;
+
+		_hasTriggeredTrayGuard = false;
+		_trayGuardJustTriggered = false;
+		_trayGuardTimer = 0f;
+		_tankHitCounter = 0;
 
 		MaxHp = Mathf.Max(60, Mathf.RoundToInt((profile?.Health ?? 250) * statMultiplier));
 		CurrentHp = MaxHp;
 		BaseDamage = Mathf.Max(8, Mathf.RoundToInt((profile?.Damage ?? 15) * statMultiplier));
 		Defense = profile?.Defense ?? 15;
 
-		MoveSpeed = IsLooter ? LooterUnitConfig.SneakMoveSpeed : (IsCryoController ? CryoUnitConfig.MoveSpeed : (IsAssassin ? AssassinUnitConfig.BaseMoveSpeed : (isTank ? 122f : (IsRanged ? 142f : 156f))));
-		AttackRange = IsCryoController ? CryoUnitConfig.AttackRange : (IsAssassin ? AssassinUnitConfig.AttackRange : (IsRanged ? 285f : (isTank ? 96f : 104f)));
-		AttackInterval = IsCryoController ? CryoUnitConfig.AttackInterval : (IsAssassin ? AssassinUnitConfig.AttackInterval : (IsRanged ? 1.05f : 0.92f));
-		KillGoldReward = IsLooter ? 22 : (IsCryoController ? CryoUnitConfig.KillGoldReward : (IsAssassin ? AssassinUnitConfig.KillGoldReward : (isTank ? 25 : (IsRanged ? 22 : 16))));
+		MoveSpeed = IsLooter ? LooterUnitConfig.SneakMoveSpeed : (IsCryoController ? CryoUnitConfig.MoveSpeed : (IsAssassin ? AssassinUnitConfig.BaseMoveSpeed : (IsTank ? TankUnitConfig.MoveSpeed : (IsRanged ? 142f : 156f))));
+		AttackRange = IsCryoController ? CryoUnitConfig.AttackRange : (IsAssassin ? AssassinUnitConfig.AttackRange : (IsRanged ? 285f : (IsTank ? TankUnitConfig.AttackRange : 104f)));
+		AttackInterval = IsCryoController ? CryoUnitConfig.AttackInterval : (IsAssassin ? AssassinUnitConfig.AttackInterval : (IsTank ? TankUnitConfig.AttackInterval : (IsRanged ? 1.05f : 0.92f)));
+		KillGoldReward = IsLooter ? 22 : (IsCryoController ? CryoUnitConfig.KillGoldReward : (IsAssassin ? AssassinUnitConfig.KillGoldReward : (IsTank ? TankUnitConfig.KillGoldReward : (IsRanged ? 22 : 16))));
+
+		_currentFacingSign = isAlly ? 1f : -1f;
 
 		if (IsLooter)
 		{
@@ -195,7 +315,6 @@ public partial class BattleUnit : Node2D
 			_stealTimer = 0f;
 			_hasTriggeredSteal = false;
 			_defenderDetectDelay = 0f;
-			_currentFacingSign = isAlly ? 1f : -1f;
 		}
 
 		// Giữ đồng nhất chiều cao hiển thị của tiểu thương (Mrs. 7 = ~190px) để các nhân vật không bị lệch kích thước trong trận
@@ -217,6 +336,7 @@ public partial class BattleUnit : Node2D
 			if (_sprite != null)
 			{
 				CharacterVisualCatalog.ApplyToBattleSprite(_sprite, CharacterId);
+				_spriteBaseScale = _sprite.Scale;
 				_sprite.Modulate = Colors.White;
 				_sprite.Material = null;
 				if (IsLooter && _sprite.SpriteFrames != null && _sprite.SpriteFrames.HasAnimation("bush_hide"))
@@ -235,13 +355,13 @@ public partial class BattleUnit : Node2D
 				StyleHealthBar(_hpBar, isAlly);
 				_hpBar.MaxValue = MaxHp;
 				_hpBar.Value = CurrentHp;
-				_hpBar.ZIndex = 24;
+				_hpBar.ZIndex = 2900;
 				_hpBar.ZAsRelative = false;
 				_hpBarBaseY = _hpBar.Position.Y;
 			}
 
 			_nameLabel = CreateTeamNameLabel(FormatNameWithLevel(DisplayName, UnitLevel), isAlly);
-			_nameLabel.ZIndex = 24;
+			_nameLabel.ZIndex = 2900;
 			_nameLabel.ZAsRelative = false;
 			_nameLabelBaseY = _nameLabel.Position.Y;
 			_rig.AddChild(_nameLabel);
@@ -261,7 +381,7 @@ public partial class BattleUnit : Node2D
 					Position = new Vector2(0f, 104f),
 					Scale = new Vector2(0.43f, 0.43f), // 484px * 0.43 = 208px bao phủ trọn nhân vật 190px từ chân lên đầu
 					Visible = false,
-					ZIndex = 7
+					ZIndex = 1
 				};
 				_rig.AddChild(_iceShellSprite);
 			}
@@ -270,9 +390,27 @@ public partial class BattleUnit : Node2D
 			_footShadow = new UnitFootShadow { Name = "FootShadow", ZIndex = -1, Unit = this };
 			_rig.AddChild(_footShadow);
 
-			_statusOverlay = new UnitStatusOverlay { Name = "StatusOverlay", ZIndex = 8 };
+			_statusOverlay = new UnitStatusOverlay { Name = "StatusOverlay", ZIndex = 1 };
 			_rig.AddChild(_statusOverlay);
 		}
+		ApplyOverheadDisplayPreference(PlayerDataManager.Instance?.CompactUnitOverheadUi ?? false);
+		SyncDepthZ();
+	}
+
+	public void ApplyOverheadDisplayPreference(bool compactMode)
+	{
+		_compactOverheadUi = compactMode;
+		if (_nameLabel != null)
+		{
+			_nameLabel.Visible = !compactMode;
+		}
+		SyncCompactHpBarVisibility();
+	}
+
+	private void SyncCompactHpBarVisibility()
+	{
+		if (_hpBar == null) return;
+		_hpBar.Visible = !_compactOverheadUi || (CurrentHp < MaxHp && !IsDead);
 	}
 
 	private void BuildOverheadStatusIcons(Node2D rig)
@@ -283,7 +421,7 @@ public partial class BattleUnit : Node2D
 			Position = new Vector2(-64f, -166f),
 			Size = new Vector2(128f, 24f),
 			Alignment = BoxContainer.AlignmentMode.Center,
-			ZIndex = 24,
+			ZIndex = 2900,
 			ZAsRelative = false,
 			MouseFilter = Control.MouseFilterEnum.Ignore
 		};
@@ -311,7 +449,7 @@ public partial class BattleUnit : Node2D
 		_weakenBadgeIcon = MakeStatusIconRect(TexIconWeaken);
 		_statusIconRow.AddChild(_weakenBadgeIcon);
 
-		// Badge Tăng tốc (Trà đá)
+		// Badge Tăng tốc (Bình Trà / Hào khí)
 		_hasteBadgeIcon = MakeStatusIconRect(TexIconHaste);
 		_statusIconRow.AddChild(_hasteBadgeIcon);
 
@@ -386,16 +524,27 @@ public partial class BattleUnit : Node2D
 	{
 		if (IsDead) return 0;
 		float armorBreakMult = _weakenTimer > 0.01f ? (1f + _weakenPct * 0.65f) : 1f;
+		float trayGuardMult = IsTrayGuardActive ? (1f - TankUnitConfig.GuardDamageReductionPct) : 1f;
 		float mitigation = 100f / (100f + Mathf.Max(0, Defense));
-		int finalDmg = Mathf.Max(4, Mathf.RoundToInt(rawDamage * mitigation * damageTakenMultiplier * armorBreakMult));
+		int finalDmg = Mathf.Max(4, Mathf.RoundToInt(rawDamage * mitigation * damageTakenMultiplier * armorBreakMult * trayGuardMult));
 		// Giữ tối thiểu 1 máu cho tới khi Host xác nhận hạ gục qua state_sync (166ms) để tránh chết lệch 2 màn hình
 		CurrentHp = Mathf.Max(1, CurrentHp - finalDmg);
 		if (_hpBar != null) _hpBar.Value = CurrentHp;
+		SyncCompactHpBarVisibility();
 		if (_sprite != null)
 		{
 			_sprite.SelfModulate = new Color(1.55f, 0.72f, 0.72f, 1f);
 			_hitFlashTimer = 0.12f;
+			if (CurrentHp > 0 && !IsFrozen)
+			{
+				if (_hitRecoilTween != null && _hitRecoilTween.IsValid()) _hitRecoilTween.Kill();
+				_sprite.Scale = new Vector2(_spriteBaseScale.X * 1.055f, _spriteBaseScale.Y * 0.935f);
+				_hitRecoilTween = CreateTween();
+				_hitRecoilTween.TweenProperty(_sprite, "scale", _spriteBaseScale, 0.11f)
+					.SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+			}
 		}
+		TryActivateTankTrayGuard();
 		return finalDmg;
 	}
 
@@ -408,23 +557,219 @@ public partial class BattleUnit : Node2D
 	}
 
 	// Curve2D dùng tọa độ thế giới. Tiến độ luôn tính từ phía xuất phát của quân.
-	public void ConfigureLanePath(Curve2D curve, int laneIndex, bool reverseDirection, float initialProgress = 0f, float lateralOffsetY = 0f)
+	public void ConfigureLanePath(Curve2D curve, int laneIndex, bool reverseDirection, float initialProgress = 0f, float lateralOffsetY = 0f, float footOffsetY = 0f)
 	{
-		LaneIndex = Mathf.Clamp(laneIndex, 0, 1);
+		LaneIndex = Mathf.Clamp(laneIndex, 0, 3);
 		_laneCurve = curve;
 		_laneLength = curve?.GetBakedLength() ?? 0f;
 		_reverseDirection = reverseDirection;
 		_lateralOffsetY = lateralOffsetY;
+		_curveFootOffsetY = Mathf.Max(0f, footOffsetY);
 		UseDualLaneCurve = _laneLength > 0f && !IsLooter;
 		PathProgress = 0f;
-		if (FollowsLaneCurve) SetPathProgress(initialProgress);
+		if (FollowsLaneCurve)
+		{
+			CurveTargetPos = _laneCurve.SampleBaked(_reverseDirection ? 0f : _laneLength) - new Vector2(0f, _curveFootOffsetY);
+			SetPathProgress(initialProgress);
+		}
+	}
+
+	public bool RebindLaneCurveFromCurrentPos(Curve2D curve, int laneIndex, bool reverseDirection, float maxDirectSnapDist = 175f, float footOffsetY = 86f)
+	{
+		LaneIndex = Mathf.Clamp(laneIndex, 0, 3);
+		if (curve == null || IsLooter) return false;
+		float len = curve.GetBakedLength();
+		if (len <= 0.01f) return false;
+
+		Vector2 curFoot = FootGlobalPosition;
+		float closestOff = curve.GetClosestOffset(curFoot);
+		Vector2 closestPt = curve.SampleBaked(closestOff);
+		if (curFoot.DistanceTo(closestPt) > maxDirectSnapDist)
+		{
+			return false;
+		}
+
+		_laneCurve = curve;
+		_laneLength = len;
+		_reverseDirection = reverseDirection;
+		_curveFootOffsetY = Mathf.Max(0f, footOffsetY);
+		UseDualLaneCurve = true;
+		CurveTargetPos = _laneCurve.SampleBaked(_reverseDirection ? 0f : _laneLength) - new Vector2(0f, _curveFootOffsetY);
+		float frac = Mathf.Clamp(closestOff / _laneLength, 0f, 1f);
+		PathProgress = _reverseDirection ? 1f - frac : frac;
+		return true;
+	}
+
+	public void ProjectPathProgressToCurrentPos()
+	{
+		if (!FollowsLaneCurve || _laneCurve == null || _laneLength <= 0.01f) return;
+		float closestOff = _laneCurve.GetClosestOffset(FootGlobalPosition);
+		float frac = Mathf.Clamp(closestOff / _laneLength, 0f, 1f);
+		PathProgress = _reverseDirection ? 1f - frac : frac;
+	}
+
+	public void ApplyCrowdSeparation(Vector2 targetOffset, float dt)
+	{
+		if (_rig == null || IsDead) return;
+		const float maxOffset = 54f;
+		if (targetOffset.LengthSquared() > maxOffset * maxOffset)
+		{
+			targetOffset = targetOffset.Normalized() * maxOffset;
+		}
+		_crowdSepOffset = _crowdSepOffset.Lerp(targetOffset, Mathf.Clamp(dt * 7.5f, 0f, 1f));
+		_rig.Position = _crowdSepOffset;
+	}
+
+	public void SnapPathProgress(float progress)
+	{
+		if (!FollowsLaneCurve || IsDead || !float.IsFinite(progress)) return;
+		SetPathProgress(progress);
 	}
 
 	private void SetPathProgress(float progress)
 	{
 		PathProgress = Mathf.Clamp(progress, 0f, 1f);
 		float offset = (_reverseDirection ? 1f - PathProgress : PathProgress) * _laneLength;
-		GlobalPosition = _laneCurve.SampleBaked(offset) + new Vector2(0f, _lateralOffsetY);
+		Vector2 basePt = _laneCurve.SampleBaked(offset);
+
+		// Tính tiếp tuyến di chuyển để dịch ngang vuông góc với mặt đường (hỗ trợ cả trục ngang lẫn trục dọc trên map dấu cộng)
+		float step = Mathf.Min(12f, _laneLength * 0.02f);
+		float prevOff = Mathf.Clamp(offset - step, 0f, _laneLength);
+		float nextOff = Mathf.Clamp(offset + step, 0f, _laneLength);
+		Vector2 tangent = _laneCurve.SampleBaked(nextOff) - _laneCurve.SampleBaked(prevOff);
+		if (_reverseDirection) tangent = -tangent;
+
+		Vector2 dir = tangent.LengthSquared() > 0.001f ? tangent.Normalized() : new Vector2(IsAlly ? 1f : -1f, 0f);
+		_currentMoveDir = dir;
+		Vector2 lateralVec = Mathf.Abs(_lateralOffsetY) > 0.01f
+			? new Vector2(-dir.Y, dir.X) * _lateralOffsetY
+			: Vector2.Zero;
+
+		// Neo CHÂN nhân vật bám đúng tâm mặt đường thay vì tâm bụng (+96px) để không đạp sát mép cỏ dưới
+		GlobalPosition = basePt + lateralVec - new Vector2(0f, _curveFootOffsetY);
+
+		// Tự chọn hoạt ảnh 4 hướng (walk / walk_up / walk_down) mượt theo tiếp tuyến mặt đường
+		if (_visualNode != null && !_isAttacking)
+		{
+			UpdateDirectionalWalkVisual(dir);
+		}
+	}
+
+	private static float ComputePerspectiveSpeedScale(Vector2 moveDir)
+	{
+		// Bù phối cảnh 2.5D trục dọc (~0.84x) giúp mắt thường thấy tốc độ đi dọc khớp đi ngang trên màn hình 16:9
+		// đồng thời cân bằng thời gian quân từ cả 4 chợ tới Ngã Tư Trung Tâm (< 2% chênh lệch)
+		float ax = Mathf.Abs(moveDir.X);
+		float ay = Mathf.Abs(moveDir.Y);
+		float len = Mathf.Sqrt(ax * ax + ay * ay);
+		if (len <= 0.001f) return 1f;
+		float ny = ay / len;
+		return Mathf.Lerp(1.0f, 0.84f, ny * ny);
+	}
+
+	private string GetVerticalAttackAnimName(int dirMode)
+	{
+		string desired = dirMode == 1 ? "attack_up" : "attack_down";
+		if (_sprite?.SpriteFrames != null && _sprite.SpriteFrames.HasAnimation(desired))
+		{
+			return desired;
+		}
+		return dirMode == 1 ? "walk_up" : "walk_down";
+	}
+
+	private bool HasDedicatedVerticalAttackAnim(int dirMode)
+	{
+		string desired = dirMode == 1 ? "attack_up" : "attack_down";
+		return _sprite?.SpriteFrames != null && _sprite.SpriteFrames.HasAnimation(desired);
+	}
+
+	private void UpdateDirectionalWalkVisual(Vector2 dir)
+	{
+		bool hasVerticalAnims = _sprite?.SpriteFrames != null
+			&& _sprite.SpriteFrames.HasAnimation("walk_up")
+			&& _sprite.SpriteFrames.HasAnimation("walk_down");
+
+		if (hasVerticalAnims)
+		{
+			float ax = Mathf.Abs(dir.X);
+			float ay = Mathf.Abs(dir.Y);
+			int nextMode = _walkDirMode;
+			if (_walkDirMode == 0)
+			{
+				if (ay > ax * 1.18f && ay > 0.42f)
+				{
+					nextMode = dir.Y < 0f ? 1 : 2;
+				}
+			}
+			else
+			{
+				if (ax > ay * 1.28f && ax > 0.42f)
+				{
+					nextMode = 0;
+				}
+				else if (ay > 0.35f)
+				{
+					nextMode = dir.Y < 0f ? 1 : 2;
+				}
+			}
+			if (nextMode != _walkDirMode && _walkDirLockTimer <= 0f)
+			{
+				_walkDirMode = nextMode;
+				_walkDirLockTimer = 0.22f;
+			}
+		}
+		else
+		{
+			_walkDirMode = 0;
+		}
+
+		if (_walkDirMode != 0)
+		{
+			// Góc chính diện (walk_down) / sau lưng (walk_up): giữ đứng thẳng không lật ngang méo hình
+			if (_turnFlipTween != null && _turnFlipTween.IsValid()) _turnFlipTween.Kill();
+			_visualNode.Scale = Vector2.One;
+			_visualNode.Rotation = Mathf.Lerp(_visualNode.Rotation, 0f, 0.25f);
+			if (!IsFrozen)
+			{
+				PlayAnimIfChanged(_walkDirMode == 1 ? "walk_up" : "walk_down");
+			}
+			return;
+		}
+
+		if (Mathf.Abs(dir.X) > 0.18f)
+		{
+			SetFacing(dir.X);
+		}
+		else
+		{
+			float lookAheadDx = CurveTargetPos.X - GlobalPosition.X;
+			if (Mathf.Abs(lookAheadDx) > 80f)
+			{
+				SetFacing(lookAheadDx);
+			}
+			else
+			{
+				SetFacing(IsAlly ? 1f : -1f);
+			}
+		}
+
+		float targetTilt = (Mathf.Abs(dir.Y) > Mathf.Abs(dir.X) * 1.15f)
+			? 0f
+			: (Mathf.Abs(dir.Y) > 0.35f
+				? Mathf.Clamp(dir.Y * _currentFacingSign * 0.045f, -0.045f, 0.045f)
+				: 0f);
+		_visualNode.Rotation = Mathf.Lerp(_visualNode.Rotation, targetTilt, 0.18f);
+		if (!IsFrozen)
+		{
+			PlayAnimIfChanged("walk");
+		}
+	}
+
+	private string GetActiveWalkAnimName()
+	{
+		if (_walkDirMode == 1 && _sprite?.SpriteFrames?.HasAnimation("walk_up") == true) return "walk_up";
+		if (_walkDirMode == 2 && _sprite?.SpriteFrames?.HasAnimation("walk_down") == true) return "walk_down";
+		return "walk";
 	}
 
 	public void ApplyPathProgressSync(float progress)
@@ -448,15 +793,20 @@ public partial class BattleUnit : Node2D
 		int maxHp,
 		int unitLevel,
 		bool isAttacking,
-		int looterPhaseInt)
+		int looterPhaseInt,
+		bool skipCurvePositionSync = false)
 	{
 		if (IsDead) return;
 
 		Vector2 targetPos = new(targetX, targetY);
 		if (FollowsLaneCurve)
 		{
-			float fraction = _laneCurve.GetClosestOffset(targetPos - new Vector2(0f, _lateralOffsetY)) / _laneLength;
-			ApplyPathProgressSync(_reverseDirection ? 1f - fraction : fraction);
+			if (!skipCurvePositionSync)
+			{
+				Vector2 curveSampleTarget = targetPos + new Vector2(0f, _curveFootOffsetY);
+				float fraction = _laneCurve.GetClosestOffset(curveSampleTarget) / _laneLength;
+				ApplyPathProgressSync(_reverseDirection ? 1f - fraction : fraction);
+			}
 		}
 		else
 		{
@@ -485,6 +835,7 @@ public partial class BattleUnit : Node2D
 		}
 		CurrentHp = clampedHp;
 		if (_hpBar != null) _hpBar.Value = CurrentHp;
+		SyncCompactHpBarVisibility();
 
 		if (unitLevel >= 1 && unitLevel != UnitLevel)
 		{
@@ -600,6 +951,47 @@ public partial class BattleUnit : Node2D
 		}
 	}
 
+	/// <summary>
+	/// Trả về true đúng 1 lần ngay khi Chú Tư vừa kích hoạt nội tại "Chắn mâm!" dưới 50% HP để BattleMatchController phát VFX & chữ nổi.
+	/// </summary>
+	public bool ConsumeTrayGuardJustTriggered()
+	{
+		if (!_trayGuardJustTriggered) return false;
+		_trayGuardJustTriggered = false;
+		return true;
+	}
+
+	/// <summary>
+	/// Nội tại "Vả Cá Đẩy Lùi" của Chú Tư Bán Cá: mỗi đòn đánh thứ 3 vào lính địch trả về true để đẩy lùi mục tiêu và tung nước bắn.
+	/// </summary>
+	public bool RegisterTankAttackHitAndCheckKnockback()
+	{
+		if (!IsTank || IsDead) return false;
+		_tankHitCounter++;
+		if (_tankHitCounter >= TankUnitConfig.HeavySlapEveryNHits)
+		{
+			_tankHitCounter = 0;
+			return true;
+		}
+		return false;
+	}
+
+	private void TryActivateTankTrayGuard()
+	{
+		if (!IsTank || IsDead || _hasTriggeredTrayGuard || MaxHp <= 0 || CurrentHp <= 0) return;
+		if (CurrentHp <= Mathf.RoundToInt(MaxHp * TankUnitConfig.GuardTriggerHpRatio))
+		{
+			_hasTriggeredTrayGuard = true;
+			_trayGuardJustTriggered = true;
+			_trayGuardTimer = TankUnitConfig.GuardDurationSeconds;
+			if (_sprite != null)
+			{
+				_sprite.SelfModulate = new Color(0.84f, 1.20f, 1.50f, 1f);
+				_hitFlashTimer = 0.24f;
+			}
+		}
+	}
+
 	public void CleanseNegativeEffects()
 	{
 		if (IsDead) return;
@@ -689,6 +1081,11 @@ public partial class BattleUnit : Node2D
 			{
 				_sprite.SpeedScale = AssassinUnitConfig.KillRushAnimSpeedScale;
 			}
+		}
+
+		if (_trayGuardTimer > 0f)
+		{
+			_trayGuardTimer = Mathf.Max(0f, _trayGuardTimer - dt);
 		}
 
 		if (_bonusCashTimer > 0f)
@@ -801,6 +1198,8 @@ public partial class BattleUnit : Node2D
 			freezeProgress: _freezeVisualProgress,
 			slowed: IsSlowed || _chillStacks > 0,
 			weakened: IsWeakened || _dotTimer > 0.01f,
+			trayGuarded: IsTrayGuardActive,
+			facingSign: _currentFacingSign,
 			hasIceShellSprite: _iceShellSprite != null,
 			dt: dt);
 
@@ -814,7 +1213,8 @@ public partial class BattleUnit : Node2D
 		BattleUnit nearestEnemy,
 		float enemyBaseFrontX,
 		Action<BattleUnit, int> onAttackUnit,
-		Action<int> onAttackEnemyBase)
+		Action<int> onAttackEnemyBase,
+		float attackSpeedMult = 1.0f)
 	{
 		if (IsDead) return;
 
@@ -827,11 +1227,26 @@ public partial class BattleUnit : Node2D
 			}
 		}
 
+		if (_walkDirLockTimer > 0f)
+		{
+			_walkDirLockTimer = Mathf.Max(0f, _walkDirLockTimer - dt);
+		}
+		if (_lastAttackerTimer > 0f)
+		{
+			_lastAttackerTimer = Mathf.Max(0f, _lastAttackerTimer - dt);
+			if (_lastAttackerTimer <= 0f) LastAttackerUnit = null;
+		}
+		if (ManualDisengageTimer > 0f)
+		{
+			ManualDisengageTimer = Mathf.Max(0f, ManualDisengageTimer - dt);
+		}
+
 		if (IsFrozen) return;
 
 		float slowFactor = 1f - (_slowTimer > 0.01f ? _slowPct : 0f);
 		float hasteFactor = (1f + (_hasteTimer > 0.01f ? _hastePct : 0f))
-			* (1f + (IsInKillRush ? _killRushAtkBonusPct : 0f));
+			* (1f + (IsInKillRush ? _killRushAtkBonusPct : 0f))
+			* Mathf.Max(0.25f, attackSpeedMult);
 		float weakenAtkFactor = 1f - (_weakenTimer > 0.01f ? _weakenPct : 0f);
 
 		if (_attackCooldown > 0f)
@@ -841,19 +1256,80 @@ public partial class BattleUnit : Node2D
 
 		bool enemyUnitInRange = nearestEnemy != null
 			&& !nearestEnemy.IsDead
-			&& Mathf.Abs(nearestEnemy.GlobalPosition.X - GlobalPosition.X) <= AttackRange;
+			&& (FollowsLaneCurve
+				? FootGlobalPosition.DistanceTo(nearestEnemy.FootGlobalPosition) <= AttackRange
+				: Mathf.Abs(nearestEnemy.GlobalPosition.X - GlobalPosition.X) <= AttackRange);
 
-		float distToBase = IsAlly
-			? (enemyBaseFrontX - GlobalPosition.X)
-			: (GlobalPosition.X - enemyBaseFrontX);
-		bool enemyBaseInRange = distToBase <= AttackRange;
+		bool enemyBaseInRange;
+		if (FollowsLaneCurve)
+		{
+			float remainingPathPx = Mathf.Max(0f, (1f - PathProgress) * _laneLength);
+			Vector2 baseFootPos = CurveTargetPos + new Vector2(0f, _curveFootOffsetY);
+			enemyBaseInRange = remainingPathPx <= AttackRange || FootGlobalPosition.DistanceTo(baseFootPos) <= AttackRange + 24f;
+		}
+		else
+		{
+			float distToBase = IsAlly
+				? (enemyBaseFrontX - GlobalPosition.X)
+				: (GlobalPosition.X - enemyBaseFrontX);
+			enemyBaseInRange = distToBase <= AttackRange;
+		}
 
 		if (enemyUnitInRange || enemyBaseInRange)
 		{
-			if (!_isAttacking)
+			Vector2 targetWorld = enemyUnitInRange
+				? nearestEnemy.FootGlobalPosition
+				: (FollowsLaneCurve ? (CurveTargetPos + new Vector2(0f, _curveFootOffsetY)) : new Vector2(enemyBaseFrontX, FootGlobalPosition.Y));
+			float faceDx = targetWorld.X - FootGlobalPosition.X;
+			float faceDy = targetWorld.Y - FootGlobalPosition.Y;
+
+			bool hasVertAnim = FollowsLaneCurve
+				&& _sprite?.SpriteFrames != null
+				&& ((_sprite.SpriteFrames.HasAnimation("attack_up") && _sprite.SpriteFrames.HasAnimation("attack_down"))
+					|| (_sprite.SpriteFrames.HasAnimation("walk_up") && _sprite.SpriteFrames.HasAnimation("walk_down")));
+			bool useVerticalAttack = hasVertAnim && Mathf.Abs(faceDy) > Mathf.Abs(faceDx) * 1.15f && Mathf.Abs(faceDy) > 18f;
+			int nextAttackDir = useVerticalAttack ? (faceDy < 0f ? 1 : 2) : 0;
+
+			if (_visualNode != null)
+			{
+				if (useVerticalAttack)
+				{
+					// Giữ dáng chính diện / sau lưng tự nhiên khi giao tranh dọc trục Bắc–Nam (không xoay ngang giật)
+					if (_turnFlipTween != null && _turnFlipTween.IsValid()) _turnFlipTween.Kill();
+					if (_verticalLungeTween == null || !_verticalLungeTween.IsValid())
+					{
+						_visualNode.Scale = Vector2.One;
+					}
+					_visualNode.Rotation = Mathf.Lerp(_visualNode.Rotation, 0f, Mathf.Clamp(dt * 14f, 0f, 1f));
+				}
+				else
+				{
+					if (_verticalLungeTween != null && _verticalLungeTween.IsValid())
+					{
+						_verticalLungeTween.Kill();
+						_visualNode.Position = Vector2.Zero;
+					}
+					if (Mathf.Abs(faceDx) > 8f)
+					{
+						SetFacing(faceDx);
+					}
+					else
+					{
+						SetFacing(_currentFacingSign);
+					}
+					_visualNode.Rotation = Mathf.Lerp(_visualNode.Rotation, 0f, Mathf.Clamp(dt * 14f, 0f, 1f));
+				}
+			}
+
+			if (!_isAttacking || _attackDirMode != nextAttackDir)
 			{
 				_isAttacking = true;
-				if (_sprite != null && _sprite.SpriteFrames.HasAnimation("attack"))
+				_attackDirMode = nextAttackDir;
+				if (useVerticalAttack)
+				{
+					PlayAnimIfChanged(GetVerticalAttackAnimName(nextAttackDir));
+				}
+				else if (_sprite != null && _sprite.SpriteFrames.HasAnimation("attack"))
 				{
 					_sprite.Play("attack");
 				}
@@ -862,6 +1338,19 @@ public partial class BattleUnit : Node2D
 			if (_attackCooldown <= 0f)
 			{
 				_attackCooldown = AttackInterval;
+				if (useVerticalAttack && _visualNode != null)
+				{
+					if (HasDedicatedVerticalAttackAnim(nextAttackDir))
+					{
+						// Đã có bộ sprite attack_up / attack_down vẽ riêng: phát lại từ frame 0 khớp nhịp ra đòn, không nhún giả!
+						_sprite?.Play(GetVerticalAttackAnimName(nextAttackDir));
+						if (_sprite != null) _sprite.Frame = 0;
+					}
+					else
+					{
+						PlayVerticalAttackLunge(nextAttackDir == 1 ? -1f : 1f);
+					}
+				}
 				int dmg = Mathf.Max(4, Mathf.RoundToInt(BaseDamage * damageMult * weakenAtkFactor));
 				if (enemyUnitInRange)
 				{
@@ -878,10 +1367,13 @@ public partial class BattleUnit : Node2D
 			if (_isAttacking)
 			{
 				_isAttacking = false;
-				if (_sprite != null && _sprite.SpriteFrames.HasAnimation("walk"))
+				_attackDirMode = 0;
+				if (_verticalLungeTween != null && _verticalLungeTween.IsValid())
 				{
-					_sprite.Play("walk");
+					_verticalLungeTween.Kill();
+					if (_visualNode != null) _visualNode.Position = Vector2.Zero;
 				}
+				PlayDesiredMovementOrAttackAnim();
 			}
 
 			float dir = IsAlly ? 1f : -1f;
@@ -890,12 +1382,205 @@ public partial class BattleUnit : Node2D
 				* (1f + (IsInKillRush ? _killRushMoveBonusPct : 0f));
 			if (FollowsLaneCurve)
 			{
-				AdvancePathByPixels(MoveSpeed * speedMult * dt);
+				float perspScale = ComputePerspectiveSpeedScale(_currentMoveDir);
+				AdvancePathByPixels(MoveSpeed * speedMult * perspScale * dt);
 				return;
 			}
 			float nextX = GlobalPosition.X + dir * MoveSpeed * speedMult * dt;
 			float nextY = Mathf.MoveToward(GlobalPosition.Y, _laneY, 90f * dt);
 			GlobalPosition = new Vector2(nextX, nextY);
+		}
+	}
+
+	/// <summary>
+	/// Điều phối quân săn mục tiêu tự do (ví dụ Đoàn Khách VIP diễu hành giữa Ngã Tư,
+	/// hoặc đánh chặn kẻ địch vừa xuất hiện sát Chợ), có độ trễ hướng + khoảng đệm tầm đánh
+	/// để nhân vật không bao giờ bị giật khung hình khi mục tiêu đang di chuyển!
+	/// </summary>
+	public bool StepTowardWorldPoint(float dt, float moveSpeedMult, Vector2 targetWorldPos, float stopDistance)
+	{
+		if (IsDead || IsFrozen) return false;
+
+		if (_walkDirLockTimer > 0f)
+		{
+			_walkDirLockTimer = Mathf.Max(0f, _walkDirLockTimer - dt);
+		}
+		if (_lastAttackerTimer > 0f)
+		{
+			_lastAttackerTimer = Mathf.Max(0f, _lastAttackerTimer - dt);
+			if (_lastAttackerTimer <= 0f) LastAttackerUnit = null;
+		}
+		if (ManualDisengageTimer > 0f)
+		{
+			ManualDisengageTimer = Mathf.Max(0f, ManualDisengageTimer - dt);
+		}
+
+		Vector2 delta = targetWorldPos - FootGlobalPosition;
+		float dist = delta.Length();
+		bool hasVert = _sprite?.SpriteFrames != null
+			&& _sprite.SpriteFrames.HasAnimation("walk_up")
+			&& _sprite.SpriteFrames.HasAnimation("walk_down");
+
+		// Hysteresis tầm đánh: đã áp sát đánh thì bám mượt theo mục tiêu đang đi mà KHÔNG cắt ngang animation attack!
+		float exitAttackDist = stopDistance + 36f;
+		bool inAttackBand = _isAttacking ? (dist <= exitAttackDist) : (dist <= stopDistance);
+
+		if (inAttackBand)
+		{
+			// Nếu mục tiêu (như Đoàn VIP) đang nhích xa khỏi stopDistance một chút, trượt nhẹ theo để không rớt tầm
+			if (dist > stopDistance * 0.88f && dist > 16f)
+			{
+				Vector2 followDir = delta / dist;
+				float slowF = 1f - (_slowTimer > 0.01f ? _slowPct : 0f);
+				float sMult = moveSpeedMult * slowF * 0.72f;
+				GlobalPosition += followDir * (MoveSpeed * sMult * ComputePerspectiveSpeedScale(followDir) * dt);
+			}
+
+			int desiredAttackDir = _attackDirMode;
+			if (hasVert)
+			{
+				float ax = Mathf.Abs(delta.X);
+				float ay = Mathf.Abs(delta.Y);
+				if (_attackDirMode == 0)
+				{
+					if (ay > ax * 1.28f && ay > 22f) desiredAttackDir = delta.Y < 0f ? 1 : 2;
+				}
+				else
+				{
+					if (ax > ay * 1.32f && ax > 22f) desiredAttackDir = 0;
+					else if (ay > 18f) desiredAttackDir = delta.Y < 0f ? 1 : 2;
+				}
+			}
+			else
+			{
+				desiredAttackDir = 0;
+			}
+
+			bool dirChanged = desiredAttackDir != _attackDirMode;
+			if (dirChanged && (_walkDirLockTimer <= 0f || !_isAttacking))
+			{
+				_attackDirMode = desiredAttackDir;
+				_walkDirMode = desiredAttackDir;
+				_walkDirLockTimer = 0.30f;
+			}
+
+			if (_attackDirMode != 0 && hasVert)
+			{
+				if (_turnFlipTween != null && _turnFlipTween.IsValid()) _turnFlipTween.Kill();
+				if (_visualNode != null) { _visualNode.Scale = Vector2.One; _visualNode.Rotation = 0f; }
+				PlayAnimIfChanged(GetVerticalAttackAnimName(_attackDirMode));
+			}
+			else
+			{
+				if (Mathf.Abs(delta.X) > 20f && (_walkDirLockTimer <= 0f || !_isAttacking))
+				{
+					SetFacing(delta.X);
+					_walkDirLockTimer = 0.24f;
+				}
+				PlayAnimIfChanged("attack");
+			}
+			_isAttacking = true;
+			return true;
+		}
+
+		if (_isAttacking)
+		{
+			_isAttacking = false;
+			_attackDirMode = 0;
+		}
+
+		Vector2 dir = delta / Mathf.Max(0.001f, dist);
+		_currentMoveDir = dir;
+		float slowFactor = 1f - (_slowTimer > 0.01f ? _slowPct : 0f);
+		float speedMult = moveSpeedMult * slowFactor
+			* (1f + (_hasteTimer > 0.01f ? _hastePct * 0.45f : 0f))
+			* (1f + (IsInKillRush ? _killRushMoveBonusPct : 0f));
+		GlobalPosition += dir * (MoveSpeed * speedMult * ComputePerspectiveSpeedScale(dir) * dt);
+
+		if (hasVert)
+		{
+			float ax = Mathf.Abs(dir.X);
+			float ay = Mathf.Abs(dir.Y);
+			int nextWalkDir = _walkDirMode;
+			if (_walkDirMode == 0)
+			{
+				if (ay > ax * 1.24f && ay > 0.44f) nextWalkDir = dir.Y < 0f ? 1 : 2;
+			}
+			else
+			{
+				if (ax > ay * 1.30f && ax > 0.44f) nextWalkDir = 0;
+				else if (ay > 0.35f) nextWalkDir = dir.Y < 0f ? 1 : 2;
+			}
+			if (nextWalkDir != _walkDirMode && _walkDirLockTimer <= 0f)
+			{
+				_walkDirMode = nextWalkDir;
+				_walkDirLockTimer = 0.28f;
+			}
+		}
+		else
+		{
+			_walkDirMode = 0;
+		}
+
+		if (_walkDirMode != 0 && hasVert)
+		{
+			if (_turnFlipTween != null && _turnFlipTween.IsValid()) _turnFlipTween.Kill();
+			if (_visualNode != null) { _visualNode.Scale = Vector2.One; _visualNode.Rotation = 0f; }
+			PlayAnimIfChanged(_walkDirMode == 1 ? "walk_up" : "walk_down");
+		}
+		else
+		{
+			if (Mathf.Abs(dir.X) > 0.20f) SetFacing(dir.X);
+			PlayAnimIfChanged("walk");
+		}
+		return false;
+	}
+
+	/// <summary>
+	/// Xoay mặt & tung đòn nhanh về phía mục tiêu trung lập (như Đoàn Boss VIP) khi đi ngang hoặc áp sát.
+	/// Không ngắt ngang animation attack đang chạy mượt để tránh giật frame!
+	/// </summary>
+	public void TriggerQuickStrikeToward(Vector2 targetWorldPos)
+	{
+		if (IsDead || IsFrozen || _visualNode == null) return;
+		Vector2 delta = targetWorldPos - FootGlobalPosition;
+
+		// Nếu nhân vật ĐANG chạy animation đánh ổn định (từ StepTowardWorldPoint), tuyệt đối không reset Frame=0 hay đổi hướng giật cục!
+		if (_isAttacking && _sprite != null && _sprite.IsPlaying())
+		{
+			string cur = _sprite.Animation.ToString();
+			if (cur.StartsWith("attack", StringComparison.Ordinal))
+			{
+				if (_attackDirMode == 0 && Mathf.Abs(delta.X) > 26f && _walkDirLockTimer <= 0f)
+				{
+					SetFacing(delta.X);
+					_walkDirLockTimer = 0.26f;
+				}
+				return;
+			}
+		}
+
+		bool hasVert = _sprite?.SpriteFrames != null
+			&& _sprite.SpriteFrames.HasAnimation("walk_up")
+			&& _sprite.SpriteFrames.HasAnimation("walk_down");
+		if (hasVert && Mathf.Abs(delta.Y) > Mathf.Abs(delta.X) * 1.25f && Mathf.Abs(delta.Y) > 18f)
+		{
+			_attackDirMode = delta.Y < 0f ? 1 : 2;
+			_walkDirMode = _attackDirMode;
+			_walkDirLockTimer = 0.28f;
+			_visualNode.Scale = Vector2.One;
+			PlayAnimIfChanged(GetVerticalAttackAnimName(_attackDirMode));
+			if (!HasDedicatedVerticalAttackAnim(_attackDirMode))
+			{
+				PlayVerticalAttackLunge(delta.Y < 0f ? -1f : 1f);
+			}
+		}
+		else
+		{
+			_attackDirMode = 0;
+			_walkDirMode = 0;
+			if (Mathf.Abs(delta.X) > 16f) SetFacing(delta.X);
+			PlayAnimIfChanged("attack");
 		}
 	}
 
@@ -905,15 +1590,25 @@ public partial class BattleUnit : Node2D
 		if (IsStealthed || CurrentLooterPhase == LooterPhase.CompletedAtHome) return false;
 		if (IsLooter)
 		{
-			// Lính cận chiến trên trục đường giữa không dừng lại đấm vào không khí nếu Tý Chuột đang chạy tận mép cỏ
-			if (!attacker.IsRanged && Mathf.Abs(GlobalPosition.Y - attacker.GlobalPosition.Y) > 155f)
+			if (attacker.UseDualLaneCurve)
 			{
-				return false;
+				if (GlobalPosition.DistanceTo(attacker.GlobalPosition) > attacker.AttackRange + 45f)
+				{
+					return false;
+				}
 			}
-			// Xạ thủ dùng khoảng cách 2D thật để tỉa nếu Tý Chuột đã lộ diện trong tầm bắn
-			if (attacker.IsRanged && GlobalPosition.DistanceTo(attacker.GlobalPosition) > attacker.AttackRange + 45f)
+			else
 			{
-				return false;
+				// Lính cận chiến trên trục đường giữa không dừng lại đấm vào không khí nếu Tý Chuột đang chạy tận mép cỏ
+				if (!attacker.IsRanged && Mathf.Abs(GlobalPosition.Y - attacker.GlobalPosition.Y) > 155f)
+				{
+					return false;
+				}
+				// Xạ thủ dùng khoảng cách 2D thật để tỉa nếu Tý Chuột đã lộ diện trong tầm bắn
+				if (attacker.IsRanged && GlobalPosition.DistanceTo(attacker.GlobalPosition) > attacker.AttackRange + 45f)
+				{
+					return false;
+				}
 			}
 		}
 		return true;
@@ -936,7 +1631,8 @@ public partial class BattleUnit : Node2D
 		Action onRevealAtEnemyBase,
 		Action<int, int, int> onStealFromEnemyBase,
 		Action<int> onDepositLootAtHome,
-		Vector2? targetBankPos = null)
+		Vector2? targetBankPos = null,
+		bool isCrossMap = false)
 	{
 		if (IsDead || !IsLooter) return;
 
@@ -966,32 +1662,52 @@ public partial class BattleUnit : Node2D
 			|| _cachedLooterHome != homeBasePos
 			|| _cachedLooterEnemy != enemyBasePos
 			|| _cachedLooterBank != targetBankPos
-			|| _cachedLooterTopFlank != isTopFlank)
+			|| _cachedLooterTopFlank != isTopFlank
+			|| _cachedLooterCrossMap != isCrossMap)
 		{
 			_cachedLooterHome = homeBasePos;
 			_cachedLooterEnemy = enemyBasePos;
 			_cachedLooterBank = targetBankPos;
 			_cachedLooterTopFlank = isTopFlank;
-			_cachedLooterRoute = BuildLooterRoute(homeBasePos, enemyBasePos, dirOut, isTopFlank, targetBankPos);
+			_cachedLooterCrossMap = isCrossMap;
+			_cachedLooterRoute = isCrossMap
+				? BuildCrossMapLooterRoute(homeBasePos, enemyBasePos, IsAlly, isTopFlank, targetBankPos)
+				: BuildLooterRoute(homeBasePos, enemyBasePos, dirOut, isTopFlank, targetBankPos);
 		}
 		Vector2[] route = _cachedLooterRoute;
 		int lastIdx = route.Length - 1;
-		float clampMinX = 580f;
-		float clampMaxX = 3260f;
+		float clampMinX = Mathf.Min(homeBasePos.X, enemyBasePos.X);
+		float clampMaxX = Mathf.Max(homeBasePos.X, enemyBasePos.X);
+		float clampMinY = Mathf.Min(homeBasePos.Y, enemyBasePos.Y);
+		float clampMaxY = Mathf.Max(homeBasePos.Y, enemyBasePos.Y);
+		for (int i = 0; i < route.Length; i++)
+		{
+			clampMinX = Mathf.Min(clampMinX, route[i].X);
+			clampMaxX = Mathf.Max(clampMaxX, route[i].X);
+			clampMinY = Mathf.Min(clampMinY, route[i].Y);
+			clampMaxY = Mathf.Max(clampMaxY, route[i].Y);
+		}
 		if (targetBankPos.HasValue)
 		{
-			clampMinX = Mathf.Min(Mathf.Min(homeBasePos.X, enemyBasePos.X), targetBankPos.Value.X) - 400f;
-			clampMaxX = Mathf.Max(Mathf.Max(homeBasePos.X, enemyBasePos.X), targetBankPos.Value.X) + 400f;
+			clampMinX = Mathf.Min(clampMinX, targetBankPos.Value.X);
+			clampMaxX = Mathf.Max(clampMaxX, targetBankPos.Value.X);
+			clampMinY = Mathf.Min(clampMinY, targetBankPos.Value.Y);
+			clampMaxY = Mathf.Max(clampMaxY, targetBankPos.Value.Y);
 		}
+		clampMinX -= 360f;
+		clampMaxX += 360f;
+		clampMinY -= 320f;
+		clampMaxY += 320f;
 
-		// Giữ ZIndex = 0 để Node2D_Entities tự động Y-Sort tự nhiên với Nhà Chợ, tảng đá và quân Thủ Chợ
-		ZIndex = 0;
+		// Chiều sâu 2.5D được đồng bộ chính xác theo toạ độ chân trong SyncDepthZ()
+		SyncDepthZ();
 
 		switch (CurrentLooterPhase)
 		{
 			case LooterPhase.HidingInBush:
 			{
-				SetFacing(dirOut);
+				float hideFace = route.Length > 1 ? (route[1].X - route[0].X) : dirOut;
+				SetFacing(Mathf.Abs(hideFace) > 12f ? hideFace : dirOut);
 				if (_visualNode != null)
 				{
 					_visualNode.Rotation = Mathf.Lerp(_visualNode.Rotation, 0f, Mathf.Clamp(dt * 12f, 0f, 1f));
@@ -1020,7 +1736,7 @@ public partial class BattleUnit : Node2D
 				int targetIdx = Mathf.Clamp(_looterWaypointIdx, 1, lastIdx);
 				Vector2 targetWp = route[targetIdx];
 
-				MoveLooterAvoidingRocks(targetWp, speed, dt, dirOut, rockObstacles, clampMinX, clampMaxX);
+				MoveLooterAvoidingRocks(targetWp, speed, dt, dirOut, rockObstacles, clampMinX, clampMaxX, clampMinY, clampMaxY);
 
 				if (GlobalPosition.DistanceTo(targetWp) <= 18f)
 				{
@@ -1036,7 +1752,8 @@ public partial class BattleUnit : Node2D
 						_stealTimer = 0f;
 						_hasTriggeredSteal = false;
 						_defenderDetectDelay = LooterUnitConfig.DefenderDetectDelaySeconds;
-						SetFacing(-dirOut);
+						float stealFace = enemyBasePos.X - GlobalPosition.X;
+						SetFacing(Mathf.Abs(stealFace) > 12f ? stealFace : dirOut);
 						PlayAnimIfChanged("attack", restart: true);
 						onRevealAtEnemyBase?.Invoke();
 					}
@@ -1046,7 +1763,8 @@ public partial class BattleUnit : Node2D
 
 			case LooterPhase.StealingAtMarket:
 			{
-				SetFacing(-dirOut);
+				float stealFace = enemyBasePos.X - GlobalPosition.X;
+				SetFacing(Mathf.Abs(stealFace) > 12f ? stealFace : dirOut);
 				if (_visualNode != null)
 				{
 					_visualNode.Rotation = Mathf.Lerp(_visualNode.Rotation, 0f, Mathf.Clamp(dt * 14f, 0f, 1f));
@@ -1068,7 +1786,8 @@ public partial class BattleUnit : Node2D
 					_isAttacking = false;
 					CurrentLooterPhase = LooterPhase.EscapingHome;
 					_looterWaypointIdx = lastIdx - 1;
-					SetFacing(-dirOut);
+					float escFace = lastIdx > 0 ? (route[lastIdx - 1].X - GlobalPosition.X) : -dirOut;
+					SetFacing(Mathf.Abs(escFace) > 12f ? escFace : -dirOut);
 					PlayAnimIfChanged("run", restart: true);
 				}
 				break;
@@ -1076,12 +1795,11 @@ public partial class BattleUnit : Node2D
 
 			case LooterPhase.EscapingHome:
 			{
-				PlayAnimIfChanged("run");
 				float speed = MoveSpeed * LooterUnitConfig.EscapeSpeedMultiplier * moveSpeedMult * slowFactor * (1f + (_hasteTimer > 0.01f ? _hastePct * 0.45f : 0f));
 				int targetIdx = Mathf.Clamp(_looterWaypointIdx, 0, lastIdx - 1);
 				Vector2 targetWp = route[targetIdx];
 
-				MoveLooterAvoidingRocks(targetWp, speed, dt, -dirOut, rockObstacles, clampMinX, clampMaxX);
+				MoveLooterAvoidingRocks(targetWp, speed, dt, -dirOut, rockObstacles, clampMinX, clampMaxX, clampMinY, clampMaxY, allowVerticalWalkAnim: true);
 
 				if (GlobalPosition.DistanceTo(targetWp) <= 18f)
 				{
@@ -1126,24 +1844,194 @@ public partial class BattleUnit : Node2D
 		tw.Chain().TweenCallback(Callable.From(QueueFree));
 	}
 
+	public static Vector2 GetCrossMapLooterStartPos(Vector2 homeBasePos, Vector2 enemyBasePos, bool isTopFlank)
+	{
+		bool homeIsVert = Mathf.Abs(homeBasePos.Y) > Mathf.Abs(homeBasePos.X) + 200f;
+		bool enemyIsVert = Mathf.Abs(enemyBasePos.Y) > Mathf.Abs(enemyBasePos.X) + 200f;
+
+		if (homeIsVert)
+		{
+			float hSignY = homeBasePos.Y < 0f ? -1f : 1f;
+			float sideX = !enemyIsVert
+				? (enemyBasePos.X >= 0f ? 360f : -360f)
+				: (isTopFlank ? 360f : -360f);
+			return new Vector2(sideX, homeBasePos.Y - hSignY * 220f);
+		}
+
+		float hSignX = homeBasePos.X < 0f ? -1f : 1f;
+		float startY = enemyIsVert
+			? (enemyBasePos.Y < 0f ? -360f : 360f)
+			: (isTopFlank ? -380f : 380f);
+		return new Vector2(homeBasePos.X - hSignX * 60f, startY);
+	}
+
+	private static Vector2[] BuildCrossMapLooterRoute(Vector2 homeBasePos, Vector2 enemyBasePos, bool isAlly, bool isTopFlank, Vector2? targetBankPos)
+	{
+		bool homeIsVert = Mathf.Abs(homeBasePos.Y) > Mathf.Abs(homeBasePos.X) + 200f;
+		bool enemyIsVert = Mathf.Abs(enemyBasePos.Y) > Mathf.Abs(enemyBasePos.X) + 200f;
+		Vector2 startPt = GetCrossMapLooterStartPos(homeBasePos, enemyBasePos, isTopFlank);
+
+		// 1. Ngang -> Ngang (Tây <-> Đông): đi cánh cỏ trên hoặc dưới thoáng sạch, áp sát ngay sạp mặt tiền Chợ địch (cách tâm Chợ ~190-290px, nằm trọn trong tầm Thủ Chợ!)
+		if (!homeIsVert && !enemyIsVert)
+		{
+			float hSignX = homeBasePos.X < 0f ? -1f : 1f;
+			float eSignX = enemyBasePos.X < 0f ? -1f : 1f;
+			if (isTopFlank)
+			{
+				Vector2 stealPt = new(eSignX * 2040f, -145f);
+				if (hSignX < 0f)
+				{
+					// Tây -> Đông (cánh trên NW -> NE)
+					return new[]
+					{
+						startPt,
+						new Vector2(-1540f, -560f),
+						new Vector2(-860f, -960f),
+						new Vector2(0f, -920f),
+						new Vector2(1120f, -760f),
+						new Vector2(1660f, -360f),
+						stealPt
+					};
+				}
+				// Đông -> Tây (cánh trên NE -> NW)
+				return new[]
+				{
+					startPt,
+					new Vector2(1660f, -360f),
+					new Vector2(1120f, -760f),
+					new Vector2(0f, -920f),
+					new Vector2(-860f, -960f),
+					new Vector2(-1540f, -560f),
+					stealPt
+				};
+			}
+			else
+			{
+				Vector2 stealPt = new(eSignX * 2040f, 265f);
+				if (hSignX < 0f)
+				{
+					// Tây -> Đông (cánh dưới SW -> SE)
+					return new[]
+					{
+						startPt,
+						new Vector2(-1120f, 760f),
+						new Vector2(0f, 920f),
+						new Vector2(860f, 960f),
+						new Vector2(1540f, 560f),
+						stealPt
+					};
+				}
+				// Đông -> Tây (cánh dưới SE -> SW)
+				return new[]
+				{
+					startPt,
+					new Vector2(1540f, 560f),
+					new Vector2(860f, 960f),
+					new Vector2(0f, 920f),
+					new Vector2(-1120f, 760f),
+					stealPt
+				};
+			}
+		}
+
+		// 2. Ngang -> Dọc (Tây -> Nam, Tây -> Bắc, Đông -> Bắc, Đông -> Nam):
+		// Đi thẳng qua đúng 1 góc phần tư cỏ giữa hai Chợ (KHÔNG BAO GIỜ quay ngược vào Ngã Tư (0,0)!),
+		// luân phiên vòng cỏ trong / vòng cỏ ngoài và áp sát ngay sạp mặt tiền Chợ địch (~244px từ tâm Chợ).
+		if (!homeIsVert && enemyIsVert)
+		{
+			float hSignX = homeBasePos.X < 0f ? -1f : 1f;
+			float eSignY = enemyBasePos.Y < 0f ? -1f : 1f;
+			Vector2 stealPt = new(hSignX * 210f, enemyBasePos.Y - eSignY * 124f);
+			if (isTopFlank)
+			{
+				return new[]
+				{
+					startPt,
+					new Vector2(hSignX * 1660f, eSignY * 640f),
+					new Vector2(hSignX * 1140f, eSignY * 960f),
+					new Vector2(hSignX * 640f, eSignY * 1340f),
+					stealPt
+				};
+			}
+			return new[]
+			{
+				startPt,
+				new Vector2(hSignX * 1760f, eSignY * 860f),
+				new Vector2(hSignX * 1320f, eSignY * 1320f),
+				new Vector2(hSignX * 700f, eSignY * 1460f),
+				stealPt
+			};
+		}
+
+		// 3. Dọc -> Ngang (Bắc -> Đông, Bắc -> Tây, Nam -> Tây, Nam -> Đông):
+		// Đi thẳng qua đúng 1 góc phần tư cỏ nối liền hai Chợ, áp sát ngay sạp mặt tiền Chợ Đông/Tây!
+		if (homeIsVert && !enemyIsVert)
+		{
+			float hSignY = homeBasePos.Y < 0f ? -1f : 1f;
+			float eSignX = enemyBasePos.X < 0f ? -1f : 1f;
+			Vector2 stealPt = new(eSignX * 2040f, hSignY < 0f ? -145f : 265f);
+			if (isTopFlank)
+			{
+				return new[]
+				{
+					startPt,
+					new Vector2(eSignX * 640f, hSignY * 1340f),
+					new Vector2(eSignX * 1140f, hSignY * 960f),
+					new Vector2(eSignX * 1660f, hSignY * 640f),
+					new Vector2(eSignX * 1760f, hSignY * 320f),
+					stealPt
+				};
+			}
+			return new[]
+			{
+				startPt,
+				new Vector2(eSignX * 700f, hSignY * 1460f),
+				new Vector2(eSignX * 1320f, hSignY * 1320f),
+				new Vector2(eSignX * 1760f, hSignY * 860f),
+				new Vector2(eSignX * 1840f, hSignY * 380f),
+				stealPt
+			};
+		}
+
+		// 4. Dọc -> Dọc (Bắc <-> Nam): vòng cánh cỏ Đông (X=+1240) hoặc Tây (X=-1240) tránh xa hoàn toàn Ngã Tư (0,0)
+		{
+			float hSignY = homeBasePos.Y < 0f ? -1f : 1f;
+			float eSignY = enemyBasePos.Y < 0f ? -1f : 1f;
+			float flankX = isTopFlank ? 1f : -1f;
+			Vector2 stealPt = new(flankX * 210f, enemyBasePos.Y - eSignY * 124f);
+			return new[]
+			{
+				startPt,
+				new Vector2(flankX * 1160f, hSignY * 1020f),
+				new Vector2(flankX * 1240f, 0f),
+				new Vector2(flankX * 1160f, eSignY * 1020f),
+				new Vector2(flankX * 640f, eSignY * 1380f),
+				stealPt
+			};
+		}
+	}
+
 	private static Vector2[] BuildLooterRoute(Vector2 homeBasePos, Vector2 enemyBasePos, float dirOut, bool isTopFlank, Vector2? targetBankPos = null)
 	{
 		if (targetBankPos.HasValue)
 		{
-			// Map có khu chợ & Ngân Hàng riêng (map_1, map_2...):
-			// 1. Xuất phát bên hông cổng nhà -> vòng qua bãi cỏ trên/dưới giữa sân -> luồn qua cổng địch vào trục đường chợ -> tới đúng cửa Ngân Hàng địch mới cướp!
+			// Map có khu chợ & Ngân Hàng riêng (map_1...):
+			// Khống chế điểm cướp ngay sát cụm sạp đầu Chợ địch (tối đa +240px sau cổng) để nằm trong tầm Thủ Chợ & khung hình chiến đấu!
 			Vector2 bank = targetBankPos.Value;
-			float meadowY = isTopFlank ? (homeBasePos.Y - 500f) : (homeBasePos.Y + 340f);
-			float bankStealY = bank.Y + 90f;
-			float marketStreetY = bankStealY + 40f;
+			bool bankTooDeep = Mathf.Abs(bank.X - enemyBasePos.X) > 420f;
+			Vector2 stealPt = bankTooDeep
+				? new Vector2(enemyBasePos.X + dirOut * 220f, enemyBasePos.Y + (isTopFlank ? -160f : 185f))
+				: new Vector2(bank.X, bank.Y + 90f);
+			float meadowY = isTopFlank ? (homeBasePos.Y - 460f) : (homeBasePos.Y + 340f);
+			float entryY = isTopFlank ? (enemyBasePos.Y - 120f) : (enemyBasePos.Y + 150f);
 
 			return new[]
 			{
 				new Vector2(homeBasePos.X - dirOut * 120f, meadowY),     // 0: Hông cổng nhà mình (xuất phát & về nộp tiền)
 				new Vector2(homeBasePos.X + dirOut * 360f, meadowY),     // 1: Ra bãi cỏ ngoài đường chính
 				new Vector2(enemyBasePos.X - dirOut * 360f, meadowY),    // 2: Lẻn dọc bãi cỏ sang sát cổng địch
-				new Vector2(enemyBasePos.X + dirOut * 240f, marketStreetY), // 3: Lách qua cổng địch vào đường nội khu chợ địch
-				new Vector2(bank.X, bankStealY)                          // 4: Đứng ngay trước cửa Ngân Hàng địch -> lộ diện & cướp!
+				new Vector2(enemyBasePos.X - dirOut * 40f, entryY),      // 3: Áp sát mép cổng Chợ địch
+				stealPt                                                  // 4: Móc ngay sạp đầu Chợ / Ngân Hàng địch -> lộ diện & cướp!
 			};
 		}
 
@@ -1200,7 +2088,7 @@ public partial class BattleUnit : Node2D
 		};
 	}
 
-	private void MoveLooterAvoidingRocks(Vector2 targetWp, float speed, float dt, float fallbackFacing, System.Collections.Generic.IReadOnlyList<Vector2> rockObstacles, float minX, float maxX)
+	private void MoveLooterAvoidingRocks(Vector2 targetWp, float speed, float dt, float fallbackFacing, System.Collections.Generic.IReadOnlyList<Vector2> rockObstacles, float minX, float maxX, float minY, float maxY, bool allowVerticalWalkAnim = false)
 	{
 		Vector2 toTarget = targetWp - GlobalPosition;
 		float dist = toTarget.Length();
@@ -1231,10 +2119,43 @@ public partial class BattleUnit : Node2D
 		float step = Mathf.Min(dist, speed * dt);
 		Vector2 nextPos = GlobalPosition + moveDir * step;
 
-		// Giữ an toàn bên trong vùng bản đồ hiện tại
+		// Giữ an toàn bên trong vùng bản đồ hiện tại (tính động theo route để hỗ trợ cả map 1v1 lẫn map 2v2 tâm 0,0)
 		nextPos.X = Mathf.Clamp(nextPos.X, minX, maxX);
-		nextPos.Y = Mathf.Clamp(nextPos.Y, 440f, 1860f);
+		nextPos.Y = Mathf.Clamp(nextPos.Y, minY, maxY);
 		GlobalPosition = nextPos;
+
+		if (allowVerticalWalkAnim && _sprite?.SpriteFrames != null && _sprite.SpriteFrames.HasAnimation("walk_up") && _sprite.SpriteFrames.HasAnimation("walk_down"))
+		{
+			float ax = Mathf.Abs(moveDir.X);
+			float ay = Mathf.Abs(moveDir.Y);
+			if (_walkDirMode == 0 && ay > ax * 1.15f && ay > 0.42f)
+			{
+				_walkDirMode = moveDir.Y < 0f ? 1 : 2;
+			}
+			else if (_walkDirMode != 0 && ax > ay * 1.2f)
+			{
+				_walkDirMode = 0;
+			}
+			else if (_walkDirMode != 0 && ay > 0.25f)
+			{
+				_walkDirMode = moveDir.Y < 0f ? 1 : 2;
+			}
+
+			if (_walkDirMode != 0)
+			{
+				if (_turnFlipTween != null && _turnFlipTween.IsValid()) _turnFlipTween.Kill();
+				if (_visualNode != null)
+				{
+					_visualNode.Scale = Vector2.One;
+					_visualNode.Rotation = Mathf.Lerp(_visualNode.Rotation, 0f, Mathf.Clamp(dt * 12f, 0f, 1f));
+				}
+				_sprite.SpeedScale = 1.45f;
+				PlayAnimIfChanged(_walkDirMode == 1 ? "walk_up" : "walk_down");
+				return;
+			}
+			_sprite.SpeedScale = 1.0f;
+			PlayAnimIfChanged("run");
+		}
 
 		if (Mathf.Abs(moveDir.X) > 0.12f) SetFacing(moveDir.X);
 		else SetFacing(fallbackFacing);
@@ -1286,6 +2207,77 @@ public partial class BattleUnit : Node2D
 		}
 	}
 
+	private void PlayVerticalAttackLunge(float dirY)
+	{
+		if (_visualNode == null || IsDead) return;
+		if (_verticalLungeTween != null && _verticalLungeTween.IsValid()) _verticalLungeTween.Kill();
+		_visualNode.Position = Vector2.Zero;
+		_visualNode.Scale = Vector2.One;
+		_visualNode.Rotation = 0f;
+		float swingSign = (CharacterId % 2 == 0 ? 1f : -1f) * (dirY >= 0f ? 1f : -1f);
+		_verticalLungeTween = CreateTween();
+		_verticalLungeTween.TweenProperty(_visualNode, "position:y", -dirY * 5f, 0.06f)
+			.SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+		_verticalLungeTween.Parallel().TweenProperty(_visualNode, "rotation", -swingSign * 0.10f, 0.06f);
+		_verticalLungeTween.TweenProperty(_visualNode, "position:y", dirY * 14f, 0.08f)
+			.SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+		_verticalLungeTween.Parallel().TweenProperty(_visualNode, "rotation", swingSign * 0.13f, 0.08f);
+		_verticalLungeTween.TweenProperty(_visualNode, "position:y", 0f, 0.14f)
+			.SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+		_verticalLungeTween.Parallel().TweenProperty(_visualNode, "rotation", 0f, 0.14f);
+
+		// Vệt vung đòn 2D định hướng lên/xuống cho các nhân vật tạm chưa có sprite attack_down riêng
+		Color slashColor = CharacterId switch
+		{
+			1 => new Color(0.45f, 0.92f, 1.0f, 0.92f),
+			2 => new Color(1.0f, 0.72f, 0.88f, 0.92f),
+			3 => new Color(1.0f, 0.56f, 0.24f, 0.95f),
+			_ => new Color(1.0f, 0.92f, 0.55f, 0.90f)
+		};
+		var arc = new VerticalSwingArcNode(dirY >= 0f, slashColor)
+		{
+			Position = new Vector2(0f, dirY >= 0f ? 32f : -26f),
+			ZIndex = 2
+		};
+		_rig?.AddChild(arc);
+	}
+
+	private sealed partial class VerticalSwingArcNode : Node2D
+	{
+		private readonly bool _downward;
+		private readonly Color _color;
+		private float _elapsed = 0f;
+		private const float Duration = 0.22f;
+
+		public VerticalSwingArcNode(bool downward, Color color)
+		{
+			_downward = downward;
+			_color = color;
+		}
+
+		public override void _Process(double delta)
+		{
+			_elapsed += (float)delta;
+			if (_elapsed >= Duration)
+			{
+				QueueFree();
+				return;
+			}
+			QueueRedraw();
+		}
+
+		public override void _Draw()
+		{
+			float t = Mathf.Clamp(_elapsed / Duration, 0f, 1f);
+			float alpha = (1f - t) * (1f - t);
+			float radius = Mathf.Lerp(34f, 56f, t);
+			float startAngle = _downward ? Mathf.DegToRad(24f) : Mathf.DegToRad(204f);
+			float endAngle = _downward ? Mathf.DegToRad(156f) : Mathf.DegToRad(336f);
+			DrawArc(Vector2.Zero, radius, startAngle, endAngle, 16, new Color(_color.R, _color.G, _color.B, _color.A * alpha), Mathf.Lerp(10f, 3f, t), true);
+			DrawArc(Vector2.Zero, radius * 0.88f, startAngle + 0.14f, endAngle - 0.14f, 14, new Color(1f, 1f, 1f, 0.85f * alpha), Mathf.Lerp(4.5f, 1.5f, t), true);
+		}
+	}
+
 	private void PlayDesiredMovementOrAttackAnim()
 	{
 		if (IsLooter)
@@ -1301,7 +2293,27 @@ public partial class BattleUnit : Node2D
 			PlayAnimIfChanged(target);
 			return;
 		}
-		PlayAnimIfChanged(_isAttacking ? "attack" : "walk");
+		if (_isAttacking)
+		{
+			if (_attackDirMode != 0)
+			{
+				if (_visualNode != null) _visualNode.Scale = Vector2.One;
+				PlayAnimIfChanged(GetVerticalAttackAnimName(_attackDirMode));
+				return;
+			}
+			if (_visualNode != null) SetFacing(_currentFacingSign);
+			PlayAnimIfChanged("attack");
+		}
+		else
+		{
+			string walkAnim = GetActiveWalkAnimName();
+			if (_visualNode != null)
+			{
+				if (_walkDirMode != 0) _visualNode.Scale = Vector2.One;
+				else SetFacing(_currentFacingSign);
+			}
+			PlayAnimIfChanged(walkAnim);
+		}
 	}
 
 	public int TakeDamage(int rawDamage, float damageTakenMultiplier = 1.0f)
@@ -1309,20 +2321,34 @@ public partial class BattleUnit : Node2D
 		if (IsDead) return 0;
 
 		float armorBreakMult = _weakenTimer > 0.01f ? (1f + _weakenPct * 0.65f) : 1f;
+		float trayGuardMult = IsTrayGuardActive ? (1f - TankUnitConfig.GuardDamageReductionPct) : 1f;
 		float mitigation = 100f / (100f + Mathf.Max(0, Defense));
-		int finalDmg = Mathf.Max(4, Mathf.RoundToInt(rawDamage * mitigation * damageTakenMultiplier * armorBreakMult));
+		int finalDmg = Mathf.Max(4, Mathf.RoundToInt(rawDamage * mitigation * damageTakenMultiplier * armorBreakMult * trayGuardMult));
 		CurrentHp = Mathf.Max(0, CurrentHp - finalDmg);
 		if (_hpBar != null) _hpBar.Value = CurrentHp;
+		SyncCompactHpBarVisibility();
 
 		if (_sprite != null)
 		{
 			_sprite.SelfModulate = new Color(1.55f, 0.72f, 0.72f, 1f);
 			_hitFlashTimer = 0.12f;
+			if (CurrentHp > 0 && !IsFrozen)
+			{
+				if (_hitRecoilTween != null && _hitRecoilTween.IsValid()) _hitRecoilTween.Kill();
+				_sprite.Scale = new Vector2(_spriteBaseScale.X * 1.055f, _spriteBaseScale.Y * 0.935f);
+				_hitRecoilTween = CreateTween();
+				_hitRecoilTween.TweenProperty(_sprite, "scale", _spriteBaseScale, 0.11f)
+					.SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+			}
 		}
 
 		if (CurrentHp <= 0)
 		{
 			Die();
+		}
+		else
+		{
+			TryActivateTankTrayGuard();
 		}
 		return finalDmg;
 	}
@@ -1332,9 +2358,14 @@ public partial class BattleUnit : Node2D
 		if (IsDead || amount <= 0) return 0;
 		CurrentHp = Mathf.Max(0, CurrentHp - amount);
 		if (_hpBar != null) _hpBar.Value = CurrentHp;
+		SyncCompactHpBarVisibility();
 		if (CurrentHp <= 0)
 		{
 			Die();
+		}
+		else
+		{
+			TryActivateTankTrayGuard();
 		}
 		return amount;
 	}
@@ -1346,6 +2377,7 @@ public partial class BattleUnit : Node2D
 		int prev = CurrentHp;
 		CurrentHp = Mathf.Min(MaxHp, CurrentHp + amount);
 		if (_hpBar != null) _hpBar.Value = CurrentHp;
+		SyncCompactHpBarVisibility();
 
 		if (_sprite != null)
 		{
@@ -1367,6 +2399,25 @@ public partial class BattleUnit : Node2D
 		var tw = CreateTween();
 		tw.TweenProperty(this, "global_position:x", targetX, 0.24f)
 			.SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+	}
+
+	/// <summary>
+	/// Đẩy lùi hoặc hút theo vector 2D (dùng cho kỹ năng AOE của Boss VIP trên bản đồ Ngã Tư 4 hướng).
+	/// Tự đồng bộ lại tiến độ đường đi nếu quân đang bám lane curve để không bị giật ngược về vị trí cũ.
+	/// </summary>
+	public void ApplyRadialDisplacement(Vector2 delta)
+	{
+		if (IsDead || delta.LengthSquared() < 1f) return;
+		GlobalPosition += delta;
+		if (FollowsLaneCurve)
+		{
+			ProjectPathProgressToCurrentPos();
+		}
+		if (_sprite != null)
+		{
+			_sprite.SelfModulate = new Color(1.35f, 1.05f, 0.78f, 1f);
+			_hitFlashTimer = Mathf.Max(_hitFlashTimer, 0.14f);
+		}
 	}
 
 	private void Die()
@@ -1520,16 +2571,20 @@ public partial class BattleUnit : Node2D
 		private float _freezeProgress;
 		private bool _slowed;
 		private bool _weakened;
+		private bool _trayGuarded;
+		private float _facingSign = 1f;
 		private bool _hasIceShellSprite;
 		private float _animTime;
 
-		public void SyncState(float freezeProgress, bool slowed, bool weakened, bool hasIceShellSprite, float dt)
+		public void SyncState(float freezeProgress, bool slowed, bool weakened, bool trayGuarded, float facingSign, bool hasIceShellSprite, float dt)
 		{
-			bool any = freezeProgress > 0.01f || slowed || weakened;
-			bool changed = !Mathf.IsEqualApprox(_freezeProgress, freezeProgress) || _slowed != slowed || _weakened != weakened;
+			bool any = freezeProgress > 0.01f || slowed || weakened || trayGuarded;
+			bool changed = !Mathf.IsEqualApprox(_freezeProgress, freezeProgress) || _slowed != slowed || _weakened != weakened || _trayGuarded != trayGuarded;
 			_freezeProgress = freezeProgress;
 			_slowed = slowed;
 			_weakened = weakened;
+			_trayGuarded = trayGuarded;
+			_facingSign = facingSign >= 0f ? 1f : -1f;
 			_hasIceShellSprite = hasIceShellSprite;
 
 			if (any)
@@ -1614,6 +2669,18 @@ public partial class BattleUnit : Node2D
 					_curl[2] = new Vector2(sx - Mathf.Sin(_animTime * 5f + i) * 6f, sy - 10f);
 					DrawPolyline(_curl, new Color(0.76f, 0.34f, 0.98f, alpha), 3.2f);
 				}
+			}
+
+			// 4. Vòng ánh thép xanh bạc khi Chú Tư kích hoạt "Chắn mâm!" (-30% sát thương)
+			if (_trayGuarded)
+			{
+				float pulse = 0.62f + 0.24f * Mathf.Sin(_animTime * 7.5f);
+				float frontAngle = _facingSign >= 0f ? 0f : Mathf.Pi;
+				DrawSetTransform(new Vector2(0f, 96f), 0f, new Vector2(1f, 0.38f));
+				DrawArc(Vector2.Zero, 48f, 0f, Mathf.Tau, 28, new Color(0.74f, 0.92f, 1.0f, pulse * 0.85f), 4.0f);
+				DrawArc(Vector2.Zero, 40f, 0f, Mathf.Tau, 24, new Color(0.95f, 0.99f, 1.0f, pulse * 0.55f), 2.2f);
+				DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
+				DrawArc(new Vector2(_facingSign * 6f, -6f), 54f, frontAngle - 0.78f, frontAngle + 0.78f, 16, new Color(0.86f, 0.96f, 1.0f, pulse * 0.72f), 3.4f);
 			}
 		}
 	}

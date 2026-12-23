@@ -524,7 +524,7 @@ public partial class SettingsPanel : Control
 			{
 				_emptyLabel.Text = _currentCategory switch
 				{
-					BagCategory.Consumables => "Bạn chưa có vật phẩm tiêu thụ nào.\nHãy ghé Cửa hàng để mua trà đá, nước mía hoặc bùa bổ trợ!",
+					BagCategory.Consumables => "Bạn chưa có vật phẩm tiêu thụ nào.\nHãy ghé Cửa hàng để mua Bình Trà Thảo Mộc, Ớt Hiểm hoặc Lộc Vàng!",
 					BagCategory.Items => "Bạn chưa có vật phẩm bổ trợ nào.\nHãy ghé Cửa hàng để trang bị thêm!",
 					BagCategory.GiftBags => "Bạn chưa có túi quà nào.\nHãy mở Rương May Mắn ở mục Sự kiện để săn Túi Lộc!",
 					BagCategory.Recent => "Chưa có vật phẩm nào mới nhận gần đây.",

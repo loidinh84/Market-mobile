@@ -42,26 +42,26 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/avarta_modal_profile/modal_ui/panel_modal_avatar_frame.png" id="44_modal_frame"]
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxFlat_avatar_active"]
-content_margin_left = 6.0
-content_margin_top = 6.0
-content_margin_right = 6.0
-content_margin_bottom = 6.0
+content_margin_left = 10.0
+content_margin_top = 10.0
+content_margin_right = 10.0
+content_margin_bottom = 10.0
 texture = ExtResource("22_slot_sel")
-texture_margin_left = 20.0
-texture_margin_top = 20.0
-texture_margin_right = 20.0
-texture_margin_bottom = 20.0
+texture_margin_left = 24.0
+texture_margin_top = 24.0
+texture_margin_right = 24.0
+texture_margin_bottom = 24.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxFlat_avatar_normal"]
-content_margin_left = 6.0
-content_margin_top = 6.0
-content_margin_right = 6.0
-content_margin_bottom = 6.0
+content_margin_left = 10.0
+content_margin_top = 10.0
+content_margin_right = 10.0
+content_margin_bottom = 10.0
 texture = ExtResource("23_slot_norm")
-texture_margin_left = 20.0
-texture_margin_top = 20.0
-texture_margin_right = 20.0
-texture_margin_bottom = 20.0
+texture_margin_left = 24.0
+texture_margin_top = 24.0
+texture_margin_right = 24.0
+texture_margin_bottom = 24.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_dock_bg"]
 texture = ExtResource("21_dock")
@@ -133,51 +133,62 @@ texture_margin_bottom = 18.0
 content_margin_left = 26.0
 content_margin_top = 22.0
 content_margin_right = 26.0
-content_margin_bottom = 20.0
-bg_color = Color(0.055, 0.235, 0.268, 0.96)
+content_margin_bottom = 22.0
+bg_color = Color(0.051, 0.231, 0.263, 0.96)
 border_width_left = 2
 border_width_top = 2
 border_width_right = 2
 border_width_bottom = 2
-border_color = Color(0.15, 0.42, 0.46, 0.78)
+border_color = Color(0.18, 0.45, 0.49, 0.85)
+corner_radius_top_left = 18
+corner_radius_top_right = 18
+corner_radius_bottom_right = 18
+corner_radius_bottom_left = 18
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxTexture_bar_track"]
+content_margin_left = 4.0
+content_margin_top = 4.0
+content_margin_right = 4.0
+content_margin_bottom = 4.0
+bg_color = Color(0.025, 0.145, 0.175, 0.96)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.84, 0.67, 0.30, 0.96)
 corner_radius_top_left = 16
 corner_radius_top_right = 16
 corner_radius_bottom_right = 16
 corner_radius_bottom_left = 16
 
-[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_bar_track"]
-content_margin_left = 5.0
-content_margin_top = 4.0
-content_margin_right = 5.0
-content_margin_bottom = 4.0
-texture = ExtResource("35_bar_track")
-texture_margin_left = 24.0
-texture_margin_top = 0.0
-texture_margin_right = 24.0
-texture_margin_bottom = 0.0
-
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_bar_bg"]
 
-[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_bar_fill_dmg"]
-texture = ExtResource("36_bar_dmg")
-texture_margin_left = 16.0
-texture_margin_top = 0.0
-texture_margin_right = 16.0
-texture_margin_bottom = 0.0
+[sub_resource type="StyleBoxFlat" id="StyleBoxTexture_bar_fill_dmg"]
+bg_color = Color(0.90, 0.49, 0.12, 1)
+border_width_top = 1
+border_color = Color(1, 0.82, 0.46, 0.72)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
 
-[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_bar_fill_hp"]
-texture = ExtResource("37_bar_hp")
-texture_margin_left = 16.0
-texture_margin_top = 0.0
-texture_margin_right = 16.0
-texture_margin_bottom = 0.0
+[sub_resource type="StyleBoxFlat" id="StyleBoxTexture_bar_fill_hp"]
+bg_color = Color(0.16, 0.67, 0.28, 1)
+border_width_top = 1
+border_color = Color(0.54, 0.92, 0.58, 0.70)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
 
-[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_bar_fill_def"]
-texture = ExtResource("38_bar_def")
-texture_margin_left = 16.0
-texture_margin_top = 0.0
-texture_margin_right = 16.0
-texture_margin_bottom = 0.0
+[sub_resource type="StyleBoxFlat" id="StyleBoxTexture_bar_fill_def"]
+bg_color = Color(0.08, 0.59, 0.66, 1)
+border_width_top = 1
+border_color = Color(0.36, 0.86, 0.90, 0.70)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxFlat_detail_box"]
 content_margin_left = 42.0
@@ -815,7 +826,7 @@ text = "Sát thương"
 vertical_alignment = 1
 
 [node name="BarFrame" type="PanelContainer" parent="InfoPanel/StatsFrame/BodyVBox/StatsInnerBox/InnerVBox/StatsRowsVBox/StatDamageRow" unique_id=1122334441]
-custom_minimum_size = Vector2(0, 48)
+custom_minimum_size = Vector2(0, 32)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 4
@@ -831,6 +842,7 @@ value = 15.0
 show_percentage = false
 
 [node name="ValueLabel" type="Label" parent="InfoPanel/StatsFrame/BodyVBox/StatsInnerBox/InnerVBox/StatsRowsVBox/StatDamageRow/BarFrame/ProgressBar" unique_id=1122334404]
+visible = false
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -847,6 +859,7 @@ horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="BtnUpgradeDamage" type="TextureButton" parent="InfoPanel/StatsFrame/BodyVBox/StatsInnerBox/InnerVBox/StatsRowsVBox/StatDamageRow" unique_id=2147483601]
+visible = false
 modulate = Color(1, 1, 1, 0.82)
 custom_minimum_size = Vector2(62, 62)
 layout_mode = 2
@@ -882,7 +895,7 @@ text = "Máu"
 vertical_alignment = 1
 
 [node name="BarFrame" type="PanelContainer" parent="InfoPanel/StatsFrame/BodyVBox/StatsInnerBox/InnerVBox/StatsRowsVBox/StatHealthRow" unique_id=1122334442]
-custom_minimum_size = Vector2(0, 48)
+custom_minimum_size = Vector2(0, 32)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 4
@@ -898,6 +911,7 @@ value = 65.0
 show_percentage = false
 
 [node name="ValueLabel" type="Label" parent="InfoPanel/StatsFrame/BodyVBox/StatsInnerBox/InnerVBox/StatsRowsVBox/StatHealthRow/BarFrame/ProgressBar" unique_id=1122334408]
+visible = false
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -914,6 +928,7 @@ horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="BtnUpgradeHealth" type="TextureButton" parent="InfoPanel/StatsFrame/BodyVBox/StatsInnerBox/InnerVBox/StatsRowsVBox/StatHealthRow" unique_id=2147483602]
+visible = false
 modulate = Color(1, 1, 1, 0.82)
 custom_minimum_size = Vector2(62, 62)
 layout_mode = 2
@@ -949,7 +964,7 @@ text = "Chống chịu"
 vertical_alignment = 1
 
 [node name="BarFrame" type="PanelContainer" parent="InfoPanel/StatsFrame/BodyVBox/StatsInnerBox/InnerVBox/StatsRowsVBox/StatDefenseRow" unique_id=1122334443]
-custom_minimum_size = Vector2(0, 48)
+custom_minimum_size = Vector2(0, 32)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 4
@@ -965,6 +980,7 @@ value = 20.0
 show_percentage = false
 
 [node name="ValueLabel" type="Label" parent="InfoPanel/StatsFrame/BodyVBox/StatsInnerBox/InnerVBox/StatsRowsVBox/StatDefenseRow/BarFrame/ProgressBar" unique_id=1122334412]
+visible = false
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -981,6 +997,7 @@ horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="BtnUpgradeDefense" type="TextureButton" parent="InfoPanel/StatsFrame/BodyVBox/StatsInnerBox/InnerVBox/StatsRowsVBox/StatDefenseRow" unique_id=2147483603]
+visible = false
 modulate = Color(1, 1, 1, 0.82)
 custom_minimum_size = Vector2(62, 62)
 layout_mode = 2
@@ -992,6 +1009,7 @@ ignore_texture_size = true
 stretch_mode = 5
 
 [node name="StatsDivider" type="ColorRect" parent="InfoPanel/StatsFrame/BodyVBox/StatsInnerBox/InnerVBox"]
+visible = false
 custom_minimum_size = Vector2(0, 2)
 layout_mode = 2
 mouse_filter = 2

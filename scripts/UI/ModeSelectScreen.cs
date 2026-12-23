@@ -168,7 +168,8 @@ public partial class ModeSelectScreen : Control
 
 	private PlayMatchType _draftPlayType = PlayMatchType.Normal;
 	private TeamMode _draftTeamMode = TeamMode.Solo1v1;
-	private string _draftMapId = "map_cho_dau_moi";
+	private string _draftMapId = GameCatalog.Default1v1MapId;
+	private TeamMode? _lastMapsGridTeamMode;
 	private BotDifficulty _draftBotDiff = BotDifficulty.Easy;
 	private int _draftSpectators = 2;
 	private int _draftMinutes = 5;
@@ -961,7 +962,7 @@ public partial class ModeSelectScreen : Control
 		if (_data == null) return;
 		_draftPlayType = _data.SelectedPlayType;
 		_draftTeamMode = _data.SelectedTeamMode;
-		_draftMapId = _data.SelectedMapId;
+		_draftMapId = GameCatalog.ResolveMapForMode(_data.SelectedMapId, _draftTeamMode, _draftPlayType).Id;
 		_draftBotDiff = _data.SelectedBotDifficulty;
 		_draftSpectators = GameCatalog.NormalizeSpectatorCount(_data.CustomSpectatorCount);
 		_draftMinutes = _data.CustomMatchMinutes;
@@ -990,19 +991,7 @@ public partial class ModeSelectScreen : Control
 		MobileUiHelper.HapticLight();
 		if (playType != _draftPlayType) AudioManager.Instance?.PlayTabSwitchSfx();
 		_draftPlayType = playType;
-
-		var curMap = GameCatalog.FindMap(_draftMapId);
-		if (playType == PlayMatchType.Ranked && (curMap == null || !curMap.AllowInRanked || curMap.IsComingSoon))
-		{
-			foreach (var m in GameCatalog.Maps)
-			{
-				if (m.AllowInRanked && !m.IsComingSoon)
-				{
-					_draftMapId = m.Id;
-					break;
-				}
-			}
-		}
+		_draftMapId = GameCatalog.ResolveMapForMode(_draftMapId, _draftTeamMode, _draftPlayType).Id;
 
 		RefreshAllUI(animateTabs: true);
 	}
@@ -1012,6 +1001,7 @@ public partial class ModeSelectScreen : Control
 		MobileUiHelper.HapticLight();
 		if (mode != _draftTeamMode) AudioManager.Instance?.PlayTabSwitchSfx();
 		_draftTeamMode = mode;
+		_draftMapId = GameCatalog.ResolveMapForMode(_draftMapId, _draftTeamMode, _draftPlayType).Id;
 		RefreshAllUI(animateTabs: false);
 	}
 
@@ -1581,7 +1571,7 @@ public partial class ModeSelectScreen : Control
 			{
 				var curTag = new Label
 				{
-					Text = "★ Hiện tại",
+					Text = "Đang giữ",
 					SizeFlagsVertical = SizeFlags.ShrinkCenter,
 					MouseFilter = MouseFilterEnum.Ignore
 				};
@@ -1651,7 +1641,7 @@ public partial class ModeSelectScreen : Control
 			}
 			else if (isClaimed)
 			{
-				actionBtn.Text = "✓ Đã nhận";
+				actionBtn.Text = "Đã nhận";
 				actionBtn.Disabled = true;
 				actionBtn.MouseDefaultCursorShape = CursorShape.Arrow;
 				ApplyButtonStyle(actionBtn, _rewardBtnDoneStyle, new Color(0.32f, 0.26f, 0.18f, 0.95f));
@@ -1939,7 +1929,9 @@ public partial class ModeSelectScreen : Control
 	{
 		if (_mapsGrid == null) return;
 
-		int savedScroll = _mapsScroll?.ScrollVertical ?? 0;
+		bool modeChanged = !_lastMapsGridTeamMode.HasValue || _lastMapsGridTeamMode.Value != _draftTeamMode;
+		_lastMapsGridTeamMode = _draftTeamMode;
+		int savedScroll = modeChanged ? 0 : (_mapsScroll?.ScrollVertical ?? 0);
 
 		foreach (Node child in _mapsGrid.GetChildren())
 		{
@@ -1947,16 +1939,15 @@ public partial class ModeSelectScreen : Control
 		}
 
 		bool rankOnly = _draftPlayType == PlayMatchType.Ranked;
-		foreach (var map in GameCatalog.Maps)
-		{
-			if (rankOnly && (!map.AllowInRanked || map.IsComingSoon))
-				continue;
+		_draftMapId = GameCatalog.ResolveMapForMode(_draftMapId, _draftTeamMode, _draftPlayType).Id;
 
+		foreach (var map in GameCatalog.GetMapsForMode(_draftTeamMode, rankOnly))
+		{
 			bool isSelected = map.Id == _draftMapId && !map.IsComingSoon;
 			_mapsGrid.AddChild(BuildMapCard(map, isSelected));
 		}
 
-		if (_mapsScroll != null && savedScroll > 0)
+		if (_mapsScroll != null)
 		{
 			_mapsScroll.CallDeferred(Control.MethodName.Set, ScrollContainer.PropertyName.ScrollVertical, savedScroll);
 		}
@@ -2136,6 +2127,16 @@ public partial class ModeSelectScreen : Control
 			ShakeControl(cardPanel);
 			RattleLockIcon(lockBadge, baseRot: -0.15f);
 			ShowToast("Bản đồ này sắp ra mắt ở bản cập nhật tới!");
+			return;
+		}
+		if (!GameCatalog.IsMapAllowedForMode(map, _draftTeamMode))
+		{
+			MobileUiHelper.HapticHeavy();
+			AudioManager.Instance?.PlaySfx("error", -10f, 0f);
+			ShakeControl(cardPanel);
+			ShowToast(_draftTeamMode == TeamMode.Duo2v2
+				? "Bản đồ này chỉ dành cho chế độ 1 VS 1!"
+				: "Bản đồ này chỉ dành cho chế độ 2 VS 2!");
 			return;
 		}
 		MobileUiHelper.HapticLight();
@@ -2885,6 +2886,8 @@ public partial class ModeSelectScreen : Control
 		}
 
 		MobileUiHelper.HapticMedium();
+
+		_draftMapId = GameCatalog.ResolveMapForMode(_draftMapId, _draftTeamMode, _draftPlayType).Id;
 
 		_data?.SetMatchConfiguration(
 			_draftPlayType,

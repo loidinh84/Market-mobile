@@ -37,12 +37,26 @@ public partial class SettingsModal : Control
 	private Button _deleteAccountBtn;
 	private Button _privacyPolicyBtn;
 
-	// 3-Tab navigation: 0 = Chung, 1 = Quyền riêng tư, 2 = Tài khoản
-	private readonly Button[] _tabButtons = new Button[3];
-	private readonly Control[] _tabPanels = new Control[3];
+	// 4-Tab navigation: 0 = Chung, 1 = Cách chơi, 2 = Quyền riêng tư, 3 = Tài khoản
+	private readonly Button[] _tabButtons = new Button[4];
+	private readonly Control[] _tabPanels = new Control[4];
 	private int _activeTabIndex = 0;
 	private StyleBoxTexture _tabActiveStyle;
 	private StyleBoxTexture _tabInactiveStyle;
+
+	// Tab Cách chơi (Chiến đấu & Điều khiển)
+	private ScrollContainer _gameplayScroll;
+	private Button _pinModeFightBtn;
+	private Button _pinModeSmartBtn;
+	private Button _pinModeFocusBtn;
+	private Label _pinModeHintLabel;
+	private readonly Button[] _gameplaySwitchBtns = new Button[8];
+	private readonly Panel[] _gameplaySwitchKnobs = new Panel[8];
+	private readonly Tween[] _gameplayKnobTweens = new Tween[8];
+	private HSlider _cameraSensSlider;
+	private Label _cameraSensValueLabel;
+	private HSlider _hudOpacitySlider;
+	private Label _hudOpacityValueLabel;
 
 	// Tab Quyền riêng tư (5 công tắc + trạng thái ngắn gọn)
 	private readonly Button[] _privacySwitchBtns = new Button[5];
@@ -186,6 +200,7 @@ public partial class SettingsModal : Control
 		SyncFromAudioServer();
 		SyncRedDotSwitch(animate: false);
 		SyncPushNotifySwitch(animate: false);
+		SyncGameplayControls(animate: false);
 		SyncPrivacySwitches(animate: false);
 		RefreshAccountSummary();
 		SelectTab(0);
@@ -198,6 +213,10 @@ public partial class SettingsModal : Control
 		_sfxKnobTween?.Kill();
 		_redDotKnobTween?.Kill();
 		_pushNotifyKnobTween?.Kill();
+		for (int i = 0; i < _gameplayKnobTweens.Length; i++)
+		{
+			_gameplayKnobTweens[i]?.Kill();
+		}
 		for (int i = 0; i < _privacyKnobTweens.Length; i++)
 		{
 			_privacyKnobTweens[i]?.Kill();
@@ -210,10 +229,12 @@ public partial class SettingsModal : Control
 		SyncFromAudioServer();
 		SyncRedDotSwitch(animate: false);
 		SyncPushNotifySwitch(animate: false);
+		SyncGameplayControls(animate: false);
 		SyncPrivacySwitches(animate: false);
 		RefreshAccountSummary();
 		RefreshDeleteAccountVisibility();
 		CloseDeleteConfirmModal();
+		if (_gameplayScroll != null) _gameplayScroll.ScrollVertical = 0;
 		SelectTab(0);
 		Visible = true;
 		MoveToFront();
@@ -673,12 +694,12 @@ public partial class SettingsModal : Control
 			Alignment = BoxContainer.AlignmentMode.Center,
 			CustomMinimumSize = new Vector2(0, 68)
 		};
-		tabBar.AddThemeConstantOverride("separation", 16);
+		tabBar.AddThemeConstantOverride("separation", 12);
 		shellVBox.AddChild(tabBar);
 
-		string[] tabLabels = { "Chung", "Quyền riêng tư", "Tài khoản" };
-		float[] tabWidths = { 260f, 324f, 260f };
-		for (int i = 0; i < 3; i++)
+		string[] tabLabels = { "Chung", "Cách chơi", "Quyền riêng tư", "Tài khoản" };
+		float[] tabWidths = { 210f, 236f, 276f, 224f };
+		for (int i = 0; i < 4; i++)
 		{
 			int tabIdx = i;
 			var btn = new Button
@@ -690,7 +711,7 @@ public partial class SettingsModal : Control
 				MouseDefaultCursorShape = CursorShape.PointingHand
 			};
 			if (OrcishFont != null) btn.AddThemeFontOverride("font", OrcishFont);
-			btn.AddThemeFontSizeOverride("font_size", 30);
+			btn.AddThemeFontSizeOverride("font_size", 26);
 			btn.AddThemeColorOverride("font_outline_color", new Color(0.14f, 0.08f, 0.03f, 0.94f));
 			btn.AddThemeConstantOverride("outline_size", 4);
 			btn.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
@@ -721,19 +742,458 @@ public partial class SettingsModal : Control
 		mainVBox.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
 		_tabPanels[0] = mainVBox;
 
-		// Tab 1: Quyền riêng tư
+		// Tab 1: Cách chơi (Chiến đấu & Điều khiển)
+		var gameplayPanel = BuildGameplayTabPanel();
+		tabStack.AddChild(gameplayPanel);
+		gameplayPanel.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+		gameplayPanel.Visible = false;
+		_tabPanels[1] = gameplayPanel;
+
+		// Tab 2: Quyền riêng tư
 		var privacyPanel = BuildPrivacyTabPanel();
 		tabStack.AddChild(privacyPanel);
 		privacyPanel.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
 		privacyPanel.Visible = false;
-		_tabPanels[1] = privacyPanel;
+		_tabPanels[2] = privacyPanel;
 
-		// Tab 2: Tài khoản
+		// Tab 3: Tài khoản
 		var accountPanel = BuildAccountTabPanel(logoutRow, legalRow);
 		tabStack.AddChild(accountPanel);
 		accountPanel.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
 		accountPanel.Visible = false;
-		_tabPanels[2] = accountPanel;
+		_tabPanels[3] = accountPanel;
+	}
+
+	private Control BuildGameplayTabPanel()
+	{
+		var scroll = new ScrollContainer
+		{
+			Name = "GameplayTabScroll",
+			SizeFlagsHorizontal = SizeFlags.ExpandFill,
+			SizeFlagsVertical = SizeFlags.ExpandFill,
+			HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled
+		};
+		_gameplayScroll = scroll;
+		MobileUiHelper.AttachElasticOverscroll(scroll);
+
+		var pad = new MarginContainer
+		{
+			Name = "GameplayTabMargin",
+			SizeFlagsHorizontal = SizeFlags.ExpandFill
+		};
+		pad.AddThemeConstantOverride("margin_left", 10);
+		pad.AddThemeConstantOverride("margin_right", 28);
+		pad.AddThemeConstantOverride("margin_top", 12);
+		pad.AddThemeConstantOverride("margin_bottom", 22);
+		scroll.AddChild(pad);
+
+		var vbox = new VBoxContainer
+		{
+			Name = "GameplayTabVBox",
+			SizeFlagsHorizontal = SizeFlags.ExpandFill
+		};
+		vbox.AddThemeConstantOverride("separation", 12);
+		pad.AddChild(vbox);
+
+		// 1) Hành vi khi ghim mục tiêu (Segmented 3 nút chuẩn MOBA/RTS: Đánh dọc đường | Thông minh | Đâm thẳng)
+		var pinBlock = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+		pinBlock.AddThemeConstantOverride("separation", 8);
+		var pinLbl = new Label
+		{
+			Text = "Thế đánh khi ghim mục tiêu",
+			VerticalAlignment = VerticalAlignment.Center
+		};
+		if (OrcishFont != null) pinLbl.AddThemeFontOverride("font", OrcishFont);
+		pinLbl.AddThemeFontSizeOverride("font_size", 32);
+		pinLbl.AddThemeColorOverride("font_color", new Color(1f, 0.94f, 0.72f, 1f));
+		pinLbl.AddThemeColorOverride("font_outline_color", new Color(0.02f, 0.10f, 0.13f, 0.90f));
+		pinLbl.AddThemeConstantOverride("outline_size", 3);
+		pinBlock.AddChild(pinLbl);
+
+		var segWrap = new HBoxContainer
+		{
+			Name = "GameplayPinModeRow",
+			SizeFlagsHorizontal = SizeFlags.ExpandFill,
+			CustomMinimumSize = new Vector2(0, 56)
+		};
+		segWrap.AddThemeConstantOverride("separation", 10);
+		_pinModeFightBtn = CreateSegmentChoiceBtn("Đánh dọc đường", 180f, () =>
+		{
+			var data = PlayerDataManager.Instance ?? GetNodeOrNull<PlayerDataManager>("/root/PlayerDataManager");
+			data?.SetPinTargetBehaviorMode(0);
+			UpdatePinModeButtonsVisual(0);
+		});
+		_pinModeSmartBtn = CreateSegmentChoiceBtn("Thông minh", 160f, () =>
+		{
+			var data = PlayerDataManager.Instance ?? GetNodeOrNull<PlayerDataManager>("/root/PlayerDataManager");
+			data?.SetPinTargetBehaviorMode(1);
+			UpdatePinModeButtonsVisual(1);
+		});
+		_pinModeFocusBtn = CreateSegmentChoiceBtn("Đâm thẳng", 160f, () =>
+		{
+			var data = PlayerDataManager.Instance ?? GetNodeOrNull<PlayerDataManager>("/root/PlayerDataManager");
+			data?.SetPinTargetBehaviorMode(2);
+			UpdatePinModeButtonsVisual(2);
+		});
+		_pinModeFightBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+		_pinModeSmartBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+		_pinModeFocusBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+		segWrap.AddChild(_pinModeFightBtn);
+		segWrap.AddChild(_pinModeSmartBtn);
+		segWrap.AddChild(_pinModeFocusBtn);
+		pinBlock.AddChild(segWrap);
+
+		_pinModeHintLabel = new Label
+		{
+			Text = "Khuyên dùng: Bỏ qua địch ở rìa đường, chỉ dừng đánh khi bị Tank chặn, địch chắn trực diện, có mục tiêu yếu máu để dứt điểm hoặc tự vệ.",
+			AutowrapMode = TextServer.AutowrapMode.WordSmart
+		};
+		if (BodyFont != null) _pinModeHintLabel.AddThemeFontOverride("font", BodyFont);
+		_pinModeHintLabel.AddThemeFontSizeOverride("font_size", 22);
+		_pinModeHintLabel.AddThemeColorOverride("font_color", new Color(0.76f, 0.90f, 0.90f, 0.88f));
+		pinBlock.AddChild(_pinModeHintLabel);
+
+		vbox.AddChild(pinBlock);
+		vbox.AddChild(CreateDivider());
+
+		// 2..7) Các công tắc cài đặt chiến đấu & hiển thị
+		string[] switchLabels =
+		{
+			"Kéo thả tự động ghim mục tiêu",
+			"Vòng ghim mục tiêu trên sân",
+			"Hiển thị số sát thương nổi",
+			"Thanh máu & tên quân gọn gàng",
+			"Cảnh báo rìa màn hình",
+			"Rung phản hồi",
+			"Tự động theo dõi giao tranh",
+			"Xác nhận 2 chạm khi đầu hàng"
+		};
+		for (int i = 0; i < switchLabels.Length; i++)
+		{
+			vbox.AddChild(BuildGameplaySwitchRow(i, switchLabels[i]));
+			vbox.AddChild(CreateDivider());
+		}
+
+		// 8) Tốc độ kéo camera
+		var camRow = new HBoxContainer
+		{
+			Name = "GameplayCameraSensRow",
+			CustomMinimumSize = new Vector2(0, 62),
+			Alignment = BoxContainer.AlignmentMode.Center
+		};
+		camRow.AddThemeConstantOverride("separation", 18);
+		var camLbl = new Label
+		{
+			Text = "Tốc độ kéo camera",
+			CustomMinimumSize = new Vector2(310, 0),
+			VerticalAlignment = VerticalAlignment.Center
+		};
+		if (BodyFont != null) camLbl.AddThemeFontOverride("font", BodyFont);
+		camLbl.AddThemeFontSizeOverride("font_size", 32);
+		camLbl.AddThemeColorOverride("font_color", new Color(0.96f, 0.95f, 0.88f, 1f));
+		camLbl.AddThemeColorOverride("font_outline_color", new Color(0.02f, 0.10f, 0.13f, 0.90f));
+		camLbl.AddThemeConstantOverride("outline_size", 3);
+		camRow.AddChild(camLbl);
+
+		_cameraSensSlider = new HSlider
+		{
+			MinValue = 60,
+			MaxValue = 180,
+			Step = 10,
+			Value = 100,
+			CustomMinimumSize = new Vector2(260, 42),
+			SizeFlagsHorizontal = SizeFlags.ExpandFill,
+			SizeFlagsVertical = SizeFlags.ShrinkCenter,
+			FocusMode = FocusModeEnum.None
+		};
+		MobileUiHelper.StyleVolumeSlider(_cameraSensSlider);
+		_cameraSensSlider.ValueChanged += OnCameraSensChanged;
+		_cameraSensSlider.DragEnded += OnCameraSensDragEnded;
+		camRow.AddChild(_cameraSensSlider);
+
+		_cameraSensValueLabel = new Label
+		{
+			Text = "1.0x",
+			CustomMinimumSize = new Vector2(90, 0),
+			HorizontalAlignment = HorizontalAlignment.Right,
+			VerticalAlignment = VerticalAlignment.Center
+		};
+		if (OrcishFont != null) _cameraSensValueLabel.AddThemeFontOverride("font", OrcishFont);
+		_cameraSensValueLabel.AddThemeFontSizeOverride("font_size", 30);
+		_cameraSensValueLabel.AddThemeColorOverride("font_color", new Color(1f, 0.92f, 0.62f, 1f));
+		camRow.AddChild(_cameraSensValueLabel);
+		vbox.AddChild(camRow);
+		vbox.AddChild(CreateDivider());
+
+		// 9) Độ rõ nút chiến đấu (55% - 100%)
+		var opRow = new HBoxContainer
+		{
+			Name = "GameplayHudOpacityRow",
+			CustomMinimumSize = new Vector2(0, 62),
+			Alignment = BoxContainer.AlignmentMode.Center
+		};
+		opRow.AddThemeConstantOverride("separation", 18);
+		var opLbl = new Label
+		{
+			Text = "Độ rõ nút chiến đấu",
+			CustomMinimumSize = new Vector2(310, 0),
+			VerticalAlignment = VerticalAlignment.Center
+		};
+		if (BodyFont != null) opLbl.AddThemeFontOverride("font", BodyFont);
+		opLbl.AddThemeFontSizeOverride("font_size", 32);
+		opLbl.AddThemeColorOverride("font_color", new Color(0.96f, 0.95f, 0.88f, 1f));
+		opLbl.AddThemeColorOverride("font_outline_color", new Color(0.02f, 0.10f, 0.13f, 0.90f));
+		opLbl.AddThemeConstantOverride("outline_size", 3);
+		opRow.AddChild(opLbl);
+
+		_hudOpacitySlider = new HSlider
+		{
+			MinValue = 55,
+			MaxValue = 100,
+			Step = 5,
+			Value = 100,
+			CustomMinimumSize = new Vector2(260, 42),
+			SizeFlagsHorizontal = SizeFlags.ExpandFill,
+			SizeFlagsVertical = SizeFlags.ShrinkCenter,
+			FocusMode = FocusModeEnum.None
+		};
+		MobileUiHelper.StyleVolumeSlider(_hudOpacitySlider);
+		_hudOpacitySlider.ValueChanged += OnHudOpacityChanged;
+		_hudOpacitySlider.DragEnded += OnHudOpacityDragEnded;
+		opRow.AddChild(_hudOpacitySlider);
+
+		_hudOpacityValueLabel = new Label
+		{
+			Text = "100%",
+			CustomMinimumSize = new Vector2(90, 0),
+			HorizontalAlignment = HorizontalAlignment.Right,
+			VerticalAlignment = VerticalAlignment.Center
+		};
+		if (OrcishFont != null) _hudOpacityValueLabel.AddThemeFontOverride("font", OrcishFont);
+		_hudOpacityValueLabel.AddThemeFontSizeOverride("font_size", 30);
+		_hudOpacityValueLabel.AddThemeColorOverride("font_color", new Color(1f, 0.92f, 0.62f, 1f));
+		opRow.AddChild(_hudOpacityValueLabel);
+		vbox.AddChild(opRow);
+
+		return scroll;
+	}
+
+	private Button CreateSegmentChoiceBtn(string text, float width, System.Action onPressed)
+	{
+		var btn = new Button
+		{
+			Text = text,
+			CustomMinimumSize = new Vector2(width, 54),
+			FocusMode = FocusModeEnum.None,
+			MouseDefaultCursorShape = CursorShape.PointingHand
+		};
+		if (OrcishFont != null) btn.AddThemeFontOverride("font", OrcishFont);
+		btn.AddThemeFontSizeOverride("font_size", 24);
+		btn.AddThemeColorOverride("font_outline_color", new Color(0.08f, 0.04f, 0.02f, 0.92f));
+		btn.AddThemeConstantOverride("outline_size", 3);
+		btn.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+		btn.Pressed += () => onPressed?.Invoke();
+		return btn;
+	}
+
+	private Control BuildGameplaySwitchRow(int index, string labelText)
+	{
+		var row = new HBoxContainer
+		{
+			Name = $"GameplayRow{index}",
+			CustomMinimumSize = new Vector2(0, 60),
+			Alignment = BoxContainer.AlignmentMode.Center
+		};
+		row.AddThemeConstantOverride("separation", 18);
+
+		var label = new Label
+		{
+			Text = labelText,
+			VerticalAlignment = VerticalAlignment.Center
+		};
+		if (BodyFont != null) label.AddThemeFontOverride("font", BodyFont);
+		label.AddThemeFontSizeOverride("font_size", 32);
+		label.AddThemeColorOverride("font_color", new Color(0.96f, 0.95f, 0.88f, 1f));
+		label.AddThemeColorOverride("font_outline_color", new Color(0.02f, 0.10f, 0.13f, 0.90f));
+		label.AddThemeConstantOverride("outline_size", 3);
+		row.AddChild(label);
+
+		row.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
+
+		var switchBtn = new Button
+		{
+			Name = $"GameplaySwitch{index}",
+			CustomMinimumSize = new Vector2(132, 58),
+			SizeFlagsVertical = SizeFlags.ShrinkCenter,
+			FocusMode = FocusModeEnum.None,
+			MouseDefaultCursorShape = CursorShape.PointingHand
+		};
+		switchBtn.AddThemeStyleboxOverride("normal", StyleSwitchOn);
+		switchBtn.AddThemeStyleboxOverride("hover", StyleSwitchOn);
+		switchBtn.AddThemeStyleboxOverride("pressed", StyleSwitchOn);
+		switchBtn.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+
+		var knob = new Panel
+		{
+			Name = "Knob",
+			Position = new Vector2(KnobOnX, 6f),
+			Size = new Vector2(58f, 46f),
+			MouseFilter = MouseFilterEnum.Ignore
+		};
+		knob.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+		{
+			BgColor = new Color(1f, 0.98f, 0.92f, 1f),
+			CornerRadiusTopLeft = 23,
+			CornerRadiusTopRight = 23,
+			CornerRadiusBottomRight = 23,
+			CornerRadiusBottomLeft = 23,
+			ShadowColor = new Color(0f, 0f, 0f, 0.28f),
+			ShadowSize = 3,
+			ShadowOffset = new Vector2(0f, 2f)
+		});
+		switchBtn.AddChild(knob);
+
+		int captured = index;
+		switchBtn.Pressed += () => OnGameplaySwitchPressed(captured);
+		row.AddChild(switchBtn);
+		_gameplaySwitchBtns[index] = switchBtn;
+		_gameplaySwitchKnobs[index] = knob;
+		return row;
+	}
+
+	private void OnGameplaySwitchPressed(int index)
+	{
+		var data = PlayerDataManager.Instance ?? GetNodeOrNull<PlayerDataManager>("/root/PlayerDataManager");
+		switch (index)
+		{
+			case 0: data?.SetDragDeployPinsTarget(!data.DragDeployPinsTarget); break;
+			case 1: data?.SetShowPinnedTargetMarker(!data.ShowPinnedTargetMarker); break;
+			case 2: data?.SetShowFloatingDamageNumbers(!data.ShowFloatingDamageNumbers); break;
+			case 3: data?.SetCompactUnitOverheadUi(!data.CompactUnitOverheadUi); break;
+			case 4: data?.SetShowEdgeThreatAlerts(!data.ShowEdgeThreatAlerts); break;
+			case 5:
+				MobileUiHelper.HapticsEnabled = !MobileUiHelper.HapticsEnabled;
+				MobileUiHelper.HapticLight();
+				break;
+			case 6: data?.SetAutoTrackCombatCamera(!data.AutoTrackCombatCamera); break;
+			case 7: data?.SetConfirmSurrenderDoubleTap(!data.ConfirmSurrenderDoubleTap); break;
+		}
+		SyncGameplayControls(animate: true);
+	}
+
+	private void OnCameraSensChanged(double value)
+	{
+		float sens = Mathf.Clamp((float)value / 100f, 0.6f, 1.8f);
+		if (_cameraSensValueLabel != null) _cameraSensValueLabel.Text = $"{sens:0.0}x";
+		var data = PlayerDataManager.Instance ?? GetNodeOrNull<PlayerDataManager>("/root/PlayerDataManager");
+		data?.SetCameraPanSensitivity(sens, save: false);
+	}
+
+	private void OnCameraSensDragEnded(bool _changed)
+	{
+		var data = PlayerDataManager.Instance ?? GetNodeOrNull<PlayerDataManager>("/root/PlayerDataManager");
+		if (data != null) data.SetCameraPanSensitivity(data.CameraPanSensitivity, save: true);
+	}
+
+	private void OnHudOpacityChanged(double value)
+	{
+		int pct = Mathf.Clamp((int)Mathf.Round(value), 55, 100);
+		if (_hudOpacityValueLabel != null) _hudOpacityValueLabel.Text = $"{pct}%";
+		var data = PlayerDataManager.Instance ?? GetNodeOrNull<PlayerDataManager>("/root/PlayerDataManager");
+		data?.SetBattleControlsOpacity(pct / 100f, save: false);
+	}
+
+	private void OnHudOpacityDragEnded(bool _changed)
+	{
+		var data = PlayerDataManager.Instance ?? GetNodeOrNull<PlayerDataManager>("/root/PlayerDataManager");
+		if (data != null) data.SetBattleControlsOpacity(data.BattleControlsOpacity, save: true);
+	}
+
+	private void SyncGameplayControls(bool animate)
+	{
+		var data = PlayerDataManager.Instance ?? GetNodeOrNull<PlayerDataManager>("/root/PlayerDataManager");
+		UpdatePinModeButtonsVisual(data?.PinTargetBehaviorMode ?? 1);
+
+		bool[] states =
+		{
+			data?.DragDeployPinsTarget ?? false,
+			data?.ShowPinnedTargetMarker ?? true,
+			data?.ShowFloatingDamageNumbers ?? true,
+			data?.CompactUnitOverheadUi ?? false,
+			data?.ShowEdgeThreatAlerts ?? true,
+			MobileUiHelper.HapticsEnabled,
+			data?.AutoTrackCombatCamera ?? false,
+			data?.ConfirmSurrenderDoubleTap ?? true
+		};
+		for (int i = 0; i < states.Length; i++)
+		{
+			var btn = _gameplaySwitchBtns[i];
+			var knob = _gameplaySwitchKnobs[i];
+			bool isOn = states[i];
+			if (btn != null)
+			{
+				var style = isOn ? StyleSwitchOn : StyleSwitchOff;
+				btn.AddThemeStyleboxOverride("normal", style);
+				btn.AddThemeStyleboxOverride("hover", style);
+				btn.AddThemeStyleboxOverride("pressed", style);
+			}
+			if (knob != null)
+			{
+				float targetX = isOn ? KnobOnX : KnobOffX;
+				if (animate)
+				{
+					_gameplayKnobTweens[i]?.Kill();
+					_gameplayKnobTweens[i] = CreateTween();
+					_gameplayKnobTweens[i].TweenProperty(knob, "position:x", targetX, 0.16f)
+						.SetTrans(Tween.TransitionType.Quad)
+						.SetEase(Tween.EaseType.Out);
+				}
+				else
+				{
+					knob.Position = new Vector2(targetX, knob.Position.Y);
+				}
+			}
+		}
+
+		float sens = data?.CameraPanSensitivity ?? 1.0f;
+		if (_cameraSensSlider != null) _cameraSensSlider.SetValueNoSignal(Mathf.Round(sens * 100f));
+		if (_cameraSensValueLabel != null) _cameraSensValueLabel.Text = $"{sens:0.0}x";
+
+		float op = data?.BattleControlsOpacity ?? 1.0f;
+		int opPct = Mathf.Clamp((int)Mathf.Round(op * 100f), 55, 100);
+		if (_hudOpacitySlider != null) _hudOpacitySlider.SetValueNoSignal(opPct);
+		if (_hudOpacityValueLabel != null) _hudOpacityValueLabel.Text = $"{opPct}%";
+	}
+
+	private void UpdatePinModeButtonsVisual(int mode)
+	{
+		int clamped = Mathf.Clamp(mode, 0, 2);
+		var fightActive = CreateActionBtnStyle(new Color(0.10f, 0.50f, 0.52f, 1f), new Color(0.56f, 0.96f, 0.90f, 1f));
+		var smartActive = CreateActionBtnStyle(new Color(0.18f, 0.56f, 0.30f, 1f), new Color(0.96f, 0.92f, 0.48f, 1f));
+		var focusActive = CreateActionBtnStyle(new Color(0.84f, 0.46f, 0.10f, 1f), new Color(1f, 0.88f, 0.44f, 1f));
+		var inactiveStyle = CreateActionBtnStyle(new Color(0.06f, 0.24f, 0.30f, 0.92f), new Color(0.42f, 0.62f, 0.66f, 0.70f));
+
+		Button[] btns = { _pinModeFightBtn, _pinModeSmartBtn, _pinModeFocusBtn };
+		StyleBoxFlat[] actives = { fightActive, smartActive, focusActive };
+		for (int i = 0; i < btns.Length; i++)
+		{
+			if (btns[i] == null) continue;
+			bool isAct = clamped == i;
+			var s = isAct ? actives[i] : inactiveStyle;
+			btns[i].AddThemeStyleboxOverride("normal", s);
+			btns[i].AddThemeStyleboxOverride("hover", s);
+			btns[i].AddThemeStyleboxOverride("pressed", s);
+			btns[i].AddThemeColorOverride("font_color", isAct ? Colors.White : new Color(0.82f, 0.90f, 0.90f, 0.80f));
+		}
+		if (_pinModeHintLabel != null)
+		{
+			_pinModeHintLabel.Text = clamped switch
+			{
+				0 => "Đánh dọc đường (Attack-Move): Chủ động dọn địch trên hành lang tiến quân có dây xích bám làn (không đuổi lạc sang nhánh khác).",
+				2 => "Đâm thẳng (Siege Rush): Ưu tiên khóa 100% Chợ địch & Boss VIP; chỉ đánh phá vây nếu bị Tank chặn cứng sát mặt hoặc bị vây sắp gục ở xa Chợ.",
+				_ => "Thông minh (Khuyên dùng): Bỏ qua địch ở rìa/sau lưng, chỉ đánh khi bị Tank chặn, địch chắn trực diện, có địch <34% HP để dứt điểm hoặc tự vệ."
+			};
+		}
 	}
 
 	private Control BuildPrivacyTabPanel()
@@ -973,13 +1433,17 @@ public partial class SettingsModal : Control
 
 	private void SelectTab(int index, bool playSfx = false)
 	{
-		int next = Mathf.Clamp(index, 0, 2);
+		int next = Mathf.Clamp(index, 0, 3);
 		if (playSfx && next != _activeTabIndex)
 		{
 			AudioManager.Instance?.PlayTabSwitchSfx();
 		}
 		_activeTabIndex = next;
-		for (int i = 0; i < 3; i++)
+		if (_activeTabIndex == 1 && _gameplayScroll != null)
+		{
+			_gameplayScroll.ScrollVertical = 0;
+		}
+		for (int i = 0; i < 4; i++)
 		{
 			bool active = i == _activeTabIndex;
 			if (_tabPanels[i] != null) _tabPanels[i].Visible = active;

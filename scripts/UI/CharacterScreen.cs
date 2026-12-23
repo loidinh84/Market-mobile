@@ -123,8 +123,20 @@ public partial class CharacterScreen : Control
 
     // Character UI nodes
     private Label _nameValueLabel;
+    private Label _levelBadgeLabel;
     private Label _roleValueLabel;
     private Label _roleBadgeLabel;
+    private Control _levelUpgradeSummaryRow;
+    private Label _levelUpgradeSummaryLabel;
+    private TextureRect _levelUpgradeCoinIcon;
+    private Label _levelUpgradeCostLabel;
+    private Label _dmgValOutLabel;
+    private Label _dmgDeltaOutLabel;
+    private Label _hpValOutLabel;
+    private Label _hpDeltaOutLabel;
+    private Label _defValOutLabel;
+    private Label _defDeltaOutLabel;
+    private const int MaxHealthLevelCap = 50;
 
     // Avatar list nodes (tự mở rộng theo đúng số nhân vật trong PlayerDataManager, hiện tại 5 nhân vật)
     private readonly List<PanelContainer> _avatarCards = new();
@@ -487,6 +499,7 @@ public partial class CharacterScreen : Control
         _nameValueLabel = GetNodeOrNull<Label>("InfoPanel/StatsFrame/BodyVBox/HeaderRow/NameBanner/NameValue");
         _roleValueLabel = GetNodeOrNull<Label>("InfoPanel/StatsFrame/BodyVBox/StatsInnerBox/InnerVBox/RoleSection/RoleRow/RoleValueHBox/RoleValue");
         _roleBadgeLabel = GetNodeOrNull<Label>("InfoPanel/StatsFrame/BodyVBox/HeaderRow/RoleBadge/RoleBadgeHBox/RoleBadgeValue");
+        SetupUnifiedLevelUi();
 
         // Khởi tạo hệ thống Nhân vật & Avatar List
         SetupAvatarsAndLockedOverlay();
@@ -1409,21 +1422,18 @@ public partial class CharacterScreen : Control
         {
             _isUpgradeMode = false;
             SetUpgradeButtonsState(enabled: false);
-            if (_upgradeBtn != null)
-            {
-                _upgradeBtn.Text = "Nâng cấp";
-                ApplyBtnStyle(_defaultBtnStyle);
-            }
         }
         ResetAllCumulativeBonuses();
 
         _selectedCharIndex = index;
         var character = _characters[index];
 
-        // Cập nhật tên và vai trò
+        // Cập nhật tên, cấp độ và vai trò
         if (_nameValueLabel != null) _nameValueLabel.Text = character.Name;
+        if (_levelBadgeLabel != null) _levelBadgeLabel.Text = $"Lv.{character.UpgradeLevel}";
         if (_roleValueLabel != null) _roleValueLabel.Text = character.Role;
         if (_roleBadgeLabel != null) _roleBadgeLabel.Text = character.Role;
+        RefreshUnifiedLevelRow(character);
 
         // Cập nhật chỉ số
         _currentDamage = character.Damage;
@@ -1465,7 +1475,7 @@ public partial class CharacterScreen : Control
                     _charLockedOverlay.Visible = false;
                 }
 
-                if (_upgradeBtn != null) _upgradeBtn.Disabled = false;
+                RefreshUnifiedLevelRow(character);
             }
             else
             {
@@ -2294,30 +2304,315 @@ public partial class CharacterScreen : Control
         }
     }
 
+    private void SetupUnifiedLevelUi()
+    {
+        if (_btnUpgradeDamage != null) _btnUpgradeDamage.Visible = false;
+        if (_btnUpgradeHealth != null) _btnUpgradeHealth.Visible = false;
+        if (_btnUpgradeDefense != null) _btnUpgradeDefense.Visible = false;
+        if (_upgradeDetailsPanel != null) _upgradeDetailsPanel.Visible = false;
+
+        var headerRow = GetNodeOrNull<HBoxContainer>("InfoPanel/StatsFrame/BodyVBox/HeaderRow");
+        var nameBanner = GetNodeOrNull<Control>("InfoPanel/StatsFrame/BodyVBox/HeaderRow/NameBanner");
+        var roleBadge = GetNodeOrNull<Control>("InfoPanel/StatsFrame/BodyVBox/HeaderRow/RoleBadge");
+        if (nameBanner != null) nameBanner.CustomMinimumSize = new Vector2(456, 72);
+        if (roleBadge != null) roleBadge.Visible = false;
+        if (headerRow != null)
+        {
+            headerRow.AddThemeConstantOverride("separation", 14);
+            if (headerRow.GetNodeOrNull("LevelBadgePill") == null)
+            {
+                var lvPill = new PanelContainer
+                {
+                    Name = "LevelBadgePill",
+                    CustomMinimumSize = new Vector2(104, 58),
+                    SizeFlagsVertical = SizeFlags.ShrinkCenter,
+                    MouseFilter = MouseFilterEnum.Ignore
+                };
+                lvPill.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+                {
+                    BgColor = new Color(0.11f, 0.30f, 0.30f, 0.96f),
+                    BorderColor = new Color(0.96f, 0.80f, 0.34f, 0.95f),
+                    BorderWidthLeft = 2,
+                    BorderWidthTop = 2,
+                    BorderWidthRight = 2,
+                    BorderWidthBottom = 2,
+                    CornerRadiusTopLeft = 14,
+                    CornerRadiusTopRight = 14,
+                    CornerRadiusBottomRight = 14,
+                    CornerRadiusBottomLeft = 14,
+                    ContentMarginLeft = 12,
+                    ContentMarginRight = 12,
+                    ContentMarginTop = 6,
+                    ContentMarginBottom = 5
+                });
+                _levelBadgeLabel = new Label
+                {
+                    Text = "Lv.1",
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    MouseFilter = MouseFilterEnum.Ignore
+                };
+                if (_orcishFont != null) _levelBadgeLabel.AddThemeFontOverride("font", _orcishFont);
+                _levelBadgeLabel.AddThemeFontSizeOverride("font_size", 28);
+                _levelBadgeLabel.AddThemeColorOverride("font_color", new Color(1f, 0.91f, 0.56f, 1f));
+                _levelBadgeLabel.AddThemeColorOverride("font_outline_color", new Color(0.18f, 0.08f, 0.01f, 0.95f));
+                _levelBadgeLabel.AddThemeConstantOverride("outline_size", 4);
+                lvPill.AddChild(_levelBadgeLabel);
+                headerRow.AddChild(lvPill);
+                if (nameBanner != null) headerRow.MoveChild(lvPill, nameBanner.GetIndex() + 1);
+            }
+        }
+
+        // Thêm cột thông số gọn, thẳng hàng bên phải mỗi thanh (không nhồi chữ đè lên thanh ngắn)
+        (_dmgValOutLabel, _dmgDeltaOutLabel) = AttachStatReadoutColumn("StatDamageRow");
+        (_hpValOutLabel, _hpDeltaOutLabel) = AttachStatReadoutColumn("StatHealthRow");
+        (_defValOutLabel, _defDeltaOutLabel) = AttachStatReadoutColumn("StatDefenseRow");
+
+        // Chèn dải họa tiết vàng filigree tách riêng chính giữa khối chỉ số và khối Vai trò / Lên cấp
+        var innerVBox = GetNodeOrNull<VBoxContainer>("InfoPanel/StatsFrame/BodyVBox/StatsInnerBox/InnerVBox");
+        var roleSection = GetNodeOrNull<CenterContainer>("InfoPanel/StatsFrame/BodyVBox/StatsInnerBox/InnerVBox/RoleSection");
+        if (innerVBox != null && roleSection != null && innerVBox.GetNodeOrNull("StatsFiligreeDivider") == null)
+        {
+            var filigreeTex = GD.Load<Texture2D>("res://assets/sprites/ui/character_ui/panels/filigree_stats_divider.png");
+            if (filigreeTex != null)
+            {
+                var filigreeWrap = new MarginContainer
+                {
+                    Name = "StatsFiligreeDivider",
+                    MouseFilter = MouseFilterEnum.Ignore
+                };
+                filigreeWrap.AddThemeConstantOverride("margin_top", 6);
+                filigreeWrap.AddThemeConstantOverride("margin_bottom", 6);
+                filigreeWrap.AddChild(new TextureRect
+                {
+                    Texture = filigreeTex,
+                    CustomMinimumSize = new Vector2(0, 28),
+                    SizeFlagsHorizontal = SizeFlags.ExpandFill,
+                    ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                    StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                    MouseFilter = MouseFilterEnum.Ignore
+                });
+                innerVBox.AddChild(filigreeWrap);
+                innerVBox.MoveChild(filigreeWrap, roleSection.GetIndex());
+            }
+        }
+
+        var roleRow = GetNodeOrNull<HBoxContainer>("InfoPanel/StatsFrame/BodyVBox/StatsInnerBox/InnerVBox/RoleSection/RoleRow");
+        if (roleSection != null && roleRow != null && roleSection.GetNodeOrNull("InnerMetaVBox") == null)
+        {
+            var metaVBox = new VBoxContainer
+            {
+                Name = "InnerMetaVBox",
+                Alignment = BoxContainer.AlignmentMode.Center,
+                MouseFilter = MouseFilterEnum.Ignore
+            };
+            metaVBox.AddThemeConstantOverride("separation", 12);
+            roleSection.RemoveChild(roleRow);
+            metaVBox.AddChild(roleRow);
+            roleRow.CustomMinimumSize = new Vector2(540, 0);
+
+            _levelUpgradeSummaryRow = new HBoxContainer
+            {
+                Name = "LevelUpgradeSummaryRow",
+                CustomMinimumSize = new Vector2(540, 42),
+                Alignment = BoxContainer.AlignmentMode.Begin,
+                MouseFilter = MouseFilterEnum.Ignore
+            };
+            _levelUpgradeSummaryRow.AddThemeConstantOverride("separation", 14);
+
+            _levelUpgradeSummaryLabel = new Label
+            {
+                Text = "Cấp kế: Lv.2",
+                SizeFlagsHorizontal = SizeFlags.ExpandFill,
+                VerticalAlignment = VerticalAlignment.Center,
+                MouseFilter = MouseFilterEnum.Ignore
+            };
+            if (_orcishFont != null) _levelUpgradeSummaryLabel.AddThemeFontOverride("font", _orcishFont);
+            _levelUpgradeSummaryLabel.AddThemeFontSizeOverride("font_size", 26);
+            _levelUpgradeSummaryLabel.AddThemeColorOverride("font_color", new Color(0.76f, 0.96f, 0.80f, 1f));
+            _levelUpgradeSummaryLabel.AddThemeColorOverride("font_outline_color", new Color(0.02f, 0.10f, 0.13f, 0.86f));
+            _levelUpgradeSummaryLabel.AddThemeConstantOverride("outline_size", 2);
+            _levelUpgradeSummaryRow.AddChild(_levelUpgradeSummaryLabel);
+
+            _levelUpgradeCoinIcon = new TextureRect
+            {
+                Texture = _goldIconTexture,
+                CustomMinimumSize = new Vector2(30, 30),
+                SizeFlagsVertical = SizeFlags.ShrinkCenter,
+                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                MouseFilter = MouseFilterEnum.Ignore
+            };
+            _levelUpgradeSummaryRow.AddChild(_levelUpgradeCoinIcon);
+
+            _levelUpgradeCostLabel = new Label
+            {
+                Text = "1,600",
+                VerticalAlignment = VerticalAlignment.Center,
+                MouseFilter = MouseFilterEnum.Ignore
+            };
+            if (_orcishFont != null) _levelUpgradeCostLabel.AddThemeFontOverride("font", _orcishFont);
+            _levelUpgradeCostLabel.AddThemeFontSizeOverride("font_size", 28);
+            _levelUpgradeCostLabel.AddThemeColorOverride("font_color", new Color(1f, 0.88f, 0.34f, 1f));
+            _levelUpgradeCostLabel.AddThemeColorOverride("font_outline_color", new Color(0.18f, 0.08f, 0.01f, 0.92f));
+            _levelUpgradeCostLabel.AddThemeConstantOverride("outline_size", 3);
+            _levelUpgradeSummaryRow.AddChild(_levelUpgradeCostLabel);
+
+            metaVBox.AddChild(_levelUpgradeSummaryRow);
+            roleSection.AddChild(metaVBox);
+        }
+    }
+
+    private (Label ValueLabel, Label DeltaLabel) AttachStatReadoutColumn(string rowName)
+    {
+        var row = GetNodeOrNull<HBoxContainer>($"InfoPanel/StatsFrame/BodyVBox/StatsInnerBox/InnerVBox/StatsRowsVBox/{rowName}");
+        if (row == null) return (null, null);
+
+        var lbl = row.GetNodeOrNull<Label>("Label");
+        if (lbl != null)
+        {
+            lbl.CustomMinimumSize = new Vector2(158, 0);
+            lbl.AddThemeFontSizeOverride("font_size", 28);
+        }
+        var oldReadout = row.GetNodeOrNull<Control>("StatReadoutBox");
+        if (oldReadout != null) oldReadout.QueueFree();
+
+        var box = new HBoxContainer
+        {
+            Name = "StatReadoutBox",
+            CustomMinimumSize = new Vector2(142, 0),
+            SizeFlagsVertical = SizeFlags.ShrinkCenter,
+            Alignment = BoxContainer.AlignmentMode.End,
+            MouseFilter = MouseFilterEnum.Ignore
+        };
+        box.AddThemeConstantOverride("separation", 6);
+
+        var valLbl = new Label
+        {
+            CustomMinimumSize = new Vector2(62, 0),
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Center,
+            MouseFilter = MouseFilterEnum.Ignore
+        };
+        if (_orcishFont != null) valLbl.AddThemeFontOverride("font", _orcishFont);
+        valLbl.AddThemeFontSizeOverride("font_size", 26);
+        valLbl.AddThemeColorOverride("font_color", new Color(1f, 0.99f, 0.94f, 1f));
+        valLbl.AddThemeColorOverride("font_outline_color", new Color(0.02f, 0.10f, 0.13f, 0.92f));
+        valLbl.AddThemeConstantOverride("outline_size", 3);
+        box.AddChild(valLbl);
+
+        var deltaLbl = new Label
+        {
+            CustomMinimumSize = new Vector2(74, 0),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Center,
+            MouseFilter = MouseFilterEnum.Ignore
+        };
+        if (_orcishFont != null) deltaLbl.AddThemeFontOverride("font", _orcishFont);
+        deltaLbl.AddThemeFontSizeOverride("font_size", 23);
+        deltaLbl.AddThemeColorOverride("font_color", new Color(0.46f, 0.98f, 0.60f, 1f));
+        deltaLbl.AddThemeColorOverride("font_outline_color", new Color(0.02f, 0.10f, 0.13f, 0.88f));
+        deltaLbl.AddThemeConstantOverride("outline_size", 2);
+        box.AddChild(deltaLbl);
+
+        row.AddChild(box);
+        return (valLbl, deltaLbl);
+    }
+
+    private void ComputeNextLevelStep(CharacterProfile ch, out int addDmgLv, out int addHpLv, out int addDefLv, out int totalCost)
+    {
+        addDmgLv = 0;
+        addHpLv = 0;
+        addDefLv = 0;
+        totalCost = 0;
+        if (ch == null) return;
+
+        if (ch.Damage + PlayerDataManager.DamagePerUpgradeLevel <= PlayerDataManager.MaxCombatStatValue)
+            addDmgLv = 1;
+        if (ch.HealthLevel + 1 <= MaxHealthLevelCap)
+            addHpLv = 1;
+        if (ch.Defense + PlayerDataManager.DefensePerUpgradeLevel <= PlayerDataManager.MaxCombatStatValue)
+            addDefLv = 1;
+
+        totalCost = addDmgLv * CostPerDamage + addHpLv * CostPerHealth + addDefLv * CostPerDefense;
+    }
+
+    private void RefreshUnifiedLevelRow(CharacterProfile ch)
+    {
+        if (ch == null) return;
+        ComputeNextLevelStep(ch, out int addDmgLv, out int addHpLv, out int addDefLv, out int totalCost);
+        bool isMax = addDmgLv + addHpLv + addDefLv == 0;
+        int curLv = ch.UpgradeLevel;
+
+        if (_levelBadgeLabel != null)
+        {
+            _levelBadgeLabel.Text = $"Lv.{curLv}";
+        }
+        if (_levelUpgradeSummaryLabel != null)
+        {
+            _levelUpgradeSummaryLabel.Text = isMax
+                ? "Đã đạt cấp tối đa"
+                : $"Lv.{curLv} → Lv.{curLv + 1}";
+            _levelUpgradeSummaryLabel.AddThemeColorOverride("font_color",
+                isMax ? new Color(1f, 0.88f, 0.45f, 1f) : new Color(0.62f, 0.96f, 0.72f, 1f));
+        }
+        if (_levelUpgradeCoinIcon != null) _levelUpgradeCoinIcon.Visible = !isMax;
+        if (_levelUpgradeCostLabel != null)
+        {
+            _levelUpgradeCostLabel.Visible = !isMax;
+            _levelUpgradeCostLabel.Text = totalCost.ToString("N0");
+            _levelUpgradeCostLabel.AddThemeColorOverride("font_color",
+                _playerCoins >= totalCost ? new Color(1f, 0.88f, 0.34f, 1f) : new Color(1f, 0.48f, 0.42f, 1f));
+        }
+        if (_upgradeBtn != null && !_isApiBusy)
+        {
+            _upgradeBtn.Disabled = !ch.IsUnlocked || isMax;
+            _upgradeBtn.Text = isMax ? "Tối đa" : $"Lên Lv.{curLv + 1}";
+            ApplyBtnStyle(_defaultBtnStyle);
+        }
+        UpdateUpgradeBreadcrumbDot();
+    }
+
     private void OnUpgradeBtnPressed()
     {
-        // If there are cumulative bonuses, big button acts as "Xác nhận"
-        if (HasAnyBonus())
+        if (_isApiBusy || _characters == null || _selectedCharIndex < 0 || _selectedCharIndex >= _characters.Length) return;
+        var character = _characters[_selectedCharIndex];
+        if (!character.IsUnlocked) return;
+
+        ComputeNextLevelStep(character, out int addDmgLv, out int addHpLv, out int addDefLv, out int totalCost);
+        if (addDmgLv + addHpLv + addDefLv == 0) return;
+
+        _bonusDamage = addDmgLv * PlayerDataManager.DamagePerUpgradeLevel;
+        _bonusHealth = addHpLv * PlayerDataManager.HealthPerUpgradeLevel;
+        _bonusDefense = addDefLv * PlayerDataManager.DefensePerUpgradeLevel;
+
+        if (_playerCoins < totalCost)
         {
-            ExecuteConfirmUpgrade();
+            _bonusDamage = 0;
+            _bonusHealth = 0;
+            _bonusDefense = 0;
+            OpenFailModal(
+                totalCost,
+                $"Bạn không có đủ Vàng để nâng cấp {character.Name} lên Lv.{character.UpgradeLevel + 1}!",
+                CurrencyType.Gold,
+                "Chi phí nâng cấp:"
+            );
             return;
         }
 
-        // Otherwise toggle upgrade mode on/off
-        _isUpgradeMode = !_isUpgradeMode;
-        SetUpgradeButtonsState(enabled: _isUpgradeMode);
+        var parts = new List<string>();
+        if (_bonusDamage > 0) parts.Add($"Sát thương +{_bonusDamage}");
+        if (_bonusHealth > 0) parts.Add($"Máu +{_bonusHealth}");
+        if (_bonusDefense > 0) parts.Add($"Chống chịu +{_bonusDefense}%");
 
-        if (_upgradeBtn != null)
-        {
-            _upgradeBtn.Text = _isUpgradeMode ? "Hủy" : "Nâng cấp";
-            ApplyBtnStyle(_isUpgradeMode ? (_cancelModeBtnStyle ?? _defaultBtnStyle) : _defaultBtnStyle);
-        }
-
-        if (!_isUpgradeMode)
-        {
-            ResetAllCumulativeBonuses();
-        }
-        UpdateSelectCharacterButtonState();
+        MobileUiHelper.ShowConfirmDialog(
+            this,
+            $"Nâng lên Lv.{character.UpgradeLevel + 1}",
+            $"Nâng cấp {character.Name} ({string.Join(", ", parts)}) với chi phí {totalCost:N0} Vàng?",
+            "Nâng cấp",
+            ExecuteConfirmUpgradeCommitted,
+            cancelText: "Hủy",
+            icon: _goldIconTexture);
     }
 
     private void SetUpgradeButtonsState(bool enabled)
@@ -2416,7 +2711,7 @@ public partial class CharacterScreen : Control
 
         if (HasAnyBonus())
         {
-            if (_upgradeDetailsPanel != null) _upgradeDetailsPanel.Visible = true;
+            if (_upgradeDetailsPanel != null) _upgradeDetailsPanel.Visible = false;
 
             // Damage line
             if (_rowDetailDamage != null)
@@ -2458,20 +2753,17 @@ public partial class CharacterScreen : Control
             }
 
             // Big button becomes "Xác nhận"
-            if (_upgradeBtn != null)
+            if (_upgradeBtn != null && _characters != null && _selectedCharIndex >= 0 && _selectedCharIndex < _characters.Length)
             {
-                _upgradeBtn.Text = "Xác nhận";
-                ApplyBtnStyle(_confirmBtnStyle);
+                RefreshUnifiedLevelRow(_characters[_selectedCharIndex]);
             }
         }
         else
         {
             if (_upgradeDetailsPanel != null) _upgradeDetailsPanel.Visible = false;
-
-            if (_upgradeBtn != null)
+            if (_characters != null && _selectedCharIndex >= 0 && _selectedCharIndex < _characters.Length)
             {
-                _upgradeBtn.Text = _isUpgradeMode ? "Hủy" : "Nâng cấp";
-                ApplyBtnStyle(_isUpgradeMode ? (_cancelModeBtnStyle ?? _defaultBtnStyle) : _defaultBtnStyle);
+                RefreshUnifiedLevelRow(_characters[_selectedCharIndex]);
             }
         }
 
@@ -2489,15 +2781,13 @@ public partial class CharacterScreen : Control
     {
         if (_upgradeBtn == null) return;
         bool showDot = false;
-        if (!_isUpgradeMode && _characters != null && _selectedCharIndex >= 0 && _selectedCharIndex < _characters.Length)
+        if (_characters != null && _selectedCharIndex >= 0 && _selectedCharIndex < _characters.Length)
         {
             var ch = _characters[_selectedCharIndex];
             if (ch != null && ch.IsUnlocked)
             {
-                bool canDmg = _playerCoins >= CostPerDamage && ch.Damage < PlayerDataManager.MaxCombatStatValue;
-                bool canHp = _playerCoins >= CostPerHealth && ch.Health < 400;
-                bool canDef = _playerCoins >= CostPerDefense && ch.Defense < PlayerDataManager.MaxCombatStatValue;
-                showDot = canDmg || canHp || canDef;
+                ComputeNextLevelStep(ch, out int addDmgLv, out int addHpLv, out int addDefLv, out int totalCost);
+                showDot = (addDmgLv + addHpLv + addDefLv > 0) && _playerCoins >= totalCost;
             }
         }
         MobileUiHelper.SetControlRedDot(_upgradeBtn, showDot, 0, null, new Vector2(6f, -6f));
@@ -2505,26 +2795,38 @@ public partial class CharacterScreen : Control
 
     private void RefreshLabels()
     {
-        if (_labelDamage != null)
+        var ch = (_characters != null && _selectedCharIndex >= 0 && _selectedCharIndex < _characters.Length)
+            ? _characters[_selectedCharIndex]
+            : null;
+        ComputeNextLevelStep(ch, out int addDmgLv, out int addHpLv, out int addDefLv, out _);
+        int nextDmg = addDmgLv * PlayerDataManager.DamagePerUpgradeLevel;
+        int nextHp = addHpLv * PlayerDataManager.HealthPerUpgradeLevel;
+        int nextDef = addDefLv * PlayerDataManager.DefensePerUpgradeLevel;
+
+        if (_dmgValOutLabel != null) _dmgValOutLabel.Text = $"{_currentDamage}";
+        if (_dmgDeltaOutLabel != null)
         {
-            _labelDamage.Text = _bonusDamage > 0
-                ? $"{_currentDamage} (+{_bonusDamage})/100"
-                : $"{_currentDamage}/100";
+            _dmgDeltaOutLabel.Text = nextDmg > 0 ? $"+{nextDmg}" : "MAX";
+            _dmgDeltaOutLabel.AddThemeColorOverride("font_color", nextDmg > 0 ? new Color(0.46f, 0.98f, 0.60f, 1f) : new Color(1f, 0.86f, 0.36f, 1f));
         }
 
-        if (_labelHealth != null)
+        if (_hpValOutLabel != null) _hpValOutLabel.Text = $"{_currentHealth}";
+        if (_hpDeltaOutLabel != null)
         {
-            _labelHealth.Text = _bonusHealth > 0
-                ? $"{_currentHealth} (+{_bonusHealth})"
-                : $"{_currentHealth}";
+            _hpDeltaOutLabel.Text = nextHp > 0 ? $"+{nextHp}" : "MAX";
+            _hpDeltaOutLabel.AddThemeColorOverride("font_color", nextHp > 0 ? new Color(0.46f, 0.98f, 0.60f, 1f) : new Color(1f, 0.86f, 0.36f, 1f));
         }
 
-        if (_labelDefense != null)
+        if (_defValOutLabel != null) _defValOutLabel.Text = $"{_currentDefense}%";
+        if (_defDeltaOutLabel != null)
         {
-            _labelDefense.Text = _bonusDefense > 0
-                ? $"{_currentDefense}% (+{_bonusDefense}%)"
-                : $"{_currentDefense}%";
+            _defDeltaOutLabel.Text = nextDef > 0 ? $"+{nextDef}%" : "MAX";
+            _defDeltaOutLabel.AddThemeColorOverride("font_color", nextDef > 0 ? new Color(0.46f, 0.98f, 0.60f, 1f) : new Color(1f, 0.86f, 0.36f, 1f));
         }
+
+        if (_labelDamage != null) _labelDamage.Visible = false;
+        if (_labelHealth != null) _labelHealth.Visible = false;
+        if (_labelDefense != null) _labelDefense.Visible = false;
     }
 
     private void ResetAllCumulativeBonuses()
@@ -2636,10 +2938,9 @@ public partial class CharacterScreen : Control
             }
             else
             {
-                if (_upgradeBtn != null)
+                if (_upgradeBtn != null && _characters != null && _selectedCharIndex >= 0 && _selectedCharIndex < _characters.Length)
                 {
-                    _upgradeBtn.Text = "Xác nhận";
-                    ApplyBtnStyle(_confirmBtnStyle);
+                    RefreshUnifiedLevelRow(_characters[_selectedCharIndex]);
                 }
                 if (res.StatusCode == 400)
                 {
@@ -2718,9 +3019,13 @@ public partial class CharacterScreen : Control
 
         if (_upgradeBtn != null)
         {
-            _upgradeBtn.Text = "Nâng cấp";
             ApplyBtnStyle(_defaultBtnStyle);
         }
+        if (_characters != null && _selectedCharIndex >= 0 && _selectedCharIndex < _characters.Length)
+        {
+            RefreshUnifiedLevelRow(_characters[_selectedCharIndex]);
+        }
+        MobileUiHelper.ShowCenterToast(this, $"Đã nâng {_characters[_selectedCharIndex].Name} lên Lv.{_characters[_selectedCharIndex].UpgradeLevel}!", 2.2f);
     }
 
     private void ApplyBtnStyle(StyleBox style)

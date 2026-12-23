@@ -259,7 +259,7 @@ public partial class DailyLoginModal : Control
 
 			var dayLabel = new Label
 			{
-				Text = meta.IsMilestone ? $"Ngày {meta.Day} ★" : $"Ngày {meta.Day}",
+				Text = meta.IsMilestone ? $"Mốc Ngày {meta.Day}" : $"Ngày {meta.Day}",
 				HorizontalAlignment = HorizontalAlignment.Center,
 				VerticalAlignment = VerticalAlignment.Center,
 				MouseFilter = MouseFilterEnum.Ignore

@@ -64,6 +64,7 @@ public partial class FriendChatDrawer : Control
         if (emojiBtn != null) emojiBtn.Pressed += OnEmojiPressed;
 
         MobileUiHelper.AttachKeyboardAvoidance(_drawer, _chatInput);
+        MobileUiHelper.AttachElasticOverscroll(_messagesScroll);
 
         if (RealtimeMatchClient.Instance != null)
         {
@@ -179,7 +180,7 @@ public partial class FriendChatDrawer : Control
     private void OnEmojiPressed()
     {
         if (_chatInput == null) return;
-        _chatInput.Text += "😊";
+        _chatInput.Text += ":) ";
         _chatInput.GrabFocus();
         _chatInput.CaretColumn = _chatInput.Text.Length;
     }
@@ -252,7 +253,7 @@ public partial class FriendChatDrawer : Control
             if (!res.Success || res.Data?.Message == null)
             {
                 string err = !string.IsNullOrWhiteSpace(res.Message) ? res.Message : "Không thể gửi tin nhắn!";
-                _chatHistory[friendId].Add($"[color=#E05252]⚠️ {EscapeBbCode(err)}[/color]");
+                _chatHistory[friendId].Add($"[color=#E05252][Cảnh báo] {EscapeBbCode(err)}[/color]");
                 if (_activeFriendId == friendId) RefreshMessages();
                 return;
             }
@@ -266,7 +267,7 @@ public partial class FriendChatDrawer : Control
                 string notice = !string.IsNullOrWhiteSpace(res.Data.ModerationNotice)
                     ? res.Data.ModerationNotice
                     : "Một số từ ngữ không phù hợp đã được hệ thống tự động ẩn đi.";
-                _chatHistory[friendId].Add($"[color=#D69E2E]🛡️ {EscapeBbCode(notice)}[/color]");
+                _chatHistory[friendId].Add($"[color=#D69E2E][Kiểm duyệt] {EscapeBbCode(notice)}[/color]");
             }
 
             if (_activeFriendId == friendId) RefreshMessages();

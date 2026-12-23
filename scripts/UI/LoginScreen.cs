@@ -30,6 +30,7 @@ public partial class LoginScreen : Control
 	private Label _statusLabel;
 
 	// Nút cấu hình máy chủ gọn ở góc trên phải + Popup cài đặt IP (nằm ở nửa trên tránh bàn phím)
+	private PanelContainer _serverChipPanel;
 	private Button _serverChipBtn;
 	private ColorRect _serverStatusDot;
 	private Label _serverChipLabel;
@@ -150,6 +151,8 @@ public partial class LoginScreen : Control
 
 		MobileUiHelper.ConfigureMobileBackNavigation(this);
 		MobileUiHelper.SetKeepScreenOn(false);
+		ApplyLoginSafeArea();
+		MobileUiHelper.WatchSafeArea(this, ApplyLoginSafeArea);
 		UpdateModeUi();
 		_ = ProbeInitialServerStatusAsync();
 	}
@@ -548,6 +551,7 @@ public partial class LoginScreen : Control
 			Name = "ServerChip",
 			MouseFilter = MouseFilterEnum.Ignore
 		};
+		_serverChipPanel = chipPanel;
 		chipPanel.AnchorLeft = 1f;
 		chipPanel.AnchorRight = 1f;
 		chipPanel.AnchorTop = 0f;
@@ -594,7 +598,7 @@ public partial class LoginScreen : Control
 
 		_serverChipLabel = new Label
 		{
-			Text = "Máy chủ ⚙",
+			Text = "Máy chủ",
 			MouseFilter = MouseFilterEnum.Ignore
 		};
 		_serverChipLabel.AddThemeFontSizeOverride("font_size", 22);
@@ -689,10 +693,10 @@ public partial class LoginScreen : Control
 
 		var closeBtn = new Button
 		{
-			Text = "✕",
+			Text = "Đóng",
 			Flat = true,
 			FocusMode = FocusModeEnum.None,
-			CustomMinimumSize = new Vector2(48, 44)
+			CustomMinimumSize = new Vector2(88, 44)
 		};
 		closeBtn.AddThemeFontSizeOverride("font_size", 28);
 		closeBtn.AddThemeColorOverride("font_color", new Color(0.92f, 0.92f, 0.95f, 0.9f));
@@ -905,7 +909,27 @@ public partial class LoginScreen : Control
 		else
 		{
 			ClearFieldError(_confirmPasswordInput, isPasswordField: true);
-			ShowStatus("✓ Mật khẩu khớp.", ColorSuccess);
+			ShowStatus("Mật khẩu khớp.", ColorSuccess);
+		}
+	}
+
+	private void ApplyLoginSafeArea()
+	{
+		Vector4 safe = MobileUiHelper.GetSafeAreaMargins(this);
+		float leftExtra = MobileUiHelper.ComputeExtraInset(safe.X, builtInMargin: 24f, extraGap: 6f, maxExtra: 64f);
+		float rightExtra = MobileUiHelper.ComputeExtraInset(safe.Z, builtInMargin: 24f, extraGap: 6f, maxExtra: 64f);
+		float topExtra = safe.Y > 14f ? MobileUiHelper.ComputeExtraInset(safe.Y, builtInMargin: 16f, extraGap: 4f, maxExtra: 28f) : 0f;
+		if (_centerContainer != null && IsInstanceValid(_centerContainer))
+		{
+			_centerContainer.OffsetLeft = leftExtra;
+			_centerContainer.OffsetRight = -rightExtra;
+		}
+		if (_serverChipPanel != null && IsInstanceValid(_serverChipPanel))
+		{
+			_serverChipPanel.OffsetLeft = -236f - rightExtra;
+			_serverChipPanel.OffsetRight = -24f - rightExtra;
+			_serverChipPanel.OffsetTop = 20f + topExtra;
+			_serverChipPanel.OffsetBottom = 72f + topExtra;
 		}
 	}
 
@@ -956,7 +980,7 @@ public partial class LoginScreen : Control
 
 		if (res.Success)
 		{
-			SetModalStatus("✓ Kết nối máy chủ thành công! Hãy bấm 'Lưu & Đóng'.", ColorSuccess);
+			SetModalStatus("Kết nối máy chủ thành công! Hãy bấm 'Lưu & Đóng'.", ColorSuccess);
 		}
 		else
 		{
@@ -1386,7 +1410,7 @@ public partial class LoginScreen : Control
 	{
 		if (ApiClient.AllowCustomServerConfig)
 		{
-			return "Không kết nối được máy chủ! Bấm 'Máy chủ ⚙' góc trên phải để kiểm tra hoặc đổi địa chỉ.";
+			return "Không kết nối được máy chủ! Bấm 'Máy chủ' góc trên phải để kiểm tra hoặc đổi địa chỉ.";
 		}
 		return string.IsNullOrWhiteSpace(fallbackMessage)
 			? "Không kết nối được mạng! Kiểm tra Wi-Fi/4G rồi thử lại nhé."

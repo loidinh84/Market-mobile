@@ -415,7 +415,7 @@ public partial class ProfileModal : Control
 		int renameCards = _data?.RenameCardCount ?? 1;
 		if (_renameCardCountLabel != null)
 		{
-			_renameCardCountLabel.Text = $"Thẻ Đổi Tên: x{renameCards}";
+			_renameCardCountLabel.Text = $"Lệnh Bài Đổi Danh: x{renameCards}";
 			_renameCardCountLabel.AddThemeColorOverride(
 				"font_color",
 				renameCards > 0
@@ -1233,7 +1233,7 @@ public partial class ProfileModal : Control
 
 			_data.ApplyServerRename(res.Data.DisplayName, res.Data.RemainingRenameCards);
 			AudioManager.Instance?.PlayCopyOkSfx();
-			ShowNameStatus("✓ Đã đổi tên thành công!", new Color(0.54f, 0.96f, 0.72f, 1f));
+			ShowNameStatus("Đã đổi tên thành công!", new Color(0.54f, 0.96f, 0.72f, 1f));
 			return;
 		}
 
@@ -1258,7 +1258,7 @@ public partial class ProfileModal : Control
 		}
 
 		AudioManager.Instance?.PlayCopyOkSfx();
-		ShowNameStatus("✓ Đã đổi tên thành công!", new Color(0.54f, 0.96f, 0.72f, 1f));
+		ShowNameStatus("Đã đổi tên thành công!", new Color(0.54f, 0.96f, 0.72f, 1f));
 	}
 
 	private void ShowNameStatus(string message, Color color)

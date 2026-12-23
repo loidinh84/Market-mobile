@@ -291,7 +291,7 @@ public static partial class MobileUiHelper
 
 	private static Font SharedOrcishFont => DisplayFont;
 	private static readonly Texture2D TexConfirmFrame = GD.Load<Texture2D>("res://assets/sprites/ui/avarta_modal_profile/modal_ui/panel_modal_avatar_frame.png");
-	private static readonly Texture2D TexConfirmBanner = GD.Load<Texture2D>("res://assets/sprites/ui/inventory_ui/tabs_buttons/banner_detail_title.png");
+	private static readonly Texture2D TexConfirmBanner = GD.Load<Texture2D>("res://assets/sprites/ui/avarta_modal_profile/modal_ui/banner_modal_title.png");
 	private static readonly Texture2D TexConfirmGreenBtn = GD.Load<Texture2D>("res://assets/sprites/ui/inventory_ui/tabs_buttons/btn_open_gift.png");
 	private static readonly Texture2D TexCancelRedBtn = GD.Load<Texture2D>("res://assets/sprites/ui/inventory_ui/tabs_buttons/btn_badge_red.png");
 	private static readonly Texture2D TexAmberWoodBtn = GD.Load<Texture2D>("res://assets/sprites/ui/inventory_ui/tabs_buttons/btn_badge_amber.png");
@@ -301,8 +301,8 @@ public static partial class MobileUiHelper
 		"Mẹo: Nâng cấp Vườn Củ Cải sớm giúp bạn gọi tiểu thương liên tục áp đảo giữa trận!",
 		"Mẹo: Chú Tư Bán Cá chịu đòn rất trâu — hãy gọi đi đầu chắn sát thương cho Bé Ba Bán Hoa!",
 		"Mẹo: Tý Chuột có thể ẩn nấp vào bụi cỏ để lén qua Quân Thủ Chợ và móc Tiền Lẻ!",
-		"Mẹo: Mang theo Trà Đá Hồi Sức hoặc Nước Mía Tăng Lực trong Túi đồ để lật kèo giao tranh!",
-		"Mẹo: Dùng Bùa X2 Doanh Thu trước trận để nhân đôi Vàng thưởng khi giành chiến thắng!",
+		"Mẹo: Mang theo Bình Trà Thảo Mộc hoặc Ớt Hiểm Cay Nồng trong Túi đồ để lật kèo giao tranh!",
+		"Mẹo: Kích hoạt Lộc Vàng Thần Tài trong trận để nhận ngay Tiền lẻ và nhân đôi doanh thu trong 20 giây!",
 		"Mẹo: Chiếm giữ Cờ Sạp Trung Tâm giúp tăng +20% tốc độ hồi Củ Cải cho toàn đội!",
 		"Mẹo: Ở mục Nhân vật, bạn có thể vuốt ngang trực tiếp trên sân khấu để đổi tiểu thương nhanh!",
 		"Mẹo: Nâng cấp Sát thương & Máu cho nhân vật chủ lực trước khi vào đấu Xếp hạng!",
@@ -1513,9 +1513,9 @@ public static partial class MobileUiHelper
 
 		var dialog = new Control
 		{
-			CustomMinimumSize = new Vector2(720, 400),
+			CustomMinimumSize = new Vector2(780, 468),
 			MouseFilter = Control.MouseFilterEnum.Stop,
-			PivotOffset = new Vector2(360, 200),
+			PivotOffset = new Vector2(390, 234),
 			Scale = new Vector2(0.88f, 0.88f),
 			Modulate = new Color(1, 1, 1, 0)
 		};
@@ -1523,16 +1523,16 @@ public static partial class MobileUiHelper
 
 		var frameBg = new Panel { MouseFilter = Control.MouseFilterEnum.Stop };
 		frameBg.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-		frameBg.OffsetTop = 26f;
+		frameBg.OffsetTop = 36f;
 		if (TexConfirmFrame != null)
 		{
 			frameBg.AddThemeStyleboxOverride("panel", new StyleBoxTexture
 			{
 				Texture = TexConfirmFrame,
-				TextureMarginLeft = 64,
-				TextureMarginTop = 64,
-				TextureMarginRight = 64,
-				TextureMarginBottom = 64
+				TextureMarginLeft = 68,
+				TextureMarginTop = 68,
+				TextureMarginRight = 68,
+				TextureMarginBottom = 68
 			});
 		}
 		else
@@ -1553,18 +1553,35 @@ public static partial class MobileUiHelper
 		}
 		dialog.AddChild(frameBg);
 
-		var banner = new TextureRect
+		var banner = new PanelContainer
 		{
-			Texture = TexConfirmBanner,
-			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-			StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-			MouseFilter = Control.MouseFilterEnum.Ignore
+			MouseFilter = Control.MouseFilterEnum.Ignore,
+			ZIndex = 2
 		};
 		banner.SetAnchorsPreset(Control.LayoutPreset.CenterTop);
-		banner.OffsetLeft = -246f;
-		banner.OffsetTop = -8f;
-		banner.OffsetRight = 246f;
-		banner.OffsetBottom = 74f;
+		banner.OffsetLeft = -270f;
+		banner.OffsetTop = -4f;
+		banner.OffsetRight = 270f;
+		banner.OffsetBottom = 86f;
+		if (TexConfirmBanner != null)
+		{
+			banner.AddThemeStyleboxOverride("panel", new StyleBoxTexture
+			{
+				Texture = TexConfirmBanner,
+				TextureMarginLeft = 64,
+				TextureMarginTop = 18,
+				TextureMarginRight = 64,
+				TextureMarginBottom = 18,
+				ContentMarginLeft = 44,
+				ContentMarginRight = 44,
+				ContentMarginTop = 10,
+				ContentMarginBottom = 14
+			});
+		}
+		else
+		{
+			banner.AddThemeStyleboxOverride("panel", CreateSoftFrostedStyle(new Color(0.76f, 0.44f, 0.12f, 0.98f), padH: 24f, padV: 10f, radius: 18));
+		}
 		dialog.AddChild(banner);
 
 		var titleLbl = new Label
@@ -1574,12 +1591,8 @@ public static partial class MobileUiHelper
 			VerticalAlignment = VerticalAlignment.Center,
 			MouseFilter = Control.MouseFilterEnum.Ignore
 		};
-		titleLbl.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-		titleLbl.OffsetLeft = 48f;
-		titleLbl.OffsetRight = -48f;
-		titleLbl.OffsetBottom = -6f;
 		if (SharedOrcishFont != null) titleLbl.AddThemeFontOverride("font", SharedOrcishFont);
-		titleLbl.AddThemeFontSizeOverride("font_size", 32);
+		titleLbl.AddThemeFontSizeOverride("font_size", title != null && title.Length >= 22 ? 26 : 30);
 		titleLbl.AddThemeColorOverride("font_color", new Color(1f, 0.98f, 0.92f, 1f));
 		titleLbl.AddThemeColorOverride("font_outline_color", new Color(0.28f, 0.11f, 0.01f, 0.98f));
 		titleLbl.AddThemeConstantOverride("outline_size", 5);
@@ -1587,11 +1600,11 @@ public static partial class MobileUiHelper
 
 		var bodyVBox = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
 		bodyVBox.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-		bodyVBox.OffsetLeft = 56f;
-		bodyVBox.OffsetTop = 94f;
-		bodyVBox.OffsetRight = -56f;
-		bodyVBox.OffsetBottom = -42f;
-		bodyVBox.AddThemeConstantOverride("separation", 20);
+		bodyVBox.OffsetLeft = 72f;
+		bodyVBox.OffsetTop = 106f;
+		bodyVBox.OffsetRight = -72f;
+		bodyVBox.OffsetBottom = -66f;
+		bodyVBox.AddThemeConstantOverride("separation", 22);
 		dialog.AddChild(bodyVBox);
 
 		var msgRow = new HBoxContainer
@@ -1658,44 +1671,48 @@ public static partial class MobileUiHelper
 			}));
 		}
 
-		var cancelBtn = new Button
+		bool showCancel = !string.IsNullOrWhiteSpace(cancelText);
+		if (showCancel)
 		{
-			Text = string.IsNullOrWhiteSpace(cancelText) ? "Hủy" : cancelText,
-			CustomMinimumSize = new Vector2(210, 66),
-			FocusMode = Control.FocusModeEnum.None,
-			MouseDefaultCursorShape = Control.CursorShape.PointingHand
-		};
-		if (SharedOrcishFont != null) cancelBtn.AddThemeFontOverride("font", SharedOrcishFont);
-		cancelBtn.AddThemeFontSizeOverride("font_size", 28);
-		cancelBtn.AddThemeColorOverride("font_color", new Color(1f, 0.97f, 0.94f, 1f));
-		cancelBtn.AddThemeColorOverride("font_outline_color", new Color(0.28f, 0.04f, 0.04f, 0.98f));
-		cancelBtn.AddThemeConstantOverride("outline_size", 4);
-		StyleBox cancelStyle = TexCancelRedBtn != null
-			? new StyleBoxTexture
+			var cancelBtn = new Button
 			{
-				Texture = TexCancelRedBtn,
-				TextureMarginLeft = 38,
-				TextureMarginTop = 0,
-				TextureMarginRight = 38,
-				TextureMarginBottom = 0,
-				ContentMarginLeft = 24,
-				ContentMarginRight = 24,
-				ContentMarginTop = 12,
-				ContentMarginBottom = 11
-			}
-			: CreateSoftFrostedStyle(new Color(0.58f, 0.15f, 0.17f, 0.94f), padH: 20f, padV: 10f, radius: 18);
-		cancelBtn.AddThemeStyleboxOverride("normal", cancelStyle);
-		cancelBtn.AddThemeStyleboxOverride("hover", cancelStyle);
-		cancelBtn.AddThemeStyleboxOverride("pressed", cancelStyle);
-		cancelBtn.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
-		cancelBtn.Pressed += Dismiss;
-		UIButtonHelper.AttachBounceEffect(cancelBtn);
-		btnRow.AddChild(cancelBtn);
+				Text = cancelText,
+				CustomMinimumSize = new Vector2(210, 66),
+				FocusMode = Control.FocusModeEnum.None,
+				MouseDefaultCursorShape = Control.CursorShape.PointingHand
+			};
+			if (SharedOrcishFont != null) cancelBtn.AddThemeFontOverride("font", SharedOrcishFont);
+			cancelBtn.AddThemeFontSizeOverride("font_size", 28);
+			cancelBtn.AddThemeColorOverride("font_color", new Color(1f, 0.97f, 0.94f, 1f));
+			cancelBtn.AddThemeColorOverride("font_outline_color", new Color(0.28f, 0.04f, 0.04f, 0.98f));
+			cancelBtn.AddThemeConstantOverride("outline_size", 4);
+			StyleBox cancelStyle = TexCancelRedBtn != null
+				? new StyleBoxTexture
+				{
+					Texture = TexCancelRedBtn,
+					TextureMarginLeft = 38,
+					TextureMarginTop = 0,
+					TextureMarginRight = 38,
+					TextureMarginBottom = 0,
+					ContentMarginLeft = 24,
+					ContentMarginRight = 24,
+					ContentMarginTop = 12,
+					ContentMarginBottom = 11
+				}
+				: CreateSoftFrostedStyle(new Color(0.58f, 0.15f, 0.17f, 0.94f), padH: 20f, padV: 10f, radius: 18);
+			cancelBtn.AddThemeStyleboxOverride("normal", cancelStyle);
+			cancelBtn.AddThemeStyleboxOverride("hover", cancelStyle);
+			cancelBtn.AddThemeStyleboxOverride("pressed", cancelStyle);
+			cancelBtn.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+			cancelBtn.Pressed += Dismiss;
+			UIButtonHelper.AttachBounceEffect(cancelBtn);
+			btnRow.AddChild(cancelBtn);
+		}
 
 		var confirmBtn = new Button
 		{
 			Text = string.IsNullOrWhiteSpace(confirmText) ? "Xác nhận" : confirmText,
-			CustomMinimumSize = new Vector2(236, 66),
+			CustomMinimumSize = new Vector2(showCancel ? 236 : 264, 66),
 			FocusMode = Control.FocusModeEnum.None,
 			MouseDefaultCursorShape = Control.CursorShape.PointingHand
 		};
@@ -2839,7 +2856,14 @@ public static partial class MobileUiHelper
 		_holdTooltipBox.Visible = true;
 		_holdTooltipBox.ResetSize();
 
-		Rect2 rect = anchor.GetGlobalRect();
+		Transform2D canvasXform = anchor.GetGlobalTransformWithCanvas();
+		Vector2 aPos = canvasXform * Vector2.Zero;
+		Vector2 aEnd = canvasXform * anchor.Size;
+		Rect2 rect = new Rect2(
+			Mathf.Min(aPos.X, aEnd.X),
+			Mathf.Min(aPos.Y, aEnd.Y),
+			Mathf.Abs(aEnd.X - aPos.X),
+			Mathf.Abs(aEnd.Y - aPos.Y));
 		Vector2 boxSize = _holdTooltipBox.GetCombinedMinimumSize();
 		Vector2 vpSize = anchor.GetViewportRect().Size;
 

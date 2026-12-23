@@ -509,8 +509,12 @@ public partial class PublicProfileModal : Control
 			return;
 		}
 
-		if (rel == "friend")
+		if (rel == "friend" || rel == "accepted")
 		{
+			string affTitle = dto.AffinityLevel >= 2 ? "Tâm Giao" : dto.AffinityLevel >= 1 ? "Song Hành" : "Bạn Mới";
+			var affChip = CreateMutedStatusChip($"Thân thiết: {affTitle} ({dto.AffinityPoints})");
+			_headerActionRow.AddChild(affChip);
+
 			if (_onChatWithFriend != null)
 			{
 				var chatBtn = CreateActionButton("Nhắn tin", _btnGreenStyle, 186f);
@@ -521,10 +525,6 @@ public partial class PublicProfileModal : Control
 					_onChatWithFriend?.Invoke(targetId);
 				};
 				_headerActionRow.AddChild(chatBtn);
-			}
-			else
-			{
-				_headerActionRow.AddChild(CreateMutedStatusChip("Bạn bè"));
 			}
 			return;
 		}
@@ -809,6 +809,7 @@ public partial class PublicProfileModal : Control
 			HorizontalScrollMode = ScrollContainer.ScrollMode.Auto
 		};
 		_charactersSectionBody.AddChild(charScroll);
+		MobileUiHelper.AttachAutoHideSmoothScrollbar(charScroll);
 
 		var row = new HBoxContainer
 		{

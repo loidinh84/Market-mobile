@@ -26,6 +26,7 @@ public partial class BattleMinimap : Control
 	private Rect2 _cameraViewRect = new(0, 432, 2560, 1440);
 	private readonly List<Vector2> _allyUnits = new();
 	private readonly List<Vector2> _enemyUnits = new();
+	private Vector2? _vipCaravanPos;
 	private bool _isDragging = false;
 	private int _activeTouchIndex = -1;
 	private Vector2 _pingLocalPos;
@@ -35,9 +36,15 @@ public partial class BattleMinimap : Control
 	private const float TacticalDuration = 3.2f;
 	private readonly List<(Vector2 World, Color Tint, float Age)> _signals = new(4);
 	private Vector2[] _topLane, _bottomLane;
+	private Vector2[][] _crossArms;
+	private Vector2? _allySecondaryBasePos;
+	private Vector2? _enemySecondaryBasePos;
 
 	public void ConfigureDualLanes(Curve2D topCurve, Curve2D bottomCurve)
 	{
+		_crossArms = null;
+		_allySecondaryBasePos = null;
+		_enemySecondaryBasePos = null;
 		_topLane = _bottomLane = null;
 		if (topCurve is { PointCount: >= 2 } && bottomCurve is { PointCount: >= 2 } &&
 			topCurve.GetBakedLength() > 0f && bottomCurve.GetBakedLength() > 0f)
@@ -48,12 +55,40 @@ public partial class BattleMinimap : Control
 		QueueRedraw();
 	}
 
-	private void DrawLane(Vector2[] points)
+	public void ConfigureCrossMap(
+		Curve2D westArm,
+		Curve2D northArm,
+		Curve2D eastArm,
+		Curve2D southArm,
+		Vector2 allySecondaryBasePos,
+		Vector2 enemySecondaryBasePos)
+	{
+		_topLane = _bottomLane = null;
+		var arms = new List<Vector2[]>(4);
+		foreach (var arm in new[] { westArm, northArm, eastArm, southArm })
+		{
+			if (arm is { PointCount: >= 2 } && arm.GetBakedLength() > 0f)
+			{
+				arms.Add(arm.Tessellate());
+			}
+		}
+		_crossArms = arms.Count == 4 ? arms.ToArray() : null;
+		_allySecondaryBasePos = _crossArms != null ? allySecondaryBasePos : null;
+		_enemySecondaryBasePos = _crossArms != null ? enemySecondaryBasePos : null;
+		QueueRedraw();
+	}
+
+	private void DrawLaneStroke(Vector2[] points, Color color, float width)
 	{
 		Span<Vector2> path = points.Length <= 256 ? stackalloc Vector2[points.Length] : new Vector2[points.Length];
 		for (int i = 0; i < points.Length; i++) path[i] = WorldToMini(points[i]);
-		DrawPolyline(path, new Color("96522c"), 13f, true);
-		DrawPolyline(path, new Color("edbe71"), 9f, true);
+		DrawPolyline(path, color, width, true);
+	}
+
+	private void DrawLane(Vector2[] points)
+	{
+		DrawLaneStroke(points, new Color("96522c"), 13f);
+		DrawLaneStroke(points, new Color("edbe71"), 9f);
 	}
 
 	internal static Color PingColor(string pingType) => pingType switch
@@ -112,6 +147,12 @@ public partial class BattleMinimap : Control
 		_allyBasePos = allyBasePos;
 		_enemyBasePos = enemyBasePos;
 		_midFlagPos = midFlagPos;
+		QueueRedraw();
+	}
+
+	public void SetVipCaravanPosition(Vector2? worldPos)
+	{
+		_vipCaravanPos = worldPos;
 		QueueRedraw();
 	}
 
@@ -224,7 +265,22 @@ public partial class BattleMinimap : Control
 		DrawRect(islandRect, new Color(0.38f, 0.68f, 0.30f, 1f), filled: true);
 		DrawRect(islandRect, new Color(0.78f, 0.68f, 0.44f, 0.85f), filled: false, width: 2f);
 
-		if (_topLane != null && _bottomLane != null)
+		if (_crossArms != null)
+		{
+			// Vẽ lớp viền trước, lớp lòng đường sau để 4 nhánh uốn cong nối liền mượt tại Ngã Tư
+			for (int i = 0; i < _crossArms.Length; i++)
+			{
+				DrawLaneStroke(_crossArms[i], new Color("96522c"), 13f);
+			}
+			Vector2 centerMini = WorldToMini(_midFlagPos);
+			DrawCircle(centerMini, 13f, new Color("96522c"));
+			for (int i = 0; i < _crossArms.Length; i++)
+			{
+				DrawLaneStroke(_crossArms[i], new Color("edbe71"), 9f);
+			}
+			DrawCircle(centerMini, 10.5f, new Color("edbe71"));
+		}
+		else if (_topLane != null && _bottomLane != null)
 		{
 			DrawLane(_topLane);
 			DrawLane(_bottomLane);
@@ -251,9 +307,17 @@ public partial class BattleMinimap : Control
 		DrawCircle(midPt, 6.5f, new Color(0.14f, 0.08f, 0.04f, 0.92f));
 		DrawCircle(midPt, 4.8f, flagCol);
 
-		// 5. Biểu tượng 2 Nhà Chợ (Chợ Ta Xanh bên trái, Chợ Địch Đỏ bên phải — đúng phong cách Figma)
+		// 5. Biểu tượng các Nhà Chợ (1v1: 2 Nhà Chợ; 2v2 Dấu Cộng: 4 Nhà Chợ 4 hướng Tây-Bắc / Đông-Nam)
 		DrawBaseHouseIcon(WorldToMini(_allyBasePos), new Color(0.22f, 0.68f, 1.0f, 1f));
 		DrawBaseHouseIcon(WorldToMini(_enemyBasePos), new Color(0.98f, 0.30f, 0.28f, 1f));
+		if (_allySecondaryBasePos.HasValue)
+		{
+			DrawBaseHouseIcon(WorldToMini(_allySecondaryBasePos.Value), new Color(0.22f, 0.68f, 1.0f, 1f));
+		}
+		if (_enemySecondaryBasePos.HasValue)
+		{
+			DrawBaseHouseIcon(WorldToMini(_enemySecondaryBasePos.Value), new Color(0.98f, 0.30f, 0.28f, 1f));
+		}
 
 		// 6. Chấm tiểu thương 2 đội theo thời gian thực (tăng kích thước cho dễ nhìn trên màn hình điện thoại)
 		for (int i = 0; i < _allyUnits.Count; i++)
@@ -268,6 +332,16 @@ public partial class BattleMinimap : Control
 			Vector2 p = WorldToMini(_enemyUnits[i]);
 			DrawCircle(p, 5.0f, new Color(0.32f, 0.06f, 0.06f, 0.95f));
 			DrawCircle(p, 3.6f, new Color(1.0f, 0.34f, 0.30f, 1f));
+		}
+
+		// 6b. Chấm kim cương vàng Đoàn Khách VIP (nếu đang diễu hành)
+		if (_vipCaravanPos.HasValue)
+		{
+			Vector2 vp = WorldToMini(_vipCaravanPos.Value);
+			Vector2[] outer = { vp + new Vector2(0, -8), vp + new Vector2(8, 0), vp + new Vector2(0, 8), vp + new Vector2(-8, 0) };
+			Vector2[] inner = { vp + new Vector2(0, -5.5f), vp + new Vector2(5.5f, 0), vp + new Vector2(0, 5.5f), vp + new Vector2(-5.5f, 0) };
+			DrawColoredPolygon(outer, new Color(0.28f, 0.14f, 0.02f, 0.95f));
+			DrawColoredPolygon(inner, new Color(1.0f, 0.90f, 0.24f, 1f));
 		}
 
 		// 7. Khung chữ nhật vùng nhìn hiện tại của BattleCamera

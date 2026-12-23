@@ -60,12 +60,14 @@ public partial class BattleHud : CanvasLayer
 	public event Action<string> QuickPingRequested;
 	public event Action<string> QuickStickerRequested;
 	public event Action<int> CharacterSlotPressed;
+	public event Action<int, int> CharacterSlotDraggedToLane;
 	public event Action<int> ItemSlotPressed;
 	public event Action<string> UpgradePressed;
 	public event Action<MarketDefenseBranchId> DefenseBranchSelected;
 	public event Action DefenseBranchModalClosed;
 	public event Action<Vector2> MinimapWorldRequested;
 	public event Action<Vector2> EdgeAlertFocusRequested;
+	public event Action<bool> CameraPanLockChanged;
 	public event Action SurrenderRequested;
 	public event Action ExitToLobbyRequested;
 	public event Action MatchResultContinueRequested;
@@ -130,7 +132,9 @@ public partial class BattleHud : CanvasLayer
 	{
 		public Button RootBtn;
 		public TextureRect IconRect;
+		public PanelContainer QtyPill;
 		public Label QtyLabel;
+		public PanelContainer UsesPill;
 		public Label UsesLabel;
 		public Label NameLabel;
 		public Panel CooldownOverlay;
@@ -187,13 +191,26 @@ public partial class BattleHud : CanvasLayer
 	private Label _enemyBaseTitleLabel;
 	private ProgressBar _enemyHpBar;
 	private Label _enemyHpText;
+	private Label _allyGateStatusLabel;
+	private Label _enemyGateStatusLabel;
+	private PanelContainer _allyGatePill;
+	private PanelContainer _enemyGatePill;
 	private Label _timerLabel;
 	private Label _phaseTagLabel;
+	private PanelContainer _midControlPill;
 	private Label _midControlLabel;
 
 	// Top-right minimap & settings
 	private TextureButton _settingsBtn;
 	private BattleMinimap _minimap;
+	private PanelContainer _pingBadgePill;
+	private Label _pingBadgeLabel;
+	private int _lastDisplayedPingMs = int.MinValue;
+	private bool _lastDisplayedConnected = true;
+
+	// Local reconnect banner (chỉ hiện khi chính máy người chơi rớt mạng giữa trận PvP)
+	private PanelContainer _reconnectBanner;
+	private Label _reconnectLabel;
 
 	// Banner & active buffs
 	private Control _eventBanner;
@@ -203,6 +220,9 @@ public partial class BattleHud : CanvasLayer
 
 	// Bottom-left radish producers
 	private Control _redCardRoot;
+	private Control _radishTray;
+	private Control _characterDock;
+	private Control _bottomRightDock;
 	private ColorRect _redProgressFill;
 	private Label _redCountLabel;
 	private Label _redTimerLabel;
@@ -230,7 +250,9 @@ public partial class BattleHud : CanvasLayer
 	private readonly List<UpgradeCardWidgets> _upgradeCards = new();
 	private bool _upgradeDrawerOpen = false;
 	private Tween _upgradeDrawerTween;
-	private readonly ItemSlotWidgets[] _itemSlots = new ItemSlotWidgets[3];
+	private HBoxContainer _itemRow;
+	private bool _lastCompactItemLayout = false;
+	private readonly ItemSlotWidgets[] _itemSlots = new ItemSlotWidgets[4];
 
 	// Off-screen edge threat alerts (cảnh báo rìa màn hình khi đang kéo camera xa Chợ Ta / Cờ Giữa)
 	private Button _leftEdgeAlertBtn;
@@ -254,6 +276,8 @@ public partial class BattleHud : CanvasLayer
 	private Label _pauseSfxValueLabel;
 	private Button _pauseSfxSwitch;
 	private Button _pauseHapticSwitch;
+	private Button _pausePinModeBtn;
+	private Button _pauseDmgNumbersSwitch;
 	private bool _syncingPauseControls = false;
 	private Button _surrenderBtn;
 	private bool _surrenderArmed = false;
@@ -283,7 +307,13 @@ public partial class BattleHud : CanvasLayer
 	private int _lastTimerSec = int.MinValue;
 	private bool _lastTimerUnlimited = false;
 	private bool _lastSuddenDeath = false;
+	private int _lastEscalationPhase = -1;
 	private int _lastMidFlagOwner = int.MinValue;
+	private bool _wasVipActive = false;
+	private bool _wasVipCountdown = false;
+	private const string VipRewardTooltipTitle = "Thưởng Hạ Đoàn Khách VIP";
+	private const string VipMerchantRewardDesc = "BỘ CHIÊU THỨC ĐẠI GIA:\n• Trượng Hoàng Kim: Đập nặng 2 mục tiêu cận chiến\n• Đập Gậy Trấn Chợ: Nổ lan AOE đẩy lùi & làm chậm 35%\n• Kim Tiền Hộ Thể: Tạo Giáp Vàng + hồi máu Vệ Sĩ\n\nTHƯỞNG HẠ GỤC:\n• +180 Tiền lẻ · Củ cải x2 (10s)\n• +30% Sát thương (12s) · Hồi +200 HP Chợ Ta\n• Hạ mỗi Vệ Sĩ VIP: +45 Tiền lẻ";
+	private const string VipMatriarchRewardDesc = "BỘ CHIÊU THỨC BÀ TRÙM:\n• Quạt Lụa Hồng: Đánh 3 mục tiêu & làm chậm 28%\n• Vũ Điệu Lụa Băng: Đóng băng kẻ bị chậm & đốt máu\n• Bão Lụa Xoáy: Hút tầm xa & +40% tốc đánh Vệ Sĩ\n\nTHƯỞNG HẠ GỤC:\n• +200 Tiền lẻ · Giảm hồi quân -45% (12s)\n• +35% Tốc chạy toàn đội (12s) · Hồi +250 HP Chợ Ta\n• Hạ mỗi Vệ Sĩ VIP: +45 Tiền lẻ";
 	private int _lastMatchCash = int.MinValue;
 	private int _lastRedCount = int.MinValue;
 	private int _lastMaxRed = int.MinValue;
@@ -497,6 +527,56 @@ public partial class BattleHud : CanvasLayer
 		}
 	}
 
+	public override void _Input(InputEvent @event)
+	{
+		if (_dragTrackingSlot < 0 || !_is2v2Mode || _root == null) return;
+		if (!Visible || (_pauseModal?.Visible == true) || (_resultModal?.Visible == true) || (_defenseBranchModal?.Visible == true))
+		{
+			CancelActiveDragDeploy();
+			return;
+		}
+
+		if (@event is InputEventScreenDrag sd)
+		{
+			if (_activeDragTouchIndex >= 0 && sd.Index != _activeDragTouchIndex) return;
+			_activeDragTouchIndex = sd.Index;
+			var localEv = _root.MakeInputLocal(sd) as InputEventScreenDrag;
+			Vector2 pos = localEv?.Position ?? _root.GetLocalMousePosition();
+			HandleDragDeployMove(pos);
+			if (_dragActive) GetViewport().SetInputAsHandled();
+			return;
+		}
+
+		if (@event is InputEventScreenTouch st && !st.Pressed)
+		{
+			if (_activeDragTouchIndex >= 0 && st.Index != _activeDragTouchIndex) return;
+			var localEv = _root.MakeInputLocal(st) as InputEventScreenTouch;
+			Vector2 pos = localEv?.Position ?? _root.GetLocalMousePosition();
+			bool consumed = HandleDragDeployRelease(pos);
+			if (consumed) GetViewport().SetInputAsHandled();
+			return;
+		}
+
+		if (_activeDragTouchIndex >= 0) return;
+
+		if (@event is InputEventMouseMotion mm)
+		{
+			var localEv = _root.MakeInputLocal(mm) as InputEventMouseMotion;
+			Vector2 pos = localEv?.Position ?? _root.GetLocalMousePosition();
+			HandleDragDeployMove(pos);
+			if (_dragActive) GetViewport().SetInputAsHandled();
+			return;
+		}
+
+		if (@event is InputEventMouseButton mb && mb.ButtonIndex == MouseButton.Left && !mb.Pressed)
+		{
+			var localEv = _root.MakeInputLocal(mb) as InputEventMouseButton;
+			Vector2 pos = localEv?.Position ?? _root.GetLocalMousePosition();
+			bool consumed = HandleDragDeployRelease(pos);
+			if (consumed) GetViewport().SetInputAsHandled();
+		}
+	}
+
 	public override void _UnhandledKeyInput(InputEvent @event)
 	{
 		if (!Visible || @event is not InputEventKey key || !key.Pressed || key.Echo) return;
@@ -557,6 +637,7 @@ public partial class BattleHud : CanvasLayer
 			Key.Q => 0,
 			Key.W => 1,
 			Key.E => 2,
+			Key.R => 3,
 			_ => -1
 		};
 		if (itemSlot >= 0)
@@ -1040,10 +1121,116 @@ public partial class BattleHud : CanvasLayer
 		}
 	}
 
+	public void Update2v2GateStatus(
+		bool visible,
+		int allyG0, int allyG1, int enemyG0, int enemyG1, int gateMax,
+		bool vipActive, float vipProgress,
+		int vipCountdownSec = 0, string vipBossName = "", string vipEdgeName = "", int vipArchetype = 0,
+		string allyG0Name = "Bạn", string allyG1Name = "Đồng đội", string enemyG0Name = "Địch 1", string enemyG1Name = "Địch 2",
+		bool vipEngaged = false)
+	{
+		if (_allyGateStatusLabel != null)
+		{
+			if (_allyGatePill != null) _allyGatePill.Visible = visible;
+			_allyGateStatusLabel.Visible = visible;
+			if (visible)
+			{
+				string n0 = string.IsNullOrWhiteSpace(allyG0Name) ? "Bạn" : allyG0Name;
+				string n1 = string.IsNullOrWhiteSpace(allyG1Name) ? "Đồng đội" : allyG1Name;
+				string g0 = allyG0 > 0 ? $"{n0} {allyG0}" : $"{n0} SẬP";
+				string g1 = allyG1 > 0 ? $"{n1} {allyG1}" : $"{n1} SẬP";
+				_allyGateStatusLabel.Text = $"{g0}  ·  {g1}";
+			}
+		}
+		if (_enemyGateStatusLabel != null)
+		{
+			if (_enemyGatePill != null) _enemyGatePill.Visible = visible;
+			_enemyGateStatusLabel.Visible = visible;
+			if (visible)
+			{
+				string n0 = string.IsNullOrWhiteSpace(enemyG0Name) ? "Địch 1" : enemyG0Name;
+				string n1 = string.IsNullOrWhiteSpace(enemyG1Name) ? "Địch 2" : enemyG1Name;
+				string g0 = enemyG0 > 0 ? $"{n0} {enemyG0}" : $"{n0} SẬP";
+				string g1 = enemyG1 > 0 ? $"{n1} {enemyG1}" : $"{n1} SẬP";
+				_enemyGateStatusLabel.Text = $"{g0}  ·  {g1}";
+			}
+		}
+		bool showCountdown = visible && !vipActive && vipCountdownSec > 0 && vipCountdownSec <= 12;
+		string dispName = string.IsNullOrWhiteSpace(vipBossName)
+			? (vipArchetype == 1 ? "Bà Trùm Lụa Là" : "Đại Gia Chợ Phiên")
+			: vipBossName;
+		string rewardDesc = vipArchetype == 1 ? VipMatriarchRewardDesc : VipMerchantRewardDesc;
+		string dispEdge = string.IsNullOrWhiteSpace(vipEdgeName) ? "Ngã Tư" : vipEdgeName;
+		string shortEdge = dispEdge switch
+		{
+			"Tây Bắc" => "TB",
+			"Đông Bắc" => "ĐB",
+			"Tây Nam" => "TN",
+			"Đông Nam" => "ĐN",
+			_ => dispEdge
+		};
+		if (_midControlLabel != null)
+		{
+			if (vipActive)
+			{
+				_wasVipActive = true;
+				_wasVipCountdown = false;
+				int pct = Mathf.Clamp(Mathf.RoundToInt(vipProgress * 100f), 0, 100);
+				string stateTag = vipEngaged ? " · GIAO TRANH!" : "";
+				_midControlLabel.Text = pct > 0 ? $"{dispName} · {pct}%{stateTag}" : dispName;
+				_midControlLabel.AddThemeColorOverride("font_color", vipEngaged
+					? new Color(1f, 0.56f, 0.28f, 1f)
+					: (vipArchetype == 1 ? new Color(1f, 0.72f, 0.78f, 1f) : new Color(1f, 0.90f, 0.34f, 1f)));
+				MobileUiHelper.AttachHoldTooltip(_midControlLabel, $"{dispName} (Dừng lại nghênh chiến)", rewardDesc);
+			}
+			else if (showCountdown)
+			{
+				_wasVipCountdown = true;
+				_midControlLabel.Text = $"{dispName} · {vipCountdownSec}s ({shortEdge})";
+				_midControlLabel.AddThemeColorOverride("font_color", vipArchetype == 1 ? new Color(1f, 0.74f, 0.68f, 1f) : new Color(1f, 0.82f, 0.44f, 1f));
+				MobileUiHelper.AttachHoldTooltip(_midControlLabel, $"{dispName} sắp xuất hiện!", $"Còn {vipCountdownSec}s từ phía {dispEdge}.\n\n{rewardDesc}");
+			}
+			else if (_wasVipActive || _wasVipCountdown)
+			{
+				_wasVipActive = false;
+				_wasVipCountdown = false;
+				_midControlLabel.MouseFilter = Control.MouseFilterEnum.Ignore;
+				_lastMidFlagOwner = int.MinValue;
+			}
+		}
+		bool nextVipUi = visible && vipActive;
+		if (nextVipUi != _vipCaravanActive)
+		{
+			_vipCaravanActive = nextVipUi;
+			if (_huntVipButton != null)
+			{
+				_huntVipButton.Visible = _vipCaravanActive;
+				if (_vipCaravanActive)
+				{
+					_huntVipButton.Text = $"Săn {dispName}";
+					MobileUiHelper.AttachHoldTooltip(_huntVipButton, $"Thưởng hạ {dispName}", rewardDesc);
+				}
+			}
+			if (_dragZoneCards.Length > 3 && _dragZoneCards[3] != null)
+			{
+				_dragZoneCards[3].Visible = _vipCaravanActive;
+				if (_vipCaravanActive && _dragZoneNameLabels.Length > 3 && _dragZoneNameLabels[3] != null)
+				{
+					_dragZoneNameLabels[3].Text = dispName;
+				}
+			}
+			if (!_vipCaravanActive && _huntVipButton != null && _huntVipButton.ButtonPressed)
+			{
+				UpdateSelectedLane(0);
+			}
+		}
+	}
+
 	public void UpdateMatchHeader(
 		int allyHp, int allyMaxHp, int allyMarketLv,
 		int enemyHp, int enemyMaxHp, int enemyMarketLv,
-		float remainingSeconds, bool isSuddenDeath, int midFlagOwner)
+		float remainingSeconds, bool isSuddenDeath, int midFlagOwner,
+		float elapsedSeconds = 0f, int escalationPhase = 0)
 	{
 		if (_allyBaseTitleLabel != null && allyMarketLv != _lastAllyLv)
 		{
@@ -1081,37 +1268,44 @@ public partial class BattleHud : CanvasLayer
 		}
 
 		bool isUnlimitedTime = remainingSeconds < 0f;
-		int totalSec = isUnlimitedTime ? -1 : Mathf.Max(0, Mathf.CeilToInt(remainingSeconds));
-		if (_timerLabel != null && (totalSec != _lastTimerSec || isUnlimitedTime != _lastTimerUnlimited || isSuddenDeath != _lastSuddenDeath))
+		int totalSec = isUnlimitedTime
+			? Mathf.Max(0, Mathf.FloorToInt(elapsedSeconds))
+			: Mathf.Max(0, Mathf.CeilToInt(remainingSeconds));
+		if (_timerLabel != null && (totalSec != _lastTimerSec || isUnlimitedTime != _lastTimerUnlimited || isSuddenDeath != _lastSuddenDeath || escalationPhase != _lastEscalationPhase))
 		{
-			bool colorDirty = isSuddenDeath != _lastSuddenDeath || isUnlimitedTime != _lastTimerUnlimited || _lastTimerSec == int.MinValue;
+			bool colorDirty = isSuddenDeath != _lastSuddenDeath || isUnlimitedTime != _lastTimerUnlimited || escalationPhase != _lastEscalationPhase || _lastTimerSec == int.MinValue;
 			_lastTimerSec = totalSec;
 			_lastTimerUnlimited = isUnlimitedTime;
 			_lastSuddenDeath = isSuddenDeath;
+			_lastEscalationPhase = escalationPhase;
 
-			if (isUnlimitedTime)
+			int mins = totalSec / 60;
+			int secs = totalSec % 60;
+			_timerLabel.Text = $"{mins:00}:{secs:00}";
+			if (colorDirty)
 			{
-				_timerLabel.Text = "∞";
-				if (colorDirty) _timerLabel.AddThemeColorOverride("font_color", new Color(1f, 0.98f, 0.92f, 1f));
-			}
-			else
-			{
-				int mins = totalSec / 60;
-				int secs = totalSec % 60;
-				_timerLabel.Text = $"{mins:00}:{secs:00}";
-				if (colorDirty)
-				{
-					_timerLabel.AddThemeColorOverride("font_color", isSuddenDeath
+				Color clockCol = isUnlimitedTime
+					? (escalationPhase >= 2
+						? new Color(1f, 0.54f, 0.34f, 1f)
+						: (escalationPhase == 1 ? new Color(1f, 0.88f, 0.28f, 1f) : new Color(1f, 0.98f, 0.92f, 1f)))
+					: (isSuddenDeath
 						? new Color(1f, 0.88f, 0.24f, 1f)
 						: new Color(1f, 0.98f, 0.92f, 1f));
-				}
+				_timerLabel.AddThemeColorOverride("font_color", clockCol);
 			}
 		}
 
 		if (_phaseTagLabel != null)
 		{
-			bool showTag = !isUnlimitedTime && isSuddenDeath;
+			bool showTag = isUnlimitedTime ? (escalationPhase >= 1) : isSuddenDeath;
 			if (_phaseTagLabel.Visible != showTag) _phaseTagLabel.Visible = showTag;
+			if (showTag)
+			{
+				string tagTxt = isUnlimitedTime
+					? (escalationPhase >= 2 ? "x1.6!" : "x1.25")
+					: "x2!";
+				if (_phaseTagLabel.Text != tagTxt) _phaseTagLabel.Text = tagTxt;
+			}
 		}
 
 		if (_midControlLabel != null && midFlagOwner != _lastMidFlagOwner)
@@ -1253,15 +1447,27 @@ public partial class BattleHud : CanvasLayer
 
 	public void UpdateItemSlots(IReadOnlyList<BattleItemView> items)
 	{
+		bool hasFourthItem = items != null && items.Count > 3 && items[3] != null && !string.IsNullOrEmpty(items[3].ItemId);
+		if (hasFourthItem != _lastCompactItemLayout)
+		{
+			_lastCompactItemLayout = hasFourthItem;
+			ApplyItemSlotCompactLayout(hasFourthItem);
+		}
 		for (int i = 0; i < _itemSlots.Length; i++)
 		{
 			var slot = _itemSlots[i];
 			if (slot == null) continue;
 
 			BattleItemView data = items != null && i < items.Count ? items[i] : null;
+			if (i >= 3 && slot.RootBtn != null)
+			{
+				slot.RootBtn.Visible = data != null && !string.IsNullOrEmpty(data.ItemId);
+			}
 			if (data == null || string.IsNullOrEmpty(data.ItemId))
 			{
 				slot.IconRect.Visible = false;
+				if (slot.QtyPill != null) slot.QtyPill.Visible = false;
+				if (slot.UsesPill != null) slot.UsesPill.Visible = false;
 				slot.QtyLabel.Text = "";
 				slot.UsesLabel.Text = "";
 				slot.NameLabel.Text = "Trống";
@@ -1276,9 +1482,19 @@ public partial class BattleHud : CanvasLayer
 			slot.IconRect.Visible = true;
 			slot.IconRect.Texture = LoadCachedTex(data.IconPath);
 			slot.IconRect.Modulate = data.IconTint;
+			if (slot.QtyPill != null) slot.QtyPill.Visible = true;
+			if (slot.UsesPill != null) slot.UsesPill.Visible = true;
 			slot.QtyLabel.Text = $"x{data.InventoryQty}";
 			slot.UsesLabel.Text = $"{data.UsesLeft}/{data.MaxUses}";
 			slot.NameLabel.Text = data.ShortName;
+			var itemMeta = GameCatalog.FindConsumable(data.ItemId);
+			if (itemMeta != null && slot.RootBtn != null)
+			{
+				MobileUiHelper.AttachHoldTooltip(
+					slot.RootBtn,
+					$"{itemMeta.Name} ({itemMeta.Tag})",
+					$"{itemMeta.Summary}\n{itemMeta.Description}\nLượt còn: {data.UsesLeft}/{data.MaxUses} · Kho: x{data.InventoryQty}");
+			}
 
 			bool active = data.ActiveRemaining > 0.05f;
 			bool onCd = !active && data.CooldownRemaining > 0.05f;
@@ -1340,6 +1556,107 @@ public partial class BattleHud : CanvasLayer
 		}
 	}
 
+	private void ApplyItemSlotCompactLayout(bool compact)
+	{
+		if (_itemRow != null)
+		{
+			_itemRow.AddThemeConstantOverride("separation", compact ? 6 : 10);
+		}
+		Vector2 slotSize = compact ? new Vector2(114f, 138f) : new Vector2(148f, 148f);
+		float halfIcon = compact ? 38f : 52f;
+		float iconTop = compact ? -48f : -60f;
+		float iconBottom = compact ? 28f : 44f;
+		int nameFontSize = compact ? 17 : 20;
+		int usesFontSize = compact ? 14 : 16;
+		int qtyFontSize = compact ? 16 : 19;
+		int cdFontSize = compact ? 26 : 32;
+
+		for (int i = 0; i < _itemSlots.Length; i++)
+		{
+			var s = _itemSlots[i];
+			if (s == null) continue;
+			if (s.RootBtn != null) s.RootBtn.CustomMinimumSize = slotSize;
+			if (s.IconRect != null)
+			{
+				s.IconRect.OffsetLeft = -halfIcon;
+				s.IconRect.OffsetRight = halfIcon;
+				s.IconRect.OffsetTop = iconTop;
+				s.IconRect.OffsetBottom = iconBottom;
+			}
+			if (s.ActiveGlowBorder != null)
+			{
+				s.ActiveGlowBorder.OffsetLeft = -halfIcon - 1f;
+				s.ActiveGlowBorder.OffsetRight = halfIcon + 1f;
+				s.ActiveGlowBorder.OffsetTop = iconTop - 1f;
+				s.ActiveGlowBorder.OffsetBottom = iconBottom + 1f;
+			}
+			if (s.CooldownOverlay != null)
+			{
+				s.CooldownOverlay.OffsetLeft = -halfIcon + 1f;
+				s.CooldownOverlay.OffsetRight = halfIcon - 1f;
+				s.CooldownOverlay.OffsetTop = iconTop + 1f;
+				s.CooldownOverlay.OffsetBottom = iconBottom - 1f;
+			}
+			if (s.CooldownLabel != null)
+			{
+				s.CooldownLabel.OffsetLeft = -halfIcon;
+				s.CooldownLabel.OffsetRight = halfIcon;
+				s.CooldownLabel.OffsetTop = iconTop;
+				s.CooldownLabel.OffsetBottom = iconBottom;
+				s.CooldownLabel.AddThemeFontSizeOverride("font_size", cdFontSize);
+			}
+			if (s.NameLabel != null) s.NameLabel.AddThemeFontSizeOverride("font_size", nameFontSize);
+			if (s.UsesLabel != null) s.UsesLabel.AddThemeFontSizeOverride("font_size", usesFontSize);
+			if (s.QtyLabel != null) s.QtyLabel.AddThemeFontSizeOverride("font_size", qtyFontSize);
+		}
+	}
+
+	public void SetLocalConnectionState(bool isOnlinePvp, bool isConnected, int pingMs)
+	{
+		if (_pingBadgePill != null)
+		{
+			_pingBadgePill.Visible = isOnlinePvp;
+			if (isOnlinePvp && (_lastDisplayedPingMs != pingMs || _lastDisplayedConnected != isConnected))
+			{
+				_lastDisplayedPingMs = pingMs;
+				_lastDisplayedConnected = isConnected;
+				if (!isConnected)
+				{
+					_pingBadgeLabel.Text = "Mất mạng";
+					_pingBadgeLabel.AddThemeColorOverride("font_color", new Color(1f, 0.44f, 0.38f, 1f));
+				}
+				else if (pingMs < 0)
+				{
+					_pingBadgeLabel.Text = "-- ms";
+					_pingBadgeLabel.AddThemeColorOverride("font_color", new Color(0.84f, 0.92f, 0.90f, 0.92f));
+				}
+				else
+				{
+					_pingBadgeLabel.Text = $"{pingMs} ms";
+					Color c = pingMs <= 90
+						? new Color(0.44f, 0.98f, 0.62f, 1f)
+						: pingMs <= 180
+							? new Color(1f, 0.88f, 0.34f, 1f)
+							: new Color(1f, 0.44f, 0.38f, 1f);
+					_pingBadgeLabel.AddThemeColorOverride("font_color", c);
+				}
+			}
+		}
+
+		if (_reconnectBanner != null)
+		{
+			bool showReconnect = isOnlinePvp && !isConnected;
+			if (_reconnectBanner.Visible != showReconnect)
+			{
+				_reconnectBanner.Visible = showReconnect;
+				if (showReconnect && _reconnectLabel != null)
+				{
+					_reconnectLabel.Text = "Mất kết nối mạng — đang tự kết nối lại trận đấu...";
+				}
+			}
+		}
+	}
+
 	public void UpdateActiveBuffs(IReadOnlyList<BattleBuffView> buffs)
 	{
 		if (_activeBuffsRow == null) return;
@@ -1389,6 +1706,11 @@ public partial class BattleHud : CanvasLayer
 		bool showLeft, string leftText, bool leftUrgent, Vector2 leftTarget,
 		bool showRight, string rightText, Vector2 rightTarget)
 	{
+		if (PlayerDataManager.Instance?.ShowEdgeThreatAlerts == false)
+		{
+			showLeft = false;
+			showRight = false;
+		}
 		if (_leftEdgeAlertBtn != null)
 		{
 			_leftEdgeAlertBtn.Visible = showLeft;
@@ -1511,6 +1833,7 @@ public partial class BattleHud : CanvasLayer
 	public void ShowMatchResult(bool victory, bool isDraw)
 	{
 		if (_resultModal == null) return;
+		CancelActiveDragDeploy();
 		ToggleUpgradeDrawer(false);
 		if (_pauseModal != null) _pauseModal.Visible = false;
 		ResetSurrenderConfirmation();
@@ -1597,6 +1920,7 @@ public partial class BattleHud : CanvasLayer
 	public void ToggleUpgradeDrawer(bool open)
 	{
 		if (_upgradeDrawer == null) return;
+		if (open) CancelActiveDragDeploy();
 		if (open && !_upgradeDrawerOpen) AudioManager.Instance?.PlaySfx("drawer", -10f, 0f);
 		else if (!open && _upgradeDrawerOpen) AudioManager.Instance?.PlayModalCloseSfx();
 		_upgradeDrawerOpen = open;
@@ -1644,6 +1968,7 @@ public partial class BattleHud : CanvasLayer
 	private void TogglePauseModal(bool show)
 	{
 		if (_pauseModal == null) return;
+		if (show) CancelActiveDragDeploy();
 		ResetSurrenderConfirmation();
 		if (show && !_pauseModal.Visible) AudioManager.Instance?.PlaySfx("pause", -10f, 0f);
 		else if (!show && _pauseModal.Visible) AudioManager.Instance?.PlayModalCloseSfx();
@@ -1676,9 +2001,10 @@ public partial class BattleHud : CanvasLayer
 		}
 	}
 
-	private static readonly Color TeamInk = new("3a1d10");
-	private static readonly Color TeamCream = new("fff0c2");
-	private static readonly Dictionary<string, string> PingLabels = new()
+	private static readonly Color TeamCream = new(0.99f, 0.96f, 0.86f, 1f);
+	private static readonly Color TeamGoldBorder = new(0.90f, 0.74f, 0.36f, 0.82f);
+	private static readonly string[] PingKeysOrder = { "push_top", "push_bottom", "defend_base", "all_out" };
+	private static readonly Dictionary<string, string> PingLabelsDual = new()
 	{
 		["push_top"] = "Đẩy Làn Trên!",
 		["push_bottom"] = "Đẩy Làn Dưới!",
@@ -1686,8 +2012,16 @@ public partial class BattleHud : CanvasLayer
 		["all_out"] = "Xả Hàng!"
 	};
 
-	private Control _teamHud, _laneBar;
-	private Button _topButton, _bottomButton;
+	private bool _is2v2Mode = false;
+	private bool _isCrossMap = false;
+	private string _targetEnemy0Name = "Đối thủ 1";
+	private string _targetEnemy1Name = "Đối thủ 2";
+	private string _targetTeammateName = "Đồng đội";
+
+	private Control _teamHud, _laneBar, _teamMenuBackdrop;
+	private Button _topButton, _bottomButton, _rescueButton, _huntVipButton;
+	private bool _vipCaravanActive = false;
+	private readonly Dictionary<string, Button> _pingOptionButtons = new();
 	private Label _mateName, _mateCount, _pingSender, _pingMessage;
 	private TextureRect _mateAvatar;
 	private string _mateAvatarPath;
@@ -1697,6 +2031,64 @@ public partial class BattleHud : CanvasLayer
 	private readonly TextureRect[] _bubbleIcons = new TextureRect[2];
 	private readonly Label[] _bubbleNames = new Label[2];
 	private readonly Tween[] _bubbleTweens = new Tween[2];
+
+	// Drag-and-drop triển khai quân trực tiếp vào tên người chơi (chế độ 2v2)
+	private Control _dragDeployOverlay;
+	private DragDeployAimCanvas _dragAimCanvas;
+	private readonly Panel[] _dragZoneCards = new Panel[4];
+	private readonly Label[] _dragZoneActionLabels = new Label[4];
+	private readonly Label[] _dragZoneNameLabels = new Label[4];
+	private readonly int[] _dragZoneLanes = { 2, 0, 1, 3 };
+	private Panel _dragCancelPill;
+	private Label _dragCancelLabel;
+	private int _dragTrackingSlot = -1;
+	private int _activeDragTouchIndex = -1;
+	private bool _dragActive = false;
+	private int _suppressNextSlotPress = -1;
+	private int _dragHoverLane = -1;
+	private Vector2 _dragStartLocalPos = Vector2.Zero;
+	private Vector2 _dragCurrentLocalPos = Vector2.Zero;
+	private Vector2 _dragOriginCardCenter = Vector2.Zero;
+
+	// Thanh mục tiêu nhanh phía trên khi giữ-kéo đổi mục tiêu 1 quân lính trên sân (kiểu Rise of Kingdoms)
+	private HBoxContainer _rokQuickTargetBar;
+	private readonly Panel[] _rokQuickCards = new Panel[4];
+	private readonly Label[] _rokQuickLabels = new Label[4];
+	private readonly int[] _rokQuickLanes = { 2, 0, 1, 3 };
+	private int _rokQuickHoverIdx = -1;
+
+	public bool IsDragDeployActive => _dragActive;
+
+	private static string ShortTargetName(string raw, int maxChars)
+	{
+		string clean = string.IsNullOrWhiteSpace(raw) ? "Đối thủ" : raw.Trim();
+		if (clean.Length <= maxChars) return clean;
+		var words = clean.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+		if (words.Length >= 2)
+		{
+			string twoWords = $"{words[0]} {words[1]}";
+			if (twoWords.Length <= maxChars + 4) return twoWords;
+			if (words[0].Length <= maxChars) return words[0];
+		}
+		return clean.Substring(0, Math.Max(1, maxChars - 1)).TrimEnd() + "…";
+	}
+
+	private string GetPingLabel(string pingType)
+	{
+		if (string.IsNullOrEmpty(pingType)) return "";
+		if (!_isCrossMap)
+		{
+			return PingLabelsDual.TryGetValue(pingType, out var dualLbl) ? dualLbl : "";
+		}
+		return pingType switch
+		{
+			"push_top" => $"Đánh {ShortTargetName(_targetEnemy0Name, 11)}!",
+			"push_bottom" => $"Đánh {ShortTargetName(_targetEnemy1Name, 11)}!",
+			"defend_base" => "Cứu Chợ Nhà!",
+			"all_out" => "Đánh Ngã Tư!",
+			_ => ""
+		};
+	}
 
 	private static T PlaceTeamControl<T>(Control parent, T node, Rect2 rect, float anchor = 0f) where T : Control
 	{
@@ -1709,16 +2101,18 @@ public partial class BattleHud : CanvasLayer
 		return node;
 	}
 
-	private static Panel TeamPanel(Control parent, Rect2 rect, float anchor = 0f, string fill = "754122")
+	private static Panel TeamPanel(Control parent, Rect2 rect, float anchor = 0f, Color? fill = null, Color? border = null, bool stopInput = false)
 	{
-		var panel = new Panel { MouseFilter = Control.MouseFilterEnum.Ignore };
-		panel.AddThemeStyleboxOverride("panel", MakeFlatBox(new Color(fill), TeamInk, 4, 20, 0, 0));
+		var panel = new Panel { MouseFilter = stopInput ? Control.MouseFilterEnum.Stop : Control.MouseFilterEnum.Ignore };
+		Color bg = fill ?? new Color(0.05f, 0.19f, 0.24f, 0.88f);
+		Color bd = border ?? TeamGoldBorder;
+		panel.AddThemeStyleboxOverride("panel", MakeFlatBox(bg, bd, 2, 16, 0, 0));
 		return PlaceTeamControl(parent, panel, rect, anchor);
 	}
 
-	private static Label TeamLabel(Control parent, string text, Rect2 rect, int size)
+	private static Label TeamLabel(Control parent, string text, Rect2 rect, int size, bool useDisplay = false)
 	{
-		var label = MakeLabel(text, TeamCream, size, 3, useBodyFont: true);
+		var label = MakeLabel(text, TeamCream, size, 4, useBodyFont: !useDisplay);
 		label.HorizontalAlignment = HorizontalAlignment.Center;
 		label.VerticalAlignment = VerticalAlignment.Center;
 		label.ClipText = true;
@@ -1734,124 +2128,222 @@ public partial class BattleHud : CanvasLayer
 		MouseFilter = Control.MouseFilterEnum.Ignore
 	}, rect);
 
-	private static Button TeamButton(Control parent, string text, Rect2 rect, Action action, float anchor = 0f)
+	private static Button TeamHexButton(Control parent, string text, Rect2 rect, Action action, float anchor = 0f, Texture2D normalTex = null, Texture2D activeTex = null, int fontSize = 21)
 	{
 		var button = new Button { Text = text, FocusMode = Control.FocusModeEnum.None };
-		if (BodyFont != null) button.AddThemeFontOverride("font", BodyFont);
-		button.AddThemeFontSizeOverride("font_size", 22);
-		var normal = MakeFlatBox(TeamCream, TeamInk, 4, 24, 4, 0);
-		var pressed = MakeFlatBox(new Color("ffbd37"), TeamInk, 5, 24, 4, 0);
-		foreach (string state in new[] { "normal", "hover", "pressed", "hover_pressed" })
+		if (OrcishFont != null) button.AddThemeFontOverride("font", OrcishFont);
+		button.AddThemeFontSizeOverride("font_size", fontSize);
+		button.AddThemeColorOverride("font_color", Colors.White);
+		button.AddThemeColorOverride("font_hover_color", Colors.White);
+		button.AddThemeColorOverride("font_pressed_color", new Color(1f, 0.98f, 0.88f, 1f));
+		button.AddThemeColorOverride("font_hover_pressed_color", new Color(1f, 0.98f, 0.88f, 1f));
+		button.AddThemeColorOverride("font_outline_color", new Color(0.10f, 0.06f, 0.02f, 0.94f));
+		button.AddThemeConstantOverride("outline_size", 4);
+
+		Texture2D nTex = normalTex ?? TexHexGreen;
+		Texture2D aTex = activeTex ?? TexHexAmber;
+		StyleBox norm = nTex != null
+			? MakeHexBox(nTex, new Color(0.92f, 0.96f, 0.96f, 0.96f), padH: 14f, padV: 6f)
+			: MakeFlatBox(new Color(0.08f, 0.34f, 0.36f, 0.92f), TeamGoldBorder, 2, 16, 8, 4);
+		StyleBox pressed = aTex != null
+			? MakeHexBox(aTex, Colors.White, padH: 14f, padV: 6f)
+			: MakeFlatBox(new Color(0.86f, 0.54f, 0.10f, 0.96f), new Color(1f, 0.90f, 0.48f, 1f), 2, 16, 8, 4);
+		ApplyNoHoverStyles(button, norm, pressed);
+		button.Pressed += () =>
 		{
-			button.AddThemeStyleboxOverride(state, state.Contains("pressed") ? pressed : normal);
-			button.AddThemeColorOverride(state == "normal" ? "font_color" : $"font_{state}_color", TeamInk);
-		}
-		button.Pressed += action;
+			MobileUiHelper.HapticLight();
+			action?.Invoke();
+		};
+		UIButtonHelper.AttachBounceEffect(button, 0.94f);
+		return PlaceTeamControl(parent, button, rect, anchor);
+	}
+
+	private static Button TeamPillButton(Control parent, string text, Rect2 rect, Action action, float anchor = 0f, int fontSize = 21)
+	{
+		var button = new Button { Text = text, FocusMode = Control.FocusModeEnum.None };
+		if (OrcishFont != null) button.AddThemeFontOverride("font", OrcishFont);
+		button.AddThemeFontSizeOverride("font_size", fontSize);
+		button.AddThemeColorOverride("font_color", TeamCream);
+		button.AddThemeColorOverride("font_hover_color", Colors.White);
+		button.AddThemeColorOverride("font_pressed_color", new Color(1f, 0.96f, 0.78f, 1f));
+		button.AddThemeColorOverride("font_outline_color", new Color(0.06f, 0.10f, 0.12f, 0.92f));
+		button.AddThemeConstantOverride("outline_size", 3);
+
+		var norm = MakeFlatBox(new Color(0.08f, 0.28f, 0.34f, 0.94f), new Color(0.56f, 0.84f, 0.84f, 0.56f), 2, 14, 8, 4);
+		var pressed = MakeFlatBox(new Color(0.80f, 0.50f, 0.10f, 0.98f), new Color(1f, 0.90f, 0.48f, 1f), 2, 14, 8, 4);
+		ApplyNoHoverStyles(button, norm, pressed);
+		button.Pressed += () =>
+		{
+			MobileUiHelper.HapticLight();
+			action?.Invoke();
+		};
+		UIButtonHelper.AttachBounceEffect(button, 0.94f);
 		return PlaceTeamControl(parent, button, rect, anchor);
 	}
 
 	private void BuildTeamHud()
 	{
-		var mate = TeamPanel(_teamHud, new Rect2(20, 114, 352, 88));
-		_mateAvatar = TeamIcon(mate, new Rect2(10, 10, 68, 68));
+		// Lớp nền vô hình đóng nhanh khay Ping / Sticker khi người chơi chạm ra khoảng trống
+		_teamMenuBackdrop = new Control
+		{
+			Name = "TeamMenuBackdrop",
+			Visible = false,
+			MouseFilter = Control.MouseFilterEnum.Stop
+		};
+		_teamMenuBackdrop.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+		_teamMenuBackdrop.GuiInput += (InputEvent ev) =>
+		{
+			bool pressed = (ev is InputEventMouseButton mb && mb.Pressed && mb.ButtonIndex == MouseButton.Left)
+				|| (ev is InputEventScreenTouch st && st.Pressed);
+			if (!pressed) return;
+			_teamMenuBackdrop.AcceptEvent();
+			CloseTeamMenus();
+		};
+		_teamHud.AddChild(_teamMenuBackdrop);
+
+		// Khung trạng thái Đồng đội đồng bộ phong cách xanh ngọc - viền vàng kim của game
+		var mate = TeamPanel(_teamHud, new Rect2(18, 112, 354, 86), fill: new Color(0.04f, 0.18f, 0.23f, 0.86f));
+		var avFrame = TeamPanel(mate, new Rect2(10, 10, 66, 66), fill: new Color(0.08f, 0.28f, 0.34f, 0.92f), border: new Color(0.95f, 0.80f, 0.38f, 0.92f));
+		_mateAvatar = TeamIcon(avFrame, new Rect2(5, 5, 56, 56));
 		_mateAvatar.Texture = TexAvatar;
-		_mateName = TeamLabel(mate, "Đồng đội", new Rect2(82, 5, 258, 37), 24);
-		_mateCount = TeamLabel(mate, "Quân: –", new Rect2(78, 42, 130, 36), 20);
-		_aiBadge = TeamPanel(mate, new Rect2(208, 42, 136, 38), fill: "ef8024");
-		TeamLabel(_aiBadge, "AI Tiếp Quản", new Rect2(4, 0, 128, 38), 17);
+		_mateName = TeamLabel(mate, "Đồng đội", new Rect2(84, 8, 258, 34), 23, useDisplay: true);
+		_mateName.HorizontalAlignment = HorizontalAlignment.Left;
+		_mateCount = TeamLabel(mate, "Quân: 0/12", new Rect2(84, 44, 134, 32), 20);
+		_mateCount.HorizontalAlignment = HorizontalAlignment.Left;
+		_mateCount.AddThemeColorOverride("font_color", new Color(0.70f, 0.96f, 0.88f, 1f));
+		_aiBadge = TeamPanel(mate, new Rect2(218, 44, 126, 32), fill: new Color(0.84f, 0.44f, 0.08f, 0.96f), border: new Color(1f, 0.88f, 0.46f, 0.95f));
+		TeamLabel(_aiBadge, "AI hỗ trợ", new Rect2(4, 0, 118, 32), 16, useDisplay: true);
 		_aiBadge.Hide();
 
-		_laneBar = PlaceTeamControl(_teamHud, new Control { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore }, new Rect2(20, 212, 352, 64));
-		_topButton = TeamButton(_laneBar, "▲ Làn Trên", new Rect2(0, 0, 172, 64), () => LaneSwitchRequested?.Invoke(0));
-		_bottomButton = TeamButton(_laneBar, "▼ Làn Dưới", new Rect2(180, 0, 172, 64), () => LaneSwitchRequested?.Invoke(1));
-		_topButton.ToggleMode = _bottomButton.ToggleMode = true;
-		_topButton.ButtonGroup = _bottomButton.ButtonGroup = new ButtonGroup();
+		// Thanh chọn mục tiêu theo TÊN NGƯỜI CHƠI (nới kích thước dễ bấm trên điện thoại)
+		_laneBar = PlaceTeamControl(_teamHud, new Control { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore }, new Rect2(18, 206, 412, 202));
+		var laneGroup = new ButtonGroup();
+		_topButton = TeamHexButton(_laneBar, "Công Đối thủ 1", new Rect2(0, 0, 202, 62), () => LaneSwitchRequested?.Invoke(0), normalTex: TexHexGreen, activeTex: TexHexAmber, fontSize: 19);
+		_bottomButton = TeamHexButton(_laneBar, "Công Đối thủ 2", new Rect2(210, 0, 202, 62), () => LaneSwitchRequested?.Invoke(1), normalTex: TexHexGreen, activeTex: TexHexAmber, fontSize: 19);
+		_rescueButton = TeamHexButton(_laneBar, "Chi viện Đồng đội", new Rect2(0, 68, 412, 60), () => LaneSwitchRequested?.Invoke(2), normalTex: TexHexGreen, activeTex: TexHexAmber, fontSize: 21);
+		_huntVipButton = TeamHexButton(_laneBar, "Săn Đoàn VIP", new Rect2(0, 134, 412, 60), () => LaneSwitchRequested?.Invoke(3), normalTex: TexHexAmber, activeTex: TexHexAmber, fontSize: 22);
+		_huntVipButton.Visible = false;
+		_topButton.ToggleMode = _bottomButton.ToggleMode = _rescueButton.ToggleMode = _huntVipButton.ToggleMode = true;
+		_topButton.ButtonGroup = _bottomButton.ButtonGroup = _rescueButton.ButtonGroup = _huntVipButton.ButtonGroup = laneGroup;
+		_topButton.ClipText = _bottomButton.ClipText = _rescueButton.ClipText = _huntVipButton.ClipText = true;
+		_topButton.TextOverrunBehavior = _bottomButton.TextOverrunBehavior = _rescueButton.TextOverrunBehavior = _huntVipButton.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
 
-		TeamButton(_teamHud, "Ping nhanh", new Rect2(-368, 224, 172, 64), () => ToggleTeamMenu(_pingMenu), 1f);
-		TeamButton(_teamHud, "Sticker", new Rect2(-188, 224, 172, 64), () => ToggleTeamMenu(_stickerMenu), 1f);
-		_pingMenu = TeamPanel(_teamHud, new Rect2(-368, 298, 352, 158), 1f);
+		// Hai nút giao tiếp chiến thuật dưới Minimap (nới cao 66px cho thao tác ngón cái thoải mái)
+		TeamHexButton(_teamHud, "Ping nhanh", new Rect2(-344, 220, 166, 66), () => ToggleTeamMenu(_pingMenu), 1f, normalTex: TexHexGreen, activeTex: TexHexAmber, fontSize: 21);
+		TeamHexButton(_teamHud, "Nhãn dán", new Rect2(-172, 220, 156, 66), () => ToggleTeamMenu(_stickerMenu), 1f, normalTex: TexHexGreen, activeTex: TexHexAmber, fontSize: 21);
+
+		// Khay Ping nhanh (MouseFilter = Stop, không chồng lên nút cảnh báo rìa phải)
+		_pingMenu = TeamPanel(_teamHud, new Rect2(-404, 288, 388, 154), 1f, fill: new Color(0.04f, 0.16f, 0.21f, 0.94f), stopInput: true);
 		_pingMenu.Hide();
-		int index = 0;
-		foreach (var ping in PingLabels)
+		_pingOptionButtons.Clear();
+		for (int index = 0; index < PingKeysOrder.Length; index++)
 		{
-			TeamButton(_pingMenu, ping.Value, new Rect2(10 + index % 2 * 170, 10 + index / 2 * 73, 162, 65), () =>
+			string pingKey = PingKeysOrder[index];
+			var pBtn = TeamPillButton(_pingMenu, GetPingLabel(pingKey), new Rect2(12 + index % 2 * 184, 12 + index / 2 * 68, 180, 60), () =>
 			{
-				_pingMenu.Hide();
-				QuickPingRequested?.Invoke(ping.Key);
-			});
-			index++;
+				CloseTeamMenus();
+				QuickPingRequested?.Invoke(pingKey);
+			}, fontSize: 18);
+			pBtn.ClipText = true;
+			pBtn.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+			_pingOptionButtons[pingKey] = pBtn;
 		}
-		_stickerMenu = TeamPanel(_teamHud, new Rect2(-416, 298, 400, 272), 1f);
+
+		// Khay Nhãn dán gọn gàng (cao 212px -> y: 288..500, không đè xuống khu vực nút Nâng cấp)
+		_stickerMenu = TeamPanel(_teamHud, new Rect2(-436, 288, 420, 222), 1f, fill: new Color(0.04f, 0.16f, 0.21f, 0.94f), stopInput: true);
 		_stickerMenu.Hide();
 
-		_pingToast = TeamPanel(_teamHud, new Rect2(-255, 256, 510, 58), 0.5f, "502b1a");
-		_pingSender = TeamLabel(_pingToast, "", new Rect2(12, 0, 230, 58), 23);
-		_pingMessage = TeamLabel(_pingToast, "", new Rect2(242, 0, 256, 58), 27);
+		// Thông báo Ping đồng đội dạng thanh mờ gọn phía dưới EventBanner
+		_pingToast = TeamPanel(_teamHud, new Rect2(-265, 264, 530, 56), 0.5f, fill: new Color(0.05f, 0.18f, 0.23f, 0.90f), border: new Color(0.96f, 0.80f, 0.36f, 0.88f));
+		_pingSender = TeamLabel(_pingToast, "", new Rect2(14, 0, 228, 56), 22, useDisplay: true);
+		_pingMessage = TeamLabel(_pingToast, "", new Rect2(246, 0, 270, 56), 25, useDisplay: true);
 		_pingToast.Hide();
+
+		// Bong bóng hiển thị Nhãn dán 2 phe (tách rõ vùng icon & tên, pivot giữa tâm)
 		for (int i = 0; i < 2; i++)
 		{
-			var bubble = TeamPanel(_teamHud, new Rect2(i == 0 ? 386 : -608, 150, 180, 156), i, i == 0 ? "366772" : "9e4029");
-			bubble.PivotOffset = bubble.Size * 0.5f;
+			Color bFill = i == 0 ? new Color(0.06f, 0.28f, 0.33f, 0.92f) : new Color(0.36f, 0.10f, 0.09f, 0.92f);
+			Color bBorder = i == 0 ? new Color(0.46f, 0.92f, 0.88f, 0.88f) : new Color(1f, 0.54f, 0.44f, 0.88f);
+			var bubble = TeamPanel(_teamHud, new Rect2(i == 0 ? 386 : -608, 152, 184, 164), i, fill: bFill, border: bBorder);
+			bubble.PivotOffset = new Vector2(92f, 82f);
 			bubble.Hide();
 			_bubbles[i] = bubble;
-			_bubbleIcons[i] = TeamIcon(bubble, new Rect2(32, 4, 116, 116));
-			_bubbleNames[i] = TeamLabel(bubble, "", new Rect2(8, 114, 164, 38), 21);
+			_bubbleIcons[i] = TeamIcon(bubble, new Rect2(37, 8, 110, 110));
+			_bubbleNames[i] = TeamLabel(bubble, "", new Rect2(10, 122, 164, 34), 20, useDisplay: true);
 		}
+	}
+
+	private void CloseTeamMenus()
+	{
+		_pingMenu?.Hide();
+		_stickerMenu?.Hide();
+		_teamMenuBackdrop?.Hide();
 	}
 
 	private void ToggleTeamMenu(Panel menu)
 	{
 		bool open = !menu.Visible;
-		_pingMenu.Hide();
-		_stickerMenu.Hide();
+		CloseTeamMenus();
 		if (!open) return;
 		if (menu == _stickerMenu && menu.GetChildCount() == 0) BuildStickerTray();
+		_teamMenuBackdrop?.Show();
 		menu.Show();
+		menu.MoveToFront();
 	}
 
 	private void BuildStickerTray()
 	{
 		var tabs = new ButtonGroup();
 		var pages = new List<Control>();
-		int tabWidth = 384 / Math.Max(1, GameCatalog.StickerPacks.Length);
+		int packCount = Math.Max(1, GameCatalog.StickerPacks.Length);
+		int tabWidth = 396 / packCount;
 		foreach (var pack in GameCatalog.StickerPacks)
 		{
-			var page = PlaceTeamControl(_stickerMenu, new Control { Visible = pages.Count == 0 }, new Rect2(12, 74, 376, 186));
-			var tab = TeamButton(_stickerMenu, pack.Name, new Rect2(12 + pages.Count * tabWidth, 10, tabWidth - 8, 54), () =>
+			var page = PlaceTeamControl(_stickerMenu, new Control { Visible = pages.Count == 0, MouseFilter = Control.MouseFilterEnum.Ignore }, new Rect2(12, 62, 396, 150));
+			var tab = TeamPillButton(_stickerMenu, pack.Name, new Rect2(12 + pages.Count * tabWidth, 10, tabWidth - 8, 44), () =>
 			{
 				foreach (var other in pages) other.Visible = other == page;
-			});
-			tab.AddThemeFontSizeOverride("font_size", 18);
+			}, fontSize: 18);
 			tab.ToggleMode = true;
 			tab.ButtonGroup = tabs;
 			tab.ButtonPressed = page.Visible;
 			pages.Add(page);
+
+			int cols = Math.Max(4, Math.Min(6, (pack.Items.Length + 1) / 2));
+			int cellW = Math.Min(92, (396 - (cols - 1) * 8) / cols);
+			int cellH = 68;
 			int i = 0;
 			foreach (var sticker in pack.Items)
 			{
-				var button = TeamButton(page, "", new Rect2(i % 4 * 96, i / 4 * 96, 88, 88), () =>
+				string sid = sticker.Id;
+				var button = TeamPillButton(page, "", new Rect2(i % cols * (cellW + 8), i / cols * (cellH + 8), cellW, cellH), () =>
 				{
-					_stickerMenu.Hide();
-					QuickStickerRequested?.Invoke(sticker.Id);
-				});
+					CloseTeamMenus();
+					QuickStickerRequested?.Invoke(sid);
+				}, fontSize: 16);
 				button.TooltipText = sticker.Label;
-				TeamIcon(button, new Rect2(5, 5, 78, 78)).Texture = GD.Load<Texture2D>(sticker.TexturePath);
+				TeamIcon(button, new Rect2(6, 4, cellW - 12, cellH - 8)).Texture = GD.Load<Texture2D>(sticker.TexturePath);
 				i++;
 			}
 		}
 	}
 
-	public void Configure2v2Mode(bool is2v2, bool hasDualLanes, int initialLane = 0)
+	public void Configure2v2Mode(bool is2v2, bool hasDualLanes, int initialLane = 0, bool isCrossMap = false)
 	{
+		_is2v2Mode = is2v2 && hasDualLanes;
+		_isCrossMap = isCrossMap;
+		CancelActiveDragDeploy();
 		if (_teamHud == null) return;
 		if (!is2v2 || !hasDualLanes) _minimap?.ResetTeamOverlay();
 		if (is2v2 && _mateName == null) BuildTeamHud();
 		_teamHud.Visible = is2v2;
+		ApplyControlsOpacity(PlayerDataManager.Instance?.BattleControlsOpacity ?? 1.0f);
 		if (_mateName == null) return;
 		_laneBar.Visible = is2v2 && hasDualLanes;
+		if (_rescueButton != null) _rescueButton.Visible = isCrossMap;
+		RefreshTeamTargetLabels();
 		UpdateSelectedLane(initialLane);
-		_pingMenu.Hide();
-		_stickerMenu.Hide();
+		CloseTeamMenus();
 		_pingToast.Hide();
 		_toastTween?.Kill();
 		for (int i = 0; i < _bubbles.Length; i++)
@@ -1861,11 +2353,72 @@ public partial class BattleHud : CanvasLayer
 		}
 	}
 
+	public void Update2v2TargetNames(string enemyPrimaryName, string enemySecondaryName, string teammateName)
+	{
+		string nextE0 = string.IsNullOrWhiteSpace(enemyPrimaryName) ? "Đối thủ 1" : enemyPrimaryName.Trim();
+		string nextE1 = string.IsNullOrWhiteSpace(enemySecondaryName) ? "Đối thủ 2" : enemySecondaryName.Trim();
+		string nextMate = string.IsNullOrWhiteSpace(teammateName) ? "Đồng đội" : teammateName.Trim();
+		if (_targetEnemy0Name == nextE0 && _targetEnemy1Name == nextE1 && _targetTeammateName == nextMate) return;
+		_targetEnemy0Name = nextE0;
+		_targetEnemy1Name = nextE1;
+		_targetTeammateName = nextMate;
+		RefreshTeamTargetLabels();
+	}
+
+	private void RefreshTeamTargetLabels()
+	{
+		if (_topButton != null)
+		{
+			_topButton.Text = _isCrossMap ? $"Công {ShortTargetName(_targetEnemy0Name, 9)}" : "Làn Trên";
+			_topButton.TooltipText = _isCrossMap ? $"Tiến công chợ của {_targetEnemy0Name}" : "Tiến công Làn Trên";
+		}
+		if (_bottomButton != null)
+		{
+			_bottomButton.Text = _isCrossMap ? $"Công {ShortTargetName(_targetEnemy1Name, 9)}" : "Làn Dưới";
+			_bottomButton.TooltipText = _isCrossMap ? $"Tiến công chợ của {_targetEnemy1Name}" : "Tiến công Làn Dưới";
+		}
+		if (_rescueButton != null)
+		{
+			_rescueButton.Visible = _isCrossMap;
+			_rescueButton.Text = $"Chi viện {ShortTargetName(_targetTeammateName, 14)}";
+			_rescueButton.TooltipText = $"Điều quân sang nhánh {_targetTeammateName} để hỗ trợ rồi phản công";
+		}
+		foreach (var kv in _pingOptionButtons)
+		{
+			string lbl = GetPingLabel(kv.Key);
+			if (!string.IsNullOrEmpty(lbl)) kv.Value.Text = lbl;
+		}
+		if (_dragZoneNameLabels[0] != null)
+		{
+			_dragZoneNameLabels[0].Text = _targetTeammateName;
+			_dragZoneActionLabels[0].Text = "CHI VIỆN";
+		}
+		if (_dragZoneNameLabels[1] != null)
+		{
+			_dragZoneNameLabels[1].Text = _isCrossMap ? _targetEnemy0Name : "Làn Trên";
+			_dragZoneActionLabels[1].Text = "TẤN CÔNG";
+		}
+		if (_dragZoneNameLabels[2] != null)
+		{
+			_dragZoneNameLabels[2].Text = _isCrossMap ? _targetEnemy1Name : "Làn Dưới";
+			_dragZoneActionLabels[2].Text = "TẤN CÔNG";
+		}
+		if (_dragZoneNameLabels[3] != null)
+		{
+			_dragZoneNameLabels[3].Text = "Đoàn Khách VIP";
+			_dragZoneActionLabels[3].Text = "CHẶN ĐÁNH";
+		}
+	}
+
 	public void UpdateSelectedLane(int laneIndex)
 	{
 		if (_topButton == null) return;
-		_topButton.ButtonPressed = laneIndex != 1;
-		_bottomButton.ButtonPressed = laneIndex == 1;
+		int maxLane = _isCrossMap ? (_vipCaravanActive ? 3 : 2) : 1;
+		int clamped = Mathf.Clamp(laneIndex, 0, maxLane);
+		_topButton.ButtonPressed = clamped == 0;
+		_bottomButton.ButtonPressed = clamped == 1;
+		if (_rescueButton != null) _rescueButton.ButtonPressed = clamped == 2;
+		if (_huntVipButton != null) _huntVipButton.ButtonPressed = clamped == 3;
 	}
 
 	public void UpdateTeammateStatus(string displayName, int activeUnits, int maxUnits, bool isAiTakeover, string avatarInfo)
@@ -1887,7 +2440,8 @@ public partial class BattleHud : CanvasLayer
 
 	public void ShowTacticalPing(string pingType, string senderName, Vector2 worldPos, int senderSlot)
 	{
-		if (_teamHud?.Visible != true || pingType == null || !PingLabels.TryGetValue(pingType, out var message)) return;
+		string message = GetPingLabel(pingType);
+		if (_teamHud?.Visible != true || string.IsNullOrEmpty(message)) return;
 		_minimap?.ShowTacticalPing(pingType, worldPos);
 		AudioManager.Instance?.PlaySliderPing();
 		_pingSender.Text = string.IsNullOrWhiteSpace(senderName) ? $"Người chơi {senderSlot + 1}" : senderName;
@@ -1911,6 +2465,7 @@ public partial class BattleHud : CanvasLayer
 		_bubbleIcons[side].Texture = GD.Load<Texture2D>(sticker.TexturePath);
 		_bubbleNames[side].Text = string.IsNullOrWhiteSpace(senderName) ? $"Người chơi {senderSlot + 1}" : senderName;
 		_bubbleTweens[side]?.Kill();
+		bubble.PivotOffset = bubble.Size.X > 1f ? bubble.Size * 0.5f : new Vector2(92f, 82f);
 		bubble.Scale = Vector2.One * 0.72f;
 		bubble.Show();
 		var tween = _bubbleTweens[side] = CreateTween();
@@ -1941,7 +2496,7 @@ public partial class BattleHud : CanvasLayer
 		_teamHud.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
 		BuildBottomRightUpgradeAndItems();
 
-		// Lớp hiệu ứng nổi (tờ Tiền Lẻ rơi và bay vào ví góc trên trái)
+		// Lớp hiệu ứng nổi (tờ Tiền Lẻ rơi và bay vào ví góc trên trái + lớp kéo-thả chọn mục tiêu 2v2)
 		_fxLayer = new Control
 		{
 			Name = "HudFxLayer",
@@ -1949,10 +2504,22 @@ public partial class BattleHud : CanvasLayer
 		};
 		_fxLayer.SetAnchorsPreset(Control.LayoutPreset.FullRect);
 		_root.AddChild(_fxLayer);
+		BuildDragDeployOverlay();
 
 		BuildDefenseBranchModal();
 		BuildPauseModal();
 		BuildResultModal();
+		ApplyControlsOpacity(PlayerDataManager.Instance?.BattleControlsOpacity ?? 1.0f);
+	}
+
+	public void ApplyControlsOpacity(float opacity)
+	{
+		float alpha = Mathf.Clamp(opacity, 0.55f, 1.0f);
+		Color mod = new(1f, 1f, 1f, alpha);
+		if (IsInstanceValid(_radishTray)) _radishTray.Modulate = mod;
+		if (IsInstanceValid(_characterDock)) _characterDock.Modulate = mod;
+		if (IsInstanceValid(_bottomRightDock)) _bottomRightDock.Modulate = mod;
+		if (IsInstanceValid(_laneBar)) _laneBar.Modulate = mod;
 	}
 
 	private void BuildTopLeftCashCounter()
@@ -2010,11 +2577,11 @@ public partial class BattleHud : CanvasLayer
 		hbox.SetAnchorsPreset(Control.LayoutPreset.TopWide);
 		hbox.AnchorLeft = 0.5f;
 		hbox.AnchorRight = 0.5f;
-		hbox.OffsetLeft = -496f;
-		hbox.OffsetRight = 472f;
+		hbox.OffsetLeft = -504f;
+		hbox.OffsetRight = 428f;
 		hbox.OffsetTop = 8f;
 		hbox.OffsetBottom = 148f;
-		hbox.AddThemeConstantOverride("separation", 16);
+		hbox.AddThemeConstantOverride("separation", 14);
 		_root.AddChild(hbox);
 
 		// Cánh trái: Chợ Ta (Xanh) lớn rõ trong khung tre rỗng
@@ -2027,12 +2594,19 @@ public partial class BattleHud : CanvasLayer
 		allyCol.AddThemeConstantOverride("separation", 4);
 		hbox.AddChild(allyCol);
 
+		var allyTopPill = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+		allyTopPill.AddThemeStyleboxOverride("panel", MakeFlatBox(
+			new Color(0.02f, 0.11f, 0.15f, 0.68f),
+			new Color(0.42f, 0.80f, 0.96f, 0.34f),
+			1, 10, 10, 2));
+		allyCol.AddChild(allyTopPill);
+
 		var allyTop = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-		allyCol.AddChild(allyTop);
-		_allyBaseTitleLabel = MakeLabel("Chợ Ta · Lv1", new Color(0.54f, 0.90f, 1f, 1f), 29, outline: 4);
+		allyTopPill.AddChild(allyTop);
+		_allyBaseTitleLabel = MakeLabel("Chợ Ta · Lv1", new Color(0.54f, 0.90f, 1f, 1f), 29, outline: 5);
 		_allyBaseTitleLabel.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
 		allyTop.AddChild(_allyBaseTitleLabel);
-		_allyHpText = MakeLabel("1500/1500", Colors.White, 27, outline: 4);
+		_allyHpText = MakeLabel("1500/1500", Colors.White, 27, outline: 5);
 		allyTop.AddChild(_allyHpText);
 
 		(Control allyBarWrap, ProgressBar allyBar) = MakeFramedHpBar(new Color(0.16f, 0.68f, 0.98f, 1f), fillEndToBegin: false);
@@ -2040,6 +2614,13 @@ public partial class BattleHud : CanvasLayer
 		_allyHpBar = allyBar;
 		AttachBaseSnapTap(allyBarWrap, isAlly: true);
 		allyCol.AddChild(allyBarWrap);
+
+		_allyGatePill = new PanelContainer { Visible = false, SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin, MouseFilter = Control.MouseFilterEnum.Ignore };
+		_allyGatePill.AddThemeStyleboxOverride("panel", MakeFlatBox(new Color(0.03f, 0.14f, 0.20f, 0.78f), new Color(0.42f, 0.80f, 0.96f, 0.45f), 1, 10, 10, 2));
+		_allyGateStatusLabel = MakeLabel("", new Color(0.88f, 0.96f, 1f, 1f), 17, outline: 3);
+		_allyGateStatusLabel.Visible = false;
+		_allyGatePill.AddChild(_allyGateStatusLabel);
+		allyCol.AddChild(_allyGatePill);
 
 		// Trung tâm: Bảng gỗ đồng hồ lớn (204x104) + dòng trạng thái Cờ Giữa tách thoáng bên dưới
 		var centerCol = new VBoxContainer
@@ -2089,9 +2670,31 @@ public partial class BattleHud : CanvasLayer
 		_phaseTagLabel.Visible = false;
 		clockRow.AddChild(_phaseTagLabel);
 
-		_midControlLabel = MakeLabel("Cờ Giữa", new Color(1f, 0.92f, 0.56f, 1f), 25, outline: 4);
+		// Nhãn Cờ Giữa / Đếm ngược VIP đặt tách RIÊNG bên dưới đồng hồ (căn giữa độc lập) -> không bao giờ đẩy lệch 2 thanh máu!
+		var midWrap = new CenterContainer
+		{
+			Name = "TopCenterMidStatus",
+			MouseFilter = Control.MouseFilterEnum.Ignore
+		};
+		midWrap.SetAnchorsPreset(Control.LayoutPreset.TopWide);
+		midWrap.AnchorLeft = 0.5f;
+		midWrap.AnchorRight = 0.5f;
+		midWrap.OffsetLeft = -260f;
+		midWrap.OffsetRight = 184f;
+		midWrap.OffsetTop = 114f;
+		midWrap.OffsetBottom = 154f;
+		_root.AddChild(midWrap);
+
+		_midControlPill = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+		_midControlPill.AddThemeStyleboxOverride("panel", MakeFlatBox(
+			new Color(0.03f, 0.13f, 0.17f, 0.72f),
+			new Color(0.95f, 0.80f, 0.36f, 0.48f),
+			1, 14, 14, 3));
+		midWrap.AddChild(_midControlPill);
+
+		_midControlLabel = MakeLabel("Cờ Giữa", new Color(1f, 0.92f, 0.56f, 1f), 21, outline: 4);
 		_midControlLabel.HorizontalAlignment = HorizontalAlignment.Center;
-		centerCol.AddChild(_midControlLabel);
+		_midControlPill.AddChild(_midControlLabel);
 
 		// Cánh phải: Chợ Địch (Đỏ) lớn rõ trong khung tre rỗng
 		var enemyCol = new VBoxContainer
@@ -2103,11 +2706,18 @@ public partial class BattleHud : CanvasLayer
 		enemyCol.AddThemeConstantOverride("separation", 4);
 		hbox.AddChild(enemyCol);
 
+		var enemyTopPill = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+		enemyTopPill.AddThemeStyleboxOverride("panel", MakeFlatBox(
+			new Color(0.16f, 0.04f, 0.05f, 0.68f),
+			new Color(1f, 0.50f, 0.46f, 0.34f),
+			1, 10, 10, 2));
+		enemyCol.AddChild(enemyTopPill);
+
 		var enemyTop = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-		enemyCol.AddChild(enemyTop);
-		_enemyHpText = MakeLabel("1500/1500", Colors.White, 27, outline: 4);
+		enemyTopPill.AddChild(enemyTop);
+		_enemyHpText = MakeLabel("1500/1500", Colors.White, 27, outline: 5);
 		enemyTop.AddChild(_enemyHpText);
-		_enemyBaseTitleLabel = MakeLabel("Chợ Địch · Lv1", new Color(1f, 0.48f, 0.44f, 1f), 29, outline: 4);
+		_enemyBaseTitleLabel = MakeLabel("Chợ Địch · Lv1", new Color(1f, 0.48f, 0.44f, 1f), 29, outline: 5);
 		_enemyBaseTitleLabel.HorizontalAlignment = HorizontalAlignment.Right;
 		_enemyBaseTitleLabel.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
 		enemyTop.AddChild(_enemyBaseTitleLabel);
@@ -2116,6 +2726,14 @@ public partial class BattleHud : CanvasLayer
 		_enemyHpBar = enemyBar;
 		AttachBaseSnapTap(enemyBarWrap, isAlly: false);
 		enemyCol.AddChild(enemyBarWrap);
+
+		_enemyGatePill = new PanelContainer { Visible = false, SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd, MouseFilter = Control.MouseFilterEnum.Ignore };
+		_enemyGatePill.AddThemeStyleboxOverride("panel", MakeFlatBox(new Color(0.20f, 0.05f, 0.05f, 0.78f), new Color(1f, 0.56f, 0.48f, 0.45f), 1, 10, 10, 2));
+		_enemyGateStatusLabel = MakeLabel("", new Color(1f, 0.88f, 0.86f, 1f), 17, outline: 3);
+		_enemyGateStatusLabel.HorizontalAlignment = HorizontalAlignment.Right;
+		_enemyGateStatusLabel.Visible = false;
+		_enemyGatePill.AddChild(_enemyGateStatusLabel);
+		enemyCol.AddChild(_enemyGatePill);
 	}
 
 	private void AttachBaseSnapTap(Control barWrap, bool isAlly)
@@ -2205,11 +2823,30 @@ public partial class BattleHud : CanvasLayer
 		};
 		mapBambooFrame.SetAnchorsPreset(Control.LayoutPreset.FullRect);
 		mapWrapper.AddChild(mapBambooFrame);
+
+		// Chỉ báo Ping mạng (ms) siêu gọn góc trên trái Minimap — chỉ hiện trong PvP trực tuyến
+		_pingBadgePill = new PanelContainer
+		{
+			Name = "PingBadgePill",
+			Visible = false,
+			MouseFilter = Control.MouseFilterEnum.Ignore
+		};
+		_pingBadgePill.SetAnchorsPreset(Control.LayoutPreset.TopLeft);
+		_pingBadgePill.OffsetLeft = 14f;
+		_pingBadgePill.OffsetTop = 12f;
+		_pingBadgePill.AddThemeStyleboxOverride("panel", MakeFlatBox(
+			new Color(0.02f, 0.10f, 0.14f, 0.78f),
+			new Color(0.46f, 0.84f, 0.80f, 0.40f),
+			1, 8, 8, 2));
+		mapWrapper.AddChild(_pingBadgePill);
+
+		_pingBadgeLabel = MakeLabel("-- ms", new Color(0.44f, 0.98f, 0.62f, 1f), 15, outline: 3);
+		_pingBadgePill.AddChild(_pingBadgeLabel);
 	}
 
 	private void BuildEventBannerAndBuffs()
 	{
-		// Bảng gỗ thông báo giữa trận dùng banner_announcement_plaque.png (tỉ lệ 620x104 chuẩn mượt)
+		// Bảng gỗ thông báo giữa trận dùng banner_announcement_plaque.png (căn đồng trục -38f cùng Đồng hồ & pill trạng thái, tách khỏi đáy pill 154px)
 		_eventBanner = new Control
 		{
 			Name = "EventBanner",
@@ -2219,11 +2856,37 @@ public partial class BattleHud : CanvasLayer
 		_eventBanner.SetAnchorsPreset(Control.LayoutPreset.TopWide);
 		_eventBanner.AnchorLeft = 0.5f;
 		_eventBanner.AnchorRight = 0.5f;
-		_eventBanner.OffsetLeft = -330f;
-		_eventBanner.OffsetRight = 330f;
-		_eventBanner.OffsetTop = 144f;
-		_eventBanner.OffsetBottom = 248f;
+		_eventBanner.OffsetLeft = -368f;
+		_eventBanner.OffsetRight = 292f;
+		_eventBanner.OffsetTop = 160f;
+		_eventBanner.OffsetBottom = 256f;
 		_root.AddChild(_eventBanner);
+
+		// Thanh cảnh báo tự kết nối lại khi chính máy người chơi rớt mạng giữa trận PvP
+		_reconnectBanner = new PanelContainer
+		{
+			Name = "LocalReconnectBanner",
+			Visible = false,
+			ZIndex = 20,
+			MouseFilter = Control.MouseFilterEnum.Ignore
+		};
+		_reconnectBanner.SetAnchorsPreset(Control.LayoutPreset.TopWide);
+		_reconnectBanner.AnchorLeft = 0.5f;
+		_reconnectBanner.AnchorRight = 0.5f;
+		_reconnectBanner.OffsetLeft = -348f;
+		_reconnectBanner.OffsetRight = 272f;
+		_reconnectBanner.OffsetTop = 160f;
+		_reconnectBanner.OffsetBottom = 212f;
+		_reconnectBanner.AddThemeStyleboxOverride("panel", MakeFlatBox(
+			new Color(0.32f, 0.07f, 0.06f, 0.94f),
+			new Color(1f, 0.78f, 0.34f, 0.92f),
+			2, 16, 18, 6));
+		_root.AddChild(_reconnectBanner);
+
+		_reconnectLabel = MakeLabel("Mất kết nối mạng — đang tự kết nối lại trận đấu...", new Color(1f, 0.94f, 0.80f, 1f), 22, outline: 4);
+		_reconnectLabel.HorizontalAlignment = HorizontalAlignment.Center;
+		_reconnectLabel.VerticalAlignment = VerticalAlignment.Center;
+		_reconnectBanner.AddChild(_reconnectLabel);
 
 		var bannerBg = new TextureRect
 		{
@@ -2278,6 +2941,7 @@ public partial class BattleHud : CanvasLayer
 		hbox.OffsetTop = -182f;
 		hbox.OffsetBottom = -14f;
 		hbox.AddThemeConstantOverride("separation", 12);
+		_radishTray = hbox;
 		_root.AddChild(hbox);
 
 		(_redCardRoot, _redProgressFill, _redCountLabel, _redTimerLabel) = CreateRadishProducerCard(TexRadishRed);
@@ -2372,11 +3036,12 @@ public partial class BattleHud : CanvasLayer
 		row.SetAnchorsPreset(Control.LayoutPreset.BottomWide);
 		row.AnchorLeft = 0.5f;
 		row.AnchorRight = 0.5f;
-		row.OffsetLeft = -510f;
-		row.OffsetRight = 410f;
+		row.OffsetLeft = -526f;
+		row.OffsetRight = 394f;
 		row.OffsetTop = -190f;
 		row.OffsetBottom = -14f;
 		row.AddThemeConstantOverride("separation", 10);
+		_characterDock = row;
 		_root.AddChild(row);
 
 		for (int i = 0; i < _charSlots.Length; i++)
@@ -2416,11 +3081,12 @@ public partial class BattleHud : CanvasLayer
 			hotkey.OffsetTop = 17f;
 			body.AddChild(hotkey);
 
-			var nameLbl = MakeLabel("", Colors.White, 23, outline: 4);
+			var nameLbl = MakeLabel("", Colors.White, 21, outline: 4);
 			nameLbl.HorizontalAlignment = HorizontalAlignment.Center;
 			nameLbl.ClipText = true;
+			nameLbl.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
 			nameLbl.SetAnchorsPreset(Control.LayoutPreset.TopWide);
-			nameLbl.OffsetLeft = isMobile ? 12f : 28f;
+			nameLbl.OffsetLeft = isMobile ? 12f : 34f;
 			nameLbl.OffsetRight = -12f;
 			nameLbl.OffsetTop = 15f;
 			nameLbl.OffsetBottom = 46f;
@@ -2466,10 +3132,10 @@ public partial class BattleHud : CanvasLayer
 				MouseFilter = Control.MouseFilterEnum.Ignore
 			};
 			costRow.SetAnchorsPreset(Control.LayoutPreset.BottomWide);
-			costRow.OffsetLeft = 34f;
-			costRow.OffsetRight = -34f;
-			costRow.OffsetTop = -35f;
-			costRow.OffsetBottom = -5f;
+			costRow.OffsetLeft = 20f;
+			costRow.OffsetRight = -20f;
+			costRow.OffsetTop = -36f;
+			costRow.OffsetBottom = -6f;
 			costRow.AddThemeConstantOverride("separation", 4);
 			body.AddChild(costRow);
 
@@ -2480,8 +3146,17 @@ public partial class BattleHud : CanvasLayer
 			cdLabel.SetAnchorsPreset(Control.LayoutPreset.FullRect);
 			body.AddChild(cdLabel);
 
+			btn.ButtonDown += () =>
+			{
+				BeginDragDeployTrack(slotIndex);
+			};
 			btn.Pressed += () =>
 			{
+				if (_suppressNextSlotPress == slotIndex)
+				{
+					_suppressNextSlotPress = -1;
+					return;
+				}
 				MobileUiHelper.HapticLight();
 				CharacterSlotPressed?.Invoke(slotIndex);
 			};
@@ -2645,6 +3320,7 @@ public partial class BattleHud : CanvasLayer
 		rightCol.OffsetTop = -278f;
 		rightCol.OffsetBottom = -14f;
 		rightCol.AddThemeConstantOverride("separation", 10);
+		_bottomRightDock = rightCol;
 		_root.AddChild(rightCol);
 
 		// Nút Nâng cấp cùng họ nút lục giác viền vàng với 2 tab trong khay (đồng bộ hình ảnh)
@@ -2695,17 +3371,17 @@ public partial class BattleHud : CanvasLayer
 		AudioManager.SuppressAutoClick(_upgradeToggleBtn);
 		rightCol.AddChild(_upgradeToggleBtn);
 
-		// 3 huy chương Vật phẩm phóng lớn (148x148) đứng thoáng trực tiếp
-		var itemRow = new HBoxContainer
+		// 3-4 huy chương Vật phẩm thẳng hàng đáy (tự co gọn chuẩn khi mang đủ 4 món)
+		_itemRow = new HBoxContainer
 		{
 			Name = "ItemRow",
 			Alignment = BoxContainer.AlignmentMode.End,
 			MouseFilter = Control.MouseFilterEnum.Ignore
 		};
-		itemRow.AddThemeConstantOverride("separation", 10);
-		rightCol.AddChild(itemRow);
+		_itemRow.AddThemeConstantOverride("separation", 10);
+		rightCol.AddChild(_itemRow);
 
-		string[] hotkeys = { "Q", "W", "E" };
+		string[] hotkeys = { "Q", "W", "E", "R" };
 		for (int i = 0; i < _itemSlots.Length; i++)
 		{
 			int idx = i;
@@ -2714,6 +3390,7 @@ public partial class BattleHud : CanvasLayer
 				Name = $"ItemSlot{i}",
 				CustomMinimumSize = new Vector2(148, 148),
 				FocusMode = Control.FocusModeEnum.None,
+				Visible = i < 3,
 				TooltipText = $"Dùng vật phẩm ô {i + 1} (phím {hotkeys[i]})"
 			};
 
@@ -2759,19 +3436,33 @@ public partial class BattleHud : CanvasLayer
 			cdOverlay.OffsetBottom = 43f;
 			body.AddChild(cdOverlay);
 
-			var usesLbl = MakeLabel("2/2", new Color(0.76f, 0.98f, 0.80f, 0.98f), 20, outline: 4);
-			usesLbl.SetAnchorsPreset(Control.LayoutPreset.TopLeft);
-			usesLbl.OffsetLeft = 4f;
-			usesLbl.OffsetTop = 0f;
-			body.AddChild(usesLbl);
+			var usesPill = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+			usesPill.AddThemeStyleboxOverride("panel", MakeFlatBox(
+				new Color(0.03f, 0.14f, 0.17f, 0.84f),
+				new Color(0.46f, 0.90f, 0.64f, 0.58f),
+				1, 8, 7, 1));
+			usesPill.SetAnchorsPreset(Control.LayoutPreset.TopLeft);
+			usesPill.OffsetLeft = 0f;
+			usesPill.OffsetTop = -6f;
+			body.AddChild(usesPill);
 
-			var qtyLbl = MakeLabel("x3", Colors.White, 25, outline: 5);
-			qtyLbl.HorizontalAlignment = HorizontalAlignment.Right;
-			qtyLbl.SetAnchorsPreset(Control.LayoutPreset.TopRight);
-			qtyLbl.OffsetLeft = -66f;
-			qtyLbl.OffsetRight = -4f;
-			qtyLbl.OffsetTop = -2f;
-			body.AddChild(qtyLbl);
+			var usesLbl = MakeLabel("2/2", new Color(0.76f, 0.98f, 0.80f, 0.98f), 16, outline: 3);
+			usesPill.AddChild(usesLbl);
+
+			var qtyPill = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore, GrowHorizontal = Control.GrowDirection.Begin };
+			qtyPill.AddThemeStyleboxOverride("panel", MakeFlatBox(
+				new Color(0.18f, 0.10f, 0.03f, 0.86f),
+				new Color(1f, 0.84f, 0.34f, 0.66f),
+				1, 8, 7, 1));
+			qtyPill.SetAnchorsPreset(Control.LayoutPreset.TopRight);
+			qtyPill.OffsetLeft = -48f;
+			qtyPill.OffsetRight = 0f;
+			qtyPill.OffsetTop = -8f;
+			body.AddChild(qtyPill);
+
+			var qtyLbl = MakeLabel("x3", Colors.White, 19, outline: 4);
+			qtyLbl.HorizontalAlignment = HorizontalAlignment.Center;
+			qtyPill.AddChild(qtyLbl);
 
 			var nameLbl = MakeLabel("Trống", Colors.White, 20, outline: 4);
 			nameLbl.HorizontalAlignment = HorizontalAlignment.Center;
@@ -2796,18 +3487,21 @@ public partial class BattleHud : CanvasLayer
 
 			btn.Pressed += () =>
 			{
+				if (MobileUiHelper.WasHoldTooltipTriggeredRecently()) return;
 				MobileUiHelper.HapticLight();
 				ItemSlotPressed?.Invoke(idx);
 			};
 			UIButtonHelper.AttachBounceEffect(btn, 0.94f);
 			ApplyItemSlotStyle(btn);
-			itemRow.AddChild(btn);
+			_itemRow.AddChild(btn);
 
 			_itemSlots[i] = new ItemSlotWidgets
 			{
 				RootBtn = btn,
 				IconRect = iconRect,
+				QtyPill = qtyPill,
 				QtyLabel = qtyLbl,
+				UsesPill = usesPill,
 				UsesLabel = usesLbl,
 				NameLabel = nameLbl,
 				CooldownOverlay = cdOverlay,
@@ -2877,8 +3571,8 @@ public partial class BattleHud : CanvasLayer
 		_rightEdgeAlertBtn.SetAnchorsPreset(Control.LayoutPreset.CenterRight);
 		_rightEdgeAlertBtn.OffsetLeft = -306f;
 		_rightEdgeAlertBtn.OffsetRight = -18f;
-		_rightEdgeAlertBtn.OffsetTop = -48f;
-		_rightEdgeAlertBtn.OffsetBottom = 18f;
+		_rightEdgeAlertBtn.OffsetTop = -18f;
+		_rightEdgeAlertBtn.OffsetBottom = 48f;
 		ApplyEdgeAlertStyle(_rightEdgeAlertBtn, urgent: false);
 		_rightEdgeAlertBtn.Pressed += () =>
 		{
@@ -2931,16 +3625,16 @@ public partial class BattleHud : CanvasLayer
 			MouseFilter = Control.MouseFilterEnum.Ignore
 		};
 		vbox.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-		vbox.OffsetLeft = 36f;
-		vbox.OffsetRight = -36f;
-		vbox.OffsetTop = 26f;
-		vbox.OffsetBottom = -84f;
-		vbox.AddThemeConstantOverride("separation", 5);
+		vbox.OffsetLeft = 44f;
+		vbox.OffsetRight = -44f;
+		vbox.OffsetTop = 28f;
+		vbox.OffsetBottom = -86f;
+		vbox.AddThemeConstantOverride("separation", 4);
 		btn.AddChild(vbox);
 
 		var iconRect = new TextureRect
 		{
-			CustomMinimumSize = new Vector2(92, 92),
+			CustomMinimumSize = new Vector2(86, 86),
 			SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter,
 			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
 			StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
@@ -2948,16 +3642,20 @@ public partial class BattleHud : CanvasLayer
 		};
 		vbox.AddChild(iconRect);
 
-		var titleLbl = MakeLabel("Nâng cấp", new Color(0.24f, 0.10f, 0.02f, 1f), 30, outline: 0);
+		var titleLbl = MakeLabel("Nâng cấp", new Color(0.24f, 0.10f, 0.02f, 1f), 26, outline: 0);
 		titleLbl.HorizontalAlignment = HorizontalAlignment.Center;
+		titleLbl.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+		titleLbl.AutowrapMode = TextServer.AutowrapMode.WordSmart;
 		vbox.AddChild(titleLbl);
 
-		var levelLbl = MakeLabel("Lv 0/4", new Color(0.12f, 0.48f, 0.22f, 1f), 25, outline: 0, useBodyFont: true);
+		var levelLbl = MakeLabel("Lv 0/4", new Color(0.12f, 0.48f, 0.22f, 1f), 22, outline: 0, useBodyFont: true);
 		levelLbl.HorizontalAlignment = HorizontalAlignment.Center;
+		levelLbl.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
 		vbox.AddChild(levelLbl);
 
-		var effectLbl = MakeLabel("+16% tốc sinh", new Color(0.32f, 0.18f, 0.08f, 0.98f), 23, outline: 0, useBodyFont: true);
+		var effectLbl = MakeLabel("+16% tốc sinh", new Color(0.32f, 0.18f, 0.08f, 0.98f), 20, outline: 0, useBodyFont: true);
 		effectLbl.HorizontalAlignment = HorizontalAlignment.Center;
+		effectLbl.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
 		effectLbl.AutowrapMode = TextServer.AutowrapMode.WordSmart;
 		vbox.AddChild(effectLbl);
 
@@ -3115,10 +3813,10 @@ public partial class BattleHud : CanvasLayer
 
 	private Button CreateDefenseBranchChoiceCard(MarketDefenseBranchChoiceView choice, int unlockCost)
 	{
-		// Giữ đúng tỉ lệ của frame_upgrade_card.png (~0.93:1) để viền tre vàng và khe giá gỗ nâu sắc nét hoàn hảo
+		// Giữ đúng tỉ lệ của frame_upgrade_card.png (~0.93:1) với vùng nội dung lọt gọn hoàn toàn trong khung giấy kem bên trong viền tre
 		var btn = new Button
 		{
-			CustomMinimumSize = new Vector2(386, 416),
+			CustomMinimumSize = new Vector2(404, 434),
 			ClipContents = true,
 			FocusMode = Control.FocusModeEnum.None
 		};
@@ -3126,21 +3824,21 @@ public partial class BattleHud : CanvasLayer
 		StyleBox pressed = MakeTexBox(TexUpgradeCardFrame, modulate: new Color(0.90f, 0.88f, 0.84f, 1f));
 		ApplyNoHoverStyles(btn, norm, pressed);
 
-		// Vùng giấy kem bên trong thẻ (Y = 10.2%..78.1% của 416px -> 42..325)
+		// Vùng giấy kem an toàn bên trong 2 thân tre vàng (lề trái/phải 50px tránh tuyệt đối chữ chạm viền tre)
 		var vbox = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
 		vbox.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-		vbox.OffsetLeft = 36f;
-		vbox.OffsetRight = -36f;
-		vbox.OffsetTop = 42f;
-		vbox.OffsetBottom = -91f;
+		vbox.OffsetLeft = 50f;
+		vbox.OffsetRight = -50f;
+		vbox.OffsetTop = 44f;
+		vbox.OffsetBottom = -96f;
 		vbox.Alignment = BoxContainer.AlignmentMode.Center;
-		vbox.AddThemeConstantOverride("separation", 6);
+		vbox.AddThemeConstantOverride("separation", 5);
 		btn.AddChild(vbox);
 
 		var icon = new TextureRect
 		{
 			Texture = LoadCachedTex(choice.IconPath),
-			CustomMinimumSize = new Vector2(104, 104),
+			CustomMinimumSize = new Vector2(82, 82),
 			SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter,
 			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
 			StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
@@ -3148,27 +3846,16 @@ public partial class BattleHud : CanvasLayer
 		};
 		vbox.AddChild(icon);
 
-		var nameLbl = MakeLabel(choice.Title, new Color(0.24f, 0.10f, 0.02f, 1f), 28, outline: 0);
+		var nameLbl = MakeLabel(choice.Title, new Color(0.24f, 0.10f, 0.02f, 1f), 25, outline: 0);
 		nameLbl.HorizontalAlignment = HorizontalAlignment.Center;
+		nameLbl.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
 		vbox.AddChild(nameLbl);
-
-		// Hàng nhãn vai trò + số bậc nâng cấp không đối xứng (3 bậc / 4 bậc / 5 bậc)
-		var badgeRow = new HBoxContainer
-		{
-			Alignment = BoxContainer.AlignmentMode.Center,
-			MouseFilter = Control.MouseFilterEnum.Ignore
-		};
-		badgeRow.AddThemeConstantOverride("separation", 8);
-		vbox.AddChild(badgeRow);
-
-		var roleLbl = MakeLabel(choice.RoleBadge, choice.AccentColor.Darkened(0.20f), 19, outline: 0);
-		roleLbl.VerticalAlignment = VerticalAlignment.Center;
-		badgeRow.AddChild(roleLbl);
 
 		if (!string.IsNullOrEmpty(choice.TierDepthBadge))
 		{
 			var tierPill = new PanelContainer
 			{
+				SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter,
 				MouseFilter = Control.MouseFilterEnum.Ignore
 			};
 			tierPill.AddThemeStyleboxOverride("panel", MakeFlatBox(
@@ -3178,40 +3865,51 @@ public partial class BattleHud : CanvasLayer
 				radius: 10,
 				padH: 10,
 				padV: 2));
-			var tierLbl = MakeLabel(choice.TierDepthBadge, new Color(1f, 0.97f, 0.88f, 1f), 17, outline: 2);
+			var tierLbl = MakeLabel(choice.TierDepthBadge, new Color(1f, 0.97f, 0.88f, 1f), 15, outline: 2);
 			tierPill.AddChild(tierLbl);
-			badgeRow.AddChild(tierPill);
+			vbox.AddChild(tierPill);
 		}
 
-		var tier1Lbl = MakeLabel(choice.Tier1Summary, new Color(0.30f, 0.16f, 0.07f, 0.96f), 18, outline: 0);
+		var roleLbl = MakeLabel(choice.RoleBadge, choice.AccentColor.Darkened(0.22f), 17, outline: 0);
+		roleLbl.HorizontalAlignment = HorizontalAlignment.Center;
+		roleLbl.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+		roleLbl.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+		vbox.AddChild(roleLbl);
+
+		var tier1Lbl = MakeLabel(choice.Tier1Summary, new Color(0.30f, 0.16f, 0.07f, 0.96f), 16, outline: 0, useBodyFont: true);
 		tier1Lbl.HorizontalAlignment = HorizontalAlignment.Center;
+		tier1Lbl.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
 		tier1Lbl.AutowrapMode = TextServer.AutowrapMode.WordSmart;
 		vbox.AddChild(tier1Lbl);
 
-		var maxLbl = MakeLabel(choice.MaxTierSummary, choice.AccentColor.Darkened(0.24f), 18, outline: 0);
+		var maxLbl = MakeLabel(choice.MaxTierSummary, choice.AccentColor.Darkened(0.24f), 15, outline: 0, useBodyFont: true);
 		maxLbl.HorizontalAlignment = HorizontalAlignment.Center;
+		maxLbl.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
 		maxLbl.AutowrapMode = TextServer.AutowrapMode.WordSmart;
 		vbox.AddChild(maxLbl);
 
-		// Giá 80 + icon Tiền Lẻ nằm khít trong khe gỗ nâu tối vẽ sẵn dưới đáy frame_upgrade_card.png (Y = 79.2%..91.3%)
+		// Giá 80 + icon Tiền Lẻ nằm khít trong khe gỗ nâu tối vẽ sẵn dưới đáy frame_upgrade_card.png
 		var priceRow = new HBoxContainer
 		{
 			Alignment = BoxContainer.AlignmentMode.Center,
 			MouseFilter = Control.MouseFilterEnum.Ignore
 		};
-		priceRow.SetAnchorsPreset(Control.LayoutPreset.BottomWide);
-		priceRow.OffsetLeft = 56f;
-		priceRow.OffsetRight = -56f;
-		priceRow.OffsetTop = -86f;
-		priceRow.OffsetBottom = -36f;
+		priceRow.AnchorLeft = 0.16f;
+		priceRow.AnchorRight = 0.84f;
+		priceRow.AnchorTop = 0.804f;
+		priceRow.AnchorBottom = 0.904f;
+		priceRow.OffsetLeft = 0f;
+		priceRow.OffsetRight = 0f;
+		priceRow.OffsetTop = 0f;
+		priceRow.OffsetBottom = 0f;
 		priceRow.AddThemeConstantOverride("separation", 8);
 		btn.AddChild(priceRow);
 
-		priceRow.AddChild(MakeLabel(unlockCost.ToString("N0"), new Color(1f, 0.94f, 0.64f, 1f), 29, outline: 3));
+		priceRow.AddChild(MakeLabel(unlockCost.ToString("N0"), new Color(1f, 0.94f, 0.64f, 1f), 28, outline: 3));
 		priceRow.AddChild(new TextureRect
 		{
 			Texture = TexCashTienLe,
-			CustomMinimumSize = new Vector2(34, 34),
+			CustomMinimumSize = new Vector2(32, 32),
 			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
 			StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
 			MouseFilter = Control.MouseFilterEnum.Ignore
@@ -3261,7 +3959,7 @@ public partial class BattleHud : CanvasLayer
 		// Khung Cài đặt trong trận rộng thoáng giữ tỉ lệ chuẩn popup_modal_frame.png (976x668)
 		var modalWrap = new Control
 		{
-			CustomMinimumSize = new Vector2(940, 646),
+			CustomMinimumSize = new Vector2(940, 668),
 			MouseFilter = Control.MouseFilterEnum.Stop
 		};
 		center.AddChild(modalWrap);
@@ -3314,9 +4012,9 @@ public partial class BattleHud : CanvasLayer
 		col.SetAnchorsPreset(Control.LayoutPreset.FullRect);
 		col.OffsetLeft = 104f;
 		col.OffsetRight = -104f;
-		col.OffsetTop = 136f;
-		col.OffsetBottom = -74f;
-		col.AddThemeConstantOverride("separation", 22);
+		col.OffsetTop = 122f;
+		col.OffsetBottom = -62f;
+		col.AddThemeConstantOverride("separation", 12);
 		modalWrap.AddChild(col);
 
 		// 1) Nhạc nền (slider + % + công tắc tắt/bật)
@@ -3420,6 +4118,44 @@ public partial class BattleHud : CanvasLayer
 			SetPauseSwitchVisual(_pauseHapticSwitch, MobileUiHelper.HapticsEnabled, animate: true);
 		});
 
+		// 4) Thế đánh khi ghim mục tiêu (Đánh dọc đường / Thông minh / Đâm thẳng)
+		var pinModeRow = MakePauseSettingRow("Thế đánh mục tiêu", col, labelWidth: 268f, separation: 16);
+		pinModeRow.AddChild(new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore });
+		_pausePinModeBtn = new Button
+		{
+			Text = "Thông minh",
+			CustomMinimumSize = new Vector2(264, 50),
+			SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+			FocusMode = Control.FocusModeEnum.None,
+			MouseDefaultCursorShape = Control.CursorShape.PointingHand
+		};
+		if (OrcishFont != null) _pausePinModeBtn.AddThemeFontOverride("font", OrcishFont);
+		_pausePinModeBtn.AddThemeFontSizeOverride("font_size", 24);
+		_pausePinModeBtn.AddThemeColorOverride("font_color", Colors.White);
+		_pausePinModeBtn.AddThemeColorOverride("font_outline_color", new Color(0.10f, 0.05f, 0.02f, 0.92f));
+		_pausePinModeBtn.AddThemeConstantOverride("outline_size", 3);
+		_pausePinModeBtn.Pressed += () =>
+		{
+			MobileUiHelper.HapticLight();
+			var data = PlayerDataManager.Instance;
+			int cur = data?.PinTargetBehaviorMode ?? 1;
+			int next = (cur + 1) % 3;
+			data?.SetPinTargetBehaviorMode(next);
+			UpdatePausePinModeVisual(next);
+		};
+		UIButtonHelper.AttachBounceEffect(_pausePinModeBtn, 0.94f);
+		pinModeRow.AddChild(_pausePinModeBtn);
+
+		// 5) Hiển thị số sát thương nổi
+		var dmgNumRow = MakePauseSettingRow("Số sát thương nổi", col, labelWidth: 268f, separation: 16);
+		_pauseDmgNumbersSwitch = MakePauseSwitch(dmgNumRow, () =>
+		{
+			var data = PlayerDataManager.Instance;
+			bool nextShow = !(data?.ShowFloatingDamageNumbers ?? true);
+			data?.SetShowFloatingDamageNumbers(nextShow);
+			SetPauseSwitchVisual(_pauseDmgNumbersSwitch, nextShow, animate: true);
+		});
+
 		col.AddChild(new Control { SizeFlagsVertical = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore });
 
 		// Hàng nút: Tiếp tục (xanh) · Đầu hàng (đỏ, xác nhận 2 chạm)
@@ -3442,7 +4178,8 @@ public partial class BattleHud : CanvasLayer
 
 		_surrenderBtn = MakeModalActionBtn("Đầu hàng", TexHexRed, () =>
 		{
-			if (!_surrenderArmed)
+			bool requireConfirm = PlayerDataManager.Instance?.ConfirmSurrenderDoubleTap ?? true;
+			if (requireConfirm && !_surrenderArmed)
 			{
 				_surrenderArmed = true;
 				_surrenderArmTimer = 3.0f;
@@ -3465,10 +4202,10 @@ public partial class BattleHud : CanvasLayer
 	private static HBoxContainer MakePauseSettingRow(string labelText, VBoxContainer parent, float labelWidth = 240f, int separation = 22)
 	{
 		var rowPanel = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-		rowPanel.AddThemeStyleboxOverride("panel", MakeFlatBox(new Color(0.52f, 0.34f, 0.16f, 0.12f), Colors.Transparent, 0, 18, 28, 14));
+		rowPanel.AddThemeStyleboxOverride("panel", MakeFlatBox(new Color(0.52f, 0.34f, 0.16f, 0.12f), Colors.Transparent, 0, 16, 24, 10));
 		parent.AddChild(rowPanel);
 
-		var row = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(0, 62) };
+		var row = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(0, 52) };
 		row.AddThemeConstantOverride("separation", separation);
 		rowPanel.AddChild(row);
 
@@ -3552,7 +4289,29 @@ public partial class BattleHud : CanvasLayer
 		SetPauseSwitchVisual(_pauseSfxSwitch, sfxOn, animate: animate);
 
 		SetPauseSwitchVisual(_pauseHapticSwitch, MobileUiHelper.HapticsEnabled, animate: false);
+		var data = PlayerDataManager.Instance;
+		UpdatePausePinModeVisual(data?.PinTargetBehaviorMode ?? 1);
+		SetPauseSwitchVisual(_pauseDmgNumbersSwitch, data?.ShowFloatingDamageNumbers ?? true, animate: false);
 		_syncingPauseControls = false;
+	}
+
+	private void UpdatePausePinModeVisual(int mode)
+	{
+		if (_pausePinModeBtn == null || !IsInstanceValid(_pausePinModeBtn)) return;
+		int clamped = Mathf.Clamp(mode, 0, 2);
+		_pausePinModeBtn.Text = clamped switch
+		{
+			0 => "Đánh dọc đường",
+			2 => "Đâm thẳng mục tiêu",
+			_ => "Thông minh"
+		};
+		var style = clamped switch
+		{
+			2 => MakeFlatBox(new Color(0.84f, 0.46f, 0.10f, 0.96f), new Color(1f, 0.88f, 0.44f, 0.96f), 2, 16, 14, 6),
+			1 => MakeFlatBox(new Color(0.16f, 0.54f, 0.30f, 0.96f), new Color(0.96f, 0.92f, 0.48f, 0.94f), 2, 16, 14, 6),
+			_ => MakeFlatBox(new Color(0.08f, 0.44f, 0.46f, 0.96f), new Color(0.54f, 0.92f, 0.86f, 0.86f), 2, 16, 14, 6)
+		};
+		ApplyNoHoverStyles(_pausePinModeBtn, style);
 	}
 
 	private void BuildResultModal()
@@ -3868,4 +4627,541 @@ public partial class BattleHud : CanvasLayer
 		ContentMarginTop = padV,
 		ContentMarginBottom = padV
 	};
+
+	private void BuildDragDeployOverlay()
+	{
+		_dragDeployOverlay = new Control
+		{
+			Name = "DragDeployOverlay",
+			Visible = false,
+			MouseFilter = Control.MouseFilterEnum.Ignore
+		};
+		_dragDeployOverlay.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+		_fxLayer.AddChild(_dragDeployOverlay);
+
+		var zoneRow = new HBoxContainer
+		{
+			Name = "DragDeployZones",
+			Alignment = BoxContainer.AlignmentMode.Center,
+			MouseFilter = Control.MouseFilterEnum.Ignore
+		};
+		zoneRow.SetAnchorsPreset(Control.LayoutPreset.BottomWide);
+		zoneRow.AnchorLeft = 0.5f;
+		zoneRow.AnchorRight = 0.5f;
+		zoneRow.OffsetLeft = -520f;
+		zoneRow.OffsetRight = 520f;
+		zoneRow.OffsetTop = -376f;
+		zoneRow.OffsetBottom = -246f;
+		zoneRow.AddThemeConstantOverride("separation", 24);
+		_dragDeployOverlay.AddChild(zoneRow);
+
+		for (int i = 0; i < 3; i++)
+		{
+			bool isRescue = i == 0;
+			var card = new Panel
+			{
+				CustomMinimumSize = new Vector2(316f, 124f),
+				PivotOffset = new Vector2(158f, 62f),
+				MouseFilter = Control.MouseFilterEnum.Ignore
+			};
+			card.AddThemeStyleboxOverride("panel", MakeDragZoneStyle(isRescue, hovered: false));
+			zoneRow.AddChild(card);
+			_dragZoneCards[i] = card;
+
+			var col = new VBoxContainer
+			{
+				Alignment = BoxContainer.AlignmentMode.Center,
+				MouseFilter = Control.MouseFilterEnum.Ignore
+			};
+			col.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+			col.OffsetLeft = 14f;
+			col.OffsetRight = -14f;
+			col.OffsetTop = 10f;
+			col.OffsetBottom = -10f;
+			col.AddThemeConstantOverride("separation", 6);
+			card.AddChild(col);
+
+			var actionLbl = MakeLabel(
+				isRescue ? "CHI VIỆN" : "TẤN CÔNG",
+				isRescue ? new Color(0.56f, 0.98f, 0.92f, 1f) : new Color(1f, 0.72f, 0.52f, 1f),
+				19,
+				outline: 4);
+			actionLbl.HorizontalAlignment = HorizontalAlignment.Center;
+			col.AddChild(actionLbl);
+			_dragZoneActionLabels[i] = actionLbl;
+
+			var nameLbl = MakeLabel(
+				isRescue ? _targetTeammateName : (i == 1 ? _targetEnemy0Name : _targetEnemy1Name),
+				Colors.White,
+				27,
+				outline: 5);
+			nameLbl.HorizontalAlignment = HorizontalAlignment.Center;
+			nameLbl.ClipText = true;
+			nameLbl.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+			nameLbl.MaxLinesVisible = 1;
+			col.AddChild(nameLbl);
+			_dragZoneNameLabels[i] = nameLbl;
+		}
+
+		// Thẻ mục tiêu thứ 4: Săn Đoàn VIP (tự hiện ngay trên 3 ô thả khi đoàn VIP đang diễu hành)
+		var vipCard = new Panel
+		{
+			Visible = false,
+			CustomMinimumSize = new Vector2(360f, 102f),
+			PivotOffset = new Vector2(180f, 51f),
+			MouseFilter = Control.MouseFilterEnum.Ignore
+		};
+		vipCard.SetAnchorsPreset(Control.LayoutPreset.BottomWide);
+		vipCard.AnchorLeft = 0.5f;
+		vipCard.AnchorRight = 0.5f;
+		vipCard.OffsetLeft = -180f;
+		vipCard.OffsetRight = 180f;
+		vipCard.OffsetTop = -496f;
+		vipCard.OffsetBottom = -394f;
+		vipCard.AddThemeStyleboxOverride("panel", MakeDragZoneStyle(zoneKind: 2, hovered: false));
+		_dragDeployOverlay.AddChild(vipCard);
+		_dragZoneCards[3] = vipCard;
+
+		var vipCol = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
+		vipCol.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+		vipCol.AddThemeConstantOverride("separation", 4);
+		vipCard.AddChild(vipCol);
+		var vipAct = MakeLabel("CHẶN ĐÁNH", new Color(1f, 0.94f, 0.52f, 1f), 19, outline: 4);
+		vipAct.HorizontalAlignment = HorizontalAlignment.Center;
+		vipCol.AddChild(vipAct);
+		_dragZoneActionLabels[3] = vipAct;
+		var vipName = MakeLabel("Đoàn Khách VIP", Colors.White, 26, outline: 5);
+		vipName.HorizontalAlignment = HorizontalAlignment.Center;
+		vipCol.AddChild(vipName);
+		_dragZoneNameLabels[3] = vipName;
+
+		_dragCancelPill = new Panel
+		{
+			MouseFilter = Control.MouseFilterEnum.Ignore
+		};
+		_dragCancelPill.SetAnchorsPreset(Control.LayoutPreset.BottomWide);
+		_dragCancelPill.AnchorLeft = 0.5f;
+		_dragCancelPill.AnchorRight = 0.5f;
+		_dragCancelPill.OffsetLeft = -170f;
+		_dragCancelPill.OffsetRight = 170f;
+		_dragCancelPill.OffsetTop = -228f;
+		_dragCancelPill.OffsetBottom = -194f;
+		_dragCancelPill.AddThemeStyleboxOverride("panel", MakeFlatBox(
+			new Color(0.06f, 0.12f, 0.16f, 0.78f),
+			new Color(0.76f, 0.84f, 0.88f, 0.45f),
+			2, 16, 12, 2));
+		_dragDeployOverlay.AddChild(_dragCancelPill);
+
+		_dragCancelLabel = MakeLabel("Kéo xuống dưới để hủy", new Color(0.86f, 0.92f, 0.94f, 0.92f), 17, outline: 3, useBodyFont: true);
+		_dragCancelLabel.HorizontalAlignment = HorizontalAlignment.Center;
+		_dragCancelLabel.VerticalAlignment = VerticalAlignment.Center;
+		_dragCancelLabel.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+		_dragCancelPill.AddChild(_dragCancelLabel);
+
+		_dragAimCanvas = new DragDeployAimCanvas
+		{
+			Name = "DragDeployAimCanvas",
+			MouseFilter = Control.MouseFilterEnum.Ignore
+		};
+		_dragAimCanvas.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+		_dragDeployOverlay.AddChild(_dragAimCanvas);
+
+		BuildRokQuickTargetBar();
+	}
+
+	private void BuildRokQuickTargetBar()
+	{
+		_rokQuickTargetBar = new HBoxContainer
+		{
+			Name = "RokQuickTargetBar",
+			Visible = false,
+			Alignment = BoxContainer.AlignmentMode.Center,
+			MouseFilter = Control.MouseFilterEnum.Ignore
+		};
+		_rokQuickTargetBar.SetAnchorsPreset(Control.LayoutPreset.TopWide);
+		_rokQuickTargetBar.AnchorLeft = 0.5f;
+		_rokQuickTargetBar.AnchorRight = 0.5f;
+		_rokQuickTargetBar.OffsetLeft = -470f;
+		_rokQuickTargetBar.OffsetRight = 470f;
+		_rokQuickTargetBar.OffsetTop = 124f;
+		_rokQuickTargetBar.OffsetBottom = 192f;
+		_rokQuickTargetBar.AddThemeConstantOverride("separation", 14);
+		_fxLayer.AddChild(_rokQuickTargetBar);
+
+		int[] kinds = { 1, 0, 0, 2 };
+		for (int i = 0; i < 4; i++)
+		{
+			var card = new Panel
+			{
+				CustomMinimumSize = new Vector2(216f, 64f),
+				PivotOffset = new Vector2(108f, 32f),
+				MouseFilter = Control.MouseFilterEnum.Ignore
+			};
+			card.AddThemeStyleboxOverride("panel", MakeDragZoneStyle(kinds[i], hovered: false));
+			_rokQuickTargetBar.AddChild(card);
+			_rokQuickCards[i] = card;
+
+			var lbl = MakeLabel("", Colors.White, 21, outline: 4);
+			lbl.HorizontalAlignment = HorizontalAlignment.Center;
+			lbl.VerticalAlignment = VerticalAlignment.Center;
+			lbl.ClipText = true;
+			lbl.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+			lbl.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+			lbl.OffsetLeft = 10f;
+			lbl.OffsetRight = -10f;
+			card.AddChild(lbl);
+			_rokQuickLabels[i] = lbl;
+		}
+	}
+
+	public void ShowUnitRedirectQuickTargets(bool show, bool isCrossMap, bool vipActive)
+	{
+		if (_rokQuickTargetBar == null) return;
+		if (!show || !_is2v2Mode || !isCrossMap)
+		{
+			_rokQuickTargetBar.Visible = false;
+			_rokQuickHoverIdx = -1;
+			return;
+		}
+
+		if (_rokQuickLabels[0] != null) _rokQuickLabels[0].Text = $"Chi viện {ShortTargetName(_targetTeammateName, 9)}";
+		if (_rokQuickLabels[1] != null) _rokQuickLabels[1].Text = $"Công {ShortTargetName(_targetEnemy0Name, 10)}";
+		if (_rokQuickLabels[2] != null) _rokQuickLabels[2].Text = $"Công {ShortTargetName(_targetEnemy1Name, 10)}";
+		if (_rokQuickLabels[3] != null) _rokQuickLabels[3].Text = "Săn Đoàn VIP";
+		if (_rokQuickCards[3] != null) _rokQuickCards[3].Visible = vipActive;
+
+		_rokQuickHoverIdx = -1;
+		RefreshRokQuickCardStyles();
+		_rokQuickTargetBar.Visible = true;
+	}
+
+	public int HitTestUnitRedirectQuickTarget(Vector2 screenViewportPos)
+	{
+		if (_rokQuickTargetBar == null || !_rokQuickTargetBar.Visible || _root == null)
+		{
+			return -1;
+		}
+		Vector2 rootPos = _root.GetGlobalTransformWithCanvas().AffineInverse() * screenViewportPos;
+		int hitIdx = -1;
+		for (int i = 0; i < _rokQuickCards.Length; i++)
+		{
+			var card = _rokQuickCards[i];
+			if (card == null || !card.Visible) continue;
+			if (GetRectInRootSpace(card).Grow(12f).HasPoint(rootPos))
+			{
+				hitIdx = i;
+				break;
+			}
+		}
+		if (hitIdx != _rokQuickHoverIdx)
+		{
+			_rokQuickHoverIdx = hitIdx;
+			if (hitIdx >= 0) MobileUiHelper.HapticLight();
+			RefreshRokQuickCardStyles();
+		}
+		return hitIdx >= 0 ? _rokQuickLanes[hitIdx] : -1;
+	}
+
+	private void RefreshRokQuickCardStyles()
+	{
+		int[] kinds = { 1, 0, 0, 2 };
+		for (int i = 0; i < _rokQuickCards.Length; i++)
+		{
+			var card = _rokQuickCards[i];
+			if (card == null) continue;
+			bool hovered = i == _rokQuickHoverIdx;
+			card.AddThemeStyleboxOverride("panel", MakeDragZoneStyle(kinds[i], hovered));
+			card.Scale = hovered ? new Vector2(1.07f, 1.07f) : Vector2.One;
+		}
+	}
+
+	// zoneKind: 0 = Tấn công, 1 = Chi viện, 2 = Săn VIP
+	private static StyleBoxFlat MakeDragZoneStyle(int zoneKind, bool hovered)
+	{
+		if (hovered)
+		{
+			Color bg = zoneKind switch
+			{
+				1 => new Color(0.07f, 0.42f, 0.46f, 0.96f),
+				2 => new Color(0.62f, 0.40f, 0.06f, 0.98f),
+				_ => new Color(0.56f, 0.16f, 0.12f, 0.96f)
+			};
+			return MakeFlatBox(bg, new Color(1f, 0.92f, 0.44f, 1f), 4, 20, 12, 8);
+		}
+		Color idleBg = zoneKind switch
+		{
+			1 => new Color(0.05f, 0.24f, 0.29f, 0.86f),
+			2 => new Color(0.38f, 0.24f, 0.04f, 0.90f),
+			_ => new Color(0.28f, 0.10f, 0.10f, 0.86f)
+		};
+		Color idleBd = zoneKind switch
+		{
+			1 => new Color(0.42f, 0.88f, 0.86f, 0.72f),
+			2 => new Color(1f, 0.84f, 0.30f, 0.88f),
+			_ => new Color(0.95f, 0.62f, 0.36f, 0.72f)
+		};
+		return MakeFlatBox(idleBg, idleBd, 2, 20, 12, 8);
+	}
+
+	private static StyleBoxFlat MakeDragZoneStyle(bool isRescue, bool hovered)
+		=> MakeDragZoneStyle(isRescue ? 1 : 0, hovered);
+
+	private Rect2 GetRectInRootSpace(Control c)
+	{
+		Rect2 gr = c.GetGlobalRect();
+		Vector2 rootOrigin = _root != null ? _root.GlobalPosition : Vector2.Zero;
+		return new Rect2(gr.Position - rootOrigin, gr.Size);
+	}
+
+	private void BeginDragDeployTrack(int slotIndex)
+	{
+		if (!_is2v2Mode || _root == null || slotIndex < 0 || slotIndex >= _charSlots.Length) return;
+		var slot = _charSlots[slotIndex];
+		if (slot == null || slot.IsLocked || slot.Profile == null || slot.LastVisualState != 1) return;
+		if ((_pauseModal?.Visible == true) || (_resultModal?.Visible == true) || (_defenseBranchModal?.Visible == true)) return;
+
+		_dragTrackingSlot = slotIndex;
+		_activeDragTouchIndex = -1;
+		_dragActive = false;
+		_dragHoverLane = -1;
+		_dragStartLocalPos = _root.GetLocalMousePosition();
+		_dragCurrentLocalPos = _dragStartLocalPos;
+		_dragOriginCardCenter = GetRectInRootSpace(slot.RootBtn).GetCenter();
+		CameraPanLockChanged?.Invoke(true);
+	}
+
+	private void HandleDragDeployMove(Vector2 localPos)
+	{
+		if (_dragTrackingSlot < 0 || _dragTrackingSlot >= _charSlots.Length) return;
+		var slot = _charSlots[_dragTrackingSlot];
+		if (slot == null || slot.IsLocked || slot.Profile == null || slot.LastVisualState != 1)
+		{
+			CancelActiveDragDeploy();
+			return;
+		}
+
+		_dragCurrentLocalPos = localPos;
+		if (!_dragActive)
+		{
+			if (localPos.DistanceTo(_dragStartLocalPos) < 18f) return;
+			_dragActive = true;
+			_suppressNextSlotPress = _dragTrackingSlot;
+			CloseTeamMenus();
+			if (_dragZoneCards[0] != null) _dragZoneCards[0].Visible = _isCrossMap;
+			if (_dragZoneCards.Length > 3 && _dragZoneCards[3] != null) _dragZoneCards[3].Visible = _isCrossMap && _vipCaravanActive;
+			RefreshTeamTargetLabels();
+			bool isLooterCard = slot.Profile != null && ((slot.Profile.Role?.Contains("Cướp bóc", StringComparison.OrdinalIgnoreCase) ?? false) || slot.Profile.Id == 4);
+			if (_dragZoneActionLabels[0] != null)
+				_dragZoneActionLabels[0].Text = isLooterCard ? "MÓC CÁNH ĐỒNG ĐỘI (+HP CHỢ)" : "CHI VIỆN & PHẢN CÔNG";
+			if (_dragZoneActionLabels[1] != null)
+				_dragZoneActionLabels[1].Text = isLooterCard ? "LẺN MÓC TIỀN" : "TẤN CÔNG";
+			if (_dragZoneActionLabels[2] != null)
+				_dragZoneActionLabels[2].Text = isLooterCard ? "LẺN MÓC TIỀN" : "TẤN CÔNG";
+			if (_dragZoneActionLabels.Length > 3 && _dragZoneActionLabels[3] != null)
+				_dragZoneActionLabels[3].Text = isLooterCard ? "MÓC TÚI ĐOÀN VIP" : "CHẶN ĐÁNH VIP";
+			if (_dragDeployOverlay != null) _dragDeployOverlay.Visible = true;
+			MobileUiHelper.HapticLight();
+		}
+
+		int nextLane = ResolveDragHoverLane(localPos);
+		if (nextLane != _dragHoverLane)
+		{
+			_dragHoverLane = nextLane;
+			if (_dragHoverLane >= 0) MobileUiHelper.HapticLight();
+		}
+		RefreshDragDeployVisuals(slot);
+	}
+
+	private bool HandleDragDeployRelease(Vector2 localPos)
+	{
+		int slotIndex = _dragTrackingSlot;
+		bool wasActive = _dragActive;
+		_dragTrackingSlot = -1;
+		_activeDragTouchIndex = -1;
+		_dragActive = false;
+		CameraPanLockChanged?.Invoke(false);
+
+		if (!wasActive)
+		{
+			return false;
+		}
+
+		int chosenLane = ResolveDragHoverLane(localPos);
+		if (_dragDeployOverlay != null) _dragDeployOverlay.Visible = false;
+		_dragHoverLane = -1;
+
+		if (chosenLane >= 0 && slotIndex >= 0 && slotIndex < _charSlots.Length)
+		{
+			MobileUiHelper.HapticMedium();
+			// Kéo thả 1 thẻ riêng lẻ chỉ điều phối ĐÚNG quân đó tới mục tiêu vừa thả (không ghi đè hướng mặc định)
+			CharacterSlotDraggedToLane?.Invoke(slotIndex, chosenLane);
+		}
+		// Chặn sự kiện bấm thường nếu nút gốc vẫn nhận nhả chuột sau khi kéo
+		Callable.From(() =>
+		{
+			if (_suppressNextSlotPress == slotIndex) _suppressNextSlotPress = -1;
+		}).CallDeferred();
+		return true;
+	}
+
+	private int ResolveDragHoverLane(Vector2 localPos)
+	{
+		Vector2 rootSize = _root != null && _root.Size.X > 1f ? _root.Size : new Vector2(1920f, 1080f);
+		if (localPos.Y >= rootSize.Y - 205f)
+		{
+			return -1;
+		}
+
+		for (int i = 0; i < _dragZoneCards.Length; i++)
+		{
+			var card = _dragZoneCards[i];
+			if (card == null || !card.Visible) continue;
+			Rect2 r = GetRectInRootSpace(card).Grow(18f);
+			if (r.HasPoint(localPos))
+			{
+				return _dragZoneLanes[i];
+			}
+		}
+
+		if (_isCrossMap)
+		{
+			float leftSplit = _dragZoneCards[0] != null && _dragZoneCards[0].Visible
+				? GetRectInRootSpace(_dragZoneCards[0]).End.X + 12f
+				: rootSize.X * 0.38f;
+			float rightSplit = _dragZoneCards[2] != null && _dragZoneCards[2].Visible
+				? GetRectInRootSpace(_dragZoneCards[2]).Position.X - 12f
+				: rootSize.X * 0.62f;
+			if (localPos.X < leftSplit) return 2;
+			if (localPos.X > rightSplit) return 1;
+			return 0;
+		}
+
+		return localPos.X < rootSize.X * 0.5f ? 0 : 1;
+	}
+
+	private void RefreshDragDeployVisuals(CharSlotWidgets slot)
+	{
+		Vector2 snappedEnd = _dragCurrentLocalPos;
+		for (int i = 0; i < _dragZoneCards.Length; i++)
+		{
+			var card = _dragZoneCards[i];
+			if (card == null || !card.Visible) continue;
+			int kind = i == 0 ? 1 : (i == 3 ? 2 : 0);
+			bool hovered = _dragHoverLane == _dragZoneLanes[i];
+			card.AddThemeStyleboxOverride("panel", MakeDragZoneStyle(kind, hovered));
+			card.PivotOffset = card.Size * 0.5f;
+			card.Scale = hovered ? new Vector2(1.07f, 1.07f) : Vector2.One;
+			if (hovered)
+			{
+				snappedEnd = GetRectInRootSpace(card).GetCenter();
+			}
+		}
+
+		bool isCancelZone = _dragHoverLane < 0;
+		if (_dragCancelPill != null && _dragCancelLabel != null)
+		{
+			_dragCancelLabel.Text = isCancelZone ? "Thả tay tại đây để hủy" : "Kéo xuống dưới để hủy";
+			_dragCancelPill.AddThemeStyleboxOverride("panel", MakeFlatBox(
+				isCancelZone ? new Color(0.40f, 0.14f, 0.14f, 0.92f) : new Color(0.06f, 0.12f, 0.16f, 0.72f),
+				isCancelZone ? new Color(1f, 0.56f, 0.48f, 0.90f) : new Color(0.76f, 0.84f, 0.88f, 0.40f),
+				2, 16, 12, 2));
+		}
+
+		if (_dragAimCanvas != null)
+		{
+			Color accent = _dragHoverLane switch
+			{
+				3 => new Color(1f, 0.88f, 0.24f, 1f),
+				2 => new Color(0.36f, 0.96f, 0.90f, 1f),
+				0 => new Color(1f, 0.62f, 0.34f, 1f),
+				1 => new Color(1f, 0.44f, 0.38f, 1f),
+				_ => new Color(0.72f, 0.78f, 0.82f, 0.72f)
+			};
+			_dragAimCanvas.UpdateState(
+				_dragOriginCardCenter,
+				_dragCurrentLocalPos,
+				_dragHoverLane >= 0 ? snappedEnd : _dragCurrentLocalPos,
+				slot.Portrait?.Texture,
+				accent,
+				_dragHoverLane >= 0);
+		}
+	}
+
+	private void CancelActiveDragDeploy()
+	{
+		_dragTrackingSlot = -1;
+		_activeDragTouchIndex = -1;
+		_dragActive = false;
+		_dragHoverLane = -1;
+		_suppressNextSlotPress = -1;
+		if (_dragDeployOverlay != null) _dragDeployOverlay.Visible = false;
+		CameraPanLockChanged?.Invoke(false);
+	}
+
+	private sealed partial class DragDeployAimCanvas : Control
+	{
+		private Vector2 _origin;
+		private Vector2 _fingerPos;
+		private Vector2 _targetPos;
+		private Texture2D _portrait;
+		private Color _accent = Colors.Gold;
+		private bool _hasTarget;
+
+		public void UpdateState(Vector2 origin, Vector2 fingerPos, Vector2 targetPos, Texture2D portrait, Color accent, bool hasTarget)
+		{
+			_origin = origin;
+			_fingerPos = fingerPos;
+			_targetPos = targetPos;
+			_portrait = portrait;
+			_accent = accent;
+			_hasTarget = hasTarget;
+			QueueRedraw();
+		}
+
+		public override void _Draw()
+		{
+			Vector2 endPt = _hasTarget ? _fingerPos.Lerp(_targetPos, 0.28f) : _fingerPos;
+			Vector2 mid = (_origin + endPt) * 0.5f + new Vector2(0f, -72f);
+
+			const int segs = 20;
+			var pts = new Vector2[segs + 1];
+			for (int i = 0; i <= segs; i++)
+			{
+				float t = i / (float)segs;
+				float u = 1f - t;
+				pts[i] = u * u * _origin + 2f * u * t * mid + t * t * endPt;
+			}
+
+			DrawPolyline(pts, new Color(_accent.R, _accent.G, _accent.B, 0.28f), 14f, antialiased: true);
+			DrawPolyline(pts, new Color(_accent.R, _accent.G, _accent.B, 0.92f), 5.5f, antialiased: true);
+
+			// Mũi tên hướng tại điểm kết thúc
+			Vector2 dir = (pts[segs] - pts[segs - 1]).Normalized();
+			if (dir.LengthSquared() > 0.01f)
+			{
+				Vector2 perp = new(-dir.Y, dir.X);
+				Vector2 tip = endPt + dir * 8f;
+				Vector2 left = endPt - dir * 16f + perp * 12f;
+				Vector2 right = endPt - dir * 16f - perp * 12f;
+				DrawColoredPolygon(new[] { tip, left, right }, _accent);
+			}
+
+			// Vòng tròn hiển thị chân dung nhân vật bám theo ngón tay khi kéo
+			const float radius = 44f;
+			DrawCircle(_fingerPos, radius + 6f, new Color(_accent.R, _accent.G, _accent.B, 0.30f));
+			DrawCircle(_fingerPos, radius + 2f, _accent);
+			DrawCircle(_fingerPos, radius - 3f, new Color(0.08f, 0.20f, 0.24f, 0.94f));
+			if (_portrait != null)
+			{
+				Vector2 texSize = _portrait.GetSize();
+				if (texSize.X > 1f && texSize.Y > 1f)
+				{
+					float box = (radius - 7f) * 2f;
+					float scale = Mathf.Min(box / texSize.X, box / texSize.Y);
+					Vector2 drawSize = texSize * scale;
+					DrawTextureRect(_portrait, new Rect2(_fingerPos - drawSize * 0.5f, drawSize), tile: false);
+				}
+			}
+		}
+	}
 }

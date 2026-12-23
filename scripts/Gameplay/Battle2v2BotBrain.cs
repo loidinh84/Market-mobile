@@ -11,7 +11,7 @@ namespace MarketMobile.Gameplay;
 /// </summary>
 public static class Battle2v2BotBrain
 {
-	public const float AfkTakeoverTimeoutSeconds = 15f;
+	public const float AfkTakeoverTimeoutSeconds = 25f;
 
 	public struct BotDecisionContext
 	{

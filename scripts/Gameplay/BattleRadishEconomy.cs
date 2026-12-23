@@ -196,6 +196,17 @@ public partial class BattleRadishEconomy : Node
 	}
 
 	/// <summary>
+	/// Cộng thêm Củ cải Đỏ/Trắng ngay lập tức từ vật phẩm chiến thuật (VD: Túi Hạt Giống Quý).
+	/// </summary>
+	public void GrantBonusRadishes(int addRed, int addWhite)
+	{
+		if (addRed <= 0 && addWhite <= 0) return;
+		if (!UnlimitedRedRadish && addRed > 0) RedRadish = Mathf.Min(MaxRedRadish, RedRadish + addRed);
+		if (!UnlimitedWhiteRadish && addWhite > 0) WhiteRadish = Mathf.Min(MaxWhiteRadish, WhiteRadish + addWhite);
+		EmitSignal(SignalName.RadishesChanged, RedRadish, WhiteRadish, RedProgress, WhiteProgress);
+	}
+
+	/// <summary>
 	/// Cộng Vàng kiếm được trong trận khi hạ địch hoặc giữ Cờ Giữa.
 	/// </summary>
 	public void AddKillGold(int amount)
