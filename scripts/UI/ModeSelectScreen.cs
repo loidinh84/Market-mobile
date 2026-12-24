@@ -52,6 +52,29 @@ public partial class ModeSelectScreen : Control
 	private static readonly Texture2D TexIconTicket = GD.Load<Texture2D>("res://assets/sprites/icons/ticket.png");
 	private static readonly Texture2D TexBtnSeasonMedal = GD.Load<Texture2D>("res://assets/sprites/ui/buttons/btn_season_rewards.png");
 	private static readonly Shader ShaderShineSweep = GD.Load<Shader>("res://assets/shaders/ui_shine_sweep.gdshader");
+	private static ShaderMaterial _lockedMapGrayMat;
+
+	private static ShaderMaterial GetLockedMapGrayMaterial()
+	{
+		if (_lockedMapGrayMat != null) return _lockedMapGrayMat;
+		var shader = new Shader
+		{
+			Code = """
+shader_type canvas_item;
+void fragment() {
+	vec4 tex = texture(TEXTURE, UV);
+	float lum = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
+	float muted = mix(0.42, lum, 0.52) * 0.94;
+	float bottomMask = smoothstep(0.68, 0.78, UV.y);
+	muted = mix(muted, lum * 0.88, bottomMask);
+	vec3 gray = vec3(muted * 1.01, muted, muted * 0.98);
+	COLOR = vec4(gray, COLOR.a);
+}
+"""
+		};
+		_lockedMapGrayMat = new ShaderMaterial { Shader = shader };
+		return _lockedMapGrayMat;
+	}
 
 	private PlayerDataManager _data;
 
@@ -75,6 +98,7 @@ public partial class ModeSelectScreen : Control
 	private Control _teamSection;
 	private TextureButton _btn1vs1;
 	private TextureButton _btn2vs2;
+	private Control _team2v2LockBadge;
 	private Control _rankInfoCard;
 	private NinePatchRect _rankCardFrameBg;
 	private Control _rankEmblemWrap;
@@ -326,6 +350,7 @@ public partial class ModeSelectScreen : Control
 		_teamSection = GetNodeOrNull<Control>("SafeMargin/RootVBox/MainSplit/RightCol/TeamSection");
 		_btn1vs1 = GetNodeOrNull<TextureButton>("SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/LeftModeBox/TeamRow/Btn1vs1");
 		_btn2vs2 = GetNodeOrNull<TextureButton>("SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/LeftModeBox/TeamRow/Btn2vs2");
+		EnsureTeam2v2LockBadge();
 
 		const string rankCardRoot = "SafeMargin/RootVBox/MainSplit/RightCol/TeamSection/RankInfoCard";
 		_rankInfoCard = GetNodeOrNull<Control>(rankCardRoot);
@@ -961,7 +986,7 @@ public partial class ModeSelectScreen : Control
 	{
 		if (_data == null) return;
 		_draftPlayType = _data.SelectedPlayType;
-		_draftTeamMode = _data.SelectedTeamMode;
+		_draftTeamMode = GameCatalog.NormalizeAvailableTeamMode(_data.SelectedTeamMode);
 		_draftMapId = GameCatalog.ResolveMapForMode(_data.SelectedMapId, _draftTeamMode, _draftPlayType).Id;
 		_draftBotDiff = _data.SelectedBotDifficulty;
 		_draftSpectators = GameCatalog.NormalizeSpectatorCount(_data.CustomSpectatorCount);
@@ -998,6 +1023,16 @@ public partial class ModeSelectScreen : Control
 
 	private void SelectTeamMode(TeamMode mode)
 	{
+		if (mode == TeamMode.Duo2v2 && GameCatalog.Is2v2Locked)
+		{
+			MobileUiHelper.HapticHeavy();
+			AudioManager.Instance?.PlaySfx("error", -10f, 0f);
+			ShakeControl(_btn2vs2);
+			RattleLockIcon(_team2v2LockBadge, baseRot: 0.14f);
+			ShowToast("Chế độ 2 VS 2 đang được hoàn thiện, sắp ra mắt!");
+			return;
+		}
+
 		MobileUiHelper.HapticLight();
 		if (mode != _draftTeamMode) AudioManager.Instance?.PlayTabSwitchSfx();
 		_draftTeamMode = mode;
@@ -1030,7 +1065,8 @@ public partial class ModeSelectScreen : Control
 		UpdateRankInfoCardVisuals(isRanked, animateTabs);
 
 		UpdateTeamBtnVisual(_btn1vs1, TexMode1v1Active, _draftTeamMode == TeamMode.Solo1v1);
-		UpdateTeamBtnVisual(_btn2vs2, TexMode2v2Active, _draftTeamMode == TeamMode.Duo2v2);
+		UpdateTeamBtnVisual(_btn2vs2, TexMode2v2Active, _draftTeamMode == TeamMode.Duo2v2 && !GameCatalog.Is2v2Locked, locked: GameCatalog.Is2v2Locked);
+		if (_team2v2LockBadge != null) _team2v2LockBadge.Visible = GameCatalog.Is2v2Locked;
 
 		RebuildMapsGrid();
 
@@ -1073,17 +1109,75 @@ public partial class ModeSelectScreen : Control
 		btn.Modulate = active ? Colors.White : new Color(0.84f, 0.84f, 0.90f, 0.94f);
 	}
 
-	private static void UpdateTeamBtnVisual(TextureButton btn, Texture2D activeTex, bool active)
+	private void EnsureTeam2v2LockBadge()
+	{
+		if (_btn2vs2 == null || _team2v2LockBadge != null) return;
+		var lockTex = TexMapLockIcon ?? TexLockedIcon;
+		if (lockTex == null) return;
+
+		if (GameCatalog.Is2v2Locked)
+		{
+			AudioManager.SuppressAutoClick(_btn2vs2);
+		}
+
+		_team2v2LockBadge = new Control
+		{
+			Name = "LockBadge2v2",
+			AnchorLeft = 1f,
+			AnchorRight = 1f,
+			AnchorTop = 0f,
+			AnchorBottom = 0f,
+			OffsetLeft = -44f,
+			OffsetTop = -12f,
+			OffsetRight = 6f,
+			OffsetBottom = 52f,
+			Size = new Vector2(50f, 64f),
+			PivotOffset = new Vector2(25f, 32f),
+			Rotation = 0.14f,
+			ZIndex = 3,
+			Visible = GameCatalog.Is2v2Locked,
+			MouseFilter = MouseFilterEnum.Ignore
+		};
+
+		var lockShadow = new TextureRect
+		{
+			Texture = lockTex,
+			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+			StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+			Position = new Vector2(4f, 6f),
+			Size = new Vector2(50f, 64f),
+			Modulate = new Color(0.02f, 0.01f, 0.05f, 0.56f),
+			MouseFilter = MouseFilterEnum.Ignore
+		};
+		_team2v2LockBadge.AddChild(lockShadow);
+
+		var lockFace = new TextureRect
+		{
+			Texture = lockTex,
+			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+			StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+			Position = Vector2.Zero,
+			Size = new Vector2(50f, 64f),
+			MouseFilter = MouseFilterEnum.Ignore
+		};
+		_team2v2LockBadge.AddChild(lockFace);
+		_btn2vs2.AddChild(_team2v2LockBadge);
+	}
+
+	private static void UpdateTeamBtnVisual(TextureButton btn, Texture2D activeTex, bool active, bool locked = false)
 	{
 		if (btn == null) return;
-		var targetTex = active ? activeTex : TexModeInactive;
+		var targetTex = active && !locked ? activeTex : TexModeInactive;
 		if (targetTex != null) btn.TextureNormal = targetTex;
-		btn.SelfModulate = Colors.White;
+		btn.SelfModulate = locked ? new Color(0.74f, 0.76f, 0.82f, 0.92f) : Colors.White;
 
 		var lbl = btn.GetNodeOrNull<Label>("Label");
 		if (lbl != null)
 		{
-			lbl.AddThemeColorOverride("font_color", active ? Colors.White : new Color(0.88f, 0.90f, 0.94f, 0.90f));
+			lbl.AddThemeColorOverride("font_color",
+				locked
+					? new Color(0.84f, 0.86f, 0.92f, 0.82f)
+					: (active ? Colors.White : new Color(0.88f, 0.90f, 0.94f, 0.90f)));
 		}
 	}
 
@@ -1983,6 +2077,9 @@ public partial class ModeSelectScreen : Control
 		{
 			Texture = LoadMapTexture(map.TexturePath),
 			Modulate = map.BannerTint,
+			Material = map.IsComingSoon && !string.Equals(map.Id, "map_sap_ra_mat", StringComparison.Ordinal)
+				? GetLockedMapGrayMaterial()
+				: null,
 			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
 			StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
 			MouseFilter = MouseFilterEnum.Ignore
@@ -2026,7 +2123,7 @@ public partial class ModeSelectScreen : Control
 
 		var nameLabel = new Label
 		{
-			Text = map.Name,
+			Text = map.IsComingSoon ? "Sắp ra mắt" : map.Name,
 			SizeFlagsHorizontal = isSelected ? SizeFlags.ExpandFill : SizeFlags.ShrinkCenter,
 			HorizontalAlignment = isSelected ? HorizontalAlignment.Left : HorizontalAlignment.Center,
 			VerticalAlignment = VerticalAlignment.Center,

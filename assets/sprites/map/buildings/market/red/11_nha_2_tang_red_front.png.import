@@ -15,9 +15,9 @@ dest_files=["res://.godot/imported/11_nha_2_tang_red_front.png-fa89a6fc00931d182
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.78
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

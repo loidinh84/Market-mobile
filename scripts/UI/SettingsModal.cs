@@ -16,6 +16,9 @@ public partial class SettingsModal : Control
 	[Signal]
 	public delegate void ClosedEventHandler();
 
+	[Signal]
+	public delegate void ReplayOnboardingRequestedEventHandler();
+
 	private Control _backdrop;
 	private Control _dialogFrame;
 	private Button _closeBtn;
@@ -974,6 +977,65 @@ public partial class SettingsModal : Control
 		_hudOpacityValueLabel.AddThemeColorOverride("font_color", new Color(1f, 0.92f, 0.62f, 1f));
 		opRow.AddChild(_hudOpacityValueLabel);
 		vbox.AddChild(opRow);
+		vbox.AddChild(CreateDivider());
+
+		// 10) Xem lại hướng dẫn tân thủ (đấu tập 1v1 -> Quà 14 ngày -> Quay rương)
+		var tutRow = new HBoxContainer
+		{
+			Name = "GameplayReplayTutorialRow",
+			CustomMinimumSize = new Vector2(0, 64),
+			Alignment = BoxContainer.AlignmentMode.Center
+		};
+		tutRow.AddThemeConstantOverride("separation", 18);
+		var tutLbl = new Label
+		{
+			Text = "Hướng dẫn tân thủ",
+			VerticalAlignment = VerticalAlignment.Center
+		};
+		if (BodyFont != null) tutLbl.AddThemeFontOverride("font", BodyFont);
+		tutLbl.AddThemeFontSizeOverride("font_size", 32);
+		tutLbl.AddThemeColorOverride("font_color", new Color(0.96f, 0.95f, 0.88f, 1f));
+		tutLbl.AddThemeColorOverride("font_outline_color", new Color(0.02f, 0.10f, 0.13f, 0.90f));
+		tutLbl.AddThemeConstantOverride("outline_size", 3);
+		tutRow.AddChild(tutLbl);
+		tutRow.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
+
+		var replayTutBtn = CreateSegmentChoiceBtn("Xem lại", 180f, () =>
+		{
+			MobileUiHelper.HapticMedium();
+			CloseModal();
+			EmitSignal(SignalName.ReplayOnboardingRequested);
+		});
+		replayTutBtn.AddThemeStyleboxOverride("normal", new StyleBoxFlat
+		{
+			BgColor = new Color(0.18f, 0.56f, 0.34f, 1f),
+			BorderColor = new Color(0.76f, 0.96f, 0.64f, 1f),
+			BorderWidthLeft = 2,
+			BorderWidthTop = 2,
+			BorderWidthRight = 2,
+			BorderWidthBottom = 2,
+			CornerRadiusTopLeft = 14,
+			CornerRadiusTopRight = 14,
+			CornerRadiusBottomRight = 14,
+			CornerRadiusBottomLeft = 14
+		});
+		replayTutBtn.AddThemeStyleboxOverride("hover", replayTutBtn.GetThemeStylebox("normal"));
+		replayTutBtn.AddThemeStyleboxOverride("pressed", new StyleBoxFlat
+		{
+			BgColor = new Color(0.13f, 0.44f, 0.26f, 1f),
+			BorderColor = new Color(0.76f, 0.96f, 0.64f, 1f),
+			BorderWidthLeft = 2,
+			BorderWidthTop = 2,
+			BorderWidthRight = 2,
+			BorderWidthBottom = 2,
+			CornerRadiusTopLeft = 14,
+			CornerRadiusTopRight = 14,
+			CornerRadiusBottomRight = 14,
+			CornerRadiusBottomLeft = 14
+		});
+		replayTutBtn.AddThemeColorOverride("font_color", new Color(1f, 0.98f, 0.90f, 1f));
+		tutRow.AddChild(replayTutBtn);
+		vbox.AddChild(tutRow);
 
 		return scroll;
 	}

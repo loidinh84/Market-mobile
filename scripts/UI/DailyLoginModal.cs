@@ -59,6 +59,9 @@ public partial class DailyLoginModal : Control
 	private int _holdingDay = 0;
 	private Control _holdingCardRoot;
 	private float _holdElapsed = 0f;
+
+	public Button GetTutorialClaimButton() => _claimBtn;
+	public Button GetTutorialCloseButton() => _closeBtn;
 	private bool _holdPopoverVisible = false;
 	private bool _suppressNextClick = false;
 	private PanelContainer _holdPopoverPanel;

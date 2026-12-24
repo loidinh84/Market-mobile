@@ -38,6 +38,14 @@ public enum TradeAssetType
     Rau
 }
 
+public enum OnboardingStage
+{
+    NotStarted = 0,
+    BattleDoneNeedDailyLogin = 1,
+    DailyLoginDoneNeedGacha = 2,
+    Completed = 3
+}
+
 public class MarketTradeListing
 {
     public string Id { get; set; }
@@ -117,6 +125,9 @@ public partial class PlayerDataManager : Node
 
     [Signal]
     public delegate void GameplaySettingsChangedEventHandler();
+
+    [Signal]
+    public delegate void OnboardingStageChangedEventHandler(int stage);
 
     private const string SaveFilePath = "user://save_data.json";
     private const string DefaultPlayerName = "Nguyễn Văn A";
@@ -503,6 +514,128 @@ public partial class PlayerDataManager : Node
     public bool PendingOpenInventory { get; set; } = false;
 
     /// <summary>
+    /// Đánh dấu trận đấu kế tiếp sẽ chạy hướng dẫn thực chiến 1v1 tương tác.
+    /// </summary>
+    public bool PendingTutorialBattleMatch { get; set; } = false;
+
+    /// <summary>
+    /// Cho phép xem lại trọn bộ hướng dẫn từ đầu mà không bị chặn bởi TotalMatches > 0.
+    /// </summary>
+    public bool IsReplayingOnboarding { get; set; } = false;
+
+    private readonly Dictionary<string, int> _onboardingStagesByAccount = new(StringComparer.OrdinalIgnoreCase);
+
+    private string GetOnboardingAccountKey()
+    {
+        if (!string.IsNullOrWhiteSpace(ServerUserId)) return $"u:{ServerUserId.Trim()}";
+        return $"local:{(string.IsNullOrWhiteSpace(PlayerId) ? DefaultPlayerId : PlayerId.Trim())}";
+    }
+
+    public OnboardingStage CurrentOnboardingStage
+    {
+        get
+        {
+            string key = GetOnboardingAccountKey();
+            if (_onboardingStagesByAccount.TryGetValue(key, out int raw) && Enum.IsDefined(typeof(OnboardingStage), raw))
+            {
+                return (OnboardingStage)raw;
+            }
+            // Tài khoản cũ đã có lịch sử đấu (nâng cấp từ V1) mặc định bỏ qua hướng dẫn lần đầu để không làm phiền
+            return TotalMatches > 0 ? OnboardingStage.Completed : OnboardingStage.NotStarted;
+        }
+    }
+
+    public bool NeedsAnyOnboarding => CurrentOnboardingStage != OnboardingStage.Completed;
+
+    public void SetOnboardingStage(OnboardingStage stage, bool save = true)
+    {
+        string key = GetOnboardingAccountKey();
+        int val = (int)stage;
+        if (_onboardingStagesByAccount.TryGetValue(key, out int prev) && prev == val)
+        {
+            if (stage == OnboardingStage.Completed)
+            {
+                PendingTutorialBattleMatch = false;
+                IsReplayingOnboarding = false;
+            }
+            return;
+        }
+        _onboardingStagesByAccount[key] = val;
+        if (stage == OnboardingStage.Completed)
+        {
+            PendingTutorialBattleMatch = false;
+            IsReplayingOnboarding = false;
+        }
+        if (save) SaveToDisk();
+        EmitSignal(SignalName.OnboardingStageChanged, val);
+    }
+
+    public void SkipOnboarding()
+    {
+        PendingTutorialBattleMatch = false;
+        IsReplayingOnboarding = false;
+        SetOnboardingStage(OnboardingStage.Completed);
+    }
+
+    public void RestartOnboardingFromStart()
+    {
+        IsReplayingOnboarding = true;
+        PendingTutorialBattleMatch = false;
+        SetOnboardingStage(OnboardingStage.NotStarted);
+    }
+
+    /// <summary>
+    /// Chuẩn bị đội hình & cấu hình trận hướng dẫn 1v1 Đấu Bot (Dễ) trên bản đồ Chợ đầu mối (map_1.tscn).
+    /// </summary>
+    public void PrepareTutorialBattleMatch()
+    {
+        var charIndices = new List<int>();
+        if (_characters != null)
+        {
+            // Luôn đặt Bà Bảy (Id=0) ở ô đầu tiên để khớp bước 1 hướng dẫn gọi quân
+            for (int i = 0; i < _characters.Length; i++)
+            {
+                if (_characters[i].Id == 0 && _characters[i].IsUnlocked)
+                {
+                    charIndices.Add(i);
+                    break;
+                }
+            }
+            for (int i = 0; i < _characters.Length && charIndices.Count < 3; i++)
+            {
+                if (_characters[i].IsUnlocked && !charIndices.Contains(i))
+                {
+                    charIndices.Add(i);
+                }
+            }
+        }
+        if (charIndices.Count == 0) charIndices.Add(0);
+
+        var itemIds = new List<string>();
+        foreach (var item in GameCatalog.Consumables)
+        {
+            if (itemIds.Count >= 3) break;
+            if (item == null || string.IsNullOrWhiteSpace(item.Id)) continue;
+            if (item.Id == RenameCardItemId || item.Id.StartsWith("gift_", StringComparison.OrdinalIgnoreCase)) continue;
+            if (GetItemQuantity(item.Id) >= 1)
+            {
+                itemIds.Add(item.Id);
+            }
+        }
+
+        SelectedPlayType = PlayMatchType.Bot;
+        SelectedTeamMode = TeamMode.Solo1v1;
+        SelectedMapId = GameCatalog.Default1v1MapId;
+        SelectedBotDifficulty = BotDifficulty.Easy;
+        ActiveMatchCharacterIndices = charIndices.ToArray();
+        ActiveMatchItemIds = itemIds.ToArray();
+        ActiveMatchScenePath = GameCatalog.GetScenePathForMode(GameCatalog.Default1v1MapId, TeamMode.Solo1v1);
+        PendingTutorialBattleMatch = true;
+        EmitSignal(SignalName.MatchConfigChanged);
+        SaveToDisk();
+    }
+
+    /// <summary>
     /// Dữ liệu đội hình & bản đồ của trận sắp vào (truyền từ PreMatchPrepScreen sang MatchLoadingScreen và Map).
     /// </summary>
     public int[] ActiveMatchCharacterIndices { get; set; } = new[] { 0 };
@@ -613,6 +746,7 @@ public partial class PlayerDataManager : Node
         public bool AutoTrackCombatCamera { get; set; } = false;
         public bool ConfirmSurrenderDoubleTap { get; set; } = true;
         public float BattleControlsOpacity { get; set; } = 1.0f;
+        public Dictionary<string, int> OnboardingStagesByAccount { get; set; } = new();
         public Dictionary<string, int> Items { get; set; } = new();
         public List<string> RecentItems { get; set; } = new();
         public List<string> UnlockedExtraSkins { get; set; } = new();
@@ -1030,6 +1164,7 @@ public partial class PlayerDataManager : Node
             playType = PlayMatchType.Normal;
         }
 
+        teamMode = GameCatalog.NormalizeAvailableTeamMode(teamMode);
         var map = GameCatalog.ResolveMapForMode(mapId, teamMode, playType);
 
         SelectedPlayType = playType;
@@ -3287,9 +3422,10 @@ public partial class PlayerDataManager : Node
             {
                 SelectedPlayType = pt;
             }
-            SelectedTeamMode = string.Equals(dto.MatchPreferences.TeamMode, "2v2", StringComparison.OrdinalIgnoreCase)
-                ? TeamMode.Duo2v2
-                : TeamMode.Solo1v1;
+            SelectedTeamMode = GameCatalog.NormalizeAvailableTeamMode(
+                string.Equals(dto.MatchPreferences.TeamMode, "2v2", StringComparison.OrdinalIgnoreCase)
+                    ? TeamMode.Duo2v2
+                    : TeamMode.Solo1v1);
             SelectedMapId = GameCatalog.ResolveMapForMode(dto.MatchPreferences.MapId, SelectedTeamMode, SelectedPlayType).Id;
             if (Enum.TryParse<BotDifficulty>(dto.MatchPreferences.BotDifficulty, true, out var diff))
             {
@@ -3454,6 +3590,7 @@ public partial class PlayerDataManager : Node
                 AutoTrackCombatCamera = AutoTrackCombatCamera,
                 ConfirmSurrenderDoubleTap = ConfirmSurrenderDoubleTap,
                 BattleControlsOpacity = BattleControlsOpacity,
+                OnboardingStagesByAccount = new Dictionary<string, int>(_onboardingStagesByAccount),
                 Items = new Dictionary<string, int>(_itemQuantities),
                 RecentItems = new List<string>(_recentItemIds),
                 UnlockedExtraSkins = new List<string>(_unlockedExtraSkins),
@@ -3564,8 +3701,9 @@ public partial class PlayerDataManager : Node
             {
                 SelectedPlayType = PlayMatchType.Normal;
             }
-            SelectedTeamMode = Enum.IsDefined(typeof(TeamMode), dto.SelectedTeamMode)
-                ? (TeamMode)dto.SelectedTeamMode : TeamMode.Solo1v1;
+            SelectedTeamMode = GameCatalog.NormalizeAvailableTeamMode(
+                Enum.IsDefined(typeof(TeamMode), dto.SelectedTeamMode)
+                    ? (TeamMode)dto.SelectedTeamMode : TeamMode.Solo1v1);
             SelectedMapId = GameCatalog.ResolveMapForMode(dto.SelectedMapId, SelectedTeamMode, SelectedPlayType).Id;
             SelectedBotDifficulty = Enum.IsDefined(typeof(BotDifficulty), dto.SelectedBotDifficulty)
                 ? (BotDifficulty)dto.SelectedBotDifficulty : BotDifficulty.Easy;
@@ -3600,6 +3738,18 @@ public partial class PlayerDataManager : Node
             BattleControlsOpacity = dto.BattleControlsOpacity <= 0.01f
                 ? 1.0f
                 : Mathf.Clamp(dto.BattleControlsOpacity, 0.55f, 1.0f);
+
+            _onboardingStagesByAccount.Clear();
+            if (dto.OnboardingStagesByAccount != null)
+            {
+                foreach (var kv in dto.OnboardingStagesByAccount)
+                {
+                    if (!string.IsNullOrWhiteSpace(kv.Key) && Enum.IsDefined(typeof(OnboardingStage), kv.Value))
+                    {
+                        _onboardingStagesByAccount[kv.Key] = kv.Value;
+                    }
+                }
+            }
 
             _itemQuantities.Clear();
             if (dto.Items != null)

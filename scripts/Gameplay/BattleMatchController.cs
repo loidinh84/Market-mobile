@@ -180,6 +180,29 @@ public partial class BattleMatchController : Node
 	private bool _matchEnded = false;
 	private bool _isPaused = false;
 	private bool _pausedByBranchPicker = false;
+	private bool _pausedByTutorial = false;
+
+	private enum BattleTutorialStep
+	{
+		None = 0,
+		PendingStart = 1,
+		Step1_DeployUnit = 2,
+		WaitForStep2 = 3,
+		Step2_CameraMinimap = 4,
+		WaitForStep3 = 5,
+		Step3_MidFlagAndBase = 6,
+		WaitForStep4Upgrade = 7,
+		Step4_Upgrade = 8,
+		WaitForStep5Items = 9,
+		Step5_Items = 10,
+		Completed = 11
+	}
+
+	private TutorialSpotlightOverlay _tutorialOverlay;
+	private BattleTutorialStep _battleTutorialStep = BattleTutorialStep.None;
+	private float _battleTutorialTimer = 0f;
+	private bool _battleTutorialIsReplay = false;
+	private Vector2 _battleTutorialCameraStartPos = Vector2.Zero;
 	private bool _isUnlimitedMatchTime = false;
 	private float _matchDurationTotal = 300f;
 	private float _matchTimeRemaining = 300f;
@@ -666,8 +689,10 @@ public partial class BattleMatchController : Node
 	public override void _Process(double delta)
 	{
 		if (_matchEnded) return;
+		float rawDt = Mathf.Min((float)delta, 0.1f);
+		if (rawDt > 0f) StepBattleTutorial(rawDt);
 		if (_isPaused && !IsOnlinePvp) return;
-		float dt = Mathf.Min((float)delta, 0.1f);
+		float dt = rawDt;
 		if (dt <= 0f) return;
 
 		if (IsOnlinePvp)
@@ -1509,7 +1534,7 @@ public partial class BattleMatchController : Node
 
 			Vector2 rawDir = (focus.FootGlobalPosition - unit.FootGlobalPosition).Normalized();
 			Vector2 safeDir = ComputeObstacleAvoidanceDir(unit.FootGlobalPosition, rawDir, actorRadius: 38f);
-			Vector2 goalPos = unit.FootGlobalPosition + safeDir * Mathf.Min(distToFocus, 160f);
+			Vector2 goalPos = unit.FootGlobalPosition + safeDir * distToFocus;
 			unit.StepTowardWorldPoint(dt, moveSpeedMult, goalPos, Mathf.Max(48f, unit.AttackRange * 0.88f));
 			Vector2 cleared = ResolveObstaclePushOut(unit.FootGlobalPosition, actorRadius: 34f);
 			Vector2 deltaFix = cleared - unit.FootGlobalPosition;
@@ -1541,7 +1566,7 @@ public partial class BattleMatchController : Node
 
 			Vector2 rawDir = (rally - unit.FootGlobalPosition).Normalized();
 			Vector2 safeDir = ComputeObstacleAvoidanceDir(unit.FootGlobalPosition, rawDir, actorRadius: 38f);
-			Vector2 goalPos = unit.FootGlobalPosition + safeDir * Mathf.Min(dist, 160f);
+			Vector2 goalPos = unit.FootGlobalPosition + safeDir * dist;
 			unit.StepTowardWorldPoint(dt, moveSpeedMult, goalPos, stopDistance: 44f);
 			Vector2 cleared = ResolveObstaclePushOut(unit.FootGlobalPosition, actorRadius: 34f);
 			Vector2 deltaFix = cleared - unit.FootGlobalPosition;
@@ -1938,7 +1963,14 @@ public partial class BattleMatchController : Node
 		_hud.UpgradePressed += OnUpgradePressed;
 		_hud.DefenseBranchSelected += OnDefenseBranchSelected;
 		_hud.DefenseBranchModalClosed += OnDefenseBranchModalClosed;
-		_hud.MinimapWorldRequested += pos => _camera?.PanTo(pos, 0.14f);
+		_hud.MinimapWorldRequested += pos =>
+		{
+			_camera?.PanTo(pos, 0.14f);
+			OnBattleTutorialCameraUsed();
+		};
+		_hud.UpgradeDrawerOpened += OnBattleTutorialUpgradeDrawerOpened;
+		_hud.ReplayTutorialRequested += OnBattleTutorialReplayRequested;
+		_hud.SetReplayTutorialButtonVisible(!IsOnlinePvp && !Is2v2Mode);
 		_hud.EdgeAlertFocusRequested += pos => _camera?.PanTo(pos, 0.36f);
 		_hud.CameraPanLockChanged += locked =>
 		{
@@ -2204,6 +2236,282 @@ public partial class BattleMatchController : Node
 		_hud?.HideDefenseBranchPicker();
 		AudioManager.Instance?.PlaySfx("start", -8f, 0f);
 		_hud?.ShowEventBanner("Bắt đầu phiên chợ! Hãy bảo vệ Chợ nhà!", new Color(1f, 0.94f, 0.56f, 1f), 2.5f);
+		TryStartBattleTutorialIfNeeded();
+	}
+
+	private void TryStartBattleTutorialIfNeeded()
+	{
+		_pausedByTutorial = false;
+		_battleTutorialStep = BattleTutorialStep.None;
+		_battleTutorialTimer = 0f;
+		_battleTutorialIsReplay = false;
+		_tutorialOverlay?.HideOverlay();
+
+		if (IsOnlinePvp || Is2v2Mode || _data == null) return;
+		bool shouldRun = _data.PendingTutorialBattleMatch
+			|| _data.CurrentOnboardingStage == OnboardingStage.NotStarted;
+		if (!shouldRun) return;
+
+		_data.PendingTutorialBattleMatch = false;
+		BeginBattleTutorial(isReplay: _data.CurrentOnboardingStage != OnboardingStage.NotStarted);
+	}
+
+	private void OnBattleTutorialReplayRequested()
+	{
+		if (IsOnlinePvp || Is2v2Mode || _matchEnded) return;
+		BeginBattleTutorial(isReplay: _data == null || _data.CurrentOnboardingStage != OnboardingStage.NotStarted);
+	}
+
+	private void BeginBattleTutorial(bool isReplay)
+	{
+		_battleTutorialIsReplay = isReplay;
+		_battleTutorialStep = BattleTutorialStep.PendingStart;
+		_battleTutorialTimer = 0.55f;
+		EnsureBattleTutorialOverlay();
+	}
+
+	private TutorialSpotlightOverlay EnsureBattleTutorialOverlay()
+	{
+		if (_tutorialOverlay != null && IsInstanceValid(_tutorialOverlay)) return _tutorialOverlay;
+		_tutorialOverlay = new TutorialSpotlightOverlay { Name = "BattleTutorialOverlay" };
+		AddChild(_tutorialOverlay);
+		return _tutorialOverlay;
+	}
+
+	private void SetTutorialSoftPause(bool paused)
+	{
+		_pausedByTutorial = paused;
+		_isPaused = _pausedByTutorial || _pausedByBranchPicker;
+		if (_economy != null) _economy.IsPaused = _pausedByTutorial;
+	}
+
+	private void SkipBattleTutorial()
+	{
+		SetTutorialSoftPause(false);
+		_battleTutorialStep = BattleTutorialStep.Completed;
+		_tutorialOverlay?.HideOverlay();
+		if (!_battleTutorialIsReplay && _data != null && _data.CurrentOnboardingStage == OnboardingStage.NotStarted)
+		{
+			_data.SkipOnboarding();
+		}
+		_hud?.ShowEventBanner("Đã bỏ qua hướng dẫn — tự do chiến đấu!", new Color(0.86f, 0.94f, 1f, 1f), 2.0f);
+	}
+
+	private bool HasAnyUsableEquippedItem()
+	{
+		for (int i = 0; i < _equippedItems.Length; i++)
+		{
+			if (_equippedItems[i] != null && _equippedItems[i].UsesLeft > 0) return true;
+		}
+		return false;
+	}
+
+	private void StepBattleTutorial(float dt)
+	{
+		if (IsOnlinePvp || Is2v2Mode || _matchEnded) return;
+		if (_battleTutorialStep == BattleTutorialStep.None || _battleTutorialStep == BattleTutorialStep.Completed) return;
+		if (_pausedByBranchPicker) return;
+
+		switch (_battleTutorialStep)
+		{
+			case BattleTutorialStep.PendingStart:
+			{
+				_battleTutorialTimer -= dt;
+				if (_battleTutorialTimer <= 0f)
+				{
+					ShowBattleTutorialStep1Deploy();
+				}
+				break;
+			}
+			case BattleTutorialStep.WaitForStep2:
+			{
+				_battleTutorialTimer -= dt;
+				if (_battleTutorialTimer <= 0f)
+				{
+					ShowBattleTutorialStep2Camera();
+				}
+				break;
+			}
+			case BattleTutorialStep.Step2_CameraMinimap:
+			{
+				if (_camera != null && (_camera.IsUserInteracting || _camera.GlobalPosition.DistanceTo(_battleTutorialCameraStartPos) > 120f))
+				{
+					OnBattleTutorialCameraUsed();
+				}
+				break;
+			}
+			case BattleTutorialStep.WaitForStep3:
+			{
+				_battleTutorialTimer -= dt;
+				if (_battleTutorialTimer <= 0f)
+				{
+					ShowBattleTutorialStep3MidFlag();
+				}
+				break;
+			}
+			case BattleTutorialStep.WaitForStep4Upgrade:
+			{
+				if (_economy != null && _economy.MatchGold >= 50)
+				{
+					ShowBattleTutorialStep4Upgrade();
+				}
+				break;
+			}
+			case BattleTutorialStep.WaitForStep5Items:
+			{
+				_battleTutorialTimer -= dt;
+				if (_battleTutorialTimer <= 0f)
+				{
+					if (HasAnyUsableEquippedItem())
+					{
+						ShowBattleTutorialStep5Items();
+					}
+					else
+					{
+						FinishBattleTutorialFlow();
+					}
+				}
+				break;
+			}
+		}
+	}
+
+	private void ShowBattleTutorialStep1Deploy()
+	{
+		if (_economy != null && _economy.RedRadish < 3)
+		{
+			_economy.GrantBonusRadishes(3 - _economy.RedRadish, 0);
+			SyncAllHudState();
+		}
+		_battleTutorialStep = BattleTutorialStep.Step1_DeployUnit;
+		SetTutorialSoftPause(true);
+		var overlay = EnsureBattleTutorialOverlay();
+		Control slot0 = _hud?.GetTutorialControl("char_slot_0");
+		overlay.ShowStep(
+			badge: "CHẶNG 1 · BƯỚC 1/5",
+			title: "Củ Cải & Triệu hồi tiểu thương",
+			body: "Củ Cải Đỏ/Trắng ở góc dưới trái sẽ tự hồi theo thời gian. Bạn đang có sẵn 3 Củ Cải Đỏ — chạm ngay vào thẻ Bà Bảy để xuất quân đầu tiên!",
+			mode: TutorialSpotlightOverlay.DisplayMode.HoleAction,
+			targetControl: slot0,
+			holePadding: 10f,
+			onSkip: SkipBattleTutorial);
+	}
+
+	private void OnBattleTutorialUnitDeployed()
+	{
+		if (_battleTutorialStep != BattleTutorialStep.Step1_DeployUnit) return;
+		_tutorialOverlay?.HideOverlay();
+		SetTutorialSoftPause(false);
+		_battleTutorialStep = BattleTutorialStep.WaitForStep2;
+		_battleTutorialTimer = 2.2f;
+	}
+
+	private void ShowBattleTutorialStep2Camera()
+	{
+		_battleTutorialStep = BattleTutorialStep.Step2_CameraMinimap;
+		_battleTutorialCameraStartPos = _camera?.GlobalPosition ?? Vector2.Zero;
+		var overlay = EnsureBattleTutorialOverlay();
+		Control minimap = _hud?.GetTutorialControl("minimap");
+		overlay.ShowStep(
+			badge: "CHẶNG 1 · BƯỚC 2/5",
+			title: "Quan sát toàn chiến trường",
+			body: "Vuốt ngang màn hình hoặc chạm vào bản đồ nhỏ (Minimap) góc trên phải để xem đường tiến quân và Chợ Địch.",
+			mode: TutorialSpotlightOverlay.DisplayMode.FullPassThrough,
+			targetControl: minimap,
+			holePadding: 8f,
+			primaryText: "Đã hiểu",
+			onPrimary: OnBattleTutorialCameraUsed,
+			onSkip: SkipBattleTutorial);
+	}
+
+	private void OnBattleTutorialCameraUsed()
+	{
+		if (_battleTutorialStep != BattleTutorialStep.Step2_CameraMinimap) return;
+		_tutorialOverlay?.HideOverlay();
+		_battleTutorialStep = BattleTutorialStep.WaitForStep3;
+		_battleTutorialTimer = 1.6f;
+	}
+
+	private void ShowBattleTutorialStep3MidFlag()
+	{
+		_battleTutorialStep = BattleTutorialStep.Step3_MidFlagAndBase;
+		SetTutorialSoftPause(true);
+		_camera?.PanTo(MidFlagPos, 0.45f);
+		var overlay = EnsureBattleTutorialOverlay();
+		Control topStatus = _hud?.GetTutorialControl("top_status");
+		overlay.ShowStep(
+			badge: "CHẶNG 1 · BƯỚC 3/5",
+			title: "Chiếm Cờ Giữa & Phá Chợ Địch",
+			body: "Đẩy quân giữ Cờ Trung Tâm để tăng +20% tốc độ ra Củ Cải và cộng thêm Tiền lẻ. Phá sập thanh máu Chợ Địch bên phải để chiến thắng!",
+			mode: TutorialSpotlightOverlay.DisplayMode.CardOnly,
+			targetControl: topStatus,
+			holePadding: 8f,
+			primaryText: "Tiếp tục chiến!",
+			onPrimary: () =>
+			{
+				_tutorialOverlay?.HideOverlay();
+				SetTutorialSoftPause(false);
+				_battleTutorialStep = BattleTutorialStep.WaitForStep4Upgrade;
+			},
+			onSkip: SkipBattleTutorial);
+	}
+
+	private void ShowBattleTutorialStep4Upgrade()
+	{
+		_battleTutorialStep = BattleTutorialStep.Step4_Upgrade;
+		SetTutorialSoftPause(true);
+		var overlay = EnsureBattleTutorialOverlay();
+		Control upgradeBtn = _hud?.GetTutorialControl("upgrade_btn");
+		overlay.ShowStep(
+			badge: "CHẶNG 1 · BƯỚC 4/5",
+			title: "Tiền lẻ & Nâng cấp trong trận",
+			body: "Hạ quân địch sẽ nhận Tiền lẻ! Chạm nút Nâng cấp để tăng tốc Vườn Củ Cải, nâng Chợ mở Thủ Chợ hoặc tăng Tay Nghề Quân.",
+			mode: TutorialSpotlightOverlay.DisplayMode.HoleAction,
+			targetControl: upgradeBtn,
+			holePadding: 10f,
+			primaryText: "Đã hiểu",
+			onPrimary: OnBattleTutorialUpgradeDrawerOpened,
+			onSkip: SkipBattleTutorial);
+	}
+
+	private void OnBattleTutorialUpgradeDrawerOpened()
+	{
+		if (_battleTutorialStep != BattleTutorialStep.Step4_Upgrade) return;
+		_tutorialOverlay?.HideOverlay();
+		SetTutorialSoftPause(false);
+		_battleTutorialStep = BattleTutorialStep.WaitForStep5Items;
+		_battleTutorialTimer = 4.5f;
+	}
+
+	private void ShowBattleTutorialStep5Items()
+	{
+		_battleTutorialStep = BattleTutorialStep.Step5_Items;
+		SetTutorialSoftPause(true);
+		var overlay = EnsureBattleTutorialOverlay();
+		Control itemRow = _hud?.GetTutorialControl("item_row");
+		overlay.ShowStep(
+			badge: "CHẶNG 1 · BƯỚC 5/5",
+			title: "Vật phẩm bổ trợ lật kèo",
+			body: "Sử dụng các Vật phẩm bổ trợ đúng thời điểm để tăng tốc hồi Củ Cải hoặc cường hóa sức mạnh toàn đội hình!",
+			mode: TutorialSpotlightOverlay.DisplayMode.CardOnly,
+			targetControl: itemRow,
+			holePadding: 8f,
+			primaryText: "Sẵn sàng chiến thắng!",
+			onPrimary: FinishBattleTutorialFlow,
+			onSkip: SkipBattleTutorial);
+	}
+
+	private void FinishBattleTutorialFlow()
+	{
+		_tutorialOverlay?.HideOverlay();
+		SetTutorialSoftPause(false);
+		_battleTutorialStep = BattleTutorialStep.Completed;
+		_hud?.ShowEventBanner(
+			_battleTutorialIsReplay
+				? "Hoàn tất hướng dẫn chiến đấu!"
+				: "Bạn đã nắm vững cách chơi! Phá Chợ Địch để về nhận Quà 14 ngày!",
+			new Color(0.62f, 1f, 0.76f, 1f),
+			3.2f);
 	}
 
 	private float GetEscalationRadishMult()
@@ -2838,7 +3146,7 @@ public partial class BattleMatchController : Node
 				Vector2 rawDir = (target.FootGlobalPosition - unit.FootGlobalPosition).Normalized();
 				Vector2 safeDir = ComputeObstacleAvoidanceDir(unit.FootGlobalPosition, rawDir, actorRadius: 36f);
 				float distT = unit.FootGlobalPosition.DistanceTo(target.FootGlobalPosition);
-				Vector2 goalPos = unit.FootGlobalPosition + safeDir * Mathf.Min(distT, 160f);
+				Vector2 goalPos = unit.FootGlobalPosition + safeDir * distT;
 				unit.StepTowardWorldPoint(dt, allySpeedMult, goalPos, Mathf.Max(50f, unit.AttackRange * 0.88f));
 				Vector2 cleared = ResolveObstaclePushOut(unit.FootGlobalPosition, actorRadius: 34f);
 				Vector2 deltaFix = cleared - unit.FootGlobalPosition;
@@ -2959,7 +3267,7 @@ public partial class BattleMatchController : Node
 				Vector2 rawDir = (target.FootGlobalPosition - unit.FootGlobalPosition).Normalized();
 				Vector2 safeDir = ComputeObstacleAvoidanceDir(unit.FootGlobalPosition, rawDir, actorRadius: 36f);
 				float distT = unit.FootGlobalPosition.DistanceTo(target.FootGlobalPosition);
-				Vector2 goalPos = unit.FootGlobalPosition + safeDir * Mathf.Min(distT, 160f);
+				Vector2 goalPos = unit.FootGlobalPosition + safeDir * distT;
 				unit.StepTowardWorldPoint(dt, enemySpeedMult, goalPos, Mathf.Max(50f, unit.AttackRange * 0.88f));
 				Vector2 cleared = ResolveObstaclePushOut(unit.FootGlobalPosition, actorRadius: 34f);
 				Vector2 deltaFix = cleared - unit.FootGlobalPosition;
@@ -3602,7 +3910,10 @@ public partial class BattleMatchController : Node
 
 	private void OnCharacterSlotPressedWithLane(int slotIndex, int? draggedLaneOverride)
 	{
-		if (_isPaused || _matchEnded || _economy == null) return;
+		bool tutorialAllowSlot0 = _pausedByTutorial
+			&& _battleTutorialStep == BattleTutorialStep.Step1_DeployUnit
+			&& slotIndex == 0;
+		if ((_isPaused && !tutorialAllowSlot0) || _matchEnded || _economy == null) return;
 		if (slotIndex < 0 || slotIndex >= _lineup.Count) return;
 
 		var profile = _lineup[slotIndex];
@@ -3628,11 +3939,14 @@ public partial class BattleMatchController : Node
 			return;
 		}
 
+		if (tutorialAllowSlot0) _economy.IsPaused = false;
 		if (!_economy.TryDeployCharacter(profile))
 		{
+			if (tutorialAllowSlot0) _economy.IsPaused = true;
 			AudioManager.Instance?.PlaySfx("error", -14f);
 			return;
 		}
+		if (tutorialAllowSlot0) OnBattleTutorialUnitDeployed();
 
 		_unitsDeployedCount++;
 		float hpAndDmgMult = 1f + _craftLevel * 0.12f;
@@ -4790,7 +5104,7 @@ public partial class BattleMatchController : Node
 		{
 			Vector2 rawDir = (goalPos - unit.FootGlobalPosition).Normalized();
 			Vector2 safeDir = ComputeObstacleAvoidanceDir(unit.FootGlobalPosition, rawDir, actorRadius: 42f);
-			goalPos = unit.FootGlobalPosition + safeDir * Mathf.Min(distToVip, 160f);
+			goalPos = unit.FootGlobalPosition + safeDir * distToVip;
 		}
 		unit.StepTowardWorldPoint(dt, speedMult, goalPos, stopDist);
 		Vector2 clearedFoot = ResolveObstaclePushOut(unit.FootGlobalPosition, actorRadius: 34f);
@@ -6416,6 +6730,14 @@ public partial class BattleMatchController : Node
 		if (_matchEnded) return;
 		_matchEnded = true;
 		_pausedByBranchPicker = false;
+		_pausedByTutorial = false;
+		_battleTutorialStep = BattleTutorialStep.Completed;
+		_tutorialOverlay?.HideOverlay();
+		if (!IsOnlinePvp && _data != null && _data.CurrentOnboardingStage == OnboardingStage.NotStarted)
+		{
+			// Hoàn tất Chặng 1 (trận tập đầu tiên) -> về Sảnh sẽ nối tiếp Chặng 2 (Quà 14 ngày) & Chặng 3 (Quay Rương 1 lần)
+			_data.SetOnboardingStage(OnboardingStage.BattleDoneNeedDailyLogin);
+		}
 		if (_economy != null) _economy.IsPaused = true;
 		_hud?.HideDefenseBranchPicker();
 

@@ -727,6 +727,7 @@ public partial class BattleUnit : Node2D
 		{
 			// Góc chính diện (walk_down) / sau lưng (walk_up): giữ đứng thẳng không lật ngang méo hình
 			if (_turnFlipTween != null && _turnFlipTween.IsValid()) _turnFlipTween.Kill();
+			_turnFlipTween = null;
 			_visualNode.Scale = Vector2.One;
 			_visualNode.Rotation = Mathf.Lerp(_visualNode.Rotation, 0f, 0.25f);
 			if (!IsFrozen)
@@ -820,6 +821,15 @@ public partial class BattleUnit : Node2D
 				GlobalPosition = GlobalPosition.Lerp(targetPos, 0.48f);
 			}
 			_laneY = targetY;
+			if (!IsLooter && !IsFrozen)
+			{
+				_walkDirMode = 0;
+				if (!isAttacking)
+				{
+					// Bản đồ 1v1 ngang: luôn giữ hướng mặt tiến về thành địch (tránh bị giật quay ngược khi đồng bộ trễ mạng)
+					SetFacing(IsAlly ? 1f : -1f);
+				}
+			}
 		}
 
 		if (maxHp >= 40 && maxHp != MaxHp)
@@ -1296,6 +1306,7 @@ public partial class BattleUnit : Node2D
 				{
 					// Giữ dáng chính diện / sau lưng tự nhiên khi giao tranh dọc trục Bắc–Nam (không xoay ngang giật)
 					if (_turnFlipTween != null && _turnFlipTween.IsValid()) _turnFlipTween.Kill();
+					_turnFlipTween = null;
 					if (_verticalLungeTween == null || !_verticalLungeTween.IsValid())
 					{
 						_visualNode.Scale = Vector2.One;
@@ -1309,7 +1320,13 @@ public partial class BattleUnit : Node2D
 						_verticalLungeTween.Kill();
 						_visualNode.Position = Vector2.Zero;
 					}
-					if (Mathf.Abs(faceDx) > 8f)
+					float forwardSign = IsAlly ? 1f : -1f;
+					if (!enemyUnitInRange && !FollowsLaneCurve)
+					{
+						// Đánh thành trên bản đồ 1v1: luôn quay mặt thẳng về phía thành địch, tránh quay lưng khi đứng sát mép cổng
+						SetFacing(forwardSign);
+					}
+					else if (Mathf.Abs(faceDx) > 8f)
 					{
 						SetFacing(faceDx);
 					}
@@ -1386,6 +1403,16 @@ public partial class BattleUnit : Node2D
 				AdvancePathByPixels(MoveSpeed * speedMult * perspScale * dt);
 				return;
 			}
+			// Bản đồ 1v1 trục ngang: luôn đặt lại hướng mặt & animation "walk" đúng chiều tiến về thành địch
+			_walkDirMode = 0;
+			_attackDirMode = 0;
+			_currentMoveDir = new Vector2(dir, 0f);
+			SetFacing(dir);
+			if (_visualNode != null)
+			{
+				_visualNode.Rotation = Mathf.Lerp(_visualNode.Rotation, 0f, Mathf.Clamp(dt * 12f, 0f, 1f));
+			}
+			PlayAnimIfChanged("walk");
 			float nextX = GlobalPosition.X + dir * MoveSpeed * speedMult * dt;
 			float nextY = Mathf.MoveToward(GlobalPosition.Y, _laneY, 90f * dt);
 			GlobalPosition = new Vector2(nextX, nextY);
@@ -1417,7 +1444,9 @@ public partial class BattleUnit : Node2D
 
 		Vector2 delta = targetWorldPos - FootGlobalPosition;
 		float dist = delta.Length();
-		bool hasVert = _sprite?.SpriteFrames != null
+		// Chỉ dùng animation đi/đánh 4 hướng trên bản đồ đa làn 2v2; trên 1v1 ngang luôn giữ góc nhìn ngang
+		bool hasVert = FollowsLaneCurve
+			&& _sprite?.SpriteFrames != null
 			&& _sprite.SpriteFrames.HasAnimation("walk_up")
 			&& _sprite.SpriteFrames.HasAnimation("walk_down");
 
@@ -1467,15 +1496,22 @@ public partial class BattleUnit : Node2D
 			if (_attackDirMode != 0 && hasVert)
 			{
 				if (_turnFlipTween != null && _turnFlipTween.IsValid()) _turnFlipTween.Kill();
+				_turnFlipTween = null;
 				if (_visualNode != null) { _visualNode.Scale = Vector2.One; _visualNode.Rotation = 0f; }
 				PlayAnimIfChanged(GetVerticalAttackAnimName(_attackDirMode));
 			}
 			else
 			{
+				_attackDirMode = 0;
+				_walkDirMode = 0;
 				if (Mathf.Abs(delta.X) > 20f && (_walkDirLockTimer <= 0f || !_isAttacking))
 				{
 					SetFacing(delta.X);
 					_walkDirLockTimer = 0.24f;
+				}
+				else
+				{
+					SetFacing(_currentFacingSign);
 				}
 				PlayAnimIfChanged("attack");
 			}
@@ -1525,12 +1561,15 @@ public partial class BattleUnit : Node2D
 		if (_walkDirMode != 0 && hasVert)
 		{
 			if (_turnFlipTween != null && _turnFlipTween.IsValid()) _turnFlipTween.Kill();
+			_turnFlipTween = null;
 			if (_visualNode != null) { _visualNode.Scale = Vector2.One; _visualNode.Rotation = 0f; }
 			PlayAnimIfChanged(_walkDirMode == 1 ? "walk_up" : "walk_down");
 		}
 		else
 		{
-			if (Mathf.Abs(dir.X) > 0.20f) SetFacing(dir.X);
+			_walkDirMode = 0;
+			if (Mathf.Abs(dir.X) > 0.14f) SetFacing(dir.X);
+			else SetFacing(FollowsLaneCurve ? _currentFacingSign : (IsAlly ? 1f : -1f));
 			PlayAnimIfChanged("walk");
 		}
 		return false;
@@ -1560,7 +1599,8 @@ public partial class BattleUnit : Node2D
 			}
 		}
 
-		bool hasVert = _sprite?.SpriteFrames != null
+		bool hasVert = FollowsLaneCurve
+			&& _sprite?.SpriteFrames != null
 			&& _sprite.SpriteFrames.HasAnimation("walk_up")
 			&& _sprite.SpriteFrames.HasAnimation("walk_down");
 		if (hasVert && Mathf.Abs(delta.Y) > Mathf.Abs(delta.X) * 1.25f && Mathf.Abs(delta.Y) > 18f)
@@ -1799,7 +1839,7 @@ public partial class BattleUnit : Node2D
 				int targetIdx = Mathf.Clamp(_looterWaypointIdx, 0, lastIdx - 1);
 				Vector2 targetWp = route[targetIdx];
 
-				MoveLooterAvoidingRocks(targetWp, speed, dt, -dirOut, rockObstacles, clampMinX, clampMaxX, clampMinY, clampMaxY, allowVerticalWalkAnim: true);
+				MoveLooterAvoidingRocks(targetWp, speed, dt, -dirOut, rockObstacles, clampMinX, clampMaxX, clampMinY, clampMaxY, allowVerticalWalkAnim: isCrossMap);
 
 				if (GlobalPosition.DistanceTo(targetWp) <= 18f)
 				{
@@ -2144,6 +2184,7 @@ public partial class BattleUnit : Node2D
 			if (_walkDirMode != 0)
 			{
 				if (_turnFlipTween != null && _turnFlipTween.IsValid()) _turnFlipTween.Kill();
+				_turnFlipTween = null;
 				if (_visualNode != null)
 				{
 					_visualNode.Scale = Vector2.One;
@@ -2172,16 +2213,18 @@ public partial class BattleUnit : Node2D
 	{
 		if (_visualNode == null) return;
 		float nextSign = dirX >= 0f ? 1f : -1f;
+		bool tweenRunning = _turnFlipTween != null && _turnFlipTween.IsValid() && _turnFlipTween.IsRunning();
 		if (Mathf.IsEqualApprox(nextSign, _currentFacingSign))
 		{
-			if (_turnFlipTween == null || !_turnFlipTween.IsValid())
+			if (!tweenRunning)
 			{
+				_turnFlipTween = null;
 				_visualNode.Scale = new Vector2(_currentFacingSign, 1f);
 			}
 			return;
 		}
 
-		// Hiệu ứng xoay người mượt (0.14s) thay vì giật lật tức thì khi Tý Chuột quay đầu bỏ chạy
+		// Hiệu ứng xoay người mượt (0.14s) thay vì giật lật tức thì khi quay đầu
 		_currentFacingSign = nextSign;
 		if (_turnFlipTween != null && _turnFlipTween.IsValid()) _turnFlipTween.Kill();
 		_turnFlipTween = CreateTween();

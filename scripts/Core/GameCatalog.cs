@@ -367,14 +367,15 @@ public static class GameCatalog
 		{
 			Id = "map_nga_tu_thu_duc",
 			Name = "Ngã Tư Thủ Đức",
-			Subtitle = "Bản đồ 1v1 · Đấu Thường / Đấu Máy / Custom",
+			Subtitle = "Bản đồ 1v1 · Đang hoàn thiện",
 			TexturePath = "res://assets/sprites/ui/maps/map_nga_tu_thu_duc.png",
 			ScenePath = "res://scenes/gameplay/map_01_market_village.tscn",
 			BannerTint = Colors.White,
 			TitleColor = new Color(1.0f, 0.86f, 0.56f, 1f),
 			AllowInRanked = false,
 			AllowIn1v1 = true,
-			AllowIn2v2 = false
+			AllowIn2v2 = false,
+			IsComingSoon = true
 		},
 		new()
 		{
@@ -404,6 +405,12 @@ public static class GameCatalog
 			IsComingSoon = true
 		}
 	};
+
+	// Khóa tạm chế độ 2v2 khi đang hoàn thiện (đổi thành false để mở khóa lại toàn hệ thống)
+	public static readonly bool Is2v2Locked = true;
+
+	public static TeamMode NormalizeAvailableTeamMode(TeamMode mode) =>
+		Is2v2Locked && mode == TeamMode.Duo2v2 ? TeamMode.Solo1v1 : mode;
 
 	public const string Default1v1MapId = "map_cho_dau_moi";
 	public const string Default2v2MapId = "map_2v2_cho_phien";
@@ -756,7 +763,7 @@ public static class GameCatalog
 						AllowInRanked = mp.AllowInRanked,
 						AllowIn1v1 = mp.AllowIn1v1 ?? existing.AllowIn1v1,
 						AllowIn2v2 = mp.AllowIn2v2 ?? existing.AllowIn2v2,
-						IsComingSoon = mp.IsComingSoon
+						IsComingSoon = existing.IsComingSoon || mp.IsComingSoon
 					};
 					break;
 				}
