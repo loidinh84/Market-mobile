@@ -1509,7 +1509,7 @@ public partial class BattleMatchController : Node
 
 			Vector2 rawDir = (focus.FootGlobalPosition - unit.FootGlobalPosition).Normalized();
 			Vector2 safeDir = ComputeObstacleAvoidanceDir(unit.FootGlobalPosition, rawDir, actorRadius: 38f);
-			Vector2 goalPos = unit.FootGlobalPosition + safeDir * Mathf.Min(distToFocus, 160f);
+			Vector2 goalPos = unit.FootGlobalPosition + safeDir * distToFocus;
 			unit.StepTowardWorldPoint(dt, moveSpeedMult, goalPos, Mathf.Max(48f, unit.AttackRange * 0.88f));
 			Vector2 cleared = ResolveObstaclePushOut(unit.FootGlobalPosition, actorRadius: 34f);
 			Vector2 deltaFix = cleared - unit.FootGlobalPosition;
@@ -1541,7 +1541,7 @@ public partial class BattleMatchController : Node
 
 			Vector2 rawDir = (rally - unit.FootGlobalPosition).Normalized();
 			Vector2 safeDir = ComputeObstacleAvoidanceDir(unit.FootGlobalPosition, rawDir, actorRadius: 38f);
-			Vector2 goalPos = unit.FootGlobalPosition + safeDir * Mathf.Min(dist, 160f);
+			Vector2 goalPos = unit.FootGlobalPosition + safeDir * dist;
 			unit.StepTowardWorldPoint(dt, moveSpeedMult, goalPos, stopDistance: 44f);
 			Vector2 cleared = ResolveObstaclePushOut(unit.FootGlobalPosition, actorRadius: 34f);
 			Vector2 deltaFix = cleared - unit.FootGlobalPosition;
@@ -2838,7 +2838,7 @@ public partial class BattleMatchController : Node
 				Vector2 rawDir = (target.FootGlobalPosition - unit.FootGlobalPosition).Normalized();
 				Vector2 safeDir = ComputeObstacleAvoidanceDir(unit.FootGlobalPosition, rawDir, actorRadius: 36f);
 				float distT = unit.FootGlobalPosition.DistanceTo(target.FootGlobalPosition);
-				Vector2 goalPos = unit.FootGlobalPosition + safeDir * Mathf.Min(distT, 160f);
+				Vector2 goalPos = unit.FootGlobalPosition + safeDir * distT;
 				unit.StepTowardWorldPoint(dt, allySpeedMult, goalPos, Mathf.Max(50f, unit.AttackRange * 0.88f));
 				Vector2 cleared = ResolveObstaclePushOut(unit.FootGlobalPosition, actorRadius: 34f);
 				Vector2 deltaFix = cleared - unit.FootGlobalPosition;
@@ -2959,7 +2959,7 @@ public partial class BattleMatchController : Node
 				Vector2 rawDir = (target.FootGlobalPosition - unit.FootGlobalPosition).Normalized();
 				Vector2 safeDir = ComputeObstacleAvoidanceDir(unit.FootGlobalPosition, rawDir, actorRadius: 36f);
 				float distT = unit.FootGlobalPosition.DistanceTo(target.FootGlobalPosition);
-				Vector2 goalPos = unit.FootGlobalPosition + safeDir * Mathf.Min(distT, 160f);
+				Vector2 goalPos = unit.FootGlobalPosition + safeDir * distT;
 				unit.StepTowardWorldPoint(dt, enemySpeedMult, goalPos, Mathf.Max(50f, unit.AttackRange * 0.88f));
 				Vector2 cleared = ResolveObstaclePushOut(unit.FootGlobalPosition, actorRadius: 34f);
 				Vector2 deltaFix = cleared - unit.FootGlobalPosition;
@@ -4790,7 +4790,7 @@ public partial class BattleMatchController : Node
 		{
 			Vector2 rawDir = (goalPos - unit.FootGlobalPosition).Normalized();
 			Vector2 safeDir = ComputeObstacleAvoidanceDir(unit.FootGlobalPosition, rawDir, actorRadius: 42f);
-			goalPos = unit.FootGlobalPosition + safeDir * Mathf.Min(distToVip, 160f);
+			goalPos = unit.FootGlobalPosition + safeDir * distToVip;
 		}
 		unit.StepTowardWorldPoint(dt, speedMult, goalPos, stopDist);
 		Vector2 clearedFoot = ResolveObstaclePushOut(unit.FootGlobalPosition, actorRadius: 34f);
