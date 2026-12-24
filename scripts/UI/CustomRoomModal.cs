@@ -39,6 +39,7 @@ public partial class CustomRoomModal : Control
 	private static readonly Texture2D TexBtnAmber = GD.Load<Texture2D>("res://assets/sprites/ui/inventory_ui/tabs_buttons/btn_badge_amber.png");
 	private static readonly Texture2D TexBtnTeal = GD.Load<Texture2D>("res://assets/sprites/ui/inventory_ui/tabs_buttons/btn_badge_teal.png");
 	private static readonly Texture2D TexBtnRed = GD.Load<Texture2D>("res://assets/sprites/ui/inventory_ui/tabs_buttons/btn_badge_red.png");
+	private static readonly Texture2D TexLockIcon = GD.Load<Texture2D>("res://assets/sprites/ui/character_ui/icons/icon_slot_lock.png");
 
 	// Mode A: Compact centered Join/Create popup
 	private Control _joinPopupLayer;
@@ -47,6 +48,7 @@ public partial class CustomRoomModal : Control
 	private LineEdit _codeInput;
 	private Button _createMode1v1Btn;
 	private Button _createMode2v2Btn;
+	private Control _createMode2v2LockBadge;
 	private TeamMode _draftCreateMode = TeamMode.Solo1v1;
 
 	// Mode B: Dedicated Full-Screen Room / Squad Page
@@ -111,6 +113,7 @@ public partial class CustomRoomModal : Control
 	private Control _settingsOverlay;
 	private Button _set1v1Btn;
 	private Button _set2v2Btn;
+	private Control _set2v2LockBadge;
 	private OptionButton _setMapDropdown;
 	private readonly List<string> _setMapIds = new();
 	private readonly List<(int val, Button btn)> _setTimeBtns = new();
@@ -244,7 +247,7 @@ public partial class CustomRoomModal : Control
 		}
 
 		_currentRoom = null;
-		_draftCreateMode = PlayerDataManager.Instance?.SelectedTeamMode ?? TeamMode.Solo1v1;
+		_draftCreateMode = GameCatalog.NormalizeAvailableTeamMode(PlayerDataManager.Instance?.SelectedTeamMode ?? TeamMode.Solo1v1);
 		ShowJoinPopupMode();
 		UpdateCreateModeToggleVisuals();
 		if (_codeInput != null) _codeInput.Text = string.Empty;
@@ -274,8 +277,8 @@ public partial class CustomRoomModal : Control
 		_currentRoom = null;
 		_isLocalSessionActive = true;
 		_localPlayType = playType;
-		_localTeamMode = teamMode;
-		_localMapId = GameCatalog.ResolveMapForMode(mapId, teamMode, playType).Id;
+		_localTeamMode = GameCatalog.NormalizeAvailableTeamMode(teamMode);
+		_localMapId = GameCatalog.ResolveMapForMode(mapId, _localTeamMode, playType).Id;
 		ShowRoomPageMode();
 		RefreshRoomStage();
 	}
@@ -730,8 +733,21 @@ public partial class CustomRoomModal : Control
 		createRow.AddChild(_createMode1v1Btn);
 
 		_createMode2v2Btn = MakeGameButton("2 VS 2", TexBtnTeal, new Vector2(166f, 66f), 26, new Color(0.04f, 0.16f, 0.22f, 0.94f));
+		if (GameCatalog.Is2v2Locked)
+		{
+			AudioManager.SuppressAutoClick(_createMode2v2Btn);
+			_createMode2v2LockBadge = AttachLockBadge(_createMode2v2Btn);
+		}
 		_createMode2v2Btn.Pressed += () =>
 		{
+			if (GameCatalog.Is2v2Locked)
+			{
+				MobileUiHelper.HapticHeavy();
+				AudioManager.Instance?.PlaySfx("error", -10f, 0f);
+				RattleLockBadge(_createMode2v2LockBadge);
+				MobileUiHelper.ShowCenterToast(this, "Chế độ 2 VS 2 đang được hoàn thiện, sắp ra mắt!");
+				return;
+			}
 			MobileUiHelper.HapticLight();
 			_draftCreateMode = TeamMode.Duo2v2;
 			UpdateCreateModeToggleVisuals();
@@ -1390,10 +1406,23 @@ public partial class CustomRoomModal : Control
 		});
 		_set2v2Btn = MakeOptionBtn("2 VS 2", 174f, () =>
 		{
+			if (GameCatalog.Is2v2Locked)
+			{
+				MobileUiHelper.HapticHeavy();
+				AudioManager.Instance?.PlaySfx("error", -10f, 0f);
+				RattleLockBadge(_set2v2LockBadge);
+				MobileUiHelper.ShowCenterToast(this, "Chế độ 2 VS 2 đang được hoàn thiện, sắp ra mắt!");
+				return;
+			}
 			_editTeamMode = TeamMode.Duo2v2;
 			_editMapId = GameCatalog.ResolveMapForMode(_editMapId, _editTeamMode, PlayMatchType.Custom).Id;
 			RefreshSettingsVisuals();
 		});
+		if (GameCatalog.Is2v2Locked)
+		{
+			AudioManager.SuppressAutoClick(_set2v2Btn);
+			_set2v2LockBadge = AttachLockBadge(_set2v2Btn);
+		}
 		modeRow.AddChild(_set1v1Btn);
 		modeRow.AddChild(_set2v2Btn);
 
@@ -1727,7 +1756,8 @@ public partial class CustomRoomModal : Control
 	private void RefreshSettingsVisuals()
 	{
 		ApplyToggleStyle(_set1v1Btn, _editTeamMode == TeamMode.Solo1v1);
-		ApplyToggleStyle(_set2v2Btn, _editTeamMode == TeamMode.Duo2v2);
+		ApplyToggleStyle(_set2v2Btn, _editTeamMode == TeamMode.Duo2v2 && !GameCatalog.Is2v2Locked, locked: GameCatalog.Is2v2Locked);
+		if (_set2v2LockBadge != null) _set2v2LockBadge.Visible = GameCatalog.Is2v2Locked;
 		RebuildSettingsMapDropdown();
 		foreach (var (val, b) in _setTimeBtns) ApplyToggleStyle(b, val == _editMinutes);
 		foreach (var (val, b) in _setRedBtns) ApplyToggleStyle(b, val == _editRed);
@@ -1879,21 +1909,80 @@ public partial class CustomRoomModal : Control
 
 	private void UpdateCreateModeToggleVisuals()
 	{
-		bool is1v1 = _draftCreateMode == TeamMode.Solo1v1;
+		bool is1v1 = _draftCreateMode == TeamMode.Solo1v1 || GameCatalog.Is2v2Locked;
 		ApplyToggleStyle(_createMode1v1Btn, is1v1);
-		ApplyToggleStyle(_createMode2v2Btn, !is1v1);
+		ApplyToggleStyle(_createMode2v2Btn, !is1v1 && !GameCatalog.Is2v2Locked, locked: GameCatalog.Is2v2Locked);
+		if (_createMode2v2LockBadge != null) _createMode2v2LockBadge.Visible = GameCatalog.Is2v2Locked;
 	}
 
-	private static void ApplyToggleStyle(Button btn, bool active)
+	private static Control AttachLockBadge(Button btn)
+	{
+		if (btn == null || TexLockIcon == null) return null;
+		var badge = new Control
+		{
+			Name = "LockBadge2v2",
+			AnchorLeft = 1f,
+			AnchorRight = 1f,
+			AnchorTop = 0f,
+			AnchorBottom = 0f,
+			OffsetLeft = -28f,
+			OffsetTop = -12f,
+			OffsetRight = 8f,
+			OffsetBottom = 34f,
+			Size = new Vector2(36f, 46f),
+			PivotOffset = new Vector2(18f, 23f),
+			Rotation = 0.14f,
+			ZIndex = 3,
+			MouseFilter = MouseFilterEnum.Ignore
+		};
+
+		badge.AddChild(new TextureRect
+		{
+			Texture = TexLockIcon,
+			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+			StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+			Position = new Vector2(3f, 4f),
+			Size = new Vector2(36f, 46f),
+			Modulate = new Color(0.02f, 0.01f, 0.05f, 0.56f),
+			MouseFilter = MouseFilterEnum.Ignore
+		});
+		badge.AddChild(new TextureRect
+		{
+			Texture = TexLockIcon,
+			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+			StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+			Position = Vector2.Zero,
+			Size = new Vector2(36f, 46f),
+			MouseFilter = MouseFilterEnum.Ignore
+		});
+		btn.AddChild(badge);
+		return badge;
+	}
+
+	private void RattleLockBadge(Control badge, float baseRot = 0.14f)
+	{
+		if (badge == null || !badge.Visible) return;
+		badge.PivotOffset = badge.Size * 0.5f;
+		var tw = CreateTween();
+		tw.TweenProperty(badge, "rotation", baseRot - 0.18f, 0.045f);
+		tw.TweenProperty(badge, "rotation", baseRot + 0.20f, 0.055f);
+		tw.TweenProperty(badge, "rotation", baseRot - 0.10f, 0.045f);
+		tw.TweenProperty(badge, "rotation", baseRot, 0.05f);
+	}
+
+	private static void ApplyToggleStyle(Button btn, bool active, bool locked = false)
 	{
 		if (btn == null) return;
-		var tex = active ? TexBtnAmber : TexBtnTeal;
-		var st = MakeTextureBox(tex, 36, 14, 30, 8, 30, 8, active ? Colors.White : new Color(0.84f, 0.90f, 0.92f, 0.84f));
+		var tex = active && !locked ? TexBtnAmber : TexBtnTeal;
+		Color tint = locked
+			? new Color(0.68f, 0.72f, 0.78f, 0.80f)
+			: (active ? Colors.White : new Color(0.84f, 0.90f, 0.92f, 0.84f));
+		var st = MakeTextureBox(tex, 36, 14, 30, 8, 30, 8, tint);
 		btn.AddThemeStyleboxOverride("normal", st);
 		btn.AddThemeStyleboxOverride("hover", st);
 		btn.AddThemeStyleboxOverride("pressed", st);
 		btn.AddThemeStyleboxOverride("disabled", st);
-		btn.Modulate = active ? Colors.White : new Color(0.84f, 0.90f, 0.92f, 0.86f);
+		btn.Modulate = locked ? new Color(0.76f, 0.80f, 0.86f, 0.88f) : (active ? Colors.White : new Color(0.84f, 0.90f, 0.92f, 0.86f));
 	}
 
 	private void OnJoinByCodePressed()

@@ -1030,6 +1030,7 @@ public partial class PlayerDataManager : Node
             playType = PlayMatchType.Normal;
         }
 
+        teamMode = GameCatalog.NormalizeAvailableTeamMode(teamMode);
         var map = GameCatalog.ResolveMapForMode(mapId, teamMode, playType);
 
         SelectedPlayType = playType;
@@ -3287,9 +3288,10 @@ public partial class PlayerDataManager : Node
             {
                 SelectedPlayType = pt;
             }
-            SelectedTeamMode = string.Equals(dto.MatchPreferences.TeamMode, "2v2", StringComparison.OrdinalIgnoreCase)
-                ? TeamMode.Duo2v2
-                : TeamMode.Solo1v1;
+            SelectedTeamMode = GameCatalog.NormalizeAvailableTeamMode(
+                string.Equals(dto.MatchPreferences.TeamMode, "2v2", StringComparison.OrdinalIgnoreCase)
+                    ? TeamMode.Duo2v2
+                    : TeamMode.Solo1v1);
             SelectedMapId = GameCatalog.ResolveMapForMode(dto.MatchPreferences.MapId, SelectedTeamMode, SelectedPlayType).Id;
             if (Enum.TryParse<BotDifficulty>(dto.MatchPreferences.BotDifficulty, true, out var diff))
             {
@@ -3564,8 +3566,9 @@ public partial class PlayerDataManager : Node
             {
                 SelectedPlayType = PlayMatchType.Normal;
             }
-            SelectedTeamMode = Enum.IsDefined(typeof(TeamMode), dto.SelectedTeamMode)
-                ? (TeamMode)dto.SelectedTeamMode : TeamMode.Solo1v1;
+            SelectedTeamMode = GameCatalog.NormalizeAvailableTeamMode(
+                Enum.IsDefined(typeof(TeamMode), dto.SelectedTeamMode)
+                    ? (TeamMode)dto.SelectedTeamMode : TeamMode.Solo1v1);
             SelectedMapId = GameCatalog.ResolveMapForMode(dto.SelectedMapId, SelectedTeamMode, SelectedPlayType).Id;
             SelectedBotDifficulty = Enum.IsDefined(typeof(BotDifficulty), dto.SelectedBotDifficulty)
                 ? (BotDifficulty)dto.SelectedBotDifficulty : BotDifficulty.Easy;
