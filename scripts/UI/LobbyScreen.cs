@@ -19,6 +19,12 @@ public partial class LobbyScreen : Control
 	private DailyLoginModal _dailyLoginModal;
 	private FirstTimeNameModal _firstTimeNameModal;
 	private MatchFoundOverlay _matchFoundOverlay;
+	private TutorialSpotlightOverlay _onboardingOverlay;
+	private string _activeOnboardingStepKey = string.Empty;
+	private double _onboardingPollAccum = 0.0;
+	private bool _showingDailyRewardBridgeCard = false;
+	private bool _showingOnboardingCompleteCard = false;
+	private bool _onboardingReadyToRun = false;
 	private Button _profileBtn;
 	private Panel _nameBannerAvatarFrame;
 	private TextureRect _nameBannerAvatar;
@@ -306,6 +312,10 @@ public partial class LobbyScreen : Control
 		{
 			OpenFirstTimeNameModalDeferred();
 		}
+		else
+		{
+			StartLobbyOnboardingDeferred();
+		}
 
 		// Khởi tạo ngầm màn hình Nhân vật & Cửa hàng ở các frame kế tiếp để chuyển tab tức thì
 		PrewarmEmbeddedScreensAsync();
@@ -434,6 +444,10 @@ public partial class LobbyScreen : Control
 		if (!MobileUiHelper.TryConsumeBackRequest()) return;
 
 		if (IsInstanceValid(_firstTimeNameModal) && _firstTimeNameModal.Visible)
+		{
+			return;
+		}
+		if (IsInstanceValid(_onboardingOverlay) && _onboardingOverlay.IsShowing)
 		{
 			return;
 		}
@@ -591,6 +605,16 @@ public partial class LobbyScreen : Control
 			else
 			{
 				_lastPartyBannerSec = -1;
+			}
+		}
+
+		if (_onboardingReadyToRun && _data != null && (_data.NeedsAnyOnboarding || _showingDailyRewardBridgeCard || _showingOnboardingCompleteCard))
+		{
+			_onboardingPollAccum += delta;
+			if (_onboardingPollAccum >= 0.12)
+			{
+				_onboardingPollAccum = 0.0;
+				SyncLobbyOnboardingUi();
 			}
 		}
 	}
@@ -1724,6 +1748,8 @@ public partial class LobbyScreen : Control
 		instance.Visible = false;
 		_embeddedHost.AddChild(instance);
 		instance.ConfigureEmbeddedInShell(_leftSidebar, _modalOverlayHost);
+		instance.GachaRollStarted += OnOnboardingGachaRollStarted;
+		instance.GachaRewardFlowClosed += OnOnboardingGachaRewardClosed;
 		_eventsScreen = instance;
 		return _eventsScreen;
 	}
@@ -2243,6 +2269,7 @@ public partial class LobbyScreen : Control
 			if (_settingsModal != null)
 			{
 				_settingsModal.LogoutRequested += OnLogoutPressed;
+				_settingsModal.ReplayOnboardingRequested += OnReplayOnboardingRequested;
 				host.AddChild(_settingsModal);
 			}
 		}
@@ -2325,6 +2352,14 @@ public partial class LobbyScreen : Control
 		SyncDailyChestBadge();
 		ShowLobbyToast($"Đã nhận quà Ngày {day}: {rewardSummary}!");
 
+		if (_data != null && _data.CurrentOnboardingStage == OnboardingStage.BattleDoneNeedDailyLogin)
+		{
+			_data.SetOnboardingStage(OnboardingStage.DailyLoginDoneNeedGacha);
+			_showingDailyRewardBridgeCard = true;
+			_activeOnboardingStepKey = string.Empty;
+			ShowOnboardingDailyRewardBridgeCard(day, rewardSummary);
+		}
+
 		Vector2 origin = GetViewportRect().Size * 0.5f;
 		if (_coinBar != null && !string.IsNullOrEmpty(rewardSummary) && rewardSummary.Contains("Vàng"))
 		{
@@ -2364,6 +2399,358 @@ public partial class LobbyScreen : Control
 		ShowLobbyToast($"Chào mừng {displayName} gia nhập Chợ Phiên!");
 		var notifier = NotificationManager.Instance ?? GetNodeOrNull<NotificationManager>("/root/NotificationManager");
 		notifier?.PromptPermissionOnceInLobby();
+		StartLobbyOnboardingDeferred();
+	}
+
+	private async void StartLobbyOnboardingDeferred()
+	{
+		var tree = GetTree();
+		if (tree == null) return;
+		await ToSignal(tree.CreateTimer(0.35), SceneTreeTimer.SignalName.Timeout);
+		if (!IsInstanceValid(this) || !IsInsideTree()) return;
+		_onboardingReadyToRun = true;
+		_activeOnboardingStepKey = string.Empty;
+		SyncLobbyOnboardingUi();
+	}
+
+	private TutorialSpotlightOverlay EnsureOnboardingOverlay()
+	{
+		if (IsInstanceValid(_onboardingOverlay)) return _onboardingOverlay;
+		_onboardingOverlay = new TutorialSpotlightOverlay { Name = "LobbyOnboardingOverlay" };
+		AddChild(_onboardingOverlay);
+		return _onboardingOverlay;
+	}
+
+	private void OnReplayOnboardingRequested()
+	{
+		if (_data == null) return;
+		_showingDailyRewardBridgeCard = false;
+		_showingOnboardingCompleteCard = false;
+		_activeOnboardingStepKey = string.Empty;
+		_onboardingReadyToRun = true;
+		if (_currentTabIndex != 0)
+		{
+			if (_leftSidebar != null) _leftSidebar.SelectTab(0);
+			else OnTabSelected(0);
+		}
+		_data.RestartOnboardingFromStart();
+		SyncLobbyOnboardingUi();
+	}
+
+	private void SkipAllOnboarding()
+	{
+		_showingDailyRewardBridgeCard = false;
+		_showingOnboardingCompleteCard = false;
+		_activeOnboardingStepKey = string.Empty;
+		_onboardingOverlay?.HideOverlay();
+		_data?.SkipOnboarding();
+		ShowLobbyToast("Đã bỏ qua hướng dẫn — bạn có thể xem lại trong Cài đặt > Cách chơi!");
+	}
+
+	private bool HasBlockingOverlayForOnboarding()
+	{
+		return (IsInstanceValid(_firstTimeNameModal) && _firstTimeNameModal.Visible)
+			|| (IsInstanceValid(_matchFoundOverlay) && _matchFoundOverlay.Visible)
+			|| (IsInstanceValid(_customRoomModal) && _customRoomModal.Visible)
+			|| (IsInstanceValid(_settingsModal) && _settingsModal.Visible)
+			|| (IsInstanceValid(_modeSelectScreen) && _modeSelectScreen.Visible)
+			|| (IsInstanceValid(_profileModal) && _profileModal.Visible)
+			|| (IsInstanceValid(_mailModal) && _mailModal.Visible)
+			|| (IsInstanceValid(_socialDrawer) && _socialDrawer.Visible)
+			|| IsAnySearchActive();
+	}
+
+	private void LaunchTutorialBattleMatch()
+	{
+		if (_data == null) return;
+		_onboardingOverlay?.HideOverlay();
+		_activeOnboardingStepKey = string.Empty;
+		_data.PrepareTutorialBattleMatch();
+		AudioManager.Instance?.PlayCountdownGoSfx();
+		GetTree().ChangeSceneToFile("res://scenes/ui/match_loading_screen.tscn");
+	}
+
+	private void ShowOnboardingDailyRewardBridgeCard(int day, string rewardSummary)
+	{
+		var overlay = EnsureOnboardingOverlay();
+		string rewardNote = string.IsNullOrWhiteSpace(rewardSummary) ? "+200 Vàng Khởi Nghiệp" : rewardSummary;
+		overlay.ShowStep(
+			badge: "CHẶNG 2/3 · ĐÃ NHẬN QUÀ!",
+			title: $"Tuyệt vời! Đã nhận quà Ngày {day}",
+			body: $"Bạn vừa nhận {rewardNote}! Tiếp theo hãy sang mục Sự kiện để đổi 1 Vé và mở Rương Quà May Mắn lần đầu tiên nhé!",
+			mode: TutorialSpotlightOverlay.DisplayMode.CardOnly,
+			primaryText: "Đi quay Rương ngay!",
+			onPrimary: () =>
+			{
+				_showingDailyRewardBridgeCard = false;
+				_activeOnboardingStepKey = string.Empty;
+				if (IsInstanceValid(_dailyLoginModal) && _dailyLoginModal.Visible)
+				{
+					_dailyLoginModal.CloseModal();
+				}
+				SyncLobbyOnboardingUi();
+			},
+			onSkip: SkipAllOnboarding);
+	}
+
+	private void OnOnboardingGachaRollStarted()
+	{
+		if (_data == null || _data.CurrentOnboardingStage != OnboardingStage.DailyLoginDoneNeedGacha) return;
+		_activeOnboardingStepKey = "gacha_rolling";
+		_onboardingOverlay?.HideOverlay();
+	}
+
+	private void OnOnboardingGachaRewardClosed()
+	{
+		if (_data == null || _data.CurrentOnboardingStage != OnboardingStage.DailyLoginDoneNeedGacha) return;
+		_data.SetOnboardingStage(OnboardingStage.Completed);
+		_showingOnboardingCompleteCard = true;
+		_activeOnboardingStepKey = "onboarding_done";
+		var overlay = EnsureOnboardingOverlay();
+		overlay.ShowStep(
+			badge: "HOÀN TẤT TÂN THỦ",
+			title: "Chúc mừng thủ lĩnh mới!",
+			body: "Bạn đã nắm vững toàn bộ bí kíp: chiến đấu 1v1, nhận Quà 14 ngày và quay Rương May Mắn! Giờ bạn có thể ghé mục Nhân vật nâng cấp đội hình hoặc bấm Chơi ngay để chinh phục Clash Of Turf!",
+			mode: TutorialSpotlightOverlay.DisplayMode.CardOnly,
+			primaryText: "Bắt đầu chinh phục!",
+			onPrimary: () =>
+			{
+				_showingOnboardingCompleteCard = false;
+				_activeOnboardingStepKey = string.Empty;
+				_onboardingOverlay?.HideOverlay();
+			},
+			showSkipButton: false);
+	}
+
+	private void SyncLobbyOnboardingUi()
+	{
+		if (_data == null || !_onboardingReadyToRun) return;
+		if (_showingDailyRewardBridgeCard || _showingOnboardingCompleteCard) return;
+
+		if (!_data.NeedsAnyOnboarding)
+		{
+			if (IsInstanceValid(_onboardingOverlay) && _onboardingOverlay.IsShowing)
+			{
+				_onboardingOverlay.HideOverlay();
+			}
+			_activeOnboardingStepKey = string.Empty;
+			return;
+		}
+
+		if (HasBlockingOverlayForOnboarding())
+		{
+			if (IsInstanceValid(_onboardingOverlay) && _onboardingOverlay.IsShowing)
+			{
+				_onboardingOverlay.HideOverlay();
+			}
+			_activeOnboardingStepKey = string.Empty;
+			return;
+		}
+
+		OnboardingStage stage = _data.CurrentOnboardingStage;
+
+		// CHẶNG 1: Mời vào trận tập thực chiến 1v1
+		if (stage == OnboardingStage.NotStarted)
+		{
+			if (_currentTabIndex != 0)
+			{
+				if (_leftSidebar != null) _leftSidebar.SelectTab(0);
+				else OnTabSelected(0);
+			}
+			if (_activeOnboardingStepKey == "stage1_welcome") return;
+			_activeOnboardingStepKey = "stage1_welcome";
+			EnsureOnboardingOverlay().ShowStep(
+				badge: "CHẶNG 1/3 · LÀM QUEN CHIẾN ĐẤU",
+				title: "Chào mừng thủ lĩnh mới!",
+				body: "Cùng Bà Bảy vào nhanh 1 trận tập 1v1 để nắm cách gọi quân, chiếm Cờ Giữa và phá Chợ Địch. Đấu xong sẽ có Quà 14 ngày (+200 Vàng) và lượt Quay Rương May Mắn đang chờ bạn!",
+				mode: TutorialSpotlightOverlay.DisplayMode.CardOnly,
+				primaryText: "Vào trận hướng dẫn",
+				onPrimary: LaunchTutorialBattleMatch,
+				secondaryText: "Bỏ qua",
+				onSecondary: SkipAllOnboarding,
+				onSkip: SkipAllOnboarding);
+			return;
+		}
+
+		// CHẶNG 2: Đấu xong trận đầu -> Nhận Quà 14 Ngày
+		if (stage == OnboardingStage.BattleDoneNeedDailyLogin)
+		{
+			if (!_data.CanClaimDailyLoginToday)
+			{
+				// Hôm nay đã điểm danh trước đó -> tự nối mượt sang Chặng 3 (Quay Rương)
+				_data.SetOnboardingStage(OnboardingStage.DailyLoginDoneNeedGacha);
+				_activeOnboardingStepKey = string.Empty;
+				SyncLobbyOnboardingUi();
+				return;
+			}
+
+			if (IsInstanceValid(_dailyLoginModal) && _dailyLoginModal.Visible)
+			{
+				if (_activeOnboardingStepKey == "stage2_claim_btn") return;
+				_activeOnboardingStepKey = "stage2_claim_btn";
+				EnsureOnboardingOverlay().ShowStep(
+					badge: "CHẶNG 2/3 · QUÀ 14 NGÀY",
+					title: "Nhận +200 Vàng Khởi Nghiệp",
+					body: "Chạm nút Nhận Quà bên dưới để điểm danh Ngày 1 và nhận ngay +200 Vàng — đủ để đổi Vé quay Rương May Mắn!",
+					mode: TutorialSpotlightOverlay.DisplayMode.HoleAction,
+					targetControl: _dailyLoginModal.GetTutorialClaimButton(),
+					holePadding: 10f,
+					onSkip: SkipAllOnboarding);
+				return;
+			}
+
+			if (_currentTabIndex != 0)
+			{
+				if (_leftSidebar != null) _leftSidebar.SelectTab(0);
+				else OnTabSelected(0);
+			}
+			if (_activeOnboardingStepKey == "stage2_open_chest") return;
+			_activeOnboardingStepKey = "stage2_open_chest";
+			EnsureOnboardingOverlay().ShowStep(
+				badge: "CHẶNG 2/3 · QUÀ 14 NGÀY",
+				title: "Nhận quà Điểm Danh 14 Ngày!",
+				body: "Trận mở màn quá đỉnh! Hãy chạm vào Rương Quà 14 Ngày ở Sảnh để nhận thưởng Ngày 1 (+200 Vàng Khởi Nghiệp).",
+				mode: TutorialSpotlightOverlay.DisplayMode.HoleAction,
+				targetControl: _dailyChestBox,
+				holePadding: 12f,
+				onSkip: SkipAllOnboarding);
+			return;
+		}
+
+		// CHẶNG 3: Vào Sự kiện -> Đổi vé (nếu cần) & Quay Rương May Mắn 1 lần
+		if (stage == OnboardingStage.DailyLoginDoneNeedGacha)
+		{
+			if (_currentTabIndex != 2)
+			{
+				if (_activeOnboardingStepKey == "stage3_tab_events") return;
+				_activeOnboardingStepKey = "stage3_tab_events";
+				Control eventsTab = (_sidebarTabs != null && _sidebarTabs.Length > 2) ? _sidebarTabs[2] : null;
+				EnsureOnboardingOverlay().ShowStep(
+					badge: "CHẶNG 3/3 · QUAY RƯƠNG MAY MẮN",
+					title: "Mở mục Sự kiện",
+					body: "Chạm vào tab Sự kiện ở thanh menu bên trái để tới sân Rương Quà May Mắn!",
+					mode: TutorialSpotlightOverlay.DisplayMode.HoleAction,
+					targetControl: eventsTab,
+					holePadding: 8f,
+					onSkip: SkipAllOnboarding);
+				return;
+			}
+
+			var ev = EnsureEventsScreen();
+			if (ev == null) return;
+
+			if (ev.IsRollingOrViewingRewards)
+			{
+				if (IsInstanceValid(_onboardingOverlay) && _onboardingOverlay.IsShowing)
+				{
+					_onboardingOverlay.HideOverlay();
+				}
+				_activeOnboardingStepKey = "stage3_rolling";
+				return;
+			}
+
+			if (!ev.IsGachaDetailOpen)
+			{
+				if (_activeOnboardingStepKey == "stage3_poster_join") return;
+				_activeOnboardingStepKey = "stage3_poster_join";
+				EnsureOnboardingOverlay().ShowStep(
+					badge: "CHẶNG 3/3 · QUAY RƯƠNG MAY MẮN",
+					title: "Vào sân Rương Quà",
+					body: "Chạm nút Tham gia để bước vào sân quay Rương Quà May Mắn!",
+					mode: TutorialSpotlightOverlay.DisplayMode.HoleAction,
+					targetControl: ev.GetTutorialPosterJoinButton(),
+					holePadding: 10f,
+					onSkip: SkipAllOnboarding);
+				return;
+			}
+
+			int goldPrice = Mathf.Max(1, _data.EffectiveTicketPriceGold);
+			int rauPrice = Mathf.Max(1, _data.EffectiveTicketPriceRau);
+
+			if (ev.IsBuyTicketModalOpen)
+			{
+				bool canBuyGold = _data.Coins >= goldPrice;
+				bool canBuyRau = _data.Rau >= rauPrice;
+				if (!canBuyGold && !canBuyRau)
+				{
+					if (_activeOnboardingStepKey == "stage3_insufficient") return;
+					_activeOnboardingStepKey = "stage3_insufficient";
+					EnsureOnboardingOverlay().ShowStep(
+						badge: "CHẶNG 3/3 · QUAY RƯƠNG MAY MẮN",
+						title: "Sân Rương Quà May Mắn",
+						body: $"Bạn cần {goldPrice:N0} Vàng hoặc {rauPrice:N0} Rau để đổi 1 Vé quay. Hãy đấu thêm trận để tích Vàng rồi quay lại mở rương nhé!",
+						mode: TutorialSpotlightOverlay.DisplayMode.CardOnly,
+						primaryText: "Hoàn tất hướng dẫn",
+						onPrimary: () =>
+						{
+							_data.SetOnboardingStage(OnboardingStage.Completed);
+							_onboardingOverlay?.HideOverlay();
+						},
+						showSkipButton: false);
+					return;
+				}
+
+				string buyKey = canBuyGold ? "stage3_buy_gold" : "stage3_buy_rau";
+				if (_activeOnboardingStepKey == buyKey) return;
+				_activeOnboardingStepKey = buyKey;
+				EnsureOnboardingOverlay().ShowStep(
+					badge: "CHẶNG 3/3 · ĐỔI VÉ QUAY",
+					title: "Đổi 1 Vé Rương May Mắn",
+					body: canBuyGold
+						? $"Chạm nút {goldPrice:N0} Vàng để đổi 1 Vé quay Rương May Mắn đầu tiên của bạn!"
+						: $"Chạm nút {rauPrice:N0} Rau để đổi 1 Vé quay Rương May Mắn đầu tiên của bạn!",
+					mode: TutorialSpotlightOverlay.DisplayMode.HoleAction,
+					targetControl: canBuyGold ? ev.GetTutorialBuyGoldButton() : ev.GetTutorialBuyRauButton(),
+					holePadding: 10f,
+					onSkip: SkipAllOnboarding);
+				return;
+			}
+
+			if (_data.GachaTickets >= 1)
+			{
+				if (_activeOnboardingStepKey == "stage3_roll1_has_ticket") return;
+				_activeOnboardingStepKey = "stage3_roll1_has_ticket";
+				EnsureOnboardingOverlay().ShowStep(
+					badge: "CHẶNG 3/3 · QUAY RƯƠNG x1",
+					title: "Mở Rương lần đầu tiên!",
+					body: "Bạn đã có Vé quay! Chạm ngay nút Quay x1 để mở Rương May Mắn nhận phần thưởng đầu tiên!",
+					mode: TutorialSpotlightOverlay.DisplayMode.HoleAction,
+					targetControl: ev.GetTutorialRoll1Button(),
+					holePadding: 10f,
+					onSkip: SkipAllOnboarding);
+				return;
+			}
+
+			if (_data.Coins >= goldPrice || _data.Rau >= rauPrice)
+			{
+				if (_activeOnboardingStepKey == "stage3_roll1_need_buy") return;
+				_activeOnboardingStepKey = "stage3_roll1_need_buy";
+				EnsureOnboardingOverlay().ShowStep(
+					badge: "CHẶNG 3/3 · QUAY RƯƠNG x1",
+					title: "Đổi Vé & Quay thử 1 lần",
+					body: $"Chạm nút Quay x1 — dùng {goldPrice:N0} Vàng vừa nhận để đổi 1 Vé quay Rương May Mắn nhé!",
+					mode: TutorialSpotlightOverlay.DisplayMode.HoleAction,
+					targetControl: ev.GetTutorialRoll1Button(),
+					holePadding: 10f,
+					onSkip: SkipAllOnboarding);
+				return;
+			}
+
+			if (_activeOnboardingStepKey == "stage3_no_currency") return;
+			_activeOnboardingStepKey = "stage3_no_currency";
+			EnsureOnboardingOverlay().ShowStep(
+				badge: "CHẶNG 3/3 · QUAY RƯƠNG MAY MẮN",
+				title: "Sân Rương Quà May Mắn",
+				body: $"Tại đây bạn có thể đổi {goldPrice:N0} Vàng lấy 1 Vé mở Rương nhận tiểu thương & vật phẩm hiếm. Đấu thêm trận để tích Vàng rồi thử vận may nhé!",
+				mode: TutorialSpotlightOverlay.DisplayMode.CardOnly,
+				primaryText: "Hoàn tất hướng dẫn",
+				onPrimary: () =>
+				{
+					_data.SetOnboardingStage(OnboardingStage.Completed);
+					_onboardingOverlay?.HideOverlay();
+				},
+				showSkipButton: false);
+		}
 	}
 
 	private async void InitLobbyNotificationsDeferred()

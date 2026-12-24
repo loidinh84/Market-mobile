@@ -71,6 +71,8 @@ public partial class BattleHud : CanvasLayer
 	public event Action SurrenderRequested;
 	public event Action ExitToLobbyRequested;
 	public event Action MatchResultContinueRequested;
+	public event Action UpgradeDrawerOpened;
+	public event Action ReplayTutorialRequested;
 
 	private static Font OrcishFont => MobileUiHelper.DisplayFont;
 	private static Font BodyFont => MobileUiHelper.BodyFont;
@@ -181,6 +183,7 @@ public partial class BattleHud : CanvasLayer
 	private Label _cashCountLabel;
 
 	// Top-center match status bar
+	private Control _topMatchBar;
 	private Label _allyBaseTitleLabel;
 	private Control _allyHpBarWrap;
 	private ProgressBar _allyHpBar;
@@ -269,6 +272,7 @@ public partial class BattleHud : CanvasLayer
 	private HBoxContainer _defenseBranchCardsRow;
 	private Tween _defenseBranchTween;
 	private Control _pauseModal;
+	private Button _pauseTutorialBtn;
 	private HSlider _pauseBgmSlider;
 	private Label _pauseBgmValueLabel;
 	private Button _pauseBgmSwitch;
@@ -327,6 +331,26 @@ public partial class BattleHud : CanvasLayer
 	private bool _lastUnlimitedWhite = false;
 
 	public BattleMinimap Minimap => _minimap;
+
+	public Control GetTutorialControl(string key) => key switch
+	{
+		"radish_tray" => _radishTray,
+		"char_slot_0" => _charSlots.Length > 0 ? _charSlots[0]?.RootBtn : null,
+		"minimap" => _minimap,
+		"top_status" => _topMatchBar,
+		"cash_badge" => _cashCounterBox,
+		"upgrade_btn" => _upgradeToggleBtn,
+		"item_row" => _itemRow,
+		_ => null
+	};
+
+	public void SetReplayTutorialButtonVisible(bool visible)
+	{
+		if (_pauseTutorialBtn != null && IsInstanceValid(_pauseTutorialBtn))
+		{
+			_pauseTutorialBtn.Visible = visible;
+		}
+	}
 
 	public override void _Ready()
 	{
@@ -1941,6 +1965,7 @@ public partial class BattleHud : CanvasLayer
 			_upgradeDrawerTween.TweenProperty(_upgradeDrawer, "modulate:a", 1f, 0.16f);
 			_upgradeDrawerTween.TweenProperty(_upgradeDrawer, "scale", Vector2.One, 0.18f)
 				.SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+			UpgradeDrawerOpened?.Invoke();
 		}
 		else
 		{
@@ -2582,6 +2607,7 @@ public partial class BattleHud : CanvasLayer
 		hbox.OffsetTop = 8f;
 		hbox.OffsetBottom = 148f;
 		hbox.AddThemeConstantOverride("separation", 14);
+		_topMatchBar = hbox;
 		_root.AddChild(hbox);
 
 		// Cánh trái: Chợ Ta (Xanh) lớn rõ trong khung tre rỗng
@@ -4173,8 +4199,17 @@ public partial class BattleHud : CanvasLayer
 			TogglePauseModal(false);
 		});
 		AudioManager.SuppressAutoClick(resumeBtn);
-		resumeBtn.CustomMinimumSize = new Vector2(304, 84);
+		resumeBtn.CustomMinimumSize = new Vector2(236, 82);
 		btnRow.AddChild(resumeBtn);
+
+		_pauseTutorialBtn = MakeModalActionBtn("Hướng dẫn", TexHexAmber, () =>
+		{
+			MobileUiHelper.HapticLight();
+			TogglePauseModal(false);
+			ReplayTutorialRequested?.Invoke();
+		});
+		_pauseTutorialBtn.CustomMinimumSize = new Vector2(236, 82);
+		btnRow.AddChild(_pauseTutorialBtn);
 
 		_surrenderBtn = MakeModalActionBtn("Đầu hàng", TexHexRed, () =>
 		{
@@ -4193,7 +4228,7 @@ public partial class BattleHud : CanvasLayer
 			TogglePauseModal(false);
 			SurrenderRequested?.Invoke();
 		});
-		_surrenderBtn.CustomMinimumSize = new Vector2(304, 84);
+		_surrenderBtn.CustomMinimumSize = new Vector2(236, 82);
 		btnRow.AddChild(_surrenderBtn);
 
 		SyncPauseSettingsControls();

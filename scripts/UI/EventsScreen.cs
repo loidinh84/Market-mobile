@@ -9,6 +9,23 @@ namespace MarketMobile.UI;
 
 public partial class EventsScreen : Control
 {
+	public event Action GachaRollStarted;
+	public event Action GachaRewardFlowClosed;
+
+	public bool IsGachaDetailOpen => _gachaDetailView != null && _gachaDetailView.Visible;
+	public bool IsBuyTicketModalOpen => _buyTicketModal != null && _buyTicketModal.Visible;
+	public bool IsRollingOrViewingRewards => _isRolling
+		|| _isInHallRewardMode
+		|| (_rewardModal != null && _rewardModal.Visible)
+		|| (_hallRewardLayer != null && _hallRewardLayer.Visible);
+
+	public Button GetTutorialPosterJoinButton() => _posterJoinBtn ?? _posterHitBtn;
+	public Button GetTutorialRoll1Button() => _roll1Btn;
+	public Button GetTutorialBuyGoldButton() => _buyWithGoldBtn;
+	public Button GetTutorialBuyRauButton() => _buyWithRauBtn;
+
+	private bool _hasRolledInCurrentView = false;
+
 	[Export] private PackedScene _posterCardScene;
 	[Export] private PackedScene _rewardItemScene;
 
@@ -1544,6 +1561,8 @@ public partial class EventsScreen : Control
 
 	private void StartGachaCutsceneWithRewards(List<GachaRewardResult> rewards, bool fromHallReward)
 	{
+		_hasRolledInCurrentView = true;
+		GachaRollStarted?.Invoke();
 		AudioManager.Instance?.PlaySfx("chest", -10f, 0f);
 		GachaRarity highestRarity = GachaRarity.Common;
 		foreach (var r in rewards)
@@ -1957,6 +1976,11 @@ public partial class EventsScreen : Control
 				_queuedMilestoneRewards.Clear();
 				ShowToast("Đã đạt đầy mốc 30 lượt — tự nhận quà & bắt đầu vòng mới!");
 				OpenRewardModal(queued, allowMysteryFlip: false, title: "Quà Hoàn Tất Mốc Thưởng");
+			}
+			else if (_hasRolledInCurrentView)
+			{
+				_hasRolledInCurrentView = false;
+				GachaRewardFlowClosed?.Invoke();
 			}
 		}));
 	}
@@ -2567,6 +2591,11 @@ public partial class EventsScreen : Control
 		AnimateModalClose(_rewardModal, _rewardDialog, ref _rewardTween);
 		ResetChestToClosed();
 		StartChestIdleAnimation();
+		if (_hasRolledInCurrentView)
+		{
+			_hasRolledInCurrentView = false;
+			GachaRewardFlowClosed?.Invoke();
+		}
 	}
 
 	private Texture2D GetStaticCardBackTexture(GachaRarity rarity) => rarity switch
