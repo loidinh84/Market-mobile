@@ -1009,7 +1009,8 @@ void fragment() {
 			AudioManager.Instance?.PlaySfx("error", -10f, 0f);
 			ShakeControl(_tabRanked);
 			RattleLockIcon(_rankLockIcon);
-			ShowToast($"Chỉ mở khi bạn đạt Cấp {PlayerDataManager.RankRequiredLevel}!");
+			int reqLv = _data?.EffectiveRankRequiredLevel ?? PlayerDataManager.RankRequiredLevel;
+			ShowToast($"Chỉ mở khi bạn đạt Cấp {reqLv}!");
 			return;
 		}
 
@@ -2943,8 +2944,9 @@ void fragment() {
 		{
 			case PlayMatchType.Ranked:
 				_rulesBodyTitle.Text = $"Thể lệ Đấu Xếp hạng · {GameCatalog.CurrentSeasonName}";
+				int reqLvRule = _data?.EffectiveRankRequiredLevel ?? PlayerDataManager.RankRequiredLevel;
 				_rulesBodyLabel.Text =
-					$"• Mở khóa khi tài khoản đạt từ Cấp {PlayerDataManager.RankRequiredLevel} trở lên.\n" +
+					$"• Mở khóa khi tài khoản đạt từ Cấp {reqLvRule} trở lên.\n" +
 					"• Tính điểm RP sau mỗi trận qua 7 bậc (Đồng → Thách Đấu) và nhận thưởng từng mốc trong Mùa 1.\n" +
 					"• Chỉ áp dụng bản đồ chuẩn thi đấu · Củ cải Đỏ (3s) & Trắng (5s) hồi theo chuẩn.";
 				break;
@@ -2953,7 +2955,7 @@ void fragment() {
 				_rulesBodyLabel.Text =
 					"• Chọn thoải mái mọi chế độ (1 VS 1, 2 VS 2) và toàn bộ bản đồ đã mở.\n" +
 					"• Điều chỉnh độ khó máy: Dễ (Xanh lá), Vừa (Vàng) hoặc Khó (Tím).\n" +
-					"• Ra quân bằng Củ cải Đỏ & Trắng, hạ địch nhận Vàng trong trận.";
+					"• Ra quân bằng Củ cải Đỏ & Trắng, hạ địch nhận Tiền lẻ trong trận.";
 				break;
 			case PlayMatchType.Custom:
 				_rulesBodyTitle.Text = "Thể lệ Phòng Tùy Chỉnh (Custom)";
@@ -2978,7 +2980,8 @@ void fragment() {
 		{
 			MobileUiHelper.HapticHeavy();
 			ShakeControl(_confirmBtn);
-			ShowToast($"Chỉ mở khi bạn đạt Cấp {PlayerDataManager.RankRequiredLevel}!");
+			int reqLvConfirm = _data?.EffectiveRankRequiredLevel ?? PlayerDataManager.RankRequiredLevel;
+			ShowToast($"Chỉ mở khi bạn đạt Cấp {reqLvConfirm}!");
 			return;
 		}
 

@@ -248,6 +248,8 @@ public partial class LoginScreen : Control
 		DisplayServer.VirtualKeyboardHide();
 	}
 
+	private float _keyboardUnfocusHoldTimer = 0f;
+
 	private void UpdateKeyboardAvoidance(float delta)
 	{
 		if (_centerContainer == null) return;
@@ -279,6 +281,7 @@ public partial class LoginScreen : Control
 		float desiredShift = 0f;
 		if (trackingMainForm && kbHeightVp > 0f)
 		{
+			_keyboardUnfocusHoldTimer = 0.24f;
 			Rect2 rect = focused.GetGlobalRect();
 			float unshiftedTop = rect.Position.Y + _currentKeyboardShift;
 			float unshiftedBottom = rect.End.Y + _currentKeyboardShift;
@@ -292,6 +295,11 @@ public partial class LoginScreen : Control
 			// Giữ ô đang nhập cách mép trên ít nhất 44px để không bao giờ bị cắt chữ
 			float maxShiftForTop = Mathf.Max(0f, unshiftedTop - 44f);
 			desiredShift = Mathf.Min(desiredShift, maxShiftForTop);
+		}
+		else if (_currentKeyboardShift > 0.5f && _keyboardUnfocusHoldTimer > 0f)
+		{
+			_keyboardUnfocusHoldTimer = Mathf.Max(0f, _keyboardUnfocusHoldTimer - delta);
+			desiredShift = _currentKeyboardShift;
 		}
 
 		float lerpFactor = Mathf.Min(1f, delta * 14f);
@@ -1468,7 +1476,7 @@ public partial class LoginScreen : Control
 	{
 		if (_titleLabel != null)
 		{
-			_titleLabel.Text = _isRegisterMode ? "Market Mobile" : "Market\nMobile";
+			_titleLabel.Text = _isRegisterMode ? "Clash of Turf" : "Clash of\nTurf";
 			_titleLabel.AddThemeFontSizeOverride("font_size", _isRegisterMode ? 86 : 152);
 		}
 		if (_modeSubtitleLabel != null)

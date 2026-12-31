@@ -129,6 +129,8 @@ public partial class FriendsScreen : Control
 
         var headerHBox = GetNodeOrNull<Control>("HeaderHBox");
         var leftTabsArea = GetNodeOrNull<Control>("LeftTabsArea");
+        var slidingHighlight = GetNodeOrNull<Control>("LeftTabsArea/SlidingHighlight");
+        var leftTabsVBox = GetNodeOrNull<Control>("LeftTabsArea/LeftTabsVBox");
         var vertDivider = GetNodeOrNull<Control>("VerticalDivider");
         void ApplyFriendsSafeArea()
         {
@@ -144,8 +146,18 @@ public partial class FriendsScreen : Control
             }
             if (IsInstanceValid(leftTabsArea))
             {
-                leftTabsArea.OffsetLeft = tabExtra;
+                // Giữ vùng nền tab áp sát mép trái (x=0), chỉ dịch danh sách chữ tab vào trong để né camera
+                leftTabsArea.OffsetLeft = 0f;
                 leftTabsArea.OffsetRight = 410f + tabExtra;
+            }
+            if (IsInstanceValid(slidingHighlight))
+            {
+                slidingHighlight.OffsetLeft = 0f;
+                slidingHighlight.OffsetRight = 410f + tabExtra;
+            }
+            if (IsInstanceValid(leftTabsVBox))
+            {
+                leftTabsVBox.OffsetLeft = tabExtra;
             }
             if (IsInstanceValid(vertDivider))
             {

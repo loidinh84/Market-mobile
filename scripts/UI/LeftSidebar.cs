@@ -111,15 +111,25 @@ public partial class LeftSidebar : Control
             return;
         }
 
-        // Tab 1 (Nhân vật): đủ Vàng nâng cấp ít nhất 1 chỉ số của nhân vật đang chọn
+        // Tab 1 (Nhân vật): đồng bộ đúng công thức nâng cấp theo Cấp độ (Lv) của CharacterScreen, tránh chấm đỏ giả
         bool canUpgradeActive = false;
         var active = _data.ActiveCharacter;
         if (active != null && active.IsUnlocked)
         {
-            bool canDmg = _data.Coins >= 500 && active.Damage < PlayerDataManager.MaxCombatStatValue;
-            bool canHp = _data.Coins >= 300 && active.Health < 400;
-            bool canDef = _data.Coins >= 800 && active.Defense < PlayerDataManager.MaxCombatStatValue;
-            canUpgradeActive = canDmg || canHp || canDef;
+            int nextLevelCost = 0;
+            if (active.Damage + PlayerDataManager.DamagePerUpgradeLevel <= PlayerDataManager.MaxCombatStatValue)
+            {
+                nextLevelCost += 500;
+            }
+            if (active.HealthLevel < 50)
+            {
+                nextLevelCost += 300;
+            }
+            if (active.Defense + PlayerDataManager.DefensePerUpgradeLevel <= PlayerDataManager.MaxCombatStatValue)
+            {
+                nextLevelCost += 800;
+            }
+            canUpgradeActive = nextLevelCost > 0 && _data.Coins >= nextLevelCost;
         }
         if (_tabs.Length > 1 && _tabs[1] != null)
         {

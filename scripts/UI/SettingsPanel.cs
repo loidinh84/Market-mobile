@@ -218,6 +218,32 @@ public partial class SettingsPanel : Control
 		}
 	}
 
+	/// <summary>
+	/// Áp dụng lề vùng an toàn (camera đục lỗ / tai thỏ) riêng cho khối Túi đồ và thanh tiền tệ,
+	/// giữ gốc SettingsPanel phủ kín toàn màn hình.
+	/// </summary>
+	public void ApplyShellSafeArea(float leftInset, float rightInset)
+	{
+		var currencies = GetNodeOrNull<Control>("CurrenciesHBox");
+		if (currencies != null)
+		{
+			currencies.OffsetLeft = -846f - rightInset;
+			currencies.OffsetRight = -44f - rightInset;
+		}
+		var upperStage = GetNodeOrNull<Control>("UpperStage");
+		if (upperStage != null)
+		{
+			upperStage.OffsetLeft = -542f - rightInset;
+			upperStage.OffsetRight = -30f - rightInset;
+		}
+		var bottomDock = GetNodeOrNull<Control>("BottomDock");
+		if (bottomDock != null)
+		{
+			bottomDock.OffsetLeft = 374f + leftInset;
+			bottomDock.OffsetRight = -566f - rightInset;
+		}
+	}
+
 	public void RefreshInventory()
 	{
 		if (_data != null)
@@ -838,13 +864,18 @@ public partial class SettingsPanel : Control
 
 		var combined = new List<PlayerDataManager.GiftRewardEntry>();
 		int opened = 0;
+		string lastError = string.Empty;
 		try
 		{
 			for (int i = 0; i < count; i++)
 			{
 				var res = await api.OpenGiftAsync(giftId);
 				if (!IsInstanceValid(this) || !IsInsideTree()) return;
-				if (!res.Success || res.Data == null) break;
+				if (!res.Success || res.Data == null)
+				{
+					lastError = string.IsNullOrWhiteSpace(res.Message) ? "Không thể mở túi quà lúc này!" : res.Message;
+					break;
+				}
 
 				_data.ApplyServerOpenGift(res.Data, out var stepRewards, out _);
 				MergeGiftRewards(combined, stepRewards);
@@ -858,6 +889,10 @@ public partial class SettingsPanel : Control
 				RebuildGrid();
 				PlayGiftRewardAnimation($"{bagName} (x{opened})", iconPath, iconTint, combined);
 				TriggerCurrencyFlyForRewards(combined);
+			}
+			else if (!string.IsNullOrEmpty(lastError))
+			{
+				MobileUiHelper.ShowCenterToast(this, lastError, 2.4f);
 			}
 		}
 		finally
@@ -1005,24 +1040,20 @@ public partial class SettingsPanel : Control
 				PlayGiftRewardAnimation(bagName, iconPath, iconTint, rewards);
 				TriggerCurrencyFlyForRewards(rewards);
 			}
-			else if (_detailQtyLabel != null)
+			else
 			{
-				_detailQtyLabel.Text = string.IsNullOrWhiteSpace(res.Message)
+				string errMsg = string.IsNullOrWhiteSpace(res.Message)
 					? "Không thể mở túi quà lúc này!"
 					: res.Message;
-				_detailQtyLabel.AddThemeColorOverride("font_color", new Color(1.0f, 0.45f, 0.42f, 1f));
+				MobileUiHelper.ShowCenterToast(this, errMsg, 2.4f);
 			}
 		}
 		finally
 		{
 			_isOpeningGift = false;
-			if (IsInstanceValid(_detailActionBtn))
+			if (IsInstanceValid(this) && IsInsideTree())
 			{
-				_detailActionBtn.Disabled = false;
-				if (_selectedEntry?.Category == BagCategory.GiftBags)
-				{
-					_detailActionBtn.Text = "Mở Túi Quà";
-				}
+				UpdateInspector();
 			}
 		}
 	}

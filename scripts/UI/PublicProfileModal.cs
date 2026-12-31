@@ -1468,7 +1468,7 @@ public partial class PublicProfileModal : Control
 		_copyIdBtn = new Button
 		{
 			Text = "Sao chép",
-			CustomMinimumSize = new Vector2(118, 38),
+			CustomMinimumSize = new Vector2(132, 52),
 			FocusMode = FocusModeEnum.None,
 			MouseDefaultCursorShape = CursorShape.PointingHand
 		};

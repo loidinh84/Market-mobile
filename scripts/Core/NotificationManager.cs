@@ -363,7 +363,7 @@ public partial class NotificationManager : Node
 		}
 		_androidPlugin.Call(
 			"showTestNotification",
-			"Clash Of Turf — Thông báo sẵn sàng!",
+			"Clash of Turf — Thông báo sẵn sàng!",
 			"Bạn sẽ nhận nhắc quà điểm danh 14 ngày, sạp Chợ phiên và Giftcode mới tại đây.",
 			ChannelDailyRewards);
 	}

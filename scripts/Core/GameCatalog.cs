@@ -623,7 +623,7 @@ public static class GameCatalog
 
 	public static readonly string[] QuickChatPhrases =
 	{
-		"Vô kèo 2v2 không?",
+		"Làm ván 1v1 giao hữu không?",
 		"Lập phòng nhé!",
 		"Đợi mình xíu nha!",
 		"Sẵn sàng rồi nè!",

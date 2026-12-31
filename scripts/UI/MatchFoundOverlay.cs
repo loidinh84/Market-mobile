@@ -210,6 +210,14 @@ public partial class MatchFoundOverlay : Control
 
 		if (_isOnlineMode)
 		{
+			// Watchdog an toàn: nếu mất mạng giữa lúc đếm ngược và không nhận được match_cancelled từ server, tự đóng tránh kẹt 0s vĩnh viễn
+			if (_remainingSeconds <= -4.0f)
+			{
+				UnsubscribeRealtime();
+				_isActive = false;
+				_isOnlineMode = false;
+				CloseAnimated(() => EmitSignal(SignalName.MatchDeclined, !_selfReady));
+			}
 			return;
 		}
 
@@ -359,17 +367,24 @@ public partial class MatchFoundOverlay : Control
 		if (!_isActive || !_isOnlineMode) return;
 		if (!string.IsNullOrEmpty(_onlinePendingId) && pendingId != _onlinePendingId) return;
 
-		int marked = 0;
-		for (int i = 0; i < _slots.Count; i++)
+		// Ô 0 luôn là bản thân người chơi: tuyệt đối KHÔNG tô xanh ô 0 khi đối thủ bấm Sẵn sàng trước
+		if (_slots.Count > 0 && _selfReady && !_slots[0].IsReady)
 		{
-			if (_slots[i].IsReady) marked++;
+			SetSlotReady(_slots[0], true);
 		}
-		for (int i = 0; i < _slots.Count && marked < acceptedCount; i++)
+
+		int othersTarget = Mathf.Max(0, acceptedCount - (_selfReady ? 1 : 0));
+		int othersMarked = 0;
+		for (int i = 1; i < _slots.Count; i++)
+		{
+			if (_slots[i].IsReady) othersMarked++;
+		}
+		for (int i = 1; i < _slots.Count && othersMarked < othersTarget; i++)
 		{
 			if (!_slots[i].IsReady)
 			{
 				SetSlotReady(_slots[i], true);
-				marked++;
+				othersMarked++;
 			}
 		}
 

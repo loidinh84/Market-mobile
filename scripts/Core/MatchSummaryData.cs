@@ -45,6 +45,14 @@ public sealed class MatchSummaryData
 	public int RauDelta { get; set; } = 0;
 	public int ExpDelta { get; set; } = 0;
 	public int RpDelta { get; set; } = 0;
+	public int GachaTicketsDelta { get; set; } = 0;
+	public string BonusItemId { get; set; } = string.Empty;
+	public int BonusItemAmount { get; set; } = 0;
+	public int UnlockedCharacterId { get; set; } = -1;
+	public bool FirstWinHeroApplied { get; set; } = false;
+	public bool FirstWinOfDayApplied { get; set; } = false;
+	public bool MilestoneTicketApplied { get; set; } = false;
+	public string BonusReasonLabel { get; set; } = string.Empty;
 	public bool PartyBonusApplied { get; set; } = false;
 	public int PartyBonusCoins { get; set; } = 0;
 	public int PartyBonusExp { get; set; } = 0;

@@ -283,6 +283,7 @@ public sealed class BalanceDto
 {
 	public long Coins { get; set; }
 	public long Rau { get; set; }
+	public int? GachaTickets { get; set; }
 }
 
 public sealed class BuyCharacterResultDto
@@ -603,6 +604,14 @@ public sealed class MatchRewardsDto
 	public int RauDelta { get; set; }
 	public int ExpDelta { get; set; }
 	public int RpDelta { get; set; }
+	public int GachaTicketsDelta { get; set; }
+	public string BonusItemId { get; set; }
+	public int BonusItemAmount { get; set; }
+	public int? UnlockedCharacterId { get; set; }
+	public bool FirstWinHeroApplied { get; set; }
+	public bool FirstWinOfDayApplied { get; set; }
+	public bool MilestoneTicketApplied { get; set; }
+	public string BonusReasonLabel { get; set; }
 	public bool PartyBonusApplied { get; set; }
 	public int PartyBonusCoins { get; set; }
 	public int PartyBonusExp { get; set; }

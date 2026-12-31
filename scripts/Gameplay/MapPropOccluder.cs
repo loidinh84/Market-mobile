@@ -37,6 +37,9 @@ public partial class MapPropOccluder : StaticBody2D
 	private Vector2 _cachedPropGlobalPos;
 	private Vector2 _textureSize;
 	private bool _hasSpriteBounds;
+	private float _occlusionCheckTimer;
+	private bool _cachedOccluded;
+	private const float OcclusionCheckInterval = 0.08f;
 
 	public static void RegisterCharacter(Node2D character)
 	{
@@ -72,6 +75,8 @@ public partial class MapPropOccluder : StaticBody2D
 
 		_baseAlpha = _sprite.Modulate.A > 0.01f ? _sprite.Modulate.A : 1.0f;
 		_currentAlpha = _baseAlpha;
+		// Rải pha quét giữa các vật thể để tránh toàn bộ 50+ prop quét trùng cùng 1 frame trên Android
+		_occlusionCheckTimer = (GetInstanceId() % 5) * 0.016f;
 		ResolvePixelRect();
 		RefreshCachedWorldVisualRect();
 	}
@@ -106,10 +111,16 @@ public partial class MapPropOccluder : StaticBody2D
 		{
 			ZIndex = ComputeDepthZ(GlobalPosition.Y);
 			RefreshCachedWorldVisualRect();
+			_occlusionCheckTimer = 0f;
 		}
 
-		bool occluded = IsAnyCharacterOverlapping();
-		float targetAlpha = occluded ? Mathf.Clamp(OccludedAlpha, 0.15f, _baseAlpha) : _baseAlpha;
+		_occlusionCheckTimer -= dt;
+		if (_occlusionCheckTimer <= 0f)
+		{
+			_occlusionCheckTimer = OcclusionCheckInterval;
+			_cachedOccluded = IsAnyCharacterOverlapping();
+		}
+		float targetAlpha = _cachedOccluded ? Mathf.Clamp(OccludedAlpha, 0.15f, _baseAlpha) : _baseAlpha;
 
 		if (!Mathf.IsEqualApprox(_currentAlpha, targetAlpha))
 		{

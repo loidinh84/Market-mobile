@@ -1027,7 +1027,7 @@ public partial class BattleUnit : Node2D
 		_bonusCashTimer = Mathf.Max(_bonusCashTimer, duration);
 	}
 
-	public int StepStatusEffects(float dt)
+	public int StepStatusEffects(float dt, bool nonLethal = false)
 	{
 		if (IsDead) return 0;
 
@@ -1113,7 +1113,7 @@ public partial class BattleUnit : Node2D
 			{
 				_dotTickAccum -= 0.50f;
 				int tickDmg = Mathf.Max(3, Mathf.RoundToInt(_dotDamagePerSec * 0.50f));
-				dotDealt = TakeTrueDotDamage(tickDmg);
+				dotDealt = TakeTrueDotDamage(tickDmg, nonLethal);
 			}
 			if (_dotTimer <= 0.001f)
 			{
@@ -1426,7 +1426,21 @@ public partial class BattleUnit : Node2D
 	/// </summary>
 	public bool StepTowardWorldPoint(float dt, float moveSpeedMult, Vector2 targetWorldPos, float stopDistance)
 	{
-		if (IsDead || IsFrozen) return false;
+		if (IsDead) return false;
+
+		if (_hitFlashTimer > 0f)
+		{
+			_hitFlashTimer -= dt;
+			if (_hitFlashTimer <= 0f && _sprite != null)
+			{
+				_sprite.SelfModulate = Colors.White;
+			}
+		}
+		if (_attackCooldown > 0f)
+		{
+			_attackCooldown = Mathf.Max(0f, _attackCooldown - dt);
+		}
+		if (IsFrozen) return false;
 
 		if (_walkDirLockTimer > 0f)
 		{
@@ -2396,10 +2410,10 @@ public partial class BattleUnit : Node2D
 		return finalDmg;
 	}
 
-	private int TakeTrueDotDamage(int amount)
+	private int TakeTrueDotDamage(int amount, bool nonLethal = false)
 	{
 		if (IsDead || amount <= 0) return 0;
-		CurrentHp = Mathf.Max(0, CurrentHp - amount);
+		CurrentHp = Mathf.Max(nonLethal ? 1 : 0, CurrentHp - amount);
 		if (_hpBar != null) _hpBar.Value = CurrentHp;
 		SyncCompactHpBarVisibility();
 		if (CurrentHp <= 0)

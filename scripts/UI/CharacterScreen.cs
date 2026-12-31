@@ -220,6 +220,33 @@ public partial class CharacterScreen : Control
     private readonly Dictionary<Control, Vector2> _modalBaseScales = new();
     private CoinBar _coinBar;
     private CoinBar _rauBar;
+    private Control _shellModalHost;
+    private float _shellSafeLeftInset = 0f;
+    private float _shellSafeRightInset = 0f;
+
+    /// <summary>
+    /// Áp dụng lề vùng an toàn (camera đục lỗ / tai thỏ) riêng cho cụm UI tương tác,
+    /// giữ nguyên CharacterScreen phủ FullRect sát mép màn hình.
+    /// </summary>
+    public void ApplyShellSafeArea(float leftInset, float rightInset)
+    {
+        _shellSafeLeftInset = Mathf.Max(0f, leftInset);
+        _shellSafeRightInset = Mathf.Max(0f, rightInset);
+
+        var infoPanel = GetNodeOrNull<Control>("InfoPanel");
+        if (infoPanel != null)
+        {
+            infoPanel.OffsetLeft = -748f - _shellSafeRightInset;
+            infoPanel.OffsetRight = -72f - _shellSafeRightInset;
+        }
+        var currencies = GetNodeOrNull<Control>("CurrenciesHBox");
+        if (currencies != null)
+        {
+            currencies.OffsetLeft = -846f - _shellSafeRightInset;
+            currencies.OffsetRight = -44f - _shellSafeRightInset;
+        }
+        UpdateResponsiveLayout();
+    }
 
     /// <summary>
     /// Cấu hình CharacterScreen khi được nhúng trong Persistent Shell (lobby_screen):
@@ -238,6 +265,7 @@ public partial class CharacterScreen : Control
 
         if (modalHost != null)
         {
+            _shellModalHost = modalHost;
             if (_quickBuyModal != null && _quickBuyModal.GetParent() != modalHost)
                 _quickBuyModal.Reparent(modalHost, keepGlobalTransform: false);
 
@@ -529,10 +557,30 @@ public partial class CharacterScreen : Control
         }
     }
 
+    private bool HasBlockingOverlayActive()
+    {
+        if ((_quickBuyModal != null && _quickBuyModal.Visible) || (_failModal != null && _failModal.Visible))
+        {
+            return true;
+        }
+        if (MobileUiHelper.HasActiveGlobalOverlay(this)) return true;
+        if (_shellModalHost != null && IsInstanceValid(_shellModalHost))
+        {
+            for (int i = 0; i < _shellModalHost.GetChildCount(); i++)
+            {
+                if (_shellModalHost.GetChild(i) is Control c && c.Visible && c.Name != "ToastBanner")
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     public override void _Input(InputEvent @event)
     {
         if (!IsVisibleInTree() || _characters == null || _characters.Length <= 1) return;
-        if ((_quickBuyModal != null && _quickBuyModal.Visible) || (_failModal != null && _failModal.Visible))
+        if (HasBlockingOverlayActive())
         {
             _stageSwipeTracking = false;
             return;
@@ -1581,7 +1629,7 @@ public partial class CharacterScreen : Control
         }
 
         bool unlocked = _data != null
-            ? _data.TryUnlockCharacter(charIndex)
+            ? _data.TryUnlockCharacter(charIndex, autoSelect: false)
             : TrySpendCurrencyLocal(character.Currency, character.Price);
 
         if (unlocked)
@@ -1622,7 +1670,7 @@ public partial class CharacterScreen : Control
 
             if (res.Success && res.Data != null)
             {
-                _data.ApplyServerCharacterUnlock(res.Data, character.Currency, autoSelect: true);
+                _data.ApplyServerCharacterUnlock(res.Data, character.Currency, autoSelect: false);
                 PlayCharacterUnlockedEffects(charIndex, _characters[charIndex]);
             }
             else
@@ -1736,8 +1784,12 @@ public partial class CharacterScreen : Control
                 0.25f);
         }
 
-        // 5. Bật nút nâng cấp
-        if (_upgradeBtn != null && charIndex == _selectedCharIndex) _upgradeBtn.Disabled = false;
+        // 5. Cập nhật trạng thái nút nâng cấp & nút chọn nhân vật (không tự ý trang bị nếu người chơi bấm Đóng)
+        if (charIndex == _selectedCharIndex)
+        {
+            RefreshUnifiedLevelRow(character);
+            ApplyAvatarVisuals();
+        }
     }
 
     private static SkinItemMeta FindSkinMeta(string skinId)
@@ -2200,9 +2252,9 @@ public partial class CharacterScreen : Control
         // Dùng chính kích thước local của CharacterScreen (tránh lệch khi _embeddedHost bị thu hẹp bởi SafeArea tai thỏ / đục lỗ trên điện thoại)
         Vector2 hostSize = (Size.X > 10f && Size.Y > 10f) ? Size : GetViewportRect().Size;
 
-        // Trục sân khấu căn giữa khoảng trống giữa LeftSidebar (~316px) và InfoPanel bên phải (~828px từ mép phải)
-        const float sidebarW = 316f;
-        const float infoRightMargin = 48f;
+        // Trục sân khấu căn giữa khoảng trống giữa LeftSidebar (~316px + lề camera trái) và InfoPanel bên phải (~828px + lề phải)
+        float sidebarW = 316f + _shellSafeLeftInset;
+        float infoRightMargin = 48f + _shellSafeRightInset;
         const float infoPanelW = 780f;
         float rightEdgeOfStage = Mathf.Max(sidebarW + 440f, hostSize.X - infoRightMargin - infoPanelW);
         float stageCenterX = (sidebarW + rightEdgeOfStage) * 0.5f;
@@ -2931,6 +2983,7 @@ public partial class CharacterScreen : Control
             if (res.Success && res.Data != null)
             {
                 _data.ApplyServerCharacterUpgrade(res.Data);
+                _isApiBusy = false;
                 if (charIndex == _selectedCharIndex)
                 {
                     FinishUpgradeUiAfterSuccess();
@@ -2938,6 +2991,7 @@ public partial class CharacterScreen : Control
             }
             else
             {
+                _isApiBusy = false;
                 if (_upgradeBtn != null && _characters != null && _selectedCharIndex >= 0 && _selectedCharIndex < _characters.Length)
                 {
                     RefreshUnifiedLevelRow(_characters[_selectedCharIndex]);
@@ -2960,9 +3014,9 @@ public partial class CharacterScreen : Control
         finally
         {
             _isApiBusy = false;
-            if (IsInstanceValid(_upgradeBtn))
+            if (IsInstanceValid(_upgradeBtn) && _characters != null && _selectedCharIndex >= 0 && _selectedCharIndex < _characters.Length)
             {
-                _upgradeBtn.Disabled = !_characters[_selectedCharIndex].IsUnlocked;
+                RefreshUnifiedLevelRow(_characters[_selectedCharIndex]);
             }
         }
     }

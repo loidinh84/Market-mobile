@@ -24,7 +24,7 @@ public sealed class MailEntry
 {
 	public string Id { get; set; } = string.Empty;
 	public string Title { get; set; } = string.Empty;
-	public string Sender { get; set; } = "BQL Chợ Việt";
+	public string Sender { get; set; } = "BQL Clash of Turf";
 	public MailCategory Category { get; set; } = MailCategory.System;
 	public string DateText { get; set; } = string.Empty;
 	public int ExpiresInDays { get; set; } = 30;
@@ -108,8 +108,20 @@ public static class MailInboxService
 			}
 		}
 
+		// Xóa/vô hiệu hóa các thư quà ảo cục bộ từ phiên bản cũ để tránh cộng tiền ảo không khớp server
+		bool cleanedLegacyFake = false;
+		foreach (var m in _mails)
+		{
+			if ((m.Id == "mail_welcome_gift_v1" || m.Id == "mail_maintenance_comp_v1") && m.HasRewards)
+			{
+				m.Rewards.Clear();
+				m.IsClaimed = true;
+				cleanedLegacyFake = true;
+			}
+		}
+
 		// Đảm bảo các thư hệ thống mặc định được khởi tạo lần đầu cho tài khoản mới
-		bool added = false;
+		bool added = cleanedLegacyFake;
 		foreach (var seed in BuildStarterMails())
 		{
 			if (_mails.All(m => m.Id != seed.Id))
@@ -411,48 +423,25 @@ public static class MailInboxService
 		{
 			new()
 			{
-				Id = "mail_welcome_gift_v1",
-				Title = "Chào mừng Tiểu Thương đến Chợ Việt!",
-				Sender = "Ban Quản Lý Chợ",
-				Category = MailCategory.Reward,
+				Id = "mail_welcome_guide_v2",
+				Title = "Chào mừng đến với Clash of Turf!",
+				Sender = "Ban Quản Lý Clash of Turf",
+				Category = MailCategory.Event,
 				DateText = today,
 				ExpiresInDays = 30,
-				Body = "Xin chào Tiểu Thương!\n\nCảm ơn bạn đã ghé thăm đấu trường Chợ Việt. Ban Quản Lý gửi tặng bạn phần quà khởi nghiệp gồm Vàng Chợ, Rau Sạch và Vé Rương May Mắn để nâng cấp đội hình và thử vận may ngay hôm nay.\n\nChúc bạn có những trận giữ chợ thật vui và bùng nổ!",
-				Rewards = new List<MailRewardEntry>
-				{
-					new() { Type = "gold", Amount = 500 },
-					new() { Type = "rau", Amount = 20 },
-					new() { Type = "ticket", Amount = 2 }
-				},
+				Body = "Xin chào Tiểu Thương!\n\nChào mừng bạn đến với đấu trường Clash of Turf. Tài khoản mới của bạn đã được cộng sẵn gói khởi nghiệp trên máy chủ (+300 Vàng Chợ, +20 Rau Sạch, +1 Vé Rương May Mắn).\n\nMẹo tân thủ:\n• Thắng trận đầu tiên để nhận MIỄN PHÍ Chú Tư Bán Cá (Đỡ đòn) & +1 Vé Rương.\n• Nhập mã TANTHU2026 tại mục Sự Kiện → Giftcode để nhận thêm quà khởi nghiệp!\n\nChúc bạn có những trận giữ chợ thật bùng nổ!",
 				IsRead = false,
-				IsClaimed = false
-			},
-			new()
-			{
-				Id = "mail_maintenance_comp_v1",
-				Title = "Quà tri ân cập nhật giao diện & kết nối",
-				Sender = "Đội ngũ Phát triển",
-				Category = MailCategory.Reward,
-				DateText = today,
-				ExpiresInDays = 14,
-				Body = "Tiểu Thương thân mến,\n\nChúng tôi vừa hoàn tất bản nâng cấp tối ưu tốc độ đồng bộ trận đấu 1v1, mở rộng phông chữ thân thiện dễ đọc và tinh chỉnh giao diện mượt mà hơn trên thiết bị di động.\n\nXin gửi tặng một phần quà nhỏ thay lời cảm ơn bạn đã đồng hành góp ý!",
-				Rewards = new List<MailRewardEntry>
-				{
-					new() { Type = "gold", Amount = 300 },
-					new() { Type = "ticket", Amount = 1 }
-				},
-				IsRead = false,
-				IsClaimed = false
+				IsClaimed = true
 			},
 			new()
 			{
 				Id = "mail_season1_notice_v1",
-				Title = "Khởi tranh Mùa 1 — Bảng Xếp Hạng Chợ Việt",
+				Title = "Khởi tranh Mùa 1 — Bảng Xếp Hạng Clash of Turf",
 				Sender = "Hệ thống",
 				Category = MailCategory.Event,
 				DateText = today,
 				ExpiresInDays = 24,
-				Body = "Đấu Trường Xếp Hạng Mùa 1 đã chính thức mở cửa!\n\n• Đạt cấp 10 để mở khóa chế độ Xếp hạng 1vs1 và 2vs2.\n• Tích lũy điểm RP qua từng trận thắng để thăng bậc từ Đồng lên Thách Đấu.\n• Vào mục Chọn Chế Độ → BXH Mùa để nhận các mốc quà thưởng hấp dẫn cuối mùa.\n\nHẹn gặp bạn ở đỉnh vinh quang!",
+				Body = "Đấu Trường Xếp Hạng Mùa 1 đã chính thức mở cửa!\n\n• Đạt cấp 10 để mở khóa chế độ Xếp hạng 1vs1.\n• Tích lũy điểm RP qua từng trận thắng để thăng bậc từ Đồng lên Thách Đấu.\n• Vào mục Chọn Chế Độ → BXH Mùa để nhận các mốc quà thưởng hấp dẫn cuối mùa.\n\nHẹn gặp bạn ở đỉnh vinh quang!",
 				IsRead = false,
 				IsClaimed = true
 			},
@@ -464,7 +453,7 @@ public static class MailInboxService
 				Category = MailCategory.System,
 				DateText = today,
 				ExpiresInDays = 30,
-				Body = "Để xây dựng môi trường Chợ Việt văn minh và an toàn:\n\n1. Giữ ngôn từ lịch sự trên kênh Thế Giới và trò chuyện Bạn bè (hệ thống kiểm soát ngôn ngữ hoạt động 24/7).\n2. Không chia sẻ mật khẩu hoặc mã xác thực tài khoản với người khác.\n3. Liên kết tài khoản Google trong Cài đặt để bảo vệ tiến trình chơi lâu dài.",
+				Body = "Để xây dựng môi trường Clash of Turf văn minh và an toàn:\n\n1. Giữ ngôn từ lịch sự trên kênh Thế Giới và trò chuyện Bạn bè (hệ thống kiểm duyệt hoạt động 24/7).\n2. Không chia sẻ mật khẩu, số điện thoại hoặc giao dịch ngoài game.\n3. Đăng nhập bằng tài khoản Google hoặc đặt mật khẩu mạnh để bảo vệ tiến trình chơi lâu dài.",
 				IsRead = true,
 				IsClaimed = true
 			}

@@ -1352,6 +1352,11 @@ public partial class LobbySocialDrawer : Control
 			CloseMenuDropdown();
 			return true;
 		}
+		if (_stickerTrayPanel != null && _stickerTrayPanel.Visible)
+		{
+			SetStickerTrayOpen(false);
+			return true;
+		}
 		CloseDrawer();
 		return true;
 	}

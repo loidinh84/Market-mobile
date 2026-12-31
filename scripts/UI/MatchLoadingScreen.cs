@@ -26,7 +26,7 @@ public partial class MatchLoadingScreen : Control
 
 	private const float MinVisualLoadSeconds = 3.2f;
 	private const int MaxCharSlotDisplay = 5;
-	private const int MaxItemSlotDisplay = 3;
+	private const int MaxItemSlotDisplay = 4;
 
 	private static readonly Font OrcishFont = GD.Load<Font>("res://assets/fonts/Nunito-ExtraBold.ttf");
 	private static readonly Texture2D TexAvatar = GD.Load<Texture2D>("res://assets/sprites/icons/avatar_character.png");
@@ -103,6 +103,9 @@ public partial class MatchLoadingScreen : Control
 		_redTeamVBox = GetNodeOrNull<VBoxContainer>("ArenaCenter/VersusHBox/RedTeamVBox");
 
 		_data = PlayerDataManager.Instance ?? GetNodeOrNull<PlayerDataManager>("/root/PlayerDataManager");
+		_realtime = RealtimeMatchClient.Instance ?? GetNodeOrNull<RealtimeMatchClient>("/root/RealtimeMatchClient");
+		_isOnlinePvp = _realtime != null && _realtime.IsInOnlinePvpMatch;
+
 		var resolvedPlayType = _isOnlinePvp && _realtime != null
 			? _realtime.ActivePlayType
 			: (_data?.SelectedPlayType ?? PlayMatchType.Normal);
@@ -120,8 +123,6 @@ public partial class MatchLoadingScreen : Control
 			_mapTitleLabel.Text = $"{map?.Name ?? "Chợ Đầu Mối"} · {GameCatalog.GetPlayTypeShortLabel(resolvedPlayType)} · {GameCatalog.GetTeamModeLabel(resolvedMode)}";
 		}
 
-		_realtime = RealtimeMatchClient.Instance ?? GetNodeOrNull<RealtimeMatchClient>("/root/RealtimeMatchClient");
-		_isOnlinePvp = _realtime != null && _realtime.IsInOnlinePvpMatch;
 		if (_isOnlinePvp)
 		{
 			_onlineTotalCount = Mathf.Max(2, _realtime.ActivePlayers?.Count ?? 2);
@@ -226,6 +227,13 @@ public partial class MatchLoadingScreen : Control
 	private async void OnRealtimeBattleEndedDuringLoad(RealtimeBattleEndedDto ended)
 	{
 		if (_sceneTransitioned || !_isOnlinePvp) return;
+		if (ended != null
+			&& !string.IsNullOrEmpty(_realtime?.ActiveRoomId)
+			&& !string.IsNullOrEmpty(ended.RoomId)
+			&& !string.Equals(ended.RoomId, _realtime.ActiveRoomId, StringComparison.OrdinalIgnoreCase))
+		{
+			return;
+		}
 		_sceneTransitioned = true;
 		if (ended != null) _data?.ApplyServerMatchFinished(ended.ToFinishMatchResultDto());
 		_realtime?.ClearBattleState();

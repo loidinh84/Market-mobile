@@ -48,6 +48,18 @@ public partial class LoadingScreen : Control
 		_progressTween?.Kill();
 	}
 
+	public override void _Notification(int what)
+	{
+		if (what == (int)NotificationWMGoBackRequest && IsInsideTree() && MobileUiHelper.TryConsumeBackRequest())
+		{
+			if (MobileUiHelper.TryDismissTopGlobalOverlay(this)) return;
+			if (_retryActionsRow != null && _retryActionsRow.Visible)
+			{
+				GetTree()?.Quit();
+			}
+		}
+	}
+
 	public override void _Process(double delta)
 	{
 		if (_tipLabel == null || MobileUiHelper.GameplayTips.Length == 0) return;
