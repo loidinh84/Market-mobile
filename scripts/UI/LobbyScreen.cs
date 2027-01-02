@@ -106,6 +106,8 @@ public partial class LobbyScreen : Control
 	private const string PreMatchPrepScenePath = "res://scenes/ui/pre_match_prep_screen.tscn";
 	private Control _embeddedHost;
 	private Control _modalOverlayHost;
+	private float _lastSafeLeftInset = 0f;
+	private float _lastSafeRightInset = 0f;
 	private PackedScene _characterScene;
 	private PackedScene _eventsScene;
 	private PackedScene _shopScene;
@@ -442,6 +444,11 @@ public partial class LobbyScreen : Control
 	{
 		if (what != (int)NotificationWMGoBackRequest || !IsInsideTree()) return;
 		if (!MobileUiHelper.TryConsumeBackRequest()) return;
+
+		if (MobileUiHelper.TryDismissTopGlobalOverlay(this))
+		{
+			return;
+		}
 
 		if (IsInstanceValid(_firstTimeNameModal) && _firstTimeNameModal.Visible)
 		{
@@ -1219,17 +1226,25 @@ public partial class LobbyScreen : Control
 		// Khớp đúng phần bù thực tế (đã trừ lề sẵn có của LeftSidebar & cụm nút mép phải) để không bị giãn cách thô
 		float leftInset = MarketMobile.Utils.MobileUiHelper.ComputeExtraInset(safe.X, builtInMargin: 36f, extraGap: 6f, maxExtra: 64f);
 		float rightInset = MarketMobile.Utils.MobileUiHelper.ComputeExtraInset(safe.Z, builtInMargin: 24f, extraGap: 6f, maxExtra: 64f);
+		_lastSafeLeftInset = leftInset;
+		_lastSafeRightInset = rightInset;
 
+		// Giữ _embeddedHost và _settingsPanel phủ kín FullRect sát mép màn hình (không hở nền chạy ở vùng camera đục lỗ),
+		// chỉ dịch riêng phần nội dung tương tác bên trong từng màn hình con
 		if (_embeddedHost != null)
 		{
-			_embeddedHost.OffsetLeft = leftInset;
-			_embeddedHost.OffsetRight = -rightInset;
+			_embeddedHost.OffsetLeft = 0f;
+			_embeddedHost.OffsetRight = 0f;
 		}
 		if (_settingsPanel != null)
 		{
-			_settingsPanel.OffsetLeft = leftInset;
-			_settingsPanel.OffsetRight = -rightInset;
+			_settingsPanel.OffsetLeft = 0f;
+			_settingsPanel.OffsetRight = 0f;
+			_settingsPanel.ApplyShellSafeArea(leftInset, rightInset);
 		}
+		_characterScreen?.ApplyShellSafeArea(leftInset, rightInset);
+		_shopScreen?.ApplyShellSafeArea(leftInset, rightInset);
+		_eventsScreen?.ApplyShellSafeArea(leftInset, rightInset);
 		if (_topBar is MarginContainer topMargin)
 		{
 			topMargin.AddThemeConstantOverride("margin_left", 382 + Mathf.RoundToInt(leftInset));
@@ -1748,6 +1763,7 @@ public partial class LobbyScreen : Control
 		instance.Visible = false;
 		_embeddedHost.AddChild(instance);
 		instance.ConfigureEmbeddedInShell(_leftSidebar, _modalOverlayHost);
+		instance.ApplyShellSafeArea(_lastSafeLeftInset, _lastSafeRightInset);
 		instance.GachaRollStarted += OnOnboardingGachaRollStarted;
 		instance.GachaRewardFlowClosed += OnOnboardingGachaRewardClosed;
 		_eventsScreen = instance;
@@ -1766,6 +1782,7 @@ public partial class LobbyScreen : Control
 		instance.Visible = false;
 		_embeddedHost.AddChild(instance);
 		instance.ConfigureEmbeddedInShell(_leftSidebar, _modalOverlayHost);
+		instance.ApplyShellSafeArea(_lastSafeLeftInset, _lastSafeRightInset);
 		_characterScreen = instance;
 		return _characterScreen;
 	}
@@ -1782,6 +1799,7 @@ public partial class LobbyScreen : Control
 		instance.Visible = false;
 		_embeddedHost.AddChild(instance);
 		instance.ConfigureEmbeddedInShell(_leftSidebar, _modalOverlayHost);
+		instance.ApplyShellSafeArea(_lastSafeLeftInset, _lastSafeRightInset);
 		_shopScreen = instance;
 		return _shopScreen;
 	}
@@ -2396,9 +2414,13 @@ public partial class LobbyScreen : Control
 
 	private void OnFirstTimeNameCompleted(string displayName)
 	{
-		ShowLobbyToast($"Chào mừng {displayName} gia nhập Chợ Phiên!");
-		var notifier = NotificationManager.Instance ?? GetNodeOrNull<NotificationManager>("/root/NotificationManager");
-		notifier?.PromptPermissionOnceInLobby();
+		ShowLobbyToast($"Chào mừng {displayName} gia nhập Clash of Turf!");
+		// Chỉ xin quyền thông báo ngay nếu người chơi không cần chạy hướng dẫn tân thủ (tránh hộp thoại Android đè lên Chặng 1)
+		if (_data == null || !_data.NeedsAnyOnboarding)
+		{
+			var notifier = NotificationManager.Instance ?? GetNodeOrNull<NotificationManager>("/root/NotificationManager");
+			notifier?.PromptPermissionOnceInLobby();
+		}
 		StartLobbyOnboardingDeferred();
 	}
 
@@ -2444,6 +2466,8 @@ public partial class LobbyScreen : Control
 		_activeOnboardingStepKey = string.Empty;
 		_onboardingOverlay?.HideOverlay();
 		_data?.SkipOnboarding();
+		var notifier = NotificationManager.Instance ?? GetNodeOrNull<NotificationManager>("/root/NotificationManager");
+		notifier?.PromptPermissionOnceInLobby();
 		ShowLobbyToast("Đã bỏ qua hướng dẫn — bạn có thể xem lại trong Cài đặt > Cách chơi!");
 	}
 
@@ -2473,11 +2497,15 @@ public partial class LobbyScreen : Control
 	private void ShowOnboardingDailyRewardBridgeCard(int day, string rewardSummary)
 	{
 		var overlay = EnsureOnboardingOverlay();
-		string rewardNote = string.IsNullOrWhiteSpace(rewardSummary) ? "+200 Vàng Khởi Nghiệp" : rewardSummary;
+		string rewardNote = string.IsNullOrWhiteSpace(rewardSummary) ? "quà điểm danh hôm nay" : rewardSummary;
+		bool hasTickets = (_data?.GachaTickets ?? 0) >= 1;
+		string nextStepHint = hasTickets
+			? $"Bạn vừa nhận {rewardNote}! Tiếp theo hãy sang mục Sự kiện để dùng Vé Rương May Mắn mở thưởng lần đầu tiên nhé!"
+			: $"Bạn vừa nhận {rewardNote}! Tiếp theo hãy sang mục Sự kiện để mở Rương Quà May Mắn lần đầu tiên nhé!";
 		overlay.ShowStep(
 			badge: "CHẶNG 2/3 · ĐÃ NHẬN QUÀ!",
 			title: $"Tuyệt vời! Đã nhận quà Ngày {day}",
-			body: $"Bạn vừa nhận {rewardNote}! Tiếp theo hãy sang mục Sự kiện để đổi 1 Vé và mở Rương Quà May Mắn lần đầu tiên nhé!",
+			body: nextStepHint,
 			mode: TutorialSpotlightOverlay.DisplayMode.CardOnly,
 			primaryText: "Đi quay Rương ngay!",
 			onPrimary: () =>
@@ -2510,7 +2538,7 @@ public partial class LobbyScreen : Control
 		overlay.ShowStep(
 			badge: "HOÀN TẤT TÂN THỦ",
 			title: "Chúc mừng thủ lĩnh mới!",
-			body: "Bạn đã nắm vững toàn bộ bí kíp: chiến đấu 1v1, nhận Quà 14 ngày và quay Rương May Mắn! Giờ bạn có thể ghé mục Nhân vật nâng cấp đội hình hoặc bấm Chơi ngay để chinh phục Clash Of Turf!",
+			body: "Bạn đã nắm vững toàn bộ bí kíp: chiến đấu 1v1, nhận Quà 14 ngày và quay Rương May Mắn! Giờ bạn có thể ghé mục Nhân vật nâng cấp đội hình hoặc bấm Chơi ngay để chinh phục Clash of Turf!",
 			mode: TutorialSpotlightOverlay.DisplayMode.CardOnly,
 			primaryText: "Bắt đầu chinh phục!",
 			onPrimary: () =>
@@ -2518,6 +2546,8 @@ public partial class LobbyScreen : Control
 				_showingOnboardingCompleteCard = false;
 				_activeOnboardingStepKey = string.Empty;
 				_onboardingOverlay?.HideOverlay();
+				var notifier = NotificationManager.Instance ?? GetNodeOrNull<NotificationManager>("/root/NotificationManager");
+				notifier?.PromptPermissionOnceInLobby();
 			},
 			showSkipButton: false);
 	}
@@ -2562,7 +2592,7 @@ public partial class LobbyScreen : Control
 			EnsureOnboardingOverlay().ShowStep(
 				badge: "CHẶNG 1/3 · LÀM QUEN CHIẾN ĐẤU",
 				title: "Chào mừng thủ lĩnh mới!",
-				body: "Cùng Bà Bảy vào nhanh 1 trận tập 1v1 để nắm cách gọi quân, chiếm Cờ Giữa và phá Chợ Địch. Đấu xong sẽ có Quà 14 ngày (+200 Vàng) và lượt Quay Rương May Mắn đang chờ bạn!",
+				body: "Cùng Bà Bảy vào nhanh 1 trận tập 1v1 để nắm cách gọi quân, chiếm Cờ Giữa và phá Chợ Địch. Thắng trận đầu sẽ mở khóa MIỄN PHÍ Chú Tư Bán Cá + Vé Rương May Mắn, cùng Quà 14 ngày đang chờ bạn!",
 				mode: TutorialSpotlightOverlay.DisplayMode.CardOnly,
 				primaryText: "Vào trận hướng dẫn",
 				onPrimary: LaunchTutorialBattleMatch,
@@ -2584,14 +2614,18 @@ public partial class LobbyScreen : Control
 				return;
 			}
 
+			int nextDay = Mathf.Clamp(_data.DailyLoginClaimedDays + 1, 1, DailyLoginCatalog.TotalDays);
+			var dayMeta = DailyLoginCatalog.GetDay(nextDay);
+			string dayRewardLabel = !string.IsNullOrWhiteSpace(dayMeta?.BuildSummaryText()) ? dayMeta.BuildSummaryText() : "quà khởi nghiệp";
+
 			if (IsInstanceValid(_dailyLoginModal) && _dailyLoginModal.Visible)
 			{
 				if (_activeOnboardingStepKey == "stage2_claim_btn") return;
 				_activeOnboardingStepKey = "stage2_claim_btn";
 				EnsureOnboardingOverlay().ShowStep(
 					badge: "CHẶNG 2/3 · QUÀ 14 NGÀY",
-					title: "Nhận +200 Vàng Khởi Nghiệp",
-					body: "Chạm nút Nhận Quà bên dưới để điểm danh Ngày 1 và nhận ngay +200 Vàng — đủ để đổi Vé quay Rương May Mắn!",
+					title: $"Nhận Quà Ngày {nextDay}",
+					body: $"Chạm nút Nhận Quà bên dưới để điểm danh Ngày {nextDay} và nhận ngay {dayRewardLabel}!",
 					mode: TutorialSpotlightOverlay.DisplayMode.HoleAction,
 					targetControl: _dailyLoginModal.GetTutorialClaimButton(),
 					holePadding: 10f,
@@ -2606,10 +2640,14 @@ public partial class LobbyScreen : Control
 			}
 			if (_activeOnboardingStepKey == "stage2_open_chest") return;
 			_activeOnboardingStepKey = "stage2_open_chest";
+			bool wonLastMatch = _data.LastMatchSummary == null || _data.LastMatchSummary.Victory;
+			string openingLine = wonLastMatch
+				? "Trận mở màn quá đỉnh!"
+				: "Bạn vừa làm quen trận đầu tiên!";
 			EnsureOnboardingOverlay().ShowStep(
 				badge: "CHẶNG 2/3 · QUÀ 14 NGÀY",
 				title: "Nhận quà Điểm Danh 14 Ngày!",
-				body: "Trận mở màn quá đỉnh! Hãy chạm vào Rương Quà 14 Ngày ở Sảnh để nhận thưởng Ngày 1 (+200 Vàng Khởi Nghiệp).",
+				body: $"{openingLine} Hãy chạm vào Rương Quà 14 Ngày ở Sảnh để nhận thưởng Ngày {nextDay} ({dayRewardLabel}).",
 				mode: TutorialSpotlightOverlay.DisplayMode.HoleAction,
 				targetControl: _dailyChestBox,
 				holePadding: 12f,
@@ -3053,7 +3091,8 @@ public partial class LobbyScreen : Control
 				int nextRau = balEl.TryGetProperty("rau", out var rEl) && rEl.TryGetInt32(out int rv) ? rv : _data.Rau;
 				_data.SetBalances(nextCoins, nextRau, save: true);
 			}
-			if (payload.TryGetProperty("received", out var recEl) && recEl.ValueKind == System.Text.Json.JsonValueKind.Object
+			if ((payload.TryGetProperty("earnedAsset", out var recEl) || payload.TryGetProperty("received", out recEl))
+				&& recEl.ValueKind == System.Text.Json.JsonValueKind.Object
 				&& recEl.TryGetProperty("type", out var tEl) && tEl.ValueKind == System.Text.Json.JsonValueKind.String
 				&& string.Equals(tEl.GetString(), "Item", System.StringComparison.OrdinalIgnoreCase))
 			{
@@ -3092,10 +3131,12 @@ public partial class LobbyScreen : Control
 				}
 				_data.SetBalances(nextCoins, nextRau, save: true);
 
-				if (balEl.TryGetProperty("gacha_tickets", out var gEl) && gEl.ValueKind == System.Text.Json.JsonValueKind.Number && gEl.TryGetInt32(out int nextTickets))
+				if (balEl.TryGetProperty("gacha_tickets", out var gEl))
 				{
-					int diff = nextTickets - _data.GachaTickets;
-					if (diff != 0) _data.AddGachaTickets(diff);
+					int nextTickets = _data.GachaTickets;
+					if (gEl.ValueKind == System.Text.Json.JsonValueKind.Number && gEl.TryGetInt32(out int tv)) nextTickets = tv;
+					else if (gEl.ValueKind == System.Text.Json.JsonValueKind.String && int.TryParse(gEl.GetString(), out int tvs)) nextTickets = tvs;
+					_data.SetGachaTickets(nextTickets, save: true);
 				}
 			}
 		}

@@ -217,27 +217,116 @@ public static partial class MobileUiHelper
 	}
 
 	/// <summary>
-	/// Gắn bộ trượt né bàn phím ảo cho 1 Control chứa các ô LineEdit.
-	/// Khi một trong các LineEdit được focus trên mobile, targetContainer sẽ tự trượt mượt lên trên bàn phím
-	/// và tự trả về đúng vị trí gốc khi đóng bàn phím hoặc mất focus.
+	/// Gắn bộ trượt né bàn phím ảo cho 1 Control chứa các ô LineEdit hoặc TextEdit.
+	/// Tự động nhận diện nếu targetContainer nằm trực tiếp trong CenterContainer để đẩy chính CenterContainer
+	/// (tránh bị CenterContainer kéo giật về giữa mỗi khi gõ chữ), đồng thời giữ độ trễ hạ nhẹ khi nhả focus
+	/// để nút Gửi/Đăng nhập/Xác nhận không tụt khỏi ngón tay người chơi.
 	/// </summary>
 	public static void AttachKeyboardAvoidance(
 		Control targetContainer,
-		params LineEdit[] trackedInputs)
+		params Control[] trackedInputs)
 	{
 		if (targetContainer == null || trackedInputs == null || trackedInputs.Length == 0) return;
 
-		var list = new List<LineEdit>(trackedInputs.Length);
+		var list = new List<Control>(trackedInputs.Length);
 		for (int i = 0; i < trackedInputs.Length; i++)
 		{
 			if (trackedInputs[i] != null) list.Add(trackedInputs[i]);
 		}
 		if (list.Count == 0) return;
 
+		Control effectiveTarget = targetContainer.GetParent() is CenterContainer parentCenter
+			? parentCenter
+			: targetContainer;
+
 		var controller = new KeyboardAvoidanceController();
 		controller.Name = "KeyboardAvoidanceController";
-		controller.Configure(targetContainer, list);
-		targetContainer.AddChild(controller);
+		controller.Configure(effectiveTarget, list);
+		effectiveTarget.AddChild(controller);
+	}
+
+	/// <summary>
+	/// Đóng lớp overlay nổi toàn cục (gắn trực tiếp ở Root) cao nhất khi người chơi bấm nút Back trên Android.
+	/// Trả về true nếu đã xử lý đóng 1 lớp overlay để màn hình bên dưới không bị thoát nhầm.
+	/// </summary>
+	public static bool TryDismissTopGlobalOverlay(Node host)
+	{
+		var root = host?.GetTree()?.Root;
+		if (root == null) return false;
+
+		string[] layerNames =
+		{
+			"GlobalConfirmDialogLayer",
+			"CharacterUnlockShowcaseLayer",
+			"PublicProfileModalLayer"
+		};
+
+		foreach (string name in layerNames)
+		{
+			var layer = root.GetNodeOrNull(name);
+			if (layer == null || !GodotObject.IsInstanceValid(layer)) continue;
+			if (layer is CanvasLayer cl && !cl.Visible) continue;
+			if (layer is Control ctrl && !ctrl.Visible) continue;
+
+			layer.QueueFree();
+			HapticLight();
+			return true;
+		}
+
+		return false;
+	}
+
+	/// <summary>
+	/// Dọn sạch mọi popup toàn cục (gắn ở Root) trước khi chuyển cảnh để tránh kẹt modal đè lên màn tải trận hoặc trận đấu.
+	/// </summary>
+	public static void DismissAllGlobalOverlays(Node host)
+	{
+		var root = host?.GetTree()?.Root;
+		if (root == null) return;
+
+		string[] layerNames =
+		{
+			"GlobalConfirmDialogLayer",
+			"CharacterUnlockShowcaseLayer",
+			"PublicProfileModalLayer"
+		};
+
+		foreach (string name in layerNames)
+		{
+			var layer = root.GetNodeOrNull(name);
+			if (layer != null && GodotObject.IsInstanceValid(layer))
+			{
+				layer.QueueFree();
+			}
+		}
+	}
+
+	/// <summary>
+	/// Kiểm tra xem có lớp overlay toàn cục nào đang hiển thị ở Root không.
+	/// </summary>
+	public static bool HasActiveGlobalOverlay(Node host)
+	{
+		var root = host?.GetTree()?.Root;
+		if (root == null) return false;
+
+		string[] layerNames =
+		{
+			"GlobalConfirmDialogLayer",
+			"CharacterUnlockShowcaseLayer",
+			"PublicProfileModalLayer"
+		};
+
+		foreach (string name in layerNames)
+		{
+			var layer = root.GetNodeOrNull(name);
+			if (layer != null && GodotObject.IsInstanceValid(layer))
+			{
+				if (layer is CanvasLayer cl && cl.Visible) return true;
+				if (layer is Control ctrl && ctrl.Visible) return true;
+			}
+		}
+
+		return false;
 	}
 
 	/// <summary>
@@ -2468,10 +2557,57 @@ internal sealed partial class GlobalMobileUxController : Node
 		bool insideFocusedInput = new Rect2(Vector2.Zero, focusOwner.Size).HasPoint(localPos);
 		if (!insideFocusedInput)
 		{
+			// Nếu ngón tay chạm vào 1 nút bấm (Gửi, Đăng nhập, Xác nhận...), KHÔNG giật focus ngay lúc Press
+			// để khung né bàn phím không tụt xuống làm hụt sự kiện Pressed lúc nhấc ngón tay.
+			Control hovered = vp.GuiGetHoveredControl();
+			bool hittingButton = hovered is BaseButton || HasVisibleButtonAtPoint(GetTree()?.Root, tapPos);
+			if (hittingButton)
+			{
+				CallDeferred(MethodName.ReleaseFocusAfterButtonTap, focusOwner);
+				return;
+			}
+
 			MobileUiHelper.MarkKeyboardDismissedThisFrame();
 			focusOwner.ReleaseFocus();
 			CallDeferred(MethodName.HideKeyboardIfNoTextInputFocused);
 		}
+	}
+
+	private static bool HasVisibleButtonAtPoint(Node node, Vector2 vpPos)
+	{
+		if (node == null || !IsInstanceValid(node)) return false;
+		if (node is CanvasItem ci && !ci.Visible) return false;
+
+		if (node is BaseButton btn && !btn.Disabled && btn.MouseFilter != Control.MouseFilterEnum.Ignore && btn.IsVisibleInTree())
+		{
+			if (btn.GetGlobalRect().HasPoint(vpPos)) return true;
+		}
+
+		int count = node.GetChildCount();
+		for (int i = count - 1; i >= 0; i--)
+		{
+			if (HasVisibleButtonAtPoint(node.GetChild(i), vpPos)) return true;
+		}
+		return false;
+	}
+
+	private void ReleaseFocusAfterButtonTap(Control previousFocus)
+	{
+		// Giữ nguyên focus thêm 1 frame ngắn để sự kiện nút bấm hoàn tất trọn vẹn trước khi hạ bàn phím
+		var tree = GetTree();
+		if (tree == null) return;
+		var timer = tree.CreateTimer(0.16);
+		timer.Timeout += () =>
+		{
+			var vp = GetViewport();
+			if (vp == null) return;
+			var current = vp.GuiGetFocusOwner();
+			if (current == previousFocus && IsInstanceValid(current))
+			{
+				current.ReleaseFocus();
+				DisplayServer.VirtualKeyboardHide();
+			}
+		};
 	}
 
 	private void HideKeyboardIfNoTextInputFocused()
@@ -2524,14 +2660,15 @@ internal sealed partial class SafeAreaWatcher : Node
 internal sealed partial class KeyboardAvoidanceController : Node
 {
 	private Control _target;
-	private List<LineEdit> _inputs;
+	private List<Control> _inputs;
 	private bool _hasObservedNativeKbHeight = false;
 	private float _currentShift = 0f;
+	private float _unfocusHoldTimer = 0f;
 	private bool _hasCapturedBase = false;
 	private float _baseOffsetTop = 0f;
 	private float _baseOffsetBottom = 0f;
 
-	public void Configure(Control target, List<LineEdit> inputs)
+	public void Configure(Control target, List<Control> inputs)
 	{
 		_target = target;
 		_inputs = inputs;
@@ -2549,9 +2686,10 @@ internal sealed partial class KeyboardAvoidanceController : Node
 		var vp = _target.GetViewport();
 		if (vp == null) return;
 
-		LineEdit focused = vp.GuiGetFocusOwner() as LineEdit;
+		Control focused = vp.GuiGetFocusOwner();
+		bool isTextInput = focused is LineEdit || focused is TextEdit;
 		bool isTrackedFocused = false;
-		if (focused != null && IsInstanceValid(focused) && focused.IsVisibleInTree())
+		if (isTextInput && IsInstanceValid(focused) && focused.IsVisibleInTree())
 		{
 			for (int i = 0; i < _inputs.Count; i++)
 			{
@@ -2586,6 +2724,7 @@ internal sealed partial class KeyboardAvoidanceController : Node
 		float desiredShift = 0f;
 		if (isTrackedFocused && kbHeightVp > 0f)
 		{
+			_unfocusHoldTimer = 0.24f;
 			Rect2 rect = focused.GetGlobalRect();
 			float unshiftedTop = rect.Position.Y + _currentShift;
 			float unshiftedBottom = rect.End.Y + _currentShift;
@@ -2599,6 +2738,12 @@ internal sealed partial class KeyboardAvoidanceController : Node
 			// Không đẩy ô nhập vượt quá mép trên màn hình
 			float maxShift = Mathf.Max(0f, unshiftedTop - 36f);
 			desiredShift = Mathf.Min(desiredShift, maxShift);
+		}
+		else if (_currentShift > 0.5f && _unfocusHoldTimer > 0f)
+		{
+			// Giữ khung đứng yên ~0.24s sau khi nhả focus để người chơi bấm nút Gửi/Xác nhận 1 chạm ăn ngay
+			_unfocusHoldTimer = Mathf.Max(0f, _unfocusHoldTimer - (float)delta);
+			desiredShift = _currentShift;
 		}
 
 		if (desiredShift <= 0.5f && _currentShift <= 0.5f)
@@ -2640,6 +2785,7 @@ internal sealed partial class KeyboardAvoidanceController : Node
 			_target.OffsetBottom = _baseOffsetBottom;
 		}
 		_currentShift = 0f;
+		_unfocusHoldTimer = 0f;
 		_hasCapturedBase = false;
 	}
 }

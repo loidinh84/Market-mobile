@@ -719,7 +719,7 @@ theme_override_font_sizes/font_size = 35
 theme_override_styles/normal = SubResource("StyleBoxFlat_name_input")
 theme_override_styles/focus = SubResource("StyleBoxFlat_name_input")
 placeholder_text = "Nhập tên tiểu thương..."
-max_length = 18
+max_length = 24
 clear_button_enabled = true
 
 [node name="SaveNameBtn" type="Button" parent="Center/DialogFrame/Body/InfoColumn/RenameCard/RenameVBox/InputRow"]

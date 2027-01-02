@@ -104,6 +104,7 @@ public sealed class RealtimeBattleActionDto
 	public int Seq { get; set; }
 	public string SenderId { get; set; }
 	public int SenderTeam { get; set; }
+	public int SenderSlotIndex { get; set; } = -1;
 	public string Action { get; set; }
 	public JsonElement Data { get; set; }
 	public long ServerTime { get; set; }
@@ -290,14 +291,17 @@ public partial class RealtimeMatchClient : Node
 		Instance = this;
 	}
 
+	private volatile bool _disposed;
+
 	public override void _ExitTree()
 	{
+		_disposed = true;
 		Disconnect();
 		if (Instance == this)
 		{
 			Instance = null;
 		}
-		_sendLock.Dispose();
+		try { _sendLock.Dispose(); } catch { }
 	}
 
 	public override void _Process(double delta)
@@ -683,17 +687,24 @@ public partial class RealtimeMatchClient : Node
 
 	private async Task SendRawJsonAsync(string json)
 	{
+		if (_disposed) return;
 		var socket = _ws;
 		if (socket == null || socket.State != WebSocketState.Open) return;
 
 		byte[] bytes = Encoding.UTF8.GetBytes(json);
-		await _sendLock.WaitAsync();
+		bool entered = false;
 		try
 		{
-			if (_ws != null && _ws.State == WebSocketState.Open)
+			await _sendLock.WaitAsync();
+			entered = true;
+			if (!_disposed && _ws != null && _ws.State == WebSocketState.Open)
 			{
 				await _ws.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, CancellationToken.None);
 			}
+		}
+		catch (ObjectDisposedException)
+		{
+			// Autoload đang thoát — bỏ qua an toàn
 		}
 		catch (Exception ex)
 		{
@@ -701,7 +712,10 @@ public partial class RealtimeMatchClient : Node
 		}
 		finally
 		{
-			_sendLock.Release();
+			if (entered && !_disposed)
+			{
+				try { _sendLock.Release(); } catch (ObjectDisposedException) { }
+			}
 		}
 	}
 

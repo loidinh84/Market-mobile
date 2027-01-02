@@ -229,7 +229,17 @@ public partial class PreMatchPrepScreen : Control
 		UIButtonHelper.AttachBounceEffect(_lockInBtn, 0.96f);
 
 		var topHud = GetNodeOrNull<Control>("TopHud");
+		var modeHeaderRibbon = GetNodeOrNull<PanelContainer>("TopHud/ModeHeaderRibbon");
+		var opponentStatusPill = GetNodeOrNull<Control>("TopHud/OpponentStatusPill");
 		var contentRoot = GetNodeOrNull<Control>("ContentRoot");
+		StyleBoxTexture modeRibbonStyleClone = null;
+		float baseRibbonMarginLeft = 40f;
+		if (modeHeaderRibbon != null && modeHeaderRibbon.GetThemeStylebox("panel") is StyleBoxTexture rawRibbonStyle)
+		{
+			modeRibbonStyleClone = (StyleBoxTexture)rawRibbonStyle.Duplicate();
+			baseRibbonMarginLeft = modeRibbonStyleClone.ContentMarginLeft;
+			modeHeaderRibbon.AddThemeStyleboxOverride("panel", modeRibbonStyleClone);
+		}
 		void ApplyPrepSafeArea()
 		{
 			if (!IsInsideTree()) return;
@@ -238,8 +248,23 @@ public partial class PreMatchPrepScreen : Control
 			float hudRight = MarketMobile.Utils.MobileUiHelper.ComputeExtraInset(safe.Z, builtInMargin: 18f, extraGap: 6f, maxExtra: 76f);
 			if (IsInstanceValid(topHud))
 			{
-				topHud.OffsetLeft = hudLeft;
-				topHud.OffsetRight = -hudRight;
+				// Giữ TopHud phủ FullWidth để dải ModeHeaderRibbon áp sát mép màn hình (không hở nền chạy dưới camera)
+				topHud.OffsetLeft = 0f;
+				topHud.OffsetRight = 0f;
+			}
+			if (IsInstanceValid(modeHeaderRibbon))
+			{
+				modeHeaderRibbon.OffsetLeft = -8f;
+				modeHeaderRibbon.OffsetRight = 678f + hudLeft;
+				if (modeRibbonStyleClone != null)
+				{
+					modeRibbonStyleClone.ContentMarginLeft = baseRibbonMarginLeft + hudLeft;
+				}
+			}
+			if (IsInstanceValid(opponentStatusPill))
+			{
+				opponentStatusPill.OffsetLeft = -456f - hudRight;
+				opponentStatusPill.OffsetRight = -36f - hudRight;
 			}
 			float contentLeft = MarketMobile.Utils.MobileUiHelper.ComputeExtraInset(safe.X, builtInMargin: 36f, extraGap: 6f, maxExtra: 76f);
 			float contentRight = MarketMobile.Utils.MobileUiHelper.ComputeExtraInset(safe.Z, builtInMargin: 36f, extraGap: 6f, maxExtra: 76f);
@@ -360,6 +385,7 @@ public partial class PreMatchPrepScreen : Control
 		}
 		else if (what == (int)NotificationWMGoBackRequest && IsInsideTree() && MobileUiHelper.TryConsumeBackRequest())
 		{
+			if (MobileUiHelper.TryDismissTopGlobalOverlay(this)) return;
 			MobileUiHelper.HapticLight();
 			ShowPrepToast("Đang chuẩn bị vào trận — chọn đội hình rồi bấm Khóa chọn!");
 		}
@@ -1076,6 +1102,8 @@ public partial class PreMatchPrepScreen : Control
 
 		if (visibleItems == 0)
 		{
+			// Dùng 1 cột toàn chiều rộng để thông báo trống dễ đọc, không bị bóp còn 1/4 Grid
+			_itemsGrid.Columns = 1;
 			var emptyBox = new Control
 			{
 				CustomMinimumSize = new Vector2(0, 220f),
@@ -1091,16 +1119,18 @@ public partial class PreMatchPrepScreen : Control
 				MouseFilter = MouseFilterEnum.Ignore
 			};
 			if (MobileUiHelper.BodyFont != null) emptyLbl.AddThemeFontOverride("font", MobileUiHelper.BodyFont);
-			emptyLbl.AddThemeFontSizeOverride("font_size", 23);
-			emptyLbl.AddThemeColorOverride("font_color", new Color(0.24f, 0.34f, 0.34f, 0.88f));
+			emptyLbl.AddThemeFontSizeOverride("font_size", 24);
+			emptyLbl.AddThemeColorOverride("font_color", new Color(0.24f, 0.34f, 0.34f, 0.90f));
 			emptyLbl.SetAnchorsPreset(LayoutPreset.FullRect);
 			emptyBox.AddChild(emptyLbl);
 			_itemsGrid.AddChild(emptyBox);
+			return;
 		}
 
+		_itemsGrid.Columns = 4;
 		// Bù ô trống trong suốt đủ 4 cột để thẻ vật phẩm không bao giờ bị giãn rộng to hơn thẻ nhân vật
-		int itemCount = visibleItems == 0 ? 1 : _itemsGrid.GetChildCount();
-		int padNeeded = visibleItems == 0 ? 3 : ((4 - (itemCount % 4)) % 4);
+		int itemCount = _itemsGrid.GetChildCount();
+		int padNeeded = (4 - (itemCount % 4)) % 4;
 		for (int p = 0; p < padNeeded; p++)
 		{
 			_itemsGrid.AddChild(new Control
@@ -1977,6 +2007,13 @@ public partial class PreMatchPrepScreen : Control
 	private void OnRealtimeBattleEndedDuringPrep(RealtimeBattleEndedDto ended)
 	{
 		if (!_isActive || !_isOnlinePvp) return;
+		if (ended != null
+			&& !string.IsNullOrEmpty(_realtime?.ActiveRoomId)
+			&& !string.IsNullOrEmpty(ended.RoomId)
+			&& !string.Equals(ended.RoomId, _realtime.ActiveRoomId, System.StringComparison.OrdinalIgnoreCase))
+		{
+			return;
+		}
 		_isActive = false;
 		if (ended != null)
 		{
@@ -2085,6 +2122,7 @@ public partial class PreMatchPrepScreen : Control
 		}
 
 		GD.Print($"[PreMatchPrepScreen] Chuyển sang màn hình tải trận: {scenePath} | Chars=[{string.Join(",", chosenChars)}] | Items=[{string.Join(",", chosenItems)}]");
+		MobileUiHelper.DismissAllGlobalOverlays(this);
 		AudioManager.Instance?.PlayCountdownGoSfx();
 		GetTree().ChangeSceneToFile("res://scenes/ui/match_loading_screen.tscn");
 	}

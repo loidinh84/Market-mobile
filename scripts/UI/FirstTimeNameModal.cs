@@ -194,10 +194,11 @@ public partial class FirstTimeNameModal : Control
 					finalName = res.Data.DisplayName.Trim();
 				}
 			}
-			else if (res.IsNetworkError || res.StatusCode == 404)
+			else if (res.IsNetworkError)
 			{
-				// Nếu server tạm mất kết nối hoặc chưa deploy endpoint mới, vẫn lưu cục bộ cho mượt
-				finalName = desired;
+				SetBusy(false);
+				SetStatus("Mất kết nối máy chủ — vui lòng kiểm tra mạng và thử lại!", ColorError);
+				return;
 			}
 			else
 			{

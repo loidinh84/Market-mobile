@@ -747,7 +747,7 @@ public partial class DailyLoginModal : Control
 		if (meta.GachaTickets > 0 && meta.Coins > 0)
 			return "Phần thưởng mốc lớn gồm Vàng và Vé quay Rương May Mắn để mở khóa vật phẩm & tiểu thương quý!";
 		if (meta.GachaTickets > 0)
-			return "Dùng để quay Rương May Mắn trong Cửa hàng, có cơ hội nhận tiểu thương & quà hiếm.";
+			return "Dùng để quay Rương May Mắn trong mục Sự kiện, có cơ hội nhận tiểu thương & quà hiếm.";
 		if (meta.Rau > 0)
 			return "Rau sạch tích lũy dùng để đổi vật phẩm quý và mở khóa tiểu thương tại Cửa hàng.";
 		return "Vàng dùng để mua vật phẩm hỗ trợ, nâng cấp chỉ số tiểu thương và mở khóa nội dung mới.";

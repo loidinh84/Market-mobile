@@ -16,6 +16,7 @@ public partial class EventsScreen : Control
 	public bool IsBuyTicketModalOpen => _buyTicketModal != null && _buyTicketModal.Visible;
 	public bool IsRollingOrViewingRewards => _isRolling
 		|| _isInHallRewardMode
+		|| _isClosingHallReward
 		|| (_rewardModal != null && _rewardModal.Visible)
 		|| (_hallRewardLayer != null && _hallRewardLayer.Visible);
 
@@ -25,6 +26,7 @@ public partial class EventsScreen : Control
 	public Button GetTutorialBuyRauButton() => _buyWithRauBtn;
 
 	private bool _hasRolledInCurrentView = false;
+	private bool _isClosingHallReward = false;
 
 	[Export] private PackedScene _posterCardScene;
 	[Export] private PackedScene _rewardItemScene;
@@ -42,6 +44,7 @@ public partial class EventsScreen : Control
 	private Button _posterHitBtn;
 	private Button _posterJoinBtn;
 	private LineEdit _giftcodeInput;
+	private Button _giftcodePasteBtn;
 	private Button _giftcodeRedeemBtn;
 	private readonly HashSet<string> _redeemedGiftcodes = new(StringComparer.OrdinalIgnoreCase);
 	private bool _isRedeemingGiftcode = false;
@@ -268,11 +271,49 @@ public partial class EventsScreen : Control
 
 		if (modalHost != null)
 		{
+			ReparentOverlay(_hallRewardLayer, modalHost);
 			ReparentOverlay(_toastBanner, modalHost);
 			ReparentOverlay(_buyTicketModal, modalHost);
 			ReparentOverlay(_dropRateModal, modalHost);
 			ReparentOverlay(_rulesModal, modalHost);
 			ReparentOverlay(_rewardModal, modalHost);
+		}
+		if (_courtyardStage != null)
+		{
+			_courtyardStage.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+		}
+		if (_courtyardBg != null)
+		{
+			// Mở rộng ảnh nền sân khấu vượt quá biên khi _stageCamera dịch sang phải (+168px) để tuyệt đối không hở nền chạy phía sau
+			_courtyardBg.StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered;
+			_courtyardBg.OffsetLeft = -260f;
+			_courtyardBg.OffsetRight = 260f;
+			_courtyardBg.OffsetTop = -40f;
+			_courtyardBg.OffsetBottom = 40f;
+		}
+	}
+
+	/// <summary>
+	/// Áp dụng lề vùng an toàn (camera đục lỗ / tai thỏ) riêng cho khối nội dung tương tác
+	/// mà KHÔNG thu hẹp gốc EventsScreen, tránh lòi nền cuộn của Lobby phía sau sân khấu Gacha.
+	/// </summary>
+	public void ApplyShellSafeArea(float leftInset, float rightInset)
+	{
+		var contentArea = GetNodeOrNull<Control>("ContentArea");
+		if (contentArea != null)
+		{
+			contentArea.OffsetLeft = 376f + leftInset;
+			contentArea.OffsetRight = -40f - rightInset;
+		}
+		if (_currenciesHBox != null)
+		{
+			_currenciesHBox.OffsetLeft = -1240f - rightInset;
+			_currenciesHBox.OffsetRight = -44f - rightInset;
+		}
+		if (_toastBanner != null)
+		{
+			_toastBanner.OffsetLeft = -760f - rightInset;
+			_toastBanner.OffsetRight = -44f - rightInset;
 		}
 	}
 
@@ -441,6 +482,7 @@ public partial class EventsScreen : Control
 		_posterJoinBtn = GetNodeOrNull<Button>("ContentArea/PosterListView/PostersScroll/PostersMargin/PostersVBox/DefaultPosterCard/Body/RightContent/ContentVBox/JoinBtn");
 		_giftcodeInput = GetNodeOrNull<LineEdit>("ContentArea/PosterListView/PostersScroll/PostersMargin/PostersVBox/GiftcodeBar/RightTealZone/GiftcodeInput");
 		_giftcodeRedeemBtn = GetNodeOrNull<Button>("ContentArea/PosterListView/PostersScroll/PostersMargin/PostersVBox/GiftcodeBar/RightTealZone/RedeemBtn");
+		SetupSmartGiftcodeBar();
 
 		_backBtn = GetNodeOrNull<BaseButton>("ContentArea/GachaDetailView/TopBar/BackBtn");
 		_ratesBtn = GetNodeOrNull<Button>("ContentArea/GachaDetailView/TopBar/TitleBlock/TitleHBox/RatesBtn");
@@ -955,14 +997,138 @@ public partial class EventsScreen : Control
 		FadeInView(_posterListView, animate);
 	}
 
+	private void SetupSmartGiftcodeBar()
+	{
+		if (_giftcodeInput == null) return;
+
+		_giftcodeInput.MaxLength = 48;
+		_giftcodeInput.VirtualKeyboardEnabled = true;
+		_giftcodeInput.VirtualKeyboardType = LineEdit.VirtualKeyboardTypeEnum.Default;
+		_giftcodeInput.PlaceholderText = "Nhập hoặc dán mã (hoa/thường)...";
+
+		var zone = _giftcodeInput.GetParent() as HBoxContainer;
+		if (zone == null) return;
+		zone.AddThemeConstantOverride("separation", 14);
+
+		if (_giftcodeRedeemBtn != null)
+		{
+			_giftcodeRedeemBtn.CustomMinimumSize = new Vector2(216f, 92f);
+		}
+
+		if (zone.GetNodeOrNull<Button>("PasteGiftcodeBtn") == null)
+		{
+			var btnTeal = GD.Load<Texture2D>("res://assets/sprites/ui/inventory_ui/tabs_buttons/btn_badge_teal.png");
+			_giftcodePasteBtn = new Button
+			{
+				Name = "PasteGiftcodeBtn",
+				Text = "Dán",
+				TooltipText = "Dán nhanh mã Giftcode từ bộ nhớ tạm",
+				CustomMinimumSize = new Vector2(114f, 88f),
+				SizeFlagsVertical = SizeFlags.ShrinkCenter,
+				FocusMode = FocusModeEnum.None,
+				MouseDefaultCursorShape = CursorShape.PointingHand
+			};
+			if (MobileUiHelper.DisplayFont != null)
+			{
+				_giftcodePasteBtn.AddThemeFontOverride("font", MobileUiHelper.DisplayFont);
+			}
+			_giftcodePasteBtn.AddThemeFontSizeOverride("font_size", 28);
+			_giftcodePasteBtn.AddThemeColorOverride("font_color", new Color(1f, 0.99f, 0.92f, 1f));
+			_giftcodePasteBtn.AddThemeColorOverride("font_hover_color", Colors.White);
+			_giftcodePasteBtn.AddThemeColorOverride("font_pressed_color", new Color(0.92f, 0.96f, 0.94f, 1f));
+			_giftcodePasteBtn.AddThemeColorOverride("font_outline_color", new Color(0.05f, 0.16f, 0.18f, 0.95f));
+			_giftcodePasteBtn.AddThemeConstantOverride("outline_size", 4);
+			if (btnTeal != null)
+			{
+				var st = new StyleBoxTexture
+				{
+					Texture = btnTeal,
+					TextureMarginLeft = 24,
+					TextureMarginTop = 14,
+					TextureMarginRight = 24,
+					TextureMarginBottom = 14,
+					ContentMarginLeft = 14,
+					ContentMarginTop = 8,
+					ContentMarginRight = 14,
+					ContentMarginBottom = 8
+				};
+				_giftcodePasteBtn.AddThemeStyleboxOverride("normal", st);
+				_giftcodePasteBtn.AddThemeStyleboxOverride("hover", st);
+				_giftcodePasteBtn.AddThemeStyleboxOverride("pressed", st);
+				_giftcodePasteBtn.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+			}
+			_giftcodePasteBtn.Pressed += OnPasteGiftcodePressed;
+			zone.AddChild(_giftcodePasteBtn);
+			int insertIdx = _giftcodeInput.GetIndex() + 1;
+			zone.MoveChild(_giftcodePasteBtn, insertIdx);
+		}
+	}
+
+	private void OnPasteGiftcodePressed()
+	{
+		if (_giftcodeInput == null) return;
+		string rawClip = DisplayServer.ClipboardGet();
+		string cleaned = NormalizeSmartGiftcode(rawClip);
+		if (string.IsNullOrEmpty(cleaned))
+		{
+			ShowToast("Bộ nhớ tạm chưa có mã Giftcode hợp lệ!");
+			return;
+		}
+		_giftcodeInput.Text = cleaned;
+		_giftcodeInput.CaretColumn = cleaned.Length;
+		MobileUiHelper.HapticLight();
+		ShowToast($"Đã dán mã {cleaned}. Bấm Nhận quà để đổi!");
+	}
+
+	private static string NormalizeSmartGiftcode(string raw)
+	{
+		if (string.IsNullOrWhiteSpace(raw)) return string.Empty;
+		string s = raw.Trim();
+		// Xóa ký tự ẩn / xuống dòng khi copy từ mạng xã hội
+		s = s.Replace("\u200B", "").Replace("\u200C", "").Replace("\u200D", "").Replace("\uFEFF", "");
+		int newlineIdx = s.IndexOfAny(new[] { '\r', '\n' });
+		if (newlineIdx >= 0) s = s.Substring(0, newlineIdx).Trim();
+
+		// Bóc phần mã nếu người dùng copy cả cụm kiểu "Mã quà: tanthu2026" hoặc "Giftcode: choxuan2026"
+		int colonIdx = s.LastIndexOf(':');
+		if (colonIdx >= 0 && colonIdx + 1 < s.Length)
+		{
+			string afterColon = s.Substring(colonIdx + 1).Trim();
+			if (afterColon.Length >= 3) s = afterColon;
+		}
+
+		// Lọc giữ chữ cái ASCII, số, gạch dưới, gạch ngang (chấp nhận cả chữ thường -> chuẩn hóa in hoa)
+		var sb = new System.Text.StringBuilder(s.Length);
+		foreach (char ch in s)
+		{
+			if ((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') || ch == '_' || ch == '-')
+			{
+				sb.Append(char.ToUpperInvariant(ch));
+			}
+		}
+		string result = sb.ToString().Trim('-', '_');
+		if (result.Length > 32) result = result.Substring(0, 32);
+		return result;
+	}
+
 	private void OnRedeemGiftcodePressed()
 	{
 		if (_isRedeemingGiftcode) return;
-		string code = (_giftcodeInput?.Text ?? string.Empty).Trim().ToUpperInvariant();
+		string code = NormalizeSmartGiftcode(_giftcodeInput?.Text);
 		if (string.IsNullOrEmpty(code))
 		{
 			ShowToast("Vui lòng nhập mã Giftcode!");
 			return;
+		}
+		if (code.Length < 3)
+		{
+			ShowToast("Mã Giftcode cần tối thiểu 3 ký tự!");
+			return;
+		}
+		if (_giftcodeInput != null)
+		{
+			_giftcodeInput.Text = code;
+			if (_giftcodeInput.HasFocus()) _giftcodeInput.ReleaseFocus();
 		}
 
 		if (_data != null && _data.IsOnlineSession && ApiClient.Instance != null)
@@ -976,31 +1142,45 @@ public partial class EventsScreen : Control
 			return;
 		}
 
-		if (_redeemedGiftcodes.Contains(code))
+		string compactCode = code.Replace("-", "").Replace("_", "");
+		if (_redeemedGiftcodes.Contains(compactCode))
 		{
 			ShowToast($"Mã {code} đã được sử dụng trước đó!");
 			return;
 		}
 
-		switch (code)
+		switch (compactCode)
 		{
 			case "CHOXUAN2026":
-				_redeemedGiftcodes.Add(code);
+				_redeemedGiftcodes.Add(compactCode);
 				_data?.AddCurrency(CurrencyType.Gold, 2000);
 				if (_giftcodeInput != null) _giftcodeInput.Text = string.Empty;
 				MobileUiHelper.HapticMedium();
 				ShowToast("Nhận quà thành công: +2,000 Vàng!");
 				break;
 			case "TANTHU2026":
-				_redeemedGiftcodes.Add(code);
+				_redeemedGiftcodes.Add(compactCode);
 				if (_data != null)
 				{
 					_data.AddCurrency(CurrencyType.Gold, 1000);
 					_data.AddCurrency(CurrencyType.Rau, 50);
+					_data.AddGachaTickets(1);
 				}
 				if (_giftcodeInput != null) _giftcodeInput.Text = string.Empty;
 				MobileUiHelper.HapticMedium();
-				ShowToast("Nhận quà thành công: +1,000 Vàng & +50 Rau!");
+				ShowToast("Nhận quà thành công: +1,000 Vàng, +50 Rau & +1 Vé quay!");
+				break;
+			case "CHOMOI2026":
+				_redeemedGiftcodes.Add(compactCode);
+				if (_data != null)
+				{
+					_data.AddCurrency(CurrencyType.Gold, 1500);
+					_data.AddCurrency(CurrencyType.Rau, 30);
+					_data.AddGachaTickets(1);
+				}
+				if (_giftcodeInput != null) _giftcodeInput.Text = string.Empty;
+				MobileUiHelper.HapticMedium();
+				ShowToast("Nhận quà thành công: +1,500 Vàng, +30 Rau & +1 Vé quay!");
 				break;
 			default:
 				ShowToast("Mã Giftcode không hợp lệ hoặc đã hết hạn!");
@@ -1906,6 +2086,7 @@ public partial class EventsScreen : Control
 		if (_isRolling) return;
 		_pendingRevealActions.Clear();
 		_isInHallRewardMode = false;
+		_isClosingHallReward = true;
 		_activeCutsceneRewards = null;
 		_hallFadeTween?.Kill();
 		_openChestLingerTween?.Kill();
@@ -1968,6 +2149,7 @@ public partial class EventsScreen : Control
 
 		backTween.Chain().TweenCallback(Callable.From(() =>
 		{
+			_isClosingHallReward = false;
 			if (!IsInstanceValid(this) || !IsInsideTree()) return;
 			StartChestIdleAnimation();
 			if (_queuedMilestoneRewards.Count > 0)

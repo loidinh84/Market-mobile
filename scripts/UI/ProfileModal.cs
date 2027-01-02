@@ -1203,20 +1203,41 @@ public partial class ProfileModal : Control
 		}
 	}
 
-	private async void OnSaveNamePressed()
+	private void OnSaveNamePressed()
 	{
 		if (_nameInput == null) return;
 		string candidate = _nameInput.Text.Trim();
 
+		if (candidate.Length < 2 || candidate.Length > 24)
+		{
+			AudioManager.Instance?.PlaySfx("error", -10f, 0f);
+			ShowNameStatus("Tên cần từ 2 đến 24 ký tự!", new Color(1f, 0.56f, 0.52f, 1f));
+			return;
+		}
+		if (_data != null && string.Equals(candidate, _data.PlayerName?.Trim(), StringComparison.Ordinal))
+		{
+			ShowNameStatus("Tên mới đang trùng với tên hiện tại!", new Color(1f, 0.86f, 0.44f, 1f));
+			return;
+		}
+
+		int cards = _data?.GetItemQuantity(PlayerDataManager.RenameCardItemId) ?? 0;
+		string confirmBody = cards > 0
+			? $"Dùng 1 Lệnh Bài Đổi Danh (đang có x{cards}) để đổi tên thành \"{candidate}\"?"
+			: $"Bạn chưa có Lệnh Bài Đổi Danh. Dùng 500 Vàng để mua & đổi tên thành \"{candidate}\"?";
+
+		MobileUiHelper.ShowConfirmDialog(
+			this,
+			"Xác nhận đổi tên",
+			confirmBody,
+			"Đổi tên",
+			() => _ = ExecuteSaveNameAsync(candidate),
+			cancelText: "Hủy");
+	}
+
+	private async Task ExecuteSaveNameAsync(string candidate)
+	{
 		if (_data != null && _data.IsOnlineSession && ApiClient.Instance != null)
 		{
-			if (candidate.Length < 2 || candidate.Length > 24)
-			{
-				AudioManager.Instance?.PlaySfx("error", -10f, 0f);
-				ShowNameStatus("Tên cần từ 2 đến 24 ký tự!", new Color(1f, 0.56f, 0.52f, 1f));
-				return;
-			}
-
 			if (_saveNameBtn != null) _saveNameBtn.Disabled = true;
 			ShowNameStatus("Đang đổi tên trên máy chủ...", new Color(1f, 0.88f, 0.42f, 1f));
 
@@ -1248,12 +1269,6 @@ public partial class ProfileModal : Control
 		}
 		else
 		{
-			if (candidate.Length < 2)
-			{
-				AudioManager.Instance?.PlaySfx("error", -10f, 0f);
-				ShowNameStatus("Tên cần từ 2 đến 18 ký tự!", new Color(1f, 0.56f, 0.52f, 1f));
-				return;
-			}
 			if (_scrollNameLabel != null) _scrollNameLabel.Text = candidate;
 		}
 

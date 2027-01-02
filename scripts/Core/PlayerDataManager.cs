@@ -137,8 +137,8 @@ public partial class PlayerDataManager : Node
     private const int DefaultGachaTickets = 5;
 
     public const string RenameCardItemId = "item_the_doi_ten";
-    public const int TicketPriceGold = 100;
-    public const int TicketPriceRau = 10;
+    public const int TicketPriceGold = 300;
+    public const int TicketPriceRau = 20;
     public const int GachaPityLimit = 50;
     public const int GachaMilestoneMax = 30;
     public const int DamagePerUpgradeLevel = 5;
@@ -184,6 +184,8 @@ public partial class PlayerDataManager : Node
     public bool HasReceivedLuckBagGift { get; private set; } = false;
     public bool HasReceivedRenameCardGift { get; private set; } = false;
     public bool HasReceivedBattleBoostersGift { get; private set; } = false;
+    public bool HasClaimedFirstWinHero { get; private set; } = false;
+    public string LastFirstWinDateKey { get; private set; } = string.Empty;
     public int RenameCardCount => GetItemQuantity(RenameCardItemId);
 
     /// <summary>
@@ -665,9 +667,23 @@ public partial class PlayerDataManager : Node
     {
         _preConsumedOnlineMatchItems.Clear();
         if (itemIds == null) return;
-        foreach (string id in itemIds)
+        bool inventoryChanged = false;
+        foreach (string rawId in itemIds)
         {
-            if (!string.IsNullOrWhiteSpace(id)) _preConsumedOnlineMatchItems.Add(id);
+            if (string.IsNullOrWhiteSpace(rawId)) continue;
+            string id = rawId.Trim();
+            if (!_preConsumedOnlineMatchItems.Add(id)) continue;
+            if (!id.StartsWith("gift_", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(id, RenameCardItemId, StringComparison.OrdinalIgnoreCase)
+                && _itemQuantities.TryGetValue(id, out int curQty) && curQty > 0)
+            {
+                _itemQuantities[id] = curQty - 1;
+                inventoryChanged = true;
+            }
+        }
+        if (inventoryChanged)
+        {
+            EmitSignal(SignalName.InventoryChanged);
         }
     }
 
@@ -712,6 +728,8 @@ public partial class PlayerDataManager : Node
         public bool HasReceivedLuckBagGift { get; set; } = false;
         public bool HasReceivedRenameCardGift { get; set; } = false;
         public bool HasReceivedBattleBoostersGift { get; set; } = false;
+        public bool HasClaimedFirstWinHero { get; set; } = false;
+        public string LastFirstWinDateKey { get; set; } = string.Empty;
         public bool SquadCharSlot4Claimed { get; set; } = false;
         public bool SquadCharSlot5Claimed { get; set; } = false;
         public bool SquadItemSlot4Claimed { get; set; } = false;
@@ -847,36 +865,37 @@ public partial class PlayerDataManager : Node
         switch (playType)
         {
             case PlayMatchType.Bot:
-                (coins, exp, rp) = key switch
+                (coins, rau, exp, rp) = key switch
                 {
-                    "win" => (80, 90, 0),
-                    "draw" => (40, 50, 0),
-                    "lose" => (25, 35, 0),
-                    _ => (0, 0, 0)
+                    "win" => (80, 3, 90, 0),
+                    "draw" => (40, 0, 50, 0),
+                    "lose" => (25, 0, 35, 0),
+                    _ => (0, 0, 0, 0)
                 };
                 break;
             case PlayMatchType.Normal:
-                (coins, exp, rp) = key switch
+                (coins, rau, exp, rp) = key switch
                 {
-                    "win" => (150, 160, 0),
-                    "draw" => (75, 80, 0),
-                    "lose" => (50, 60, 0),
-                    _ => (0, 0, 0)
+                    "win" => (150, 8, 160, 0),
+                    "draw" => (75, 2, 80, 0),
+                    "lose" => (50, 0, 60, 0),
+                    _ => (0, 0, 0, 0)
                 };
                 break;
             case PlayMatchType.Ranked:
-                (coins, exp, rp) = key switch
+                (coins, rau, exp, rp) = key switch
                 {
-                    "win" => (220, 220, 35),
-                    "draw" => (100, 100, 5),
-                    "lose" => (60, 80, -20),
-                    "left" => (0, 0, -35),
-                    _ => (0, 0, 0)
+                    "win" => (220, 15, 220, 35),
+                    "draw" => (100, 4, 100, 5),
+                    "lose" => (60, 0, 80, -20),
+                    "left" => (0, 0, 0, -35),
+                    _ => (0, 0, 0, 0)
                 };
                 break;
             case PlayMatchType.Custom:
             default:
                 coins = 0;
+                rau = 0;
                 exp = 0;
                 rp = 0;
                 break;
@@ -941,6 +960,8 @@ public partial class PlayerDataManager : Node
         HasReceivedLuckBagGift = true;
         HasReceivedRenameCardGift = true;
         HasReceivedBattleBoostersGift = true;
+        HasClaimedFirstWinHero = false;
+        LastFirstWinDateKey = string.Empty;
         NeedsInitialNameSetup = false;
         DailyLoginClaimedDays = 0;
         DailyLoginLastClaimDate = string.Empty;
@@ -1022,6 +1043,16 @@ public partial class PlayerDataManager : Node
         SaveToDisk();
     }
 
+    public void SetGachaTickets(int value, bool save = true)
+    {
+        int clamped = Mathf.Max(0, value);
+        if (GachaTickets == clamped) return;
+        GachaTickets = clamped;
+        EmitSignal(SignalName.GachaStateChanged, GachaTickets, GachaPityCount);
+        EmitSignal(SignalName.InventoryChanged);
+        if (save) SaveToDisk();
+    }
+
     public bool TrySpendCurrency(CurrencyType currency, int amount)
     {
         if (amount < 0 || GetBalance(currency) < amount) return false;
@@ -1051,7 +1082,7 @@ public partial class PlayerDataManager : Node
         return true;
     }
 
-    public bool TryUnlockCharacter(int index, CurrencyType? chosenCurrency = null)
+    public bool TryUnlockCharacter(int index, CurrencyType? chosenCurrency = null, bool autoSelect = false)
     {
         var character = GetCharacter(index);
         if (character == null || character.IsUnlocked) return false;
@@ -1076,8 +1107,11 @@ public partial class PlayerDataManager : Node
         if (!TrySpendCurrency(currency, cost)) return false;
 
         character.IsUnlocked = true;
-        SelectedCharacterIndex = index;
-        EmitSignal(SignalName.SelectedCharacterChanged, index);
+        if (autoSelect)
+        {
+            SelectedCharacterIndex = index;
+            EmitSignal(SignalName.SelectedCharacterChanged, index);
+        }
         EmitSignal(SignalName.InventoryChanged);
         SaveToDisk();
         return true;
@@ -1869,9 +1903,9 @@ public partial class PlayerDataManager : Node
     {
         errorMessage = string.Empty;
         string trimmed = (newName ?? string.Empty).Trim();
-        if (trimmed.Length < 2 || trimmed.Length > 18)
+        if (trimmed.Length < 2 || trimmed.Length > 24)
         {
-            errorMessage = "Tên cần từ 2 đến 18 ký tự!";
+            errorMessage = "Tên cần từ 2 đến 24 ký tự!";
             return false;
         }
 
@@ -2035,14 +2069,119 @@ public partial class PlayerDataManager : Node
         EmitSignal(SignalName.ProfileChanged, PlayerName, AvatarStyleIndex);
     }
 
+    public sealed class MatchBonusRewardOutcome
+    {
+        public int GachaTicketsDelta { get; set; } = 0;
+        public string BonusItemId { get; set; } = string.Empty;
+        public int BonusItemAmount { get; set; } = 0;
+        public int UnlockedCharacterId { get; set; } = -1;
+        public bool FirstWinHeroApplied { get; set; } = false;
+        public bool FirstWinOfDayApplied { get; set; } = false;
+        public bool MilestoneTicketApplied { get; set; } = false;
+        public string BonusReasonLabel { get; set; } = string.Empty;
+    }
+
     public void RecordOfflineMatchResult(bool isWin, out int coinsDelta, out int rauDelta, out int expDelta, out int rpDelta)
     {
+        RecordOfflineMatchResult(isWin, out coinsDelta, out rauDelta, out expDelta, out rpDelta, out _);
+    }
+
+    public void RecordOfflineMatchResult(
+        bool isWin,
+        out int coinsDelta,
+        out int rauDelta,
+        out int expDelta,
+        out int rpDelta,
+        out MatchBonusRewardOutcome bonusOutcome)
+    {
+        bonusOutcome = new MatchBonusRewardOutcome();
         GetExpectedMatchRewards(SelectedPlayType, isWin ? "win" : "lose", out coinsDelta, out rauDelta, out expDelta, out rpDelta);
 
         if (SelectedPlayType != PlayMatchType.Custom)
         {
             TotalMatches++;
             if (isWin) TotalWins++;
+        }
+
+        bool gainedTickets = false;
+        bool changedInventory = false;
+        if (isWin && SelectedPlayType != PlayMatchType.Custom)
+        {
+            var reasonParts = new List<string>(3);
+
+            // 1. Thắng trận đầu tiên -> Mở khóa tiểu thương đồng hành (Chú Tư Bán Cá, fallback Bé Ba Bán Hoa) + 1 Vé rương
+            if (!HasClaimedFirstWinHero)
+            {
+                HasClaimedFirstWinHero = true;
+                bonusOutcome.FirstWinHeroApplied = true;
+                int candidateId = -1;
+                foreach (int cid in new[] { 1, 2 })
+                {
+                    var ch = FindCharacterById(cid);
+                    if (ch != null && !ch.IsUnlocked)
+                    {
+                        candidateId = cid;
+                        break;
+                    }
+                }
+                if (candidateId >= 0)
+                {
+                    var ch = FindCharacterById(candidateId);
+                    if (ch != null) ch.IsUnlocked = true;
+                    bonusOutcome.UnlockedCharacterId = candidateId;
+                    bonusOutcome.GachaTicketsDelta += 1;
+                    changedInventory = true;
+                    reasonParts.Add("Thưởng Thắng Trận Đầu: Tặng tiểu thương mới & +1 Vé rương!");
+                }
+                else
+                {
+                    bonusOutcome.GachaTicketsDelta += 2;
+                    coinsDelta += 300;
+                    reasonParts.Add("Thưởng Thắng Trận Đầu: +2 Vé rương & +300 Vàng!");
+                }
+            }
+
+            // 2. Thắng trận đầu ngày (giờ Việt Nam UTC+7)
+            string todayVnKey = DateTime.UtcNow.AddHours(7).ToString("yyyy-MM-dd");
+            if (!string.Equals(LastFirstWinDateKey, todayVnKey, StringComparison.Ordinal))
+            {
+                LastFirstWinDateKey = todayVnKey;
+                bonusOutcome.FirstWinOfDayApplied = true;
+                bonusOutcome.GachaTicketsDelta += 1;
+                rauDelta += 10;
+                coinsDelta += 100;
+                reasonParts.Add("Thắng Đầu Ngày (+1 Vé · +10 Rau · +100 Vàng)");
+            }
+
+            // 3. Mốc 3 trận thắng -> +1 Vé rương
+            if (TotalWins > 0 && TotalWins % 3 == 0 && !bonusOutcome.FirstWinHeroApplied)
+            {
+                bonusOutcome.MilestoneTicketApplied = true;
+                bonusOutcome.GachaTicketsDelta += 1;
+                reasonParts.Add($"Mốc {TotalWins} trận thắng (+1 Vé rương)");
+            }
+
+            // 4. Mỗi 2 trận thắng -> +1 vật phẩm bổ trợ vào túi đồ
+            if (TotalWins > 0 && TotalWins % 2 == 0)
+            {
+                string[] pool = { "item_tra_da", "item_nuoc_mia", "item_gio_hang" };
+                string itemId = pool[((TotalWins / 2) - 1) % pool.Length];
+                bonusOutcome.BonusItemId = itemId;
+                bonusOutcome.BonusItemAmount = 1;
+                _itemQuantities[itemId] = GetItemQuantity(itemId) + 1;
+                RecordRecentItem(itemId);
+                changedInventory = true;
+            }
+
+            if (bonusOutcome.GachaTicketsDelta > 0)
+            {
+                GachaTickets += bonusOutcome.GachaTicketsDelta;
+                RecordRecentItem("res_gacha_ticket");
+                gainedTickets = true;
+                changedInventory = true;
+            }
+
+            bonusOutcome.BonusReasonLabel = string.Join(" · ", reasonParts);
         }
 
         Coins += coinsDelta;
@@ -2062,7 +2201,19 @@ public partial class PlayerDataManager : Node
         RefreshSquadSlotUnlocks();
         SaveToDisk();
         EmitSignal(SignalName.CurrenciesChanged, Coins, Rau);
+        if (gainedTickets) EmitSignal(SignalName.GachaStateChanged, GachaTickets, GachaPityCount);
+        if (changedInventory) EmitSignal(SignalName.InventoryChanged);
         EmitSignal(SignalName.ProfileChanged, PlayerName, AvatarStyleIndex);
+    }
+
+    private CharacterProfile FindCharacterById(int characterId)
+    {
+        if (_characters == null) return null;
+        for (int i = 0; i < _characters.Length; i++)
+        {
+            if (_characters[i].Id == characterId) return _characters[i];
+        }
+        return null;
     }
 
     public bool IsSeasonRewardClaimed(int rankIndex) => _claimedSeasonRankRewards.Contains(rankIndex);
@@ -2174,6 +2325,18 @@ public partial class PlayerDataManager : Node
         _lastAppliedFinishedMatchId = string.Empty;
         _preConsumedOnlineMatchItems.Clear();
         _redeemedGiftcodes.Clear();
+        _claimedGachaMilestones.Clear();
+        _claimedSeasonRankRewards.Clear();
+        _unlockedExtraSkins.Clear();
+        PlayerAvatarFrameCatalog.SetDynamicUnlockedFrames(Array.Empty<int>());
+        ClearDuoRematch();
+        HasClaimedStarterShopGift = false;
+        HasClaimedFirstWinHero = false;
+        LastFirstWinDateKey = string.Empty;
+        DailyLoginClaimedDays = 0;
+        DailyLoginLastClaimDate = string.Empty;
+        PendingTutorialBattleMatch = false;
+        IsReplayingOnboarding = false;
         LastMatchSummary = null;
         PendingInitialNameSetup = false;
         NeedsInitialNameSetup = false;
@@ -2311,13 +2474,24 @@ public partial class PlayerDataManager : Node
 
         if (dto.Config != null)
         {
+            if (dto.Config.TryGetValue("gacha_ticket_price", out var ticketPriceObj) && ticketPriceObj.ValueKind == JsonValueKind.Object)
+            {
+                if (TryReadConfigInt(ticketPriceObj, "coins", out int nestedCoins) && nestedCoins > 0)
+                {
+                    EffectiveTicketPriceGold = Mathf.Max(250, nestedCoins);
+                }
+                if (TryReadConfigInt(ticketPriceObj, "rau", out int nestedRau) && nestedRau > 0)
+                {
+                    EffectiveTicketPriceRau = Mathf.Max(15, nestedRau);
+                }
+            }
             if (TryReadConfigInt(dto.Config, "gacha_ticket_price_coins", out int ticketCoins) && ticketCoins > 0)
             {
-                EffectiveTicketPriceGold = ticketCoins;
+                EffectiveTicketPriceGold = Mathf.Max(250, ticketCoins);
             }
             if (TryReadConfigInt(dto.Config, "gacha_ticket_price_rau", out int ticketRau) && ticketRau > 0)
             {
-                EffectiveTicketPriceRau = ticketRau;
+                EffectiveTicketPriceRau = Mathf.Max(15, ticketRau);
             }
             if (TryReadConfigInt(dto.Config, "gacha_pity_limit", out int pityLimit) && pityLimit > 0)
             {
@@ -2412,6 +2586,19 @@ public partial class PlayerDataManager : Node
     {
         value = 0;
         if (map == null || !map.TryGetValue(key, out var el)) return false;
+        return TryReadJsonInt(el, out value);
+    }
+
+    private static bool TryReadConfigInt(JsonElement obj, string key, out int value)
+    {
+        value = 0;
+        if (obj.ValueKind != JsonValueKind.Object || !obj.TryGetProperty(key, out var el)) return false;
+        return TryReadJsonInt(el, out value);
+    }
+
+    private static bool TryReadJsonInt(JsonElement el, out int value)
+    {
+        value = 0;
         if (el.ValueKind == JsonValueKind.Number && el.TryGetInt32(out int num))
         {
             value = num;
@@ -2480,7 +2667,7 @@ public partial class PlayerDataManager : Node
         }
     }
 
-    public void ApplyServerCharacterUnlock(BuyCharacterResultDto dto, CurrencyType spentCurrency, bool autoSelect = true)
+    public void ApplyServerCharacterUnlock(BuyCharacterResultDto dto, CurrencyType spentCurrency, bool autoSelect = false)
     {
         if (dto == null) return;
 
@@ -3246,6 +3433,54 @@ public partial class PlayerDataManager : Node
 
             ApplyServerBalance(dto.Balance);
 
+            bool ticketChanged = false;
+            bool inventoryChanged = false;
+            if (dto.Balance?.GachaTickets is int serverTickets && serverTickets >= 0)
+            {
+                if (serverTickets != GachaTickets)
+                {
+                    GachaTickets = serverTickets;
+                    ticketChanged = true;
+                }
+            }
+            else if ((dto.Rewards?.GachaTicketsDelta ?? 0) > 0)
+            {
+                GachaTickets += dto.Rewards.GachaTicketsDelta;
+                ticketChanged = true;
+            }
+            if ((dto.Rewards?.GachaTicketsDelta ?? 0) > 0)
+            {
+                RecordRecentItem("res_gacha_ticket");
+                inventoryChanged = true;
+            }
+
+            if (dto.Rewards?.UnlockedCharacterId is int unlockedCharId && unlockedCharId >= 0)
+            {
+                var unlockedCh = FindCharacterById(unlockedCharId);
+                if (unlockedCh != null && !unlockedCh.IsUnlocked)
+                {
+                    unlockedCh.IsUnlocked = true;
+                    inventoryChanged = true;
+                }
+                HasClaimedFirstWinHero = true;
+            }
+            if (dto.Rewards?.FirstWinHeroApplied == true)
+            {
+                HasClaimedFirstWinHero = true;
+            }
+            if (dto.Rewards?.FirstWinOfDayApplied == true)
+            {
+                LastFirstWinDateKey = DateTime.UtcNow.AddHours(7).ToString("yyyy-MM-dd");
+            }
+
+            if (!string.IsNullOrWhiteSpace(dto.Rewards?.BonusItemId) && dto.Rewards.BonusItemAmount > 0)
+            {
+                string itemId = dto.Rewards.BonusItemId.Trim();
+                _itemQuantities[itemId] = GetItemQuantity(itemId) + dto.Rewards.BonusItemAmount;
+                RecordRecentItem(itemId);
+                inventoryChanged = true;
+            }
+
             if (dto.Progression != null)
             {
                 PlayerLevel = Mathf.Max(1, dto.Progression.Level);
@@ -3264,8 +3499,11 @@ public partial class PlayerDataManager : Node
                 }
             }
 
+            RefreshSquadSlotUnlocks();
             SaveToDisk();
             EmitSignal(SignalName.CurrenciesChanged, Coins, Rau);
+            if (ticketChanged) EmitSignal(SignalName.GachaStateChanged, GachaTickets, GachaPityCount);
+            if (inventoryChanged) EmitSignal(SignalName.InventoryChanged);
             EmitSignal(SignalName.ProfileChanged, PlayerName, AvatarStyleIndex);
             EmitSignal(SignalName.SeasonRewardsChanged);
         }
@@ -3288,6 +3526,14 @@ public partial class PlayerDataManager : Node
                 LastMatchSummary.RauDelta = dto.Rewards.RauDelta;
                 LastMatchSummary.ExpDelta = dto.Rewards.ExpDelta;
                 LastMatchSummary.RpDelta = dto.Rewards.RpDelta;
+                LastMatchSummary.GachaTicketsDelta = Mathf.Max(0, dto.Rewards.GachaTicketsDelta);
+                LastMatchSummary.BonusItemId = dto.Rewards.BonusItemId?.Trim() ?? string.Empty;
+                LastMatchSummary.BonusItemAmount = Mathf.Max(0, dto.Rewards.BonusItemAmount);
+                LastMatchSummary.UnlockedCharacterId = dto.Rewards.UnlockedCharacterId ?? -1;
+                LastMatchSummary.FirstWinHeroApplied = dto.Rewards.FirstWinHeroApplied;
+                LastMatchSummary.FirstWinOfDayApplied = dto.Rewards.FirstWinOfDayApplied;
+                LastMatchSummary.MilestoneTicketApplied = dto.Rewards.MilestoneTicketApplied;
+                LastMatchSummary.BonusReasonLabel = dto.Rewards.BonusReasonLabel ?? string.Empty;
                 LastMatchSummary.PartyBonusApplied = dto.Rewards.PartyBonusApplied;
                 LastMatchSummary.PartyBonusCoins = Mathf.Max(0, dto.Rewards.PartyBonusCoins);
                 LastMatchSummary.PartyBonusExp = Mathf.Max(0, dto.Rewards.PartyBonusExp);
@@ -3462,6 +3708,7 @@ public partial class PlayerDataManager : Node
             HasReceivedLuckBagGift = claims.Contains("luck_bag_gift") || HasReceivedLuckBagGift;
             HasReceivedRenameCardGift = claims.Contains("rename_card_gift") || HasReceivedRenameCardGift;
             HasReceivedBattleBoostersGift = claims.Contains("battle_boosters_gift") || HasReceivedBattleBoostersGift;
+            HasClaimedFirstWinHero = claims.Contains("milestone:first_win_hero") || HasClaimedFirstWinHero;
             SquadCharSlot4Claimed = claims.Contains("squad_char_slot_4") || SquadCharSlot4Claimed;
             SquadCharSlot5Claimed = claims.Contains("squad_char_slot_5") || SquadCharSlot5Claimed;
             SquadItemSlot4Claimed = claims.Contains("squad_item_slot_4") || SquadItemSlot4Claimed;
@@ -3556,6 +3803,8 @@ public partial class PlayerDataManager : Node
                 HasReceivedLuckBagGift = HasReceivedLuckBagGift,
                 HasReceivedRenameCardGift = HasReceivedRenameCardGift,
                 HasReceivedBattleBoostersGift = HasReceivedBattleBoostersGift,
+                HasClaimedFirstWinHero = HasClaimedFirstWinHero,
+                LastFirstWinDateKey = LastFirstWinDateKey,
                 SquadCharSlot4Claimed = SquadCharSlot4Claimed,
                 SquadCharSlot5Claimed = SquadCharSlot5Claimed,
                 SquadItemSlot4Claimed = SquadItemSlot4Claimed,
@@ -3689,6 +3938,8 @@ public partial class PlayerDataManager : Node
             HasReceivedLuckBagGift = dto.HasReceivedLuckBagGift;
             HasReceivedRenameCardGift = dto.HasReceivedRenameCardGift;
             HasReceivedBattleBoostersGift = dto.HasReceivedBattleBoostersGift;
+            HasClaimedFirstWinHero = dto.HasClaimedFirstWinHero;
+            LastFirstWinDateKey = dto.LastFirstWinDateKey ?? string.Empty;
             SquadCharSlot4Claimed = dto.SquadCharSlot4Claimed;
             SquadCharSlot5Claimed = dto.SquadCharSlot5Claimed;
             SquadItemSlot4Claimed = dto.SquadItemSlot4Claimed;

@@ -72,11 +72,13 @@ public partial class BattleHud : CanvasLayer
 	public event Action ExitToLobbyRequested;
 	public event Action MatchResultContinueRequested;
 	public event Action UpgradeDrawerOpened;
-	public event Action ReplayTutorialRequested;
+	public event Action<bool> UpgradeDrawerToggled;
+	public event Action<bool> PauseModalToggled;
 
 	private static Font OrcishFont => MobileUiHelper.DisplayFont;
 	private static Font BodyFont => MobileUiHelper.BodyFont;
 	private static readonly Shader BillFlutterShader = GD.Load<Shader>("res://assets/shaders/bill_flutter.gdshader");
+	private static ShaderMaterial _sharedBillFlutterMat;
 	private static readonly Texture2D TexRadishRed = GD.Load<Texture2D>("res://assets/sprites/icons/battle/icon_radish_red.png");
 	private static readonly Texture2D TexRadishWhite = GD.Load<Texture2D>("res://assets/sprites/icons/battle/icon_radish_white.png");
 	private static readonly Texture2D TexCashTienLe = GD.Load<Texture2D>("res://assets/sprites/icons/battle/icon_cash_tien_le.png");
@@ -128,6 +130,8 @@ public partial class BattleHud : CanvasLayer
 		public bool IsOnCooldown;
 		public bool IsActiveOnFieldCap;
 		public int LastVisualState = -1; // -1=init, 0=not ready, 1=ready
+		public string LastCooldownText = string.Empty;
+		public int LastCooldownMode = -1; // -1=init, 0=off, 1=cd, 2=activeCap
 	}
 
 	private sealed class ItemSlotWidgets
@@ -143,6 +147,7 @@ public partial class BattleHud : CanvasLayer
 		public Label CooldownLabel;
 		public Panel ActiveGlowBorder;
 		public int LastOverlayMode = -1; // -1=none, 0=disabled, 1=cd, 2=active
+		public string LastTooltipSig = string.Empty;
 	}
 
 	private sealed class UpgradeCardWidgets
@@ -272,7 +277,9 @@ public partial class BattleHud : CanvasLayer
 	private HBoxContainer _defenseBranchCardsRow;
 	private Tween _defenseBranchTween;
 	private Control _pauseModal;
-	private Button _pauseTutorialBtn;
+	private Label _pauseModeNoticeLabel;
+	private Label _upgradeModeNoticeLabel;
+	private bool _isOnlinePvpMode = false;
 	private HSlider _pauseBgmSlider;
 	private Label _pauseBgmValueLabel;
 	private Button _pauseBgmSwitch;
@@ -315,8 +322,9 @@ public partial class BattleHud : CanvasLayer
 	private int _lastMidFlagOwner = int.MinValue;
 	private bool _wasVipActive = false;
 	private bool _wasVipCountdown = false;
+	private string _lastMidVipTooltipSig = string.Empty;
 	private const string VipRewardTooltipTitle = "Thưởng Hạ Đoàn Khách VIP";
-	private const string VipMerchantRewardDesc = "BỘ CHIÊU THỨC ĐẠI GIA:\n• Trượng Hoàng Kim: Đập nặng 2 mục tiêu cận chiến\n• Đập Gậy Trấn Chợ: Nổ lan AOE đẩy lùi & làm chậm 35%\n• Kim Tiền Hộ Thể: Tạo Giáp Vàng + hồi máu Vệ Sĩ\n\nTHƯỞNG HẠ GỤC:\n• +180 Tiền lẻ · Củ cải x2 (10s)\n• +30% Sát thương (12s) · Hồi +200 HP Chợ Ta\n• Hạ mỗi Vệ Sĩ VIP: +45 Tiền lẻ";
+	private const string VipMerchantRewardDesc = "BỘ CHIÊU THỨC ĐẠI GIA:\n• Trượng Hoàng Kim: Đập nặng 2 mục tiêu cận chiến\n• Đập Gậy Trấn Chợ: Nổ lan AOE đẩy lùi & làm chậm 35%\n• Kim Tiền Hộ Thể: Tạo Giáp Vàng + hồi máu Vệ Sĩ\n\nTHƯỞNG HẠ GỤC:\n• +180 Tiền lẻ · Củ cải +60% (10s)\n• +30% Sát thương (12s) · Hồi +200 HP Chợ Ta\n• Hạ mỗi Vệ Sĩ VIP: +45 Tiền lẻ";
 	private const string VipMatriarchRewardDesc = "BỘ CHIÊU THỨC BÀ TRÙM:\n• Quạt Lụa Hồng: Đánh 3 mục tiêu & làm chậm 28%\n• Vũ Điệu Lụa Băng: Đóng băng kẻ bị chậm & đốt máu\n• Bão Lụa Xoáy: Hút tầm xa & +40% tốc đánh Vệ Sĩ\n\nTHƯỞNG HẠ GỤC:\n• +200 Tiền lẻ · Giảm hồi quân -45% (12s)\n• +35% Tốc chạy toàn đội (12s) · Hồi +250 HP Chợ Ta\n• Hạ mỗi Vệ Sĩ VIP: +45 Tiền lẻ";
 	private int _lastMatchCash = int.MinValue;
 	private int _lastRedCount = int.MinValue;
@@ -346,9 +354,38 @@ public partial class BattleHud : CanvasLayer
 
 	public void SetReplayTutorialButtonVisible(bool visible)
 	{
-		if (_pauseTutorialBtn != null && IsInstanceValid(_pauseTutorialBtn))
+		// Đã bỏ nút Hướng dẫn khỏi modal Cài đặt trong trận để không làm gián đoạn trải nghiệm chơi;
+		// người chơi có thể xem lại Hướng dẫn tân thủ ở mục Cài đặt -> Cách chơi ngoài Sảnh.
+		_ = visible;
+	}
+
+	public void SetBattleModeOnlinePvp(bool isOnlinePvp)
+	{
+		_isOnlinePvpMode = isOnlinePvp;
+		RefreshPauseModeNotices();
+	}
+
+	private void RefreshPauseModeNotices()
+	{
+		string noticeText = _isOnlinePvpMode
+			? "PvP trực tuyến · Trận đấu vẫn tiếp diễn khi mở bảng này"
+			: "Đấu máy · Thời gian trận đấu đang tạm dừng";
+		Color noticeColor = _isOnlinePvpMode
+			? new Color(0.76f, 0.28f, 0.06f, 1f)
+			: new Color(0.10f, 0.44f, 0.34f, 1f);
+		if (_pauseModeNoticeLabel != null && IsInstanceValid(_pauseModeNoticeLabel))
 		{
-			_pauseTutorialBtn.Visible = visible;
+			_pauseModeNoticeLabel.Text = noticeText;
+			_pauseModeNoticeLabel.AddThemeColorOverride("font_color", noticeColor);
+		}
+		if (_upgradeModeNoticeLabel != null && IsInstanceValid(_upgradeModeNoticeLabel))
+		{
+			_upgradeModeNoticeLabel.Text = _isOnlinePvpMode
+				? "PvP trực tuyến · Trận đấu vẫn tiếp diễn"
+				: "Đấu máy · Đang tạm dừng khi chọn nâng cấp";
+			_upgradeModeNoticeLabel.AddThemeColorOverride("font_color", _isOnlinePvpMode
+				? new Color(1f, 0.78f, 0.42f, 1f)
+				: new Color(0.66f, 0.96f, 0.80f, 1f));
 		}
 	}
 
@@ -381,6 +418,11 @@ public partial class BattleHud : CanvasLayer
 	{
 		if (what != (int)NotificationWMGoBackRequest || !Visible || !IsInsideTree()) return;
 		if (!MobileUiHelper.TryConsumeBackRequest()) return;
+
+		if (MobileUiHelper.TryDismissTopGlobalOverlay(this)) return;
+		// Không mở PauseModal (Layer 10) chìm dưới lớp hướng dẫn tân thủ (Layer 85)
+		var tut = GetParent()?.GetNodeOrNull<TutorialSpotlightOverlay>("BattleTutorialOverlay");
+		if (tut != null && IsInstanceValid(tut) && tut.IsShowing) return;
 
 		if (_resultModal != null && _resultModal.Visible)
 		{
@@ -750,16 +792,18 @@ public partial class BattleHud : CanvasLayer
 			MouseFilter = Control.MouseFilterEnum.Ignore
 		};
 
-		ShaderMaterial flutterMat = null;
 		if (BillFlutterShader != null)
 		{
-			flutterMat = new ShaderMaterial { Shader = BillFlutterShader };
-			flutterMat.SetShaderParameter("phase_offset", (float)GD.RandRange(0.0, 6.283));
-			flutterMat.SetShaderParameter("wave_amp", 0.044f);
-			flutterMat.SetShaderParameter("wave_speed", 6.8f);
-			flutterMat.SetShaderParameter("twist_amount", 0.085f);
-			flutterMat.SetShaderParameter("glint_strength", 0.24f);
-			bill.Material = flutterMat;
+			if (_sharedBillFlutterMat == null || !IsInstanceValid(_sharedBillFlutterMat))
+			{
+				_sharedBillFlutterMat = new ShaderMaterial { Shader = BillFlutterShader };
+				_sharedBillFlutterMat.SetShaderParameter("phase_offset", 0.6f);
+				_sharedBillFlutterMat.SetShaderParameter("wave_amp", 0.036f);
+				_sharedBillFlutterMat.SetShaderParameter("wave_speed", 7.4f);
+				_sharedBillFlutterMat.SetShaderParameter("twist_amount", 0.075f);
+				_sharedBillFlutterMat.SetShaderParameter("glint_strength", 0.34f);
+			}
+			bill.Material = _sharedBillFlutterMat;
 		}
 		_fxLayer.AddChild(bill);
 
@@ -816,36 +860,13 @@ public partial class BattleHud : CanvasLayer
 				float flipSquash = 0.84f + 0.18f * Mathf.Abs(Mathf.Cos(u * Mathf.Pi * 2.1f));
 				float baseSc = Mathf.Lerp(1.06f, 0.98f, u);
 				bill.Scale = new Vector2(baseSc, baseSc * flipSquash);
-
-				if (flutterMat != null)
-				{
-					flutterMat.SetShaderParameter("wave_amp", Mathf.Lerp(0.044f, 0.014f, u));
-				}
 			}
 		}), 0f, 1f, 0.92f);
 
-		// Pha 2 (0.22s): Đáp êm trên mặt đường + lóe ánh sáng vàng nhẹ cho người chơi nhìn rõ
-		tw.TweenCallback(Callable.From(() =>
-		{
-			if (flutterMat != null)
-			{
-				flutterMat.SetShaderParameter("wave_amp", 0.012f);
-				flutterMat.SetShaderParameter("glint_strength", 0.58f);
-			}
-		}));
+		// Pha 2 (0.22s): Đáp êm trên mặt đường cho người chơi nhìn rõ
 		tw.TweenInterval(0.22f);
 
 		// Pha 3 (1.15s): Bay uốn lượn hình chữ S khoan thai thẳng vào ví Tiền Lẻ góc trên trái
-		tw.TweenCallback(Callable.From(() =>
-		{
-			if (flutterMat != null)
-			{
-				flutterMat.SetShaderParameter("wave_amp", 0.050f);
-				flutterMat.SetShaderParameter("wave_speed", 9.2f);
-				flutterMat.SetShaderParameter("twist_amount", 0.105f);
-				flutterMat.SetShaderParameter("glint_strength", 0.42f);
-			}
-		}));
 		tw.TweenMethod(Callable.From<float>(t =>
 		{
 			if (!IsInstanceValid(bill)) return;
@@ -1081,21 +1102,31 @@ public partial class BattleHud : CanvasLayer
 			if (slot?.Profile == null || slot.Profile.Id != charId) continue;
 
 			bool onCd = remaining > 0.02f && total > 0.01f;
+			bool wasOnCd = slot.IsOnCooldown;
 			slot.IsOnCooldown = onCd;
 			if (onCd)
 			{
 				float ratio = Mathf.Clamp(remaining / total, 0f, 1f);
-				slot.CooldownFill.Color = new Color(0.04f, 0.03f, 0.08f, 0.66f);
+				if (slot.LastCooldownMode != 1)
+				{
+					slot.LastCooldownMode = 1;
+					slot.CooldownFill.Color = new Color(0.04f, 0.03f, 0.08f, 0.66f);
+					slot.CooldownFill.Visible = true;
+					slot.CooldownLabel.AddThemeFontSizeOverride("font_size", 40);
+					slot.CooldownLabel.AddThemeColorOverride("font_color", new Color(1f, 0.94f, 0.48f, 1f));
+					slot.CooldownLabel.Visible = true;
+				}
 				slot.CooldownFill.SetAnchorAndOffset(Side.Top, 1f - ratio, 0f);
 				slot.CooldownFill.SetAnchorAndOffset(Side.Bottom, 1f, 0f);
-				slot.CooldownFill.Visible = true;
 
-				slot.CooldownLabel.AddThemeFontSizeOverride("font_size", 40);
-				slot.CooldownLabel.AddThemeColorOverride("font_color", new Color(1f, 0.94f, 0.48f, 1f));
-				slot.CooldownLabel.Text = remaining >= 1f ? $"{Mathf.CeilToInt(remaining)}s" : $"{remaining:0.0}s";
-				slot.CooldownLabel.Visible = true;
+				string nextTxt = remaining >= 1f ? $"{Mathf.CeilToInt(remaining)}s" : $"{remaining:0.0}s";
+				if (slot.LastCooldownText != nextTxt)
+				{
+					slot.LastCooldownText = nextTxt;
+					slot.CooldownLabel.Text = nextTxt;
+				}
 			}
-			else
+			else if (wasOnCd || slot.LastCooldownMode != (slot.IsActiveOnFieldCap ? 2 : 0))
 			{
 				ApplyCharacterActiveCapOverlay(slot);
 			}
@@ -1128,6 +1159,8 @@ public partial class BattleHud : CanvasLayer
 	{
 		if (slot.IsActiveOnFieldCap)
 		{
+			slot.LastCooldownMode = 2;
+			slot.LastCooldownText = "Đang\ntrên sân";
 			slot.CooldownFill.Color = new Color(0.05f, 0.14f, 0.10f, 0.58f);
 			slot.CooldownFill.SetAnchorAndOffset(Side.Top, 0f, 0f);
 			slot.CooldownFill.SetAnchorAndOffset(Side.Bottom, 1f, 0f);
@@ -1140,6 +1173,8 @@ public partial class BattleHud : CanvasLayer
 		}
 		else
 		{
+			slot.LastCooldownMode = 0;
+			slot.LastCooldownText = string.Empty;
 			slot.CooldownFill.Visible = false;
 			slot.CooldownLabel.Visible = false;
 		}
@@ -1205,19 +1240,30 @@ public partial class BattleHud : CanvasLayer
 				_midControlLabel.AddThemeColorOverride("font_color", vipEngaged
 					? new Color(1f, 0.56f, 0.28f, 1f)
 					: (vipArchetype == 1 ? new Color(1f, 0.72f, 0.78f, 1f) : new Color(1f, 0.90f, 0.34f, 1f)));
-				MobileUiHelper.AttachHoldTooltip(_midControlLabel, $"{dispName} (Dừng lại nghênh chiến)", rewardDesc);
+				string activeSig = $"vip:{vipArchetype}:{dispName}";
+				if (_lastMidVipTooltipSig != activeSig)
+				{
+					_lastMidVipTooltipSig = activeSig;
+					MobileUiHelper.AttachHoldTooltip(_midControlLabel, $"{dispName} (Dừng lại nghênh chiến)", rewardDesc);
+				}
 			}
 			else if (showCountdown)
 			{
 				_wasVipCountdown = true;
 				_midControlLabel.Text = $"{dispName} · {vipCountdownSec}s ({shortEdge})";
 				_midControlLabel.AddThemeColorOverride("font_color", vipArchetype == 1 ? new Color(1f, 0.74f, 0.68f, 1f) : new Color(1f, 0.82f, 0.44f, 1f));
-				MobileUiHelper.AttachHoldTooltip(_midControlLabel, $"{dispName} sắp xuất hiện!", $"Còn {vipCountdownSec}s từ phía {dispEdge}.\n\n{rewardDesc}");
+				string cdSig = $"cd:{vipArchetype}:{vipCountdownSec}:{dispEdge}";
+				if (_lastMidVipTooltipSig != cdSig)
+				{
+					_lastMidVipTooltipSig = cdSig;
+					MobileUiHelper.AttachHoldTooltip(_midControlLabel, $"{dispName} sắp xuất hiện!", $"Còn {vipCountdownSec}s từ phía {dispEdge}.\n\n{rewardDesc}");
+				}
 			}
 			else if (_wasVipActive || _wasVipCountdown)
 			{
 				_wasVipActive = false;
 				_wasVipCountdown = false;
+				_lastMidVipTooltipSig = string.Empty;
 				_midControlLabel.MouseFilter = Control.MouseFilterEnum.Ignore;
 				_lastMidFlagOwner = int.MinValue;
 			}
@@ -1514,10 +1560,15 @@ public partial class BattleHud : CanvasLayer
 			var itemMeta = GameCatalog.FindConsumable(data.ItemId);
 			if (itemMeta != null && slot.RootBtn != null)
 			{
-				MobileUiHelper.AttachHoldTooltip(
-					slot.RootBtn,
-					$"{itemMeta.Name} ({itemMeta.Tag})",
-					$"{itemMeta.Summary}\n{itemMeta.Description}\nLượt còn: {data.UsesLeft}/{data.MaxUses} · Kho: x{data.InventoryQty}");
+				string tipSig = $"{data.ItemId}:{data.UsesLeft}:{data.MaxUses}:{data.InventoryQty}";
+				if (slot.LastTooltipSig != tipSig)
+				{
+					slot.LastTooltipSig = tipSig;
+					MobileUiHelper.AttachHoldTooltip(
+						slot.RootBtn,
+						$"{itemMeta.Name} ({itemMeta.Tag})",
+						$"{itemMeta.Summary}\n{itemMeta.Description}\nLượt còn: {data.UsesLeft}/{data.MaxUses} · Kho: x{data.InventoryQty}");
+				}
 			}
 
 			bool active = data.ActiveRemaining > 0.05f;
@@ -1966,6 +2017,7 @@ public partial class BattleHud : CanvasLayer
 			_upgradeDrawerTween.TweenProperty(_upgradeDrawer, "scale", Vector2.One, 0.18f)
 				.SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
 			UpgradeDrawerOpened?.Invoke();
+			UpgradeDrawerToggled?.Invoke(true);
 		}
 		else
 		{
@@ -1976,6 +2028,7 @@ public partial class BattleHud : CanvasLayer
 			{
 				if (IsInstanceValid(_upgradeDrawer)) _upgradeDrawer.Visible = false;
 			}));
+			UpgradeDrawerToggled?.Invoke(false);
 		}
 	}
 
@@ -1990,6 +2043,14 @@ public partial class BattleHud : CanvasLayer
 		}
 	}
 
+	public void ClosePauseModal()
+	{
+		if (_pauseModal != null && _pauseModal.Visible)
+		{
+			TogglePauseModal(false);
+		}
+	}
+
 	private void TogglePauseModal(bool show)
 	{
 		if (_pauseModal == null) return;
@@ -1997,8 +2058,13 @@ public partial class BattleHud : CanvasLayer
 		ResetSurrenderConfirmation();
 		if (show && !_pauseModal.Visible) AudioManager.Instance?.PlaySfx("pause", -10f, 0f);
 		else if (!show && _pauseModal.Visible) AudioManager.Instance?.PlayModalCloseSfx();
-		if (show) SyncPauseSettingsControls();
+		if (show)
+		{
+			SyncPauseSettingsControls();
+			RefreshPauseModeNotices();
+		}
 		_pauseModal.Visible = show;
+		PauseModalToggled?.Invoke(show);
 	}
 
 	private void RefreshCharacterAffordability()
@@ -3290,6 +3356,16 @@ public partial class BattleHud : CanvasLayer
 		}
 		RefreshUpgradeTabStyles();
 
+		// Ghi chú trạng thái Tạm dừng / PvP trực tiếp trong ngăn kéo Nâng cấp
+		_upgradeModeNoticeLabel = MakeLabel("Đấu máy · Đang tạm dừng khi chọn nâng cấp", new Color(0.66f, 0.96f, 0.80f, 1f), 21, outline: 3);
+		_upgradeModeNoticeLabel.HorizontalAlignment = HorizontalAlignment.Center;
+		_upgradeModeNoticeLabel.SetAnchorsPreset(Control.LayoutPreset.TopWide);
+		_upgradeModeNoticeLabel.OffsetLeft = 200f;
+		_upgradeModeNoticeLabel.OffsetRight = -200f;
+		_upgradeModeNoticeLabel.OffsetTop = 148f;
+		_upgradeModeNoticeLabel.OffsetBottom = 176f;
+		_upgradeDrawer.AddChild(_upgradeModeNoticeLabel);
+
 		// Nút đóng X đỏ viền đồng đồng bộ phóng lớn (84x84) cho ngón tay mobile
 		var closeDrawerBtn = new TextureButton
 		{
@@ -4038,10 +4114,14 @@ public partial class BattleHud : CanvasLayer
 		col.SetAnchorsPreset(Control.LayoutPreset.FullRect);
 		col.OffsetLeft = 104f;
 		col.OffsetRight = -104f;
-		col.OffsetTop = 122f;
-		col.OffsetBottom = -62f;
-		col.AddThemeConstantOverride("separation", 12);
+		col.OffsetTop = 108f;
+		col.OffsetBottom = -56f;
+		col.AddThemeConstantOverride("separation", 10);
 		modalWrap.AddChild(col);
+
+		_pauseModeNoticeLabel = MakeLabel("Đấu máy · Thời gian trận đấu đang tạm dừng", new Color(0.10f, 0.44f, 0.34f, 1f), 21, outline: 0);
+		_pauseModeNoticeLabel.HorizontalAlignment = HorizontalAlignment.Center;
+		col.AddChild(_pauseModeNoticeLabel);
 
 		// 1) Nhạc nền (slider + % + công tắc tắt/bật)
 		var bgmRow = MakePauseSettingRow("Nhạc nền", col, labelWidth: 168f, separation: 16);
@@ -4184,13 +4264,13 @@ public partial class BattleHud : CanvasLayer
 
 		col.AddChild(new Control { SizeFlagsVertical = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore });
 
-		// Hàng nút: Tiếp tục (xanh) · Đầu hàng (đỏ, xác nhận 2 chạm)
+		// Hàng nút: Tiếp tục (xanh) · Đầu hàng (đỏ, xác nhận 2 chạm) — đã bỏ nút Hướng dẫn khỏi Cài đặt trong trận
 		var btnRow = new HBoxContainer
 		{
 			Alignment = BoxContainer.AlignmentMode.Center,
 			MouseFilter = Control.MouseFilterEnum.Ignore
 		};
-		btnRow.AddThemeConstantOverride("separation", 28);
+		btnRow.AddThemeConstantOverride("separation", 36);
 		col.AddChild(btnRow);
 
 		var resumeBtn = MakeModalActionBtn("Tiếp tục", TexHexGreen, () =>
@@ -4199,17 +4279,8 @@ public partial class BattleHud : CanvasLayer
 			TogglePauseModal(false);
 		});
 		AudioManager.SuppressAutoClick(resumeBtn);
-		resumeBtn.CustomMinimumSize = new Vector2(236, 82);
+		resumeBtn.CustomMinimumSize = new Vector2(284, 82);
 		btnRow.AddChild(resumeBtn);
-
-		_pauseTutorialBtn = MakeModalActionBtn("Hướng dẫn", TexHexAmber, () =>
-		{
-			MobileUiHelper.HapticLight();
-			TogglePauseModal(false);
-			ReplayTutorialRequested?.Invoke();
-		});
-		_pauseTutorialBtn.CustomMinimumSize = new Vector2(236, 82);
-		btnRow.AddChild(_pauseTutorialBtn);
 
 		_surrenderBtn = MakeModalActionBtn("Đầu hàng", TexHexRed, () =>
 		{
@@ -4228,10 +4299,11 @@ public partial class BattleHud : CanvasLayer
 			TogglePauseModal(false);
 			SurrenderRequested?.Invoke();
 		});
-		_surrenderBtn.CustomMinimumSize = new Vector2(236, 82);
+		_surrenderBtn.CustomMinimumSize = new Vector2(284, 82);
 		btnRow.AddChild(_surrenderBtn);
 
 		SyncPauseSettingsControls();
+		RefreshPauseModeNotices();
 	}
 
 	private static HBoxContainer MakePauseSettingRow(string labelText, VBoxContainer parent, float labelWidth = 240f, int separation = 22)

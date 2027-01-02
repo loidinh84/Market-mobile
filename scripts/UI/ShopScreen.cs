@@ -214,6 +214,26 @@ public partial class ShopScreen : Control
 	}
 
 	/// <summary>
+	/// Áp dụng lề vùng an toàn (camera đục lỗ / tai thỏ) riêng cho panel cửa hàng và thanh tiền tệ,
+	/// giữ gốc ShopScreen phủ kín toàn màn hình.
+	/// </summary>
+	public void ApplyShellSafeArea(float leftInset, float rightInset)
+	{
+		var shopPanel = GetNodeOrNull<Control>("ShopPanel");
+		if (shopPanel != null)
+		{
+			shopPanel.OffsetLeft = 374f + leftInset;
+			shopPanel.OffsetRight = -36f - rightInset;
+		}
+		var currencies = GetNodeOrNull<Control>("CurrenciesHBox");
+		if (currencies != null)
+		{
+			currencies.OffsetLeft = -846f - rightInset;
+			currencies.OffsetRight = -44f - rightInset;
+		}
+	}
+
+	/// <summary>
 	/// Đồng bộ tab đích (nếu có PendingShopTabIndex) và làm mới dữ liệu khi chuyển sang tab Cửa hàng.
 	/// </summary>
 	public void OnActivatedInShell()
@@ -1607,7 +1627,11 @@ public partial class ShopScreen : Control
 			hitBtn.MouseDefaultCursorShape = disabled ? CursorShape.Arrow : CursorShape.PointingHand;
 			if (onPressed != null && !disabled)
 			{
-				hitBtn.Pressed += onPressed;
+				hitBtn.Pressed += () =>
+				{
+					if (MobileUiHelper.WasScrollDraggedRecently || MobileUiHelper.WasHoldTooltipTriggeredRecently()) return;
+					onPressed();
+				};
 				UIButtonHelper.AttachBounceEffect(hitBtn, targetControl: pill);
 			}
 		}
@@ -1981,15 +2005,22 @@ public partial class ShopScreen : Control
 		switch (entry.Kind)
 		{
 			case ShopEntryKind.Character:
-				success = _data.TryUnlockCharacter(entry.CharacterId, activeCurrency);
-				successToast = $"Đã mở khóa và chọn nhân vật {entry.Name}!";
+				success = _data.TryUnlockCharacter(entry.CharacterId, activeCurrency, autoSelect: false);
+				successToast = $"Đã mở khóa nhân vật {entry.Name}!";
 				if (success)
 				{
 					var unlockedChar = _data.GetCharacter(entry.CharacterId);
 					if (unlockedChar != null)
 					{
 						int cid = entry.CharacterId;
-						CharacterUnlockShowcase.Show(this, unlockedChar, () => _data?.SetSelectedCharacter(cid));
+						string unlockedName = entry.Name;
+						CharacterUnlockShowcase.Show(this, unlockedChar, () =>
+						{
+							if (_data != null && _data.SetSelectedCharacter(cid))
+							{
+								ShowToast($"Đã trang bị nhân vật {unlockedName}!");
+							}
+						});
 					}
 				}
 				break;
@@ -2060,14 +2091,21 @@ public partial class ShopScreen : Control
 				if (res.Success && res.Data != null)
 				{
 					MobileUiHelper.HapticMedium();
-					_data.ApplyServerCharacterUnlock(res.Data, activeCurrency, autoSelect: true);
+					_data.ApplyServerCharacterUnlock(res.Data, activeCurrency, autoSelect: false);
 					RebuildGrid(animate: false);
-					ShowToast($"Đã mở khóa và chọn nhân vật {entry.Name}!");
+					ShowToast($"Đã mở khóa nhân vật {entry.Name}!");
 					var unlockedChar = _data.GetCharacter(entry.CharacterId);
 					if (unlockedChar != null)
 					{
 						int cid = entry.CharacterId;
-						CharacterUnlockShowcase.Show(this, unlockedChar, () => _data?.SetSelectedCharacter(cid));
+						string unlockedName = entry.Name;
+						CharacterUnlockShowcase.Show(this, unlockedChar, () =>
+						{
+							if (_data != null && _data.SetSelectedCharacter(cid))
+							{
+								ShowToast($"Đã trang bị nhân vật {unlockedName}!");
+							}
+						});
 					}
 				}
 				else if (res.StatusCode == 400)

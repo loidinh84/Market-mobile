@@ -942,7 +942,7 @@ public partial class MailModal : Control
 			"gold" => "Dùng nâng cấp chỉ số & mua nhân vật, vật phẩm trong Cửa hàng.",
 			"rau" => "Tài nguyên quý dùng mua tướng hiếm, vé rương & trao đổi Chợ Phiên.",
 			"ticket" => "Dùng mở Rương May Mắn tại mục Sự kiện để rút phần thưởng giá trị.",
-			_ => "Phần thưởng sự kiện Chợ Việt."
+			_ => "Phần thưởng sự kiện Clash of Turf."
 		};
 
 		Control resultNode = box;
